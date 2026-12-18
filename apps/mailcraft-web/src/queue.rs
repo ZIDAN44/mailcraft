@@ -1,7 +1,7 @@
 //! The browser's queue of changes for the server: what's done to it once the server has made one
 //! or refused it. Kept apart from the backend (which runs only in a browser) so it's tested here.
 
-use mailcraft_engine::model::{MessageKey, Op};
+use mailcraft_engine::model::{Event, Job, MessageKey, Op};
 use mailcraft_engine::store::Store;
 
 /// Change `made`, the first of those alike queued, made on the server; `to`: the key the server
@@ -36,11 +36,31 @@ pub fn refused(store: &Store, account: &str, refused: &Op) -> Result<(), String>
     Ok(())
 }
 
+/// What's said of the `jobs` still queued as their account goes: each message to be sent didn't
+/// go (found in the thirty-fourth review: unanswered, it was being sent for good, or lost when it
+/// was closed).
+pub fn unsent(jobs: impl Iterator<Item = Job>) -> Vec<Event> {
+    jobs.filter_map(|j| match j {
+        Job::Send { account, id, .. } => Some(Event::SendFailed { account, id, error: "its account was removed or started again first".into() }),
+        _ => None,
+    })
+    .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use mailcraft_engine::model::Summary;
     use mailcraft_engine::store::FolderState;
+
+    #[test]
+    fn mail_still_to_be_sent_is_answered_as_its_account_goes() {
+        let account = || "a1".to_string();
+        let send = |id| Job::Send { account: account(), id, raw: Vec::new(), from: String::new(), recipients: Vec::new(), sent_folder: None };
+        let said = unsent([send(7), Job::SyncAll { account: account() }, send(8)].into_iter());
+        let ids = said.iter().map(|e| if let Event::SendFailed { account, id, .. } = e { (account.as_str(), *id) } else { ("", 0) });
+        assert_eq!(ids.collect::<Vec<_>>(), [("a1", 7), ("a1", 8)]);
+    }
 
     fn key(uid: u32) -> MessageKey {
         MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: 1, uid }

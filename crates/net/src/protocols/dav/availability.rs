@@ -3,8 +3,8 @@
 //! answers follow (Nextcloud, Stalwart). SOGo refuses the property; Radicale has no inbox.
 //!
 //! Every request here goes to the account's own calendar server (the origin its calendars are
-//! at), following no redirect: an href the server names elsewhere is refused, so the password
-//! goes nowhere else.
+//! at), following redirects on that origin alone: an href the server names elsewhere, or a
+//! redirect there, is refused, so the password goes nowhere else.
 
 use mailcraft_model::pim::work_hours::WorkHours;
 
@@ -14,11 +14,32 @@ use super::*;
 const UID: &str = "mailcraft-work-time";
 
 impl Dav {
-    /// A request to `url`, which must be on `home`'s origin, following no redirect.
-    fn own(&self, home: &str, method: &str, url: &str, depth: Option<&str>, body: &str) -> Result<Response> {
-        let (home_url, to) = (Url::parse(home)?, Url::parse(url)?);
-        if to.origin() != home_url.origin() {
-            return Err(NetError::No(format!("the calendar server named {} for the work time, not one of its own", to.origin())));
+    /// A request to `url`, which must be on `home`'s origin, and where it was answered: a
+    /// redirect is followed there alone, its method and body kept (found in review: following
+    /// none, a home typed without its last slash synced, and its free/busy times, rooms and work
+    /// time failed). One elsewhere is said.
+    pub(super) fn own(&self, home: &str, method: &str, url: &str, depth: Option<&str>, body: &str) -> Result<(Response, String)> {
+        let home = Url::parse(home)?.origin();
+        let mut at = Url::parse(url)?;
+        for _ in 0..=http::MAX_REDIRECTS {
+            let asked = format!("{}{}", at.origin(), at.path);
+            let resp = self.own_once(&home, method, &asked, depth, body)?;
+            // 303 is for a page about what was asked, not where to ask it.
+            let next = if resp.status == 303 { None } else { http::next_hop(&at, &resp)? };
+            match next {
+                Some(next) if next.origin() == home => at = next,
+                None if !(300..400).contains(&resp.status) => return Ok((resp, asked)),
+                _ => return Err(NetError::No(format!("the calendar server sent MailCraft elsewhere (HTTP {})", resp.status))),
+            }
+        }
+        Err(NetError::Protocol("too many redirects".into()))
+    }
+
+    /// [`Dav::own`], without following: `home` is the origin `url` must be on.
+    fn own_once(&self, home: &str, method: &str, url: &str, depth: Option<&str>, body: &str) -> Result<Response> {
+        let to = Url::parse(url)?;
+        if to.origin() != home {
+            return Err(NetError::No(format!("the calendar server named {}, not one of its own: the password isn't sent there", to.origin())));
         }
         if !to.https && !http::is_loopback(&to.host) {
             return Err(NetError::Tls(format!("{url} isn't https: MailCraft won't send the calendar password there")));
@@ -40,31 +61,30 @@ impl Dav {
         if let Some(why) = self.token_refused(&resp) {
             return Err(NetError::Auth(why));
         }
-        if (300..400).contains(&resp.status) {
-            return Err(NetError::No(format!("the calendar server sent the work time elsewhere (HTTP {})", resp.status)));
-        }
         Ok(resp)
     }
 
-    /// A one-level PROPFIND of `props` on `url` (on `home`'s origin): what it found.
-    fn own_props(&self, home: &str, url: &str, props: &str) -> Result<Vec<Item>> {
+    /// A one-level PROPFIND of `props` on `url` (on `home`'s origin): what it found, and where it
+    /// was answered.
+    fn own_props(&self, home: &str, url: &str, props: &str) -> Result<(Vec<Item>, String)> {
         let body = format!(
             "<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"{DAV}\" xmlns:c=\"{CALDAV}\"><d:prop>{props}</d:prop></d:propfind>"
         );
-        let resp = self.own(home, "PROPFIND", url, Some("0"), &body)?;
+        let (resp, at) = self.own(home, "PROPFIND", url, Some("0"), &body)?;
         if resp.status != 207 {
             return Err(NetError::No(format!("PROPFIND answered HTTP {}", resp.status)));
         }
-        Ok(multistatus(&String::from_utf8_lossy(&resp.body)))
+        Ok((multistatus(&String::from_utf8_lossy(&resp.body)), at))
     }
 
-    /// The href property `name` names, made absolute and kept on `home`'s origin.
-    fn own_href(&self, home: &str, url: &str, prop: &str, name: &str) -> Result<Option<String>> {
-        let items = self.own_props(home, url, prop)?;
+    /// The href property `name` names, made absolute and kept on `home`'s origin: one elsewhere
+    /// is said, and never asked (the password would go there).
+    pub(super) fn own_href(&self, home: &str, url: &str, prop: &str, name: &str) -> Result<Option<String>> {
+        let (items, answered) = self.own_props(home, url, prop)?;
         let Some(href) = items.iter().find_map(|i| i.hrefs.get(name).and_then(|h| h.first())) else { return Ok(None) };
-        let at = absolute(url, href)?;
+        let at = absolute(&answered, href)?;
         if Url::parse(&at)?.origin() != Url::parse(home)?.origin() {
-            return Err(NetError::No(format!("the calendar server named {at} for the work time, not one of its own")));
+            return Err(NetError::No(format!("the calendar server named {at}, not one of its own: the password isn't sent there")));
         }
         Ok(Some(at))
     }
@@ -73,7 +93,7 @@ impl Dav {
     /// their principal's `schedule-inbox-URL`, both on the server's own origin; `None` when the
     /// server names none.
     pub fn inbox(&self, home: &str) -> Result<Option<String>> {
-        let Some(principal) = self.own_href(home, home, "<d:current-user-principal/>", "current-user-principal")? else { return Ok(None) };
+        let Some(principal) = self.principal(home)? else { return Ok(None) };
         self.own_href(home, &principal, "<c:schedule-inbox-URL/>", "schedule-inbox-url")
     }
 
@@ -81,7 +101,7 @@ impl Dav {
     /// none; an error for one MailCraft can't hold as a work week (a holiday blocked out beside
     /// it, say), to be left as it is.
     pub fn work_time(&self, home: &str, inbox: &str, now: i64) -> Result<Option<(WorkHours, Option<String>)>> {
-        let items = self.own_props(home, inbox, "<c:calendar-availability/>")?;
+        let (items, _) = self.own_props(home, inbox, "<c:calendar-availability/>")?;
         let Some(value) = items.iter().find_map(|i| i.props.get("calendar-availability")).filter(|v| !v.trim().is_empty()) else {
             return Ok(None);
         };
@@ -97,7 +117,7 @@ impl Dav {
             "<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propertyupdate xmlns:d=\"{DAV}\" xmlns:c=\"{CALDAV}\"><d:set><d:prop><c:calendar-availability>{}</c:calendar-availability></d:prop></d:set></d:propertyupdate>",
             crate::xml::esc(&value)
         );
-        let resp = self.own(home, "PROPPATCH", inbox, None, &body)?;
+        let (resp, _) = self.own(home, "PROPPATCH", inbox, None, &body)?;
         Ok(match resp.status {
             // A 207 says how the property went (RFC 4918 §9.2.1).
             207 => proppatch_status(&String::from_utf8_lossy(&resp.body)),

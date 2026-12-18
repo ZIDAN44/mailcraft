@@ -59,9 +59,9 @@ impl Session {
         Ok(serde_json::json!({ "account": account, "importing": true }))
     }
 
-    /// Start an import stopped, interrupted or lost again from the beginning: what came in goes
-    /// (the account stays), and the data file at `path` (else the one it came from) is read.
-    pub fn restart_import(&mut self, account: &str, path: Option<&str>) -> CmdResult {
+    /// The data file an import of `account` started again would read: `path`, else the one it
+    /// came from.
+    pub fn restart_source(&self, account: &str, path: Option<&str>) -> Result<String, CmdError> {
         self.compaction_holds_import(account)?;
         let st = self.stopped_import(account)?;
         let path = match path.map(str::trim).filter(|p| !p.is_empty()) {
@@ -73,6 +73,19 @@ impl Session {
         }
         if path.len() > PATH_MAX {
             return Err(CmdError::Params("`path` is too long".into()));
+        }
+        Ok(path)
+    }
+
+    /// Start an import stopped, interrupted or lost again from the beginning: what came in goes
+    /// (the account stays), and the data file at `path` (else the one it came from) is read.
+    pub fn restart_import(&mut self, account: &str, path: Option<&str>) -> CmdResult {
+        let path = self.restart_source(account, path)?;
+        // There to be read, and an Outlook file one, before anything goes (found in review: with
+        // the file moved or its drive away, what had come in was deleted and nothing replaced it).
+        let head = crate::cmd::read_head(&path, 4)?;
+        if super::beside::is_outlook(&path) && head != b"!BDN" {
+            return Err(CmdError::Failed(format!("{path} isn't an Outlook data file that can be read")));
         }
         if let Some(store) = &self.store {
             store.delete_account(account).map_err(|e| CmdError::Failed(e.to_string()))?;

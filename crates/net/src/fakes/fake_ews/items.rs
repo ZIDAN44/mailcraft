@@ -57,6 +57,8 @@ impl Data {
                 if cond.find("FieldURI").and_then(|f| f.attr("FieldURI")) == Some("message:IsRead") {
                     let want = value == "true";
                     list.retain(|i| i.read == want);
+                } else if cond.find("FieldURI").and_then(|f| f.attr("FieldURI")) == Some("message:InternetMessageId") {
+                    list.retain(|i| format!("<{}>", mailcraft_mime::written_message_id(&i.raw)) == value);
                 } else if cond.find("ExtendedFieldURI").is_some() {
                     let negated = r.find("Not").is_some();
                     list.retain(|i| i.flagged != negated);
@@ -70,8 +72,11 @@ impl Data {
             .take(max)
             .map(|i| {
                 format!(
-                    "<t:Message><t:ItemId Id=\"{}\" ChangeKey=\"ck\"/><t:IsRead>{}</t:IsRead>{}</t:Message>",
+                    "<t:Message><t:ItemId Id=\"{}\" ChangeKey=\"ck\"/><t:InternetMessageId>&lt;{}&gt;</t:InternetMessageId>\
+                     <t:DateTimeCreated>{}</t:DateTimeCreated><t:IsRead>{}</t:IsRead>{}</t:Message>",
                     i.id,
+                    mailcraft_mime::written_message_id(&i.raw),
+                    i.received,
                     i.read,
                     super::follow_up_xml(i)
                 )
@@ -168,7 +173,11 @@ impl Data {
                 out.push(err("ErrorInvalidRecipients"));
                 continue;
             }
-            let draft = m.children("ExtendedProperty").any(|p| p.text_of("Value") == Some("8"));
+            // Its message flags as given (8 a draft, 1 read), as Exchange takes them; read when
+            // none are.
+            let given = m.children("ExtendedProperty").find_map(|p| p.text_of("Value").and_then(|v| v.trim().parse::<u32>().ok()));
+            let draft = given.is_some_and(|f| f & 8 != 0);
+            let read = given.is_none_or(|f| f & 1 != 0);
             let id = self.id("I");
             if send {
                 self.sent.push(raw.clone());
@@ -177,7 +186,7 @@ impl Data {
                 id: id.clone(),
                 folder: folder.clone(),
                 raw,
-                read: true,
+                read,
                 flagged: false,
                 draft,
                 received: "2026-10-15T12:00:00Z".into(),
@@ -187,6 +196,11 @@ impl Data {
                 reminder_signal: None,
                 reminder_time: None,
             });
+            if let Some(received) = self.twin.take() {
+                let twin = self.id("I");
+                let like = self.items.last().cloned();
+                self.items.extend(like.map(|i| It { id: twin, received, ..i }));
+            }
             out.push(ok(if send { String::new() } else { format!("<m:Items><t:Message><t:ItemId Id=\"{id}\"/></t:Message></m:Items>") }));
         }
         out
@@ -341,7 +355,8 @@ impl Data {
                 out.push(err("ErrorInvalidRequest"));
                 continue;
             }
-            self.items.retain(|i| i.id != id);
+            let both = std::mem::take(&mut self.both_go);
+            self.items.retain(|i| i.id != id && !both);
             self.pim.retain(|p| p.id != id);
             out.push(ok(String::new()));
         }

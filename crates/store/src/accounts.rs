@@ -288,6 +288,12 @@ impl Store {
         Some(write())
     }
 
+    /// Wait for the writes running under [`Store::while_kept`] to end: a flag set before this is
+    /// seen by every one after it.
+    pub fn settle(&self) {
+        drop(self.removals.write().unwrap_or_else(std::sync::PoisonError::into_inner));
+    }
+
     /// `account` counted as removed, held until its files are gone.
     fn removing(&self, account: &str) -> std::sync::RwLockWriteGuard<'_, HashMap<String, u64>> {
         let mut removals = self.removals.write().unwrap_or_else(std::sync::PoisonError::into_inner);

@@ -67,6 +67,8 @@ impl QuickStepForm {
                 // Another account's folder (made by a command: the form offers its own account's):
                 // shown by its path.
                 RuleAction::MoveTo(p) | RuleAction::MoveToAccount { folder: p, .. } => f.move_to = StepMove::Folder(p.clone()),
+                // None is made with one.
+                RuleAction::CopyTo { .. } => {}
                 RuleAction::MoveToRole(r) => f.move_to = StepMove::Role(*r),
                 RuleAction::Delete => f.move_to = StepMove::Role(FolderRole::Trash),
             }

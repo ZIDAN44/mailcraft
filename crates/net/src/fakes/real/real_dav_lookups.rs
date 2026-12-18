@@ -79,3 +79,62 @@ fn real_dav_a_contacts_deletion_waits_for_its_server() {
     assert!(s.deleted.contains(&href), "{s:?}");
     assert!(!read(&uid), "deleted on the server");
 }
+
+/// A contact changed here and on the server (found for issue #508): refused once, the server's
+/// copy taken, and the next change made to that goes through. One deleted there is brought back by
+/// a change made here, and one stored already, its answer lost, is stored over.
+#[test]
+#[ignore = "needs a real CalDAV server in MAILCRAFT_REAL_CALDAV"]
+fn real_dav_a_contact_changed_on_both_sides_is_settled() {
+    use mailcraft_model::pim::StoredCard;
+    let Some((url, user, dav)) = caldav_env() else { return };
+    let at = crate::dav::Where { carddav: Some(&url), ..caldav_where(&url, &user) };
+    let sync = |pim: &Pim| crate::dav::sync(&dav, &at, pim, crate::worker::now(), Zone::UTC).unwrap();
+    let uid = format!("mc-both-{}", std::process::id());
+    let there = || sync(&Pim::default()).cards.into_iter().find(|c| c.card.uid == uid);
+    let first = sync(&Pim::default());
+    let book = first.books.iter().flatten().find(|b| !b.read_only).map(|b| b.id.clone()).expect("an address book to write to");
+    let pim = |c: StoredCard| Pim {
+        caldav_home: first.caldav_home.clone(),
+        carddav_home: first.carddav_home.clone(),
+        dav_checked: Some(crate::worker::now()),
+        calendars: first.calendars.clone().unwrap_or_default(),
+        books: first.books.clone().unwrap_or_default(),
+        cards: vec![c],
+        ..Default::default()
+    };
+    let named = |c: &StoredCard, name: &str| StoredCard {
+        card: mailcraft_model::vcard::Card { name: name.into(), ..c.card.clone() },
+        dirty: true,
+        ..c.clone()
+    };
+    let of = |name: &str| mailcraft_model::vcard::Card { uid: uid.clone(), name: name.into(), ..Default::default() };
+
+    let new = StoredCard { book, card: of("Made Here"), dirty: true, ..Default::default() };
+    let s = sync(&pim(new.clone()));
+    assert_eq!((s.pushed_cards.len(), s.errors.len()), (1, 0), "{:?}", s.errors);
+    let was = there().expect("stored");
+    // Stored, the answer lost: sent as new again.
+    let s = sync(&pim(named(&new, "Made Again")));
+    assert_eq!((s.pushed_cards.len(), s.errors.len()), (1, 0), "new again: {:?}", s.errors);
+    let now_there = there().unwrap();
+    assert_eq!(now_there.card.name, "Made Again");
+
+    // Changed there since `was`, and here: the server's, said once.
+    let s = sync(&pim(named(&was, "Changed Here")));
+    assert_eq!((s.refused.clone(), s.errors.len(), s.pushed_cards.len()), (vec![uid.clone()], 1, 0), "{:?}", s.errors);
+    let taken = s.cards.iter().find(|c| c.card.uid == uid).expect("the server's copy read again").clone();
+    assert_eq!(taken.card.name, "Made Again");
+    let s = sync(&pim(named(&taken, "Changed After")));
+    assert_eq!((s.pushed_cards.len(), s.errors.len()), (1, 0), "a change to the copy taken: {:?}", s.errors);
+
+    // Deleted there, changed here.
+    let last = there().unwrap();
+    dav.remove(&last.href, &last.etag).unwrap().unwrap();
+    assert!(there().is_none(), "deleted");
+    let s = sync(&pim(named(&last, "Back Again")));
+    assert_eq!((s.pushed_cards.len(), s.errors.len()), (1, 0), "deleted there: {:?}", s.errors);
+    let back = there().expect("brought back");
+    assert_eq!(back.card.name, "Back Again");
+    dav.remove(&back.href, &back.etag).unwrap().unwrap();
+}

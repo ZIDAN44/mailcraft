@@ -6,6 +6,7 @@ use crate::fakes::proxy::{Cut, Proxy};
 mod filed_once;
 mod kept_bench;
 mod kept_files;
+mod sealed;
 
 /// A worker stopped (working offline, its settings or password changed, MailCraft closing) with
 /// a draft still to save keeps it on this computer and says so, so the message held for it goes

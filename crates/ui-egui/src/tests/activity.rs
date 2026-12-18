@@ -148,13 +148,56 @@ fn an_account_updating_says_so_beside_its_name() {
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
     let id = a.session.accounts[0].config.id.clone();
-    a.session.apply(MailEvent::Status { account: id, status: SyncStatus::Syncing { folder: "INBOX".into() } });
+    a.session.apply(MailEvent::Status { account: id, status: SyncStatus::Syncing { folder: "INBOX".into(), progress: None, waiting: Vec::new() } });
     // Once it has lasted (a few seconds of frames).
     for _ in 0..150 {
         frame(&ctx, &mut a, vec![]);
     }
     let names: Vec<String> = named(&ctx, &mut a, SIZE).into_iter().filter_map(|n| n.label).collect();
     assert!(names.iter().any(|n| n.ends_with(", Updating Inbox…")), "{names:?}");
+}
+
+/// A long sync says how far it has come, and, under it, the folders waiting after it.
+#[test]
+fn a_long_sync_says_how_far_it_has_come_and_what_waits() {
+    let (mut a, _) = app("activity-progress");
+    let id = a.session.accounts[0].config.id.clone();
+    let sent = a.session.accounts[0].folders.iter().find(|f| f.role == mailcraft_engine::model::FolderRole::Sent).map(|f| f.path.clone()).unwrap();
+    let progress = mailcraft_engine::model::SyncProgress { listed: 4000, total: 56924, downloaded: 1200, ahead: 4000 };
+    let status = SyncStatus::Syncing { folder: "INBOX".into(), progress: Some(progress), waiting: vec![sent] };
+    a.session.apply(MailEvent::Status { account: id, status });
+    let now = crate::app::activity::Activity::of(&a.session, &Default::default(), &Default::default(), 0.0);
+    let words: Vec<&str> = now.work.iter().map(|w| w.detail.as_str()).collect();
+    assert!(
+        words.iter().any(|w| w.starts_with("Updating Inbox: 4,000 of 56,924 listed, 1,200 of 4,000 downloaded\nWaiting: Sent Items")),
+        "{words:?}"
+    );
+    assert_eq!(now.work.len(), 1, "one row for the account");
+    let bar = now.work.iter().find(|w| w.key.starts_with("sync:")).and_then(|w| w.permille);
+    assert_eq!(bar, Some(70), "the list's share while it comes");
+}
+
+/// Found in the app: during a Send / Receive the bar under how far the folder had come counted
+/// the folders done, and stayed empty while the first one's thousands came.
+#[test]
+fn a_send_receive_bar_follows_the_folder_coming() {
+    use mailcraft_engine::model::job::{Transfer, TransferKind};
+    let (mut a, _) = app("activity-progress-receiving");
+    let added =
+        a.session.run("account.add", &serde_json::json!({"email": "zoe@imap.example", "password": "pw", "imapHost": "imap.example"})).unwrap();
+    let id = added["account"].as_str().unwrap().to_string();
+    a.session.run("mail.sync", &serde_json::json!({})).unwrap();
+    let transfer = Transfer { folders_total: 2, ..Transfer::working(TransferKind::Receiving) };
+    a.session.apply(MailEvent::Transfer { account: id.clone(), transfer });
+    let progress = mailcraft_engine::model::SyncProgress { listed: 1250, total: 1250, downloaded: 1000, ahead: 1250 };
+    a.session.apply(MailEvent::Status {
+        account: id,
+        status: SyncStatus::Syncing { folder: "INBOX".into(), progress: Some(progress), waiting: Vec::new() },
+    });
+    let now = crate::app::activity::Activity::of(&a.session, &Default::default(), &Default::default(), 0.0);
+    let rows: Vec<_> = now.work.iter().map(|w| (w.key.as_str(), w.detail.as_str(), w.permille)).collect();
+    let row = now.work.iter().find(|w| w.key.starts_with("Receiving:") && w.detail.contains(": 1,000 of 1,250 downloaded"));
+    assert_eq!(row.map(|w| w.permille), Some(Some(800)), "{rows:?}");
 }
 
 /// Work going on by itself for a moment (an account checked, an index pass for a few new
@@ -171,7 +214,10 @@ fn a_moments_work_doesnt_flicker_the_button() {
     settled(&ctx, &mut a);
     // Checked, three frames at a time, again and again.
     for _ in 0..10 {
-        a.session.apply(MailEvent::Status { account: id.clone(), status: SyncStatus::Syncing { folder: "INBOX".into() } });
+        a.session.apply(MailEvent::Status {
+            account: id.clone(),
+            status: SyncStatus::Syncing { folder: "INBOX".into(), progress: None, waiting: Vec::new() },
+        });
         for _ in 0..3 {
             frame(&ctx, &mut a, vec![]);
             assert!(button(&ctx, &mut a).is_none(), "a moment's work: no button");
@@ -219,7 +265,8 @@ fn a_moments_work_doesnt_flicker_in_the_panel() {
     let id = a.session.accounts[0].config.id.clone();
     a.ui.activity.open = true;
     let check = |a: &mut MailApp, on: bool| {
-        let status = if on { SyncStatus::Syncing { folder: "INBOX".into() } } else { SyncStatus::Online { at: NOW } };
+        let status =
+            if on { SyncStatus::Syncing { folder: "INBOX".into(), progress: None, waiting: Vec::new() } } else { SyncStatus::Online { at: NOW } };
         a.session.apply(MailEvent::Status { account: id.clone(), status });
     };
     let listed = |ctx: &egui::Context, a: &mut MailApp| words(&drawn_text(ctx, a, SIZE)).iter().any(|t| t == "In progress");
@@ -263,4 +310,43 @@ fn a_turning_ring_moves_smoothly() {
     assert!(frames.windows(2).all(|w| w[1] > w[0]), "a little further each frame: {frames:?}");
     assert!((turn_at(1.2) - turn_at(0.0)).abs() < 1e-4 || turn_at(1.2) < 0.01, "round again");
     assert_eq!((turn_at(f64::NAN), turn_at(-1.0)), (0.0, 0.0));
+}
+
+/// `revoked.asc` (binary), its owner's withdrawal after `n` false ones: read within a read's
+/// checks, it isn't found.
+fn withdrawn_past(n: usize) -> Vec<u8> {
+    let armored = std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../pgp/testdata/revoked.asc")).unwrap();
+    let key = mailcraft_engine::pgp::public_keys(&armored).unwrap().remove(0);
+    mailcraft_engine::pgp::testing::withdrawn_past(&key, n).unwrap()
+}
+
+/// A key the user imports with more withdrawals before its owner's than a read checks is checked
+/// in full away from the window, said in the panel while it is; the user's own key being imported
+/// is said too.
+#[test]
+fn keys_being_checked_and_imported_are_said() {
+    let (mut a, _) = app("activity-pgp");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.session.prefs.work_offline = false;
+    settled(&ctx, &mut a);
+    a.session.take_jobs();
+    a.session.run("pgp.importPublic", &json!({"data": withdrawn_past(1100)})).unwrap();
+    assert!(a.session.take_jobs().iter().any(|j| matches!(j, mailcraft_engine::model::Job::Pgp { .. })), "checked away from the window");
+    settled(&ctx, &mut a);
+    let at = button(&ctx, &mut a).expect("the button, while keys are checked");
+    click(&ctx, &mut a, at);
+    let texts = words(&settled(&ctx, &mut a));
+    assert!(texts.iter().any(|t| t == "Checking OpenPGP keys"), "{texts:?}");
+    let id = a.session.accounts[0].config.id.clone();
+    a.session.apply(MailEvent::PgpChecked {
+        account: id.clone(),
+        keys: Vec::new(),
+        keys_for: mailcraft_engine::model::KeysFor::Imported,
+        error: None,
+    });
+    a.session.run("pgp.import", &json!({"account": id, "path": std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../pgp/testdata/ana-secret.asc").display().to_string(), "passphrase": "secret"})).unwrap();
+    let texts = words(&settled(&ctx, &mut a));
+    assert!(a.session.pgp_work_now().0.is_none(), "the check done (its line stays a moment)");
+    assert!(texts.iter().any(|t| t == "Importing your OpenPGP key"), "{texts:?}");
 }

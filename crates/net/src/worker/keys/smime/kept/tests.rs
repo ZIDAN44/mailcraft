@@ -8,6 +8,12 @@ fn testdata(name: &str) -> Vec<u8> {
     std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../smime/testdata").join(name)).unwrap()
 }
 
+/// [`super::take`] for an account still there.
+fn take(creds: &dyn Credentials, account: &AccountConfig, me: &Me, now: i64) -> std::result::Result<Has, String> {
+    let still = Still { removed: Arc::default(), account: account.id.clone(), seen: 0 };
+    super::take(creds, account, me, now, &still).unwrap()
+}
+
 fn p12(name: &str) -> Me {
     Me::from(smime::read_p12(&testdata(name), "secret").unwrap())
 }
@@ -279,4 +285,21 @@ MIME-Version: 1.0\r\nContent-Type: text/plain\r\n\r\nThe plan.\r\n";
     let MyKey::Held { at, .. } = &card.key else { panic!() };
     let typed = with_held(at, Some("4711"), mailcraft_keys::pkcs11::PinFrom::Typed, |_| Ok::<(), smime::Error>(()));
     assert_eq!(typed, Err(KeyError::Other(mailcraft_keys::Error::Pin.to_string())));
+}
+
+/// As for an OpenPGP key: a certificate whose import ends after its account was removed is kept
+/// for no one.
+#[test]
+fn a_certificate_imported_as_its_account_is_removed_is_kept_for_no_one() {
+    let creds = Arc::new(MemoryCredentials::default());
+    let mut pool = Pool::new(crate::fake::store("certificate-import-removed"), creds.clone());
+    let a = account();
+    let before = Arc::strong_count(&creds);
+    let holding = changing();
+    pool.submit(Job::ImportIdentity { account: a.clone(), data: testdata("riley-aes.p12"), password: Secret("secret".into()) });
+    pool.removed.add(&a.id);
+    drop(holding);
+    crate::worker::keys::until(|| Arc::strong_count(&creds) == before);
+    assert_eq!(creds.get_secret(&a, SECRET), None);
+    assert!(pool.poll().is_empty(), "answered");
 }

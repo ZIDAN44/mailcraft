@@ -250,7 +250,7 @@ pub fn with_entity_protected(raw: &[u8], entity: &[u8]) -> (Vec<u8>, bool) {
     let (head, body) = entity_parts(&entity);
     let inner = fields(head);
     let content_type = inner.iter().find(|(n, _)| n == "content-type").map(|(_, f)| f.as_slice()).unwrap_or_default();
-    let protected = parameter(content_type, "hp").is_some_and(|v| v.eq_ignore_ascii_case("clear") || v.eq_ignore_ascii_case("cipher"));
+    let protected = carries_headers(&inner);
     let names: Vec<&str> =
         inner.iter().map(|(n, _)| n.as_str()).filter(|n| !n.starts_with("content-") && *n != "hp-outer" && *n != "mime-version").collect();
     let mut out = Vec::new();
@@ -280,6 +280,22 @@ pub fn with_entity_protected(raw: &[u8], entity: &[u8]) -> (Vec<u8>, bool) {
     let body = if protected { without_legacy_display(content_type, body) } else { body.to_vec() };
     out.extend_from_slice(&body);
     (out, protected)
+}
+
+/// Whether `entity` names its message's sender itself: it carries header fields
+/// ([`with_entity_protected`]), a `From` among them. One that carries others alone takes the
+/// `From` of the layer around it, which what's signed here doesn't cover (GHSA-h8qq-2hj9-h9vg,
+/// found in review: `hp=` alone counted).
+pub fn names_sender(entity: &[u8]) -> bool {
+    let entity = crlf(entity);
+    let inner = fields(entity_parts(&entity).0);
+    carries_headers(&inner) && inner.iter().any(|(n, _)| n == "from")
+}
+
+/// Whether these header fields of an entity say it carries its message's (RFC 9788's `hp=`).
+fn carries_headers(inner: &[(String, Vec<u8>)]) -> bool {
+    let content_type = inner.iter().find(|(n, _)| n == "content-type").map(|(_, f)| f.as_slice()).unwrap_or_default();
+    parameter(content_type, "hp").is_some_and(|v| v.eq_ignore_ascii_case("clear") || v.eq_ignore_ascii_case("cipher"))
 }
 
 /// `raw` with its `From` and `Sender` taken back from `outer` (the message as its server took

@@ -123,7 +123,9 @@ fn parse_one(s: &str) -> Option<EmailAddress> {
     a.is_valid().then_some(a)
 }
 
-fn split_outside_quotes(s: &str) -> Vec<&str> {
+/// What was typed in a To/Cc/Bcc box, one entry each, as typed: split at `,` and `;` outside
+/// quotes and angle brackets, as [`parse_list`] reads it.
+pub fn split_outside_quotes(s: &str) -> Vec<&str> {
     let mut parts = Vec::new();
     let mut quoted = false;
     let mut angle = false;

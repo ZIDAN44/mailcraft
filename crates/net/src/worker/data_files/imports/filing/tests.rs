@@ -10,6 +10,7 @@ use crate::waiting::until;
 use crate::worker::tests::{imap_account, no_smtp, pop_account};
 
 mod kinds;
+mod once;
 
 /// [`until`], and on timing out, what `server` says of where its side stood.
 fn until_telling(pool: &Pool, what: &str, mut f: impl FnMut(&Event) -> bool, server: &dyn Fn() -> String) -> Vec<Event> {
@@ -123,14 +124,14 @@ fn copies_of_mail_kept_here_go_into_a_server_folder() {
     let marked = Flags { seen: true, flagged: true, keywords: vec!["work".into(), "to=20do".into(), "not an atom".into()], ..Default::default() };
     let mail = vec![(key(1), marked), (key(2), Flags::default())];
     // Not connected: none goes.
-    pool.submit(Job::FileCopies { account: "a1".into(), folder: "Archive".into(), mail: mail.clone(), moved: true });
+    pool.submit(Job::FileCopies { account: "a1".into(), folder: "Archive".into(), mail: mail.clone(), moved: true, once: false });
     let seen = until(&pool, "refused", |e| matches!(e, Event::CopiesFiled { .. }));
     let Some(Event::CopiesFiled { done, failed, moved: true, .. }) = seen.last() else { panic!("{seen:?}") };
     assert!(done.is_empty() && failed.len() == 2 && failed.iter().all(|(_, why)| why.contains("offline")), "{failed:?}");
 
     pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
-    pool.submit(Job::FileCopies { account: "a1".into(), folder: "Archive".into(), mail, moved: true });
+    pool.submit(Job::FileCopies { account: "a1".into(), folder: "Archive".into(), mail, moved: true, once: false });
     let seen = until(&pool, "filed", |e| matches!(e, Event::CopiesFiled { .. }));
     let Some(Event::CopiesFiled { done, failed, folder, moved: true, .. }) = seen.last() else { panic!("{seen:?}") };
     assert_eq!((done.as_slice(), folder.as_str()), (std::slice::from_ref(&key(1)), "Archive"));

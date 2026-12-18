@@ -18,6 +18,16 @@ const SET_ASIDE: &str = "drafts-kept.json.bad";
 /// ([`PendingDraft`]): read only, to move them into this one.
 pub(crate) const PENDING_DRAFTS: &str = "drafts-pending.json";
 
+/// The largest kept drafts' list read ([`KEPT_DRAFTS`]: a few hundred bytes a draft, its source
+/// apart): one larger isn't read whole into memory (found in review), and is left as it is.
+pub(crate) const KEPT_MAX: u64 = 16 << 20;
+
+/// The largest list an earlier version kept read ([`PENDING_DRAFTS`]): each draft's source is in
+/// it, written as numbers, four bytes or so for each of the source's, so it's let be larger than
+/// [`KEPT_MAX`] (a draft with a few files in it would be left behind); one larger still isn't
+/// read whole into memory (found in review), and is left as it is, said in the log.
+pub(crate) const PENDING_MAX: u64 = 256 << 20;
+
 /// A draft in the list as an earlier version kept it, its source and all.
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct PendingDraft {
@@ -25,6 +35,9 @@ pub(crate) struct PendingDraft {
     #[serde(default)]
     pub(crate) replaces: Option<MessageKey>,
     pub(crate) raw: Vec<u8>,
+    /// Never to be filed: moved as held ([`Kept::held`]; the engine's `hold_plain_kept_drafts`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) held: bool,
 }
 
 /// A draft's source, as it's known without reading it: its SHA-256 and length.
@@ -61,6 +74,11 @@ pub(crate) struct Kept {
     pub(crate) message_id: String,
     #[serde(flatten)]
     pub(crate) source: Digest,
+    /// Not filed: a draft an earlier version kept as it was, of an account that encrypts, which
+    /// the session couldn't open again yet (the engine's `hold_plain_kept_drafts`, found in
+    /// review of GHSA-8cfv-w723-3rmf). It stays here until it can.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) held: bool,
 }
 
 impl Kept {
@@ -73,9 +91,12 @@ impl Kept {
 /// The kept drafts' list; those an earlier version kept moved into it first ([`move_old`]). With
 /// the kept drafts' file held ([`pending_file`]).
 pub(super) fn load(store: &Store, account: &str) -> Result<Vec<Kept>> {
-    let mut list: Vec<Kept> = store.load_account_doc(account, KEPT_DRAFTS)?;
-    if let Some(old) = store.load_account_doc_bytes(account, PENDING_DRAFTS)? {
-        move_old(store, account, &mut list, &Digest::of(&old))?;
+    let mut list: Vec<Kept> = store.load_account_doc_at_most(account, KEPT_DRAFTS, KEPT_MAX)?;
+    match store.load_account_doc_bytes_at_most(account, PENDING_DRAFTS, PENDING_MAX) {
+        Ok(Some(old)) => move_old(store, account, &mut list, &old)?,
+        Ok(None) => {}
+        // Left as it is: the drafts kept since are filed all the same.
+        Err(e) => log::warn!("{account}: the kept drafts' old list isn't read: {e}"),
     }
     Ok(list)
 }
@@ -93,11 +114,19 @@ const PENDING_MOVED: &str = "drafts-pending-moved.json";
 /// An old list that can't be removed once moved (`old_is`, the file) doesn't stop the drafts
 /// being read, kept and filed: it's noted as moved ([`PENDING_MOVED`]), and removed at a later
 /// read. Only when that can't be written either is this an error.
-fn move_old(store: &Store, account: &str, list: &mut Vec<Kept>, old_is: &Digest) -> Result<()> {
-    let noted: Option<Digest> = store.load_account_doc(account, PENDING_MOVED)?;
+fn move_old(store: &Store, account: &str, list: &mut Vec<Kept>, bytes: &[u8]) -> Result<()> {
+    let old_is = &Digest::of(bytes);
+    let noted: Option<Digest> = store.load_account_doc_at_most(account, PENDING_MOVED, KEPT_MAX)?;
     let moved = noted.as_ref() == Some(old_is);
     if !moved {
-        let old: Vec<PendingDraft> = store.load_account_doc(account, PENDING_DRAFTS)?;
+        // Read once: what was measured is what's moved. One that can't be read is left as it is.
+        let old: Vec<PendingDraft> = match serde_json::from_slice(bytes) {
+            Ok(old) => old,
+            Err(e) => {
+                log::warn!("{account}: the kept drafts' old list can't be read: {e}");
+                return Ok(());
+            }
+        };
         let mut written = Vec::new();
         for d in old {
             let source = Digest::of(&d.raw);
@@ -111,7 +140,7 @@ fn move_old(store: &Store, account: &str, list: &mut Vec<Kept>, old_is: &Digest)
                 return Err(e.into());
             }
             written.push(id);
-            list.push(Kept { id, folder: d.folder, replaces: d.replaces, message_id, source });
+            list.push(Kept { id, folder: d.folder, replaces: d.replaces, message_id, source, held: d.held });
         }
         if !written.is_empty()
             && let Err(e) = save(store, account, list)
@@ -164,7 +193,7 @@ pub(super) fn add(
 ) -> Result<Kept> {
     let id = next_id(taken);
     store.kept_draft_add(account, id, raw)?;
-    Ok(Kept { id, folder: folder.to_string(), replaces, message_id: written_message_id(raw), source })
+    Ok(Kept { id, folder: folder.to_string(), replaces, message_id: written_message_id(raw), source, held: false })
 }
 
 /// The sources of drafts the list doesn't name any more, once it's written: removed. One that

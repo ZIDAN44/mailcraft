@@ -9,11 +9,11 @@ use super::{EventForm, FIELD_H, form_row};
 use crate::icons::Icon;
 use crate::theme::Tokens;
 
-pub(super) fn writable_calendars(s: &Session) -> Vec<(String, String, String)> {
+pub(super) fn writable_calendars(s: &Session, at: Option<&str>) -> Vec<(String, String, String)> {
     let mut out = Vec::new();
     for a in &s.accounts {
         if let Some(p) = s.pim.get(&a.config.id) {
-            for c in p.calendars.iter().filter(|c| !c.read_only) {
+            for c in p.calendars.iter().filter(|c| !c.read_only && (s.calendar_listed(&a.config.id, &c.id) || at == Some(c.id.as_str()))) {
                 let name = if c.id == mailcraft_engine::model::pim::LOCAL { tl!("Calendar") } else { crate::i18n::calendar(&c.name) };
                 out.push((a.config.id.clone(), c.id.clone(), format!("{name} · {}", a.config.email)));
             }

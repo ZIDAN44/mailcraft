@@ -12,8 +12,8 @@ use super::*;
 pub enum FollowUpTarget {
     /// A flagged message of the To-Do Bar, as commands name it.
     Todo(String),
-    /// The messages selected, this many.
-    Selection(usize),
+    /// The messages selected as it opened.
+    Selection(Vec<MessageKey>),
     /// The message being written: its copy in Sent, once it's sent (issue #297).
     Compose,
 }
@@ -34,7 +34,24 @@ pub struct FollowUpForm {
     pub dates: dates::DateOrder,
 }
 
+impl FollowUpTarget {
+    /// The messages selected it flags, when it's about those.
+    pub(crate) fn messages(&mut self) -> Option<&mut Vec<MessageKey>> {
+        match self {
+            FollowUpTarget::Selection(keys) => Some(keys),
+            _ => None,
+        }
+    }
+}
+
 impl FollowUpForm {
+    /// What it calls the messages it flags, of those it's still about.
+    pub(crate) fn name_messages(&mut self, s: &Session) {
+        if let FollowUpTarget::Selection(keys) = &self.target {
+            self.subject = super::subject_of(s, keys);
+        }
+    }
+
     /// The form for a flagged message of the To-Do Bar, on the day it's due (today, when none).
     pub fn new(s: &Session, key: &MessageKey) -> Option<FollowUpForm> {
         let m = s.todo_message(key)?;
@@ -44,12 +61,10 @@ impl FollowUpForm {
     /// The form for the messages selected, as the first is flagged: Custom…, or (`remind`) Add
     /// Reminder…, its reminder on.
     pub fn for_selection(s: &Session, remind: bool) -> Option<FollowUpForm> {
-        let n = s.selected_iter().count();
+        let keys = s.still_listed(&s.selection);
         let first = s.selected_iter().next()?;
-        let mut f = FollowUpForm::of(s, first, FollowUpTarget::Selection(n), remind);
-        if n > 1 {
-            f.subject = tf!("{n} messages selected", n = n);
-        }
+        let mut f = FollowUpForm::of(s, first, FollowUpTarget::Selection(keys), remind);
+        f.name_messages(s);
         Some(f)
     }
 
@@ -86,8 +101,14 @@ impl FollowUpForm {
         }
     }
 
-    /// The command that flags them so, and its params, when what's typed reads.
-    fn command(&self) -> Option<(&'static str, Value)> {
+    /// Whether what's typed reads: the command that flags them so is made as OK is clicked,
+    /// not each frame (its messages can be a whole folder's).
+    fn reads(&self) -> bool {
+        self.due_and_reminder().is_some()
+    }
+
+    /// The day, and the reminder, as typed.
+    fn due_and_reminder(&self) -> Option<Value> {
         let day = form_day(&self.due)?;
         let reminder = if self.remind {
             let date = form_day(&self.reminder_date)?;
@@ -96,13 +117,21 @@ impl FollowUpForm {
         } else {
             json!("none")
         };
-        let mut p = json!({"due": dates::day_string(day), "reminder": reminder});
+        Some(json!({"due": dates::day_string(day), "reminder": reminder}))
+    }
+
+    /// The command that flags them so, and its params, when what's typed reads.
+    fn command(&self) -> Option<(&'static str, Value)> {
+        let mut p = self.due_and_reminder()?;
         Some(match &self.target {
             FollowUpTarget::Todo(key) => {
                 p["key"] = json!(key);
                 ("todo.flag", p)
             }
-            FollowUpTarget::Selection(_) => ("mail.flag", p),
+            FollowUpTarget::Selection(keys) => {
+                p["keys"] = json!(crate::dialogs::key_ids(keys));
+                ("mail.flag", p)
+            }
             FollowUpTarget::Compose => ("compose.update", json!({"followUp": p})),
         })
     }
@@ -126,7 +155,6 @@ pub fn follow_up(ui: &mut Ui, f: &mut FollowUpForm, t: &Tokens, acts: &mut Vec<A
             time_field(ui, &mut f.reminder_time, 9, f.hours12);
         }
     });
-    let run = f.command();
     footer_rule(ui, t);
     let mut keep = true;
     // A row of its own height (issue #220): laid out from the end in all that's left, the
@@ -135,8 +163,8 @@ pub fn follow_up(ui: &mut Ui, f: &mut FollowUpForm, t: &Tokens, acts: &mut Vec<A
         if widgets::secondary(ui, "Cancel").clicked() {
             keep = false;
         }
-        if widgets::primary_button(ui, "OK", t, run.is_some()).clicked()
-            && let Some((id, p)) = run
+        if widgets::primary_button(ui, "OK", t, f.reads()).clicked()
+            && let Some((id, p)) = f.command()
         {
             acts.push(Action::Run(id, p));
             keep = false;

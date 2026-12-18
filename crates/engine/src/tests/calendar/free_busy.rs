@@ -333,3 +333,21 @@ fn a_calendar_server_that_schedules_gives_colleagues_times() {
     s.run("calendar.groupDelete", &json!({"name": "Team"})).unwrap();
     assert!(s.pim[&account].calendars.iter().all(|c| !c.free_busy), "closed with the group");
 }
+
+/// Found in the eighth review: a colleague's times through an account kept from AI agents went
+/// into an agent's calendar (its PDF), their subjects and places with them. An agent's command
+/// sees none of them; the user's calendar has them as before.
+#[test]
+fn an_agent_sees_no_times_through_an_account_kept_from_it() {
+    let (mut s, account, _) = with_ana("free-busy-agents-kept");
+    s.module = Module::Calendar;
+    s.tick();
+    let (_, _, from, to) = asked(&mut s)[0].clone();
+    answer(&mut s, &account, (from, to), vec![busy("2026-11-04T09:00", "2026-11-04T10:00", ShowAs::Busy, "Board")], None);
+    s.run("options.agents", &json!({"on": true})).unwrap();
+    s.run("options.agentsAccount", &json!({"account": account, "on": false})).unwrap();
+    assert_eq!(ana_items(&s).iter().map(|i| i.summary.as_str()).collect::<Vec<_>>(), ["Board"]);
+    s.for_agent.set(true);
+    assert!(ana_items(&s).is_empty());
+    s.for_agent.set(false);
+}

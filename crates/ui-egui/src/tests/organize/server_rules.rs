@@ -83,6 +83,69 @@ fn an_exchange_accounts_rules_on_the_server_are_shown_and_changed() {
     assert!(f.server.is_some() && f.original.is_none());
 }
 
+/// A rule on the server opened with its Edit, changed and saved with Save, as the user does
+/// (found in GHSA-j6hp-9m89-5m2c's twenty-ninth review: Save always said the rule had changed,
+/// looking for it among MailCraft's own).
+#[test]
+fn a_rule_on_the_server_is_opened_changed_and_saved() {
+    let store = scratch_store(Store::open(scratch("rules-server-save")).unwrap());
+    sample::seed_if_empty(&store, NOW).unwrap();
+    let sent = Jobs::default();
+    let mut a = MailApp::new(Session::open(Some(store), Clock::new(NOW, 0)), Box::new(sent.clone()), Box::new(crate::NullServices(NOW)));
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let add = json!({"email": "zoe@contoso.example", "password": "pw", "ews": "https://mail.contoso.example/EWS/Exchange.asmx"});
+    let id = a.session.run("account.add", &add).unwrap()["account"].as_str().unwrap().to_string();
+    let mine = ServerRule {
+        id: "R1".into(),
+        name: "Invoices".into(),
+        priority: 1,
+        enabled: true,
+        rule: Some(subject("invoice")),
+        raw: "<a/>".into(),
+        ..Default::default()
+    };
+    let rules = Some(ServerRules { outlook_list: false, rules: vec![mine], ..Default::default() });
+    a.session.apply(MailEvent::ServerRules { account: id.clone(), rules: rules.clone(), error: None });
+    a.session.take_jobs();
+    let set = |sent: &Jobs| -> Vec<Rule> {
+        let ops = sent.take().into_iter().filter_map(|j| if let Job::SetServerRules { ops, .. } = j { Some(ops) } else { None }).flatten();
+        ops.filter_map(|op| if let mailcraft_engine::model::organize::ServerRuleOp::Set { now, .. } = op { now.rule } else { None }).collect()
+    };
+    let beside = |ctx: &egui::Context, a: &mut MailApp, row: &str, button: &str| {
+        let size = windows::layout::SIZE.with(std::cell::Cell::get);
+        let mut shown = Vec::new();
+        for _ in 0..4 {
+            shown = drawn_text(ctx, a, size);
+        }
+        let at = shown.iter().find(|d| d.text.starts_with(row)).unwrap_or_else(|| panic!("no {row}")).rect.center().y;
+        let all = named(ctx, a, size);
+        let b = all.iter().filter(|n| n.name() == Some(button) && !n.disabled).filter_map(|n| n.rect).find(|r| (r.center().y - at).abs() < 12.0);
+        click(ctx, a, b.unwrap_or_else(|| panic!("no {button} by {row}")).center());
+        frame(ctx, a, vec![]);
+    };
+    // Its text changed.
+    a.ui.dialog = Some(Dialog::Rules);
+    beside(&ctx, &mut a, "Invoices", "Edit");
+    let Some(Dialog::EditRule(f)) = a.ui.dialog.as_mut() else { panic!("{:?}", a.ui.dialog) };
+    f.text = "bill".into();
+    frame(&ctx, &mut a, vec![]);
+    sent.take();
+    click_named(&ctx, &mut a, "Save");
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(set(&sent).iter().map(|r| r.conditions.clone()).collect::<Vec<_>>(), [[Condition::Subject("bill".into())]], "{:?}", a.ui.dialog);
+    // Saved as it was, and a new one: each goes too.
+    a.session.apply(MailEvent::ServerRules { account: id, rules, error: None });
+    a.ui.dialog = Some(Dialog::Rules);
+    beside(&ctx, &mut a, "Invoices", "Edit");
+    let Some(Dialog::EditRule(f)) = a.ui.dialog.as_mut() else { panic!("{:?}", a.ui.dialog) };
+    f.name = "Bills".into();
+    frame(&ctx, &mut a, vec![]);
+    click_named(&ctx, &mut a, "Save");
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(set(&sent).iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), ["Bills"]);
+}
+
 /// Issue #214: a rule made in another program, its note beside its name, is cut short before the
 /// row's buttons (the whole of it on hover): the note ran under Move up, Move down and Delete,
 /// and past the dialog's edge.

@@ -133,21 +133,15 @@ impl Session {
             people.add(a);
         }
         domains.remove("");
-        let listed: BTreeSet<String> = self.prefs.org_domains.iter().filter_map(|d| lookalike::clean_domain(d)).collect();
-        let org = if listed.is_empty() { lookalike::own_domains(self.accounts.iter().map(|a| a.config.email.as_str())) } else { listed };
+        let org = self.org_domains_set();
         let stamp = self.senders_stamp();
         let check = SenderCheck::new(domains, people, own);
         // What's open says what the check says now (a sender just saved as a contact is fine).
-        if let Some(r) = self.reading.as_mut()
-            && let Some(p) = &r.parsed
-        {
-            let listed = p.bulk || self.list.iter().any(|m| m.key == r.key && m.bulk);
-            r.warning = check.check(&p.from, listed);
-        }
-        for w in self.windows.iter_mut() {
-            if let Some(p) = &w.parsed {
-                let listed = p.bulk || self.list.iter().any(|m| m.key == w.key && m.bulk);
-                w.warning = check.check(&p.from, listed);
+        let aside = self.chosen.iter_mut().filter_map(|c| c.reading.as_mut());
+        for r in self.reading.iter_mut().chain(aside).chain(&mut self.windows) {
+            if let Some(p) = &r.parsed {
+                let listed = p.bulk || self.list.iter().any(|m| m.key == r.key && m.bulk);
+                r.warning = check.check(&p.from, listed);
             }
         }
         self.senders = Some(Senders { at, stamp, check, org, written, written_domains });
@@ -158,6 +152,13 @@ impl Session {
     pub fn known_domains(&mut self) -> BTreeSet<String> {
         self.keep_senders();
         self.senders.as_ref().map(|s| s.check.domains().clone()).unwrap_or_default()
+    }
+
+    /// The organisation's domains as the settings make them, worked out now: those listed, else
+    /// the accounts' own (mail services left out).
+    pub(crate) fn org_domains_set(&self) -> BTreeSet<String> {
+        let listed: BTreeSet<String> = self.prefs.org_domains.iter().filter_map(|d| lookalike::clean_domain(d)).collect();
+        if listed.is_empty() { lookalike::own_domains(self.accounts.iter().map(|a| a.config.email.as_str())) } else { listed }
     }
 
     /// The organisation's domains, for the External tag: the ones the user listed, else those of

@@ -196,21 +196,20 @@ fn identity(account: String, done: std::result::Result<kept::Has, String>) -> Ev
 
 impl Pool {
     /// A draft encrypted to the account's own certificate, at once (it may be the last thing
-    /// before MailCraft closes). Without the key it stays as it is, and the user is told.
-    pub(crate) fn seal(&self, account: &AccountConfig, raw: Vec<u8>) -> Vec<u8> {
+    /// before MailCraft closes). Without the key it's `None`: not saved, and said so as the
+    /// draft's save, or its keep (`keep`; [`unsealed`]), never filed as it is (it went to the
+    /// server in plain text).
+    pub(crate) fn seal(&self, account: &AccountConfig, raw: Vec<u8>, keep: bool) -> Option<Vec<u8>> {
         let sealed = kept(self.creds.as_ref(), account).map_err(KeyError::Other).and_then(|me| {
             let own = me.chain.first().cloned().ok_or_else(|| other("the certificate is missing"))?;
             protect(&raw, &me, false, &[own], true, false)
         });
         forget_wrong_pin(self.creds.as_ref(), account, None, &sealed);
         match sealed {
-            Ok(s) => s,
+            Ok(s) => Some(s),
             Err(e) => {
-                self.sink.emit(Event::Notice {
-                    account: account.id.clone(),
-                    message: format!("the draft couldn't be encrypted, so it's saved as it is: {e}"),
-                });
-                raw
+                self.sink.emit(unsealed(&account.id, &raw, &e.to_string(), keep));
+                None
             }
         }
     }
@@ -218,12 +217,16 @@ impl Pool {
     pub(crate) fn smime(&mut self, job: Job) {
         let (creds, sink) = (self.creds.clone(), self.sink.clone());
         let unstarted = Unstarted::of(&job);
+        let still = self.still(job.account());
         let spawned = crate::worker::routing::spawn("mail-smime", move || match job {
             Job::ImportIdentity { account, data, password } => {
-                let done = smime::read_p12(&data, &password.0)
-                    .map_err(|e| e.to_string())
-                    .and_then(|id| kept::take(creds.as_ref(), &account, &Me::from(id), now()));
-                sink.emit(identity(account.id, done));
+                let done = match smime::read_p12(&data, &password.0) {
+                    Ok(id) => kept::take(creds.as_ref(), &account, &Me::from(id), now(), &still),
+                    Err(e) => Some(Err(e.to_string())),
+                };
+                if let Some(done) = done {
+                    sink.emit(identity(account.id, done));
+                }
             }
             Job::ForgetIdentity { account } => kept::forget_current(creds.as_ref(), &account),
             Job::ForgetOlderIdentity { account, fingerprint } => kept::forget_older(creds.as_ref(), &account, &fingerprint),
@@ -256,7 +259,7 @@ impl Pool {
                 sink.emit(Event::HeldKeys { keys, error });
             }
             Job::UseHeldKey { account, at, cert, pin } => {
-                let done = serde_json::from_str::<KeyRef>(&at).map_err(|_| "the key can't be found again".to_string()).and_then(|at| {
+                let found = serde_json::from_str::<KeyRef>(&at).map_err(|_| "the key can't be found again".to_string()).and_then(|at| {
                     // The issuers Windows knows go with it, as a .p12's do, so readers can check it.
                     #[cfg(windows)]
                     let chain = [vec![cert], mailcraft_keys::windows::issuers(&at)].concat();
@@ -267,9 +270,15 @@ impl Pool {
                     let typed = pin.as_ref().map(|p| p.0.as_str());
                     with_held(&at, typed, mailcraft_keys::pkcs11::PinFrom::Typed, |k| smime::sign_with(b"MailCraft", &chain, k, now()))
                         .map_err(|e| e.to_string())?;
-                    kept::take(creds.as_ref(), &account, &Me { chain, key: MyKey::Held { at, pin } }, now())
+                    Ok(Me { chain, key: MyKey::Held { at, pin } })
                 });
-                sink.emit(identity(account.id, done));
+                let done = match found {
+                    Ok(me) => kept::take(creds.as_ref(), &account, &me, now(), &still),
+                    Err(e) => Some(Err(e)),
+                };
+                if let Some(done) = done {
+                    sink.emit(identity(account.id, done));
+                }
             }
             Job::CheckRevocation { chain } => {
                 let status = revocation(&chain, now(), &|r| crate::http::send_public(r).ok().filter(|a| a.ok()).map(|a| a.body));

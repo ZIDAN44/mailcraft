@@ -53,6 +53,7 @@ impl Session {
         p.new_task_lists.retain(|n| !sync.made_task_lists.contains(n));
         p.caldav_home = sync.caldav_home.clone().or_else(|| Some(String::new()));
         p.carddav_home = sync.carddav_home.clone().or_else(|| Some(String::new()));
+        (p.caldav_found_at, p.carddav_found_at) = (sync.caldav_found_at.clone(), sync.carddav_found_at.clone());
         if !sync.homes_kept || p.dav_checked.is_none() {
             p.dav_checked = Some(sync.checked);
         }
@@ -82,6 +83,9 @@ impl Session {
         let refused: HashSet<&str> = sync.refused.iter().map(String::as_str).collect();
         for e in p.events.iter_mut().filter(|e| refused.contains(e.event.uid.as_str())) {
             e.dirty = false;
+        }
+        for c in p.cards.iter_mut().filter(|c| !c.href.is_empty() && refused.contains(c.card.uid.as_str())) {
+            c.dirty = false;
         }
         // A changed occurrence made here that the server never stored (Exchange refusing a field
         // of it, issue #312): no copy of it comes back, and it stayed, as if stored, for good.
@@ -124,6 +128,7 @@ impl Session {
                 e.dirty &= e.event != x.event;
             }
         }
+        let renamed = occurrences_follow(p, &sync.events);
         // Notes stored on the server: their item there, and no longer to send.
         for x in &sync.pushed_notes {
             for n in p.notes.iter_mut().filter(|n| n.note.uid == x.note.uid) {
@@ -170,7 +175,7 @@ impl Session {
         if let Some(lists) = &sync.task_lists {
             merge_task_lists(p, lists, sync, &kept, &refused);
         }
-        let mut unsent = false;
+        let mut unsent = !renamed.is_empty();
         if let Some(server) = &sync.tasks {
             p.tasks.retain(|t| t.dirty || t.href.is_empty());
             // Made here before the server kept them (or while it couldn't be reached): sent now.
@@ -237,7 +242,8 @@ impl Session {
                 // The user's own copies of each part, and the uids changed here (they stay as
                 // they are), as they are now: the calendars before this one are merged.
                 let own: HashSet<(String, Option<i64>)> = p.events.iter().chain(events.iter()).filter(|e| mine(e)).map(part).collect();
-                let changed_here: HashSet<&str> = p.events.iter().filter(|e| e.dirty).map(|e| e.event.uid.as_str()).collect();
+                let changed_here: HashSet<&str> =
+                    p.events.iter().filter(|e| e.dirty && !renamed.contains(&e.event.uid)).map(|e| e.event.uid.as_str()).collect();
                 // What the server sent for this calendar takes the place of what's here of the
                 // same part (the last it sent of one, if it sent one twice).
                 let mut taken: Vec<&StoredEvent> = Vec::new();
@@ -418,4 +424,36 @@ fn as_kept<'a>(here: &[StoredEvent], server: &'a [StoredEvent]) -> std::borrow::
         }
     }
     std::borrow::Cow::Owned(server)
+}
+
+/// A series just stored that the server names by a uid of its own (Exchange does): its changed
+/// occurrences still to send take that uid, as they go to the server by their series. Under the
+/// old one they had none any more, and were never sent (found testing issue #506 on grommunio).
+/// The uids taken, of series that have nothing else to send.
+fn occurrences_follow(p: &mut mailcraft_model::pim::Pim, server: &[StoredEvent]) -> HashSet<String> {
+    let waiting = |e: &StoredEvent| e.dirty && e.href.is_empty() && e.event.recurrence_id.is_some() && e.calendar != LOCAL;
+    let old: HashSet<&str> = p.events.iter().filter(|e| waiting(e)).map(|e| e.event.uid.as_str()).collect();
+    let mut renamed = HashSet::new();
+    if old.is_empty() {
+        return renamed;
+    }
+    let series = |e: &&StoredEvent| e.event.recurrence_id.is_none() && !e.href.is_empty() && !e.event.uid.is_empty();
+    let theirs: std::collections::HashMap<&str, &str> = server.iter().filter(series).map(|e| (e.href.as_str(), e.event.uid.as_str())).collect();
+    // The old uid and the calendar: the new uid.
+    let mut to: std::collections::HashMap<(String, String), String> = std::collections::HashMap::new();
+    for e in p.events.iter().filter(series).filter(|e| !e.dirty && old.contains(e.event.uid.as_str())) {
+        if let Some(uid) = theirs.get(e.href.as_str()).filter(|uid| **uid != e.event.uid) {
+            to.insert((e.event.uid.clone(), e.calendar.clone()), (*uid).to_string());
+        }
+    }
+    if to.is_empty() {
+        return renamed;
+    }
+    for e in &mut p.events {
+        if let Some(uid) = to.get(&(e.event.uid.clone(), e.calendar.clone())) {
+            e.event.uid.clone_from(uid);
+            renamed.insert(uid.clone());
+        }
+    }
+    renamed
 }

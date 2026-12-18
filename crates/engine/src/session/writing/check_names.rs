@@ -73,6 +73,68 @@ impl Session {
         Ok(json!({"text": text, "resolved": checked.resolved, "several": several, "none": none, "pending": pending}))
     }
 
+    /// The people Check Names offers for `typed`, as it last looked them up (no directory is asked
+    /// again).
+    fn offered_for(&mut self, typed: &str) -> Vec<EmailAddress> {
+        self.ensure_contacts();
+        self.people_for(typed.trim())
+    }
+
+    /// The people the address book, as it's counted now, and the directories' answers have for
+    /// `typed`.
+    fn people_for(&self, typed: &str) -> Vec<EmailAddress> {
+        let known = self.contacts.as_ref().map(|b| b.suggest(typed, MAX_PEOPLE, self.clock.now)).unwrap_or_default();
+        known.into_iter().map(|c| c.address).chain(self.directory_people(typed)).collect()
+    }
+
+    /// Count the address book if it isn't, for [`Session::recipients_after`] to find who Check
+    /// Names would.
+    pub fn ready_names(&mut self) {
+        self.ensure_contacts();
+    }
+
+    /// To, Cc and Bcc of the message being written as `command` (`compose.update`,
+    /// `compose.pickName`, `compose.checkNames`, `compose.expandGroup`,
+    /// `compose.hideRecipients`) with `params` would leave them, for an AI
+    /// agent's question to say. `None` when it would be refused.
+    pub fn recipients_after(&self, command: &str, params: &Value) -> Option<[String; 3]> {
+        let c = self.compose.as_ref()?;
+        let now = [c.to.clone(), c.cc.clone(), c.bcc.clone()];
+        let given = |k: &str| params.get(k).and_then(Value::as_str);
+        match command {
+            "compose.update" => {
+                let mut after = now;
+                for (text, new) in after.iter_mut().zip(FIELDS.map(given)) {
+                    if let Some(new) = new {
+                        *text = new.to_string();
+                    }
+                }
+                Some(after)
+            }
+            "compose.pickName" => {
+                let field = given("field")?;
+                let person = EmailAddress { name: given("name").unwrap_or_default().to_string(), email: given("email")?.to_string() };
+                let mut after = now;
+                let text = after.get_mut(FIELDS.iter().position(|f| *f == field)?)?;
+                *text = check_names::pick(text, given("typed")?, &person)?;
+                Some(after)
+            }
+            "compose.hideRecipients" => self.recipients_hidden().ok(),
+            "compose.expandGroup" => {
+                let field = given("field")?;
+                let (text, _) = self.group_expanded(field, given("address")?).ok()?;
+                let mut after = now;
+                *after.get_mut(FIELDS.iter().position(|f| *f == field)?)? = text;
+                Some(after)
+            }
+            "compose.checkNames" => Some(now.map(|text| {
+                let checked = check_names::check_names_waiting(&text, |t| self.people_for(t), |t| self.directory_waits(t));
+                if checked.resolved > 0 { checked.field } else { text }
+            })),
+            _ => None,
+        }
+    }
+
     /// The people each name typed in `texts` that isn't an address yet could be: asked of the
     /// directories first (a short one too: it's asked for; one they answered lately isn't asked
     /// again), then looked up as the boxes' suggestions are.
@@ -86,14 +148,10 @@ impl Session {
             }
         }
         self.ensure_contacts();
-        let now = self.clock.now;
         let mut found: HashMap<String, Vec<EmailAddress>> = HashMap::new();
         for t in &typed {
             self.ask_directory(t, true, false);
-            let mut people: Vec<EmailAddress> =
-                self.contacts.as_ref().map(|b| b.suggest(t, MAX_PEOPLE, now)).unwrap_or_default().into_iter().map(|c| c.address).collect();
-            people.extend(self.directory_people(t));
-            found.insert(t.clone(), people);
+            found.insert(t.clone(), self.people_for(t));
         }
         found
     }
@@ -103,6 +161,11 @@ impl Session {
     pub fn pick_name(&mut self, field: &str, typed: &str, person: &EmailAddress) -> CmdResult {
         if !person.is_valid() {
             return Err(CmdError::Params(format!("`{}` isn't an address", person.email)));
+        }
+        // An AI agent's is one Check Names offered for it (found in the twenty-fifth review: any
+        // address went in a recipient's place).
+        if self.for_agent.get() && !self.offered_for(typed).iter().any(|p| p.email.eq_ignore_ascii_case(person.email.trim())) {
+            return Err(CmdError::Params(format!("`{}` isn't one of the people Check Names offered for “{typed}”", person.email)));
         }
         let c = self.composing_mut()?;
         let text = match field {

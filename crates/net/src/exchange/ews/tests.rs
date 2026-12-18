@@ -123,18 +123,118 @@ fn a_big_source_downloads() {
     );
 }
 
+/// Found in review: an Autodiscover answer sending MailCraft on to an address at another domain
+/// had it ask that domain's servers next, signed in with the account's password. Only within the
+/// account's own domain, or its site's.
+#[test]
+fn autodiscover_goes_on_only_within_the_accounts_domain() {
+    let answer = |xml: String| {
+        let mut r = format!("HTTP/1.1 200 OK\r\nContent-Type: text/xml; charset=utf-8\r\nContent-Length: {}\r\n\r\n", xml.len()).into_bytes();
+        r.extend_from_slice(xml.as_bytes());
+        r
+    };
+    let redirect = |to: &str| {
+        answer(format!(
+            "<Autodiscover><Response><Account><Action>redirectAddr</Action><RedirectAddr>{to}</RedirectAddr></Account></Response></Autodiscover>"
+        ))
+    };
+    let settings = answer(
+        "<Autodiscover><Response><Account><Protocol><Type>EXPR</Type><EwsUrl>https://mail.contoso.example/EWS/Exchange.asmx</EwsUrl></Protocol></Account></Response></Autodiscover>".into(),
+    );
+    let (base, seen) = crate::http::tests::serve(vec![redirect("riley@elsewhere.example")]);
+    let refused = autodiscover("riley@contoso.example", "riley", "pw", Some(&base)).unwrap_err().to_string();
+    assert!(refused.contains("another domain"), "{refused}");
+    assert_eq!(seen.join().unwrap().len(), 1);
+    let (base, seen) = crate::http::tests::serve(vec![redirect("riley@eu.contoso.example"), settings.clone()]);
+    assert_eq!(autodiscover("riley@contoso.example", "riley", "pw", Some(&base)).unwrap(), "https://mail.contoso.example/EWS/Exchange.asmx");
+    assert!(seen.join().unwrap()[1].contains("<EMailAddress>riley@eu.contoso.example</EMailAddress>"));
+    for (to, same) in [
+        ("a@contoso.example", true),
+        ("a@CONTOSO.example", true),
+        ("a@corp.contoso.example", true),
+        ("a@contoso.example.evil.example", false),
+        ("a@evilcontoso.example", false),
+        ("a@contoso.onmicrosoft.example", false),
+        ("nobody", false),
+    ] {
+        assert_eq!(discover::same_domain("riley@contoso.example", to), same, "{to}");
+    }
+    // A hybrid organisation's mailbox moved to Microsoft 365: its own Autodiscover sends it on
+    // to the tenant's address, whose servers are Microsoft's.
+    let (base, seen) = crate::http::tests::serve(vec![redirect("riley@contoso.mail.onmicrosoft.com"), settings]);
+    assert_eq!(autodiscover("riley@contoso.example", "riley", "pw", Some(&base)).unwrap(), "https://mail.contoso.example/EWS/Exchange.asmx");
+    assert!(seen.join().unwrap()[1].contains("<EMailAddress>riley@contoso.mail.onmicrosoft.com</EMailAddress>"));
+    for (to, goes) in [
+        ("a@contoso.mail.onmicrosoft.com", true),
+        ("a@contoso.onmicrosoft.com", true),
+        ("a@onmicrosoft.com", false),
+        ("a@contoso.onmicrosoft.com.evil.example", false),
+        ("a@evilonmicrosoft.com", false),
+        ("a@elsewhere.example", false),
+    ] {
+        assert_eq!(discover::goes_on_to("riley@contoso.example", to), goes, "{to}");
+    }
+}
+
+/// Found in review: any host that answers Autodiscover for the domain (one a forged DNS answer
+/// names) could name an EWS server elsewhere, which then had the password. One on the account's
+/// site or Microsoft 365's is taken from any answer; one elsewhere only from a server that asked
+/// for the password and took it.
+#[test]
+fn an_ews_server_elsewhere_needs_a_server_that_signed_in() {
+    let settings = |url: &str| {
+        let xml = format!(
+            "<Autodiscover><Response><Account><Protocol><Type>EXPR</Type><EwsUrl>{url}</EwsUrl></Protocol></Account></Response></Autodiscover>"
+        );
+        let mut r = format!("HTTP/1.1 200 OK\r\nContent-Type: text/xml; charset=utf-8\r\nContent-Length: {}\r\n\r\n", xml.len()).into_bytes();
+        r.extend_from_slice(xml.as_bytes());
+        r
+    };
+    let asks = b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"mail\"\r\nConnection: close\r\nContent-Length: 0\r\n\r\n".to_vec();
+    let elsewhere = "https://mail.evil.example/EWS/Exchange.asmx";
+    let (base, seen) = crate::http::tests::serve(vec![settings(elsewhere)]);
+    assert!(autodiscover("riley@contoso.example", "riley", "pw", Some(&base)).is_err(), "not asked for the password");
+    seen.join().unwrap();
+    let (base, seen) = crate::http::tests::serve(vec![asks, settings(elsewhere)]);
+    assert_eq!(autodiscover("riley@contoso.example", "riley", "pw", Some(&base)).unwrap(), elsewhere, "signed in to");
+    assert!(seen.join().unwrap()[1].contains("Authorization: Basic"));
+    for (host, ok) in [
+        ("mail.contoso.example", true),
+        ("contoso.example", true),
+        ("outlook.office365.com", true),
+        ("eur01.outlook.com", true),
+        ("outlook.com.evil.example", false),
+        ("evil.outlook.com.example", false),
+        ("contoso.example.evil.example", false),
+        ("mail.evil.example", false),
+    ] {
+        assert_eq!(discover::ews_host_ok("riley@contoso.example", host), ok, "{host}");
+        let url = format!("https://{host}/EWS/Exchange.asmx");
+        let xml = String::from_utf8(settings(&url)).unwrap();
+        let xml = xml.split("\r\n\r\n").nth(1).unwrap();
+        assert_eq!(autodiscover_answer(xml, false, "riley@contoso.example", false).0.is_some(), ok, "{host}");
+        assert_eq!(autodiscover_answer(xml, false, "riley@contoso.example", true).0.as_deref(), Some(url.as_str()), "{host}, signed in");
+        assert_eq!(kept_url_ok("riley@contoso.example", &url), ok, "{host}, kept by an earlier version");
+        assert!(!kept_url_ok("riley@contoso.example", &url.replace("https", "http")));
+    }
+}
+
 #[test]
 fn autodiscover_answers() {
     let ok = "<Autodiscover><Response><Account><AccountType>email</AccountType><Action>settings</Action>\
                   <Protocol><Type>EXCH</Type><EwsUrl>https://mail.corp.local/EWS/Exchange.asmx</EwsUrl></Protocol>\
                   <Protocol><Type>EXPR</Type><EwsUrl>https://mail.contoso.example/EWS/Exchange.asmx</EwsUrl></Protocol></Account></Response></Autodiscover>";
-    assert_eq!(autodiscover_answer(ok, false).0.as_deref(), Some("https://mail.contoso.example/EWS/Exchange.asmx"), "the outside address first");
+    assert_eq!(
+        autodiscover_answer(ok, false, "riley@contoso.example", false).0.as_deref(),
+        Some("https://mail.contoso.example/EWS/Exchange.asmx"),
+        "the outside address first"
+    );
     let redirect = "<Autodiscover><Response><Account><Action>redirectAddr</Action><RedirectAddr>riley@corp.example</RedirectAddr></Account></Response></Autodiscover>";
-    assert_eq!(autodiscover_answer(redirect, false).1.as_deref(), Some("riley@corp.example"));
-    assert_eq!(autodiscover_answer("<x/>", false), (None, None));
+    assert_eq!(autodiscover_answer(redirect, false, "riley@contoso.example", false).1.as_deref(), Some("riley@corp.example"));
+    assert_eq!(autodiscover_answer("<x/>", false, "riley@contoso.example", false), (None, None));
     let plain = "<Autodiscover><Response><Account><Protocol><Type>EXPR</Type><EwsUrl>http://mail.contoso.example/EWS</EwsUrl></Protocol></Account></Response></Autodiscover>";
     for here in [false, true] {
-        assert_eq!(autodiscover_answer(plain, here).0, None, "never plain http");
+        assert_eq!(autodiscover_answer(plain, here, "riley@contoso.example", true).0, None, "never plain http");
     }
     // But to this computer, under any of its names, when the server asked is on this computer
     // too (the user's own, or a test's): an answer from the network never names one.
@@ -142,12 +242,12 @@ fn autodiscover_answers() {
         format!("<Autodiscover><Response><Account><Protocol><Type>EXPR</Type><EwsUrl>{url}</EwsUrl></Protocol></Account></Response></Autodiscover>")
     };
     for here in ["http://127.0.0.1:8080/EWS/Exchange.asmx", "http://localhost/EWS/Exchange.asmx", "http://[::1]:99/EWS/Exchange.asmx"] {
-        assert_eq!(autodiscover_answer(&at(here), true).0.as_deref(), Some(here));
-        assert_eq!(autodiscover_answer(&at(here), false).0, None, "{here} from the network");
+        assert_eq!(autodiscover_answer(&at(here), true, "riley@contoso.example", false).0.as_deref(), Some(here));
+        assert_eq!(autodiscover_answer(&at(here), false, "riley@contoso.example", true).0, None, "{here} from the network");
     }
     for not in ["http://127.0.0.1.evil.example/EWS", "ftp://mail.contoso.example/EWS", "https://"] {
-        assert_eq!(autodiscover_answer(&at(not), true).0, None, "{not}");
-        assert_eq!(autodiscover_answer(&at(not), false).0, None, "{not}");
+        assert_eq!(autodiscover_answer(&at(not), true, "riley@contoso.example", true).0, None, "{not}");
+        assert_eq!(autodiscover_answer(&at(not), false, "riley@contoso.example", true).0, None, "{not}");
     }
     // Which server was asked is read from its address, as the client reads it.
     for (asked, here) in [

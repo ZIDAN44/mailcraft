@@ -83,6 +83,39 @@ fn senders_passing_for_someone_else_are_pointed_out() {
     assert!(s.windows.iter().any(|w| w.key == k && w.warning.is_some()));
 }
 
+/// A message never sent isn't one written: a draft's recipients, in Drafts or moved elsewhere,
+/// aren't people the user writes to (found in review, GHSA-j6hp-9m89-5m2c: a draft to a
+/// lookalike of the print shop's domain, saved, made it a domain written to, and mail to and
+/// from it was neither held nor warned of).
+#[test]
+fn a_draft_to_a_lookalike_quiets_no_check() {
+    use mailcraft_model::lookalike::SenderWarning;
+    let mut s = sample_session("lookalike-draft");
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.update", &json!({"to": "ceo@printsh0p.example", "subject": "Proof"})).unwrap();
+    s.run("compose.close", &json!({"save": true})).unwrap();
+    let drafts = s.folder_state("sample", "Drafts").messages.clone();
+    let draft = drafts.iter().find(|m| m.to.iter().any(|a| a.email == "ceo@printsh0p.example")).map(|m| m.key.clone()).unwrap();
+    // Moved out of Drafts, it's a draft all the same.
+    s.run("folder.open", &json!({"account": "sample", "folder": "Drafts"})).unwrap();
+    s.run("mail.move", &json!({"keys": [draft.to_id()], "folder": "Projects"})).unwrap();
+    let has = |s: &mut Session, f: &str| s.folder_state("sample", f).messages.iter().any(|m| m.to.iter().any(|a| a.email == "ceo@printsh0p.example"));
+    assert!(!has(&mut s, "Drafts") && has(&mut s, "Projects"), "moved");
+    // Nor one in Drafts with no draft flag (as a server may keep it).
+    let raw = "From: Riley <riley@studio.example>\r\nTo: cfo@printsh0p.example\r\nSubject: Wire\r\nMessage-ID: <unsent@studio.example>\r\n\r\nHi";
+    s.file_locally("sample", "Drafts", raw.as_bytes(), true).unwrap();
+    assert!(s.folder_state("sample", "Drafts").messages.iter().any(|m| !m.flags.draft && m.to.iter().any(|a| a.email == "cfo@printsh0p.example")));
+    // The people written to counted again, as they are once what was counted is old.
+    s.clock.now += 3600;
+    let warning = |s: &Session| s.reading.as_ref().and_then(|r| r.warning.clone());
+    deliver(&mut s, 1, ("Print Shop", "orders@printsh0p.example"), "Your invoice", None);
+    assert_eq!(warning(&s), Some(SenderWarning::Lookalike { domain: "printsh0p.example".into(), like: "printshop.example".into() }));
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.update", &json!({"to": "ceo@printsh0p.example", "subject": "Proof approved"})).unwrap();
+    let held = s.run("compose.send", &json!({})).unwrap();
+    assert_eq!(held["check"][0]["kind"], "lookalike", "{held}");
+}
+
 #[test]
 fn sending_holds_for_a_lookalike_address_or_many_strangers() {
     let mut s = sample_session("send-checks");

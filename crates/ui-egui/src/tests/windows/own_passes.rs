@@ -61,7 +61,7 @@ fn window_pass_with(
 }
 
 /// [`window_pass_with`] with nothing said of the window.
-fn window_pass(ctx: &egui::Context, out: &egui::FullOutput, id: egui::ViewportId, events: Vec<Event>) -> egui::FullOutput {
+pub(super) fn window_pass(ctx: &egui::Context, out: &egui::FullOutput, id: egui::ViewportId, events: Vec<Event>) -> egui::FullOutput {
     window_pass_with(ctx, out, id, events, egui::ViewportInfo::default())
 }
 
@@ -104,6 +104,27 @@ fn a_key_typed_in_a_window_of_its_own_draws_it_alone() {
     assert!(body.starts_with('T'), "typed into the reply: {body:?}");
     assert!(asked_now(&asked, window), "the window is drawn again");
     assert!(!asked_now(&asked, egui::ViewportId::ROOT), "and the main window isn't: {:?}", crate::lock(&asked));
+}
+
+/// Alt+S in a window of its own typed its "s" into the message it sent: the letter comes as text
+/// too, and only the main window's key tips kept it out (seen looking at GHSA-j6hp-9m89-5m2c's
+/// twenty-seventh review in the app).
+#[test]
+fn alt_s_types_no_letter_in_a_window_of_its_own() {
+    let (app, ctx, _, window, out) = reply_in_its_window("own-pass-alt-s");
+    window_pass(&ctx, &out, window, vec![]);
+    let body = || MailApp::lock(&app).session.all_composes().next().map(|c| c.body.clone()).unwrap_or_default();
+    window_pass(&ctx, &out, window, vec![Event::Text("s".into())]);
+    assert!(body().starts_with('s'), "an s by itself is typed: the keyboard is in the text");
+    // To no one: said so, and the message stays to look at.
+    if let Some(c) = MailApp::lock(&app).session.compose.as_mut() {
+        c.to.clear();
+    }
+    let before = body();
+    let alt_s = vec![Event::ModifiersChanged(Modifiers::ALT), key(Key::S, Modifiers::ALT), Event::Text("s".into())];
+    window_pass(&ctx, &out, window, alt_s);
+    assert!(MailApp::lock(&app).ui.compose_alert.is_some(), "Alt+S sends");
+    assert_eq!(body(), before);
 }
 
 /// Its title follows the subject as it's typed, with no pass of the main window to set it.
@@ -284,7 +305,7 @@ fn a_dialog_for_the_main_windows_message_shows_there() {
         let mut a = MailApp::lock(&app);
         a.session.prefs.new_mail_window = false;
         a.run("mail.new", json!({}));
-        a.ui.dialog = Some(Dialog::CtrlEnter { remember: false });
+        a.ui.dialog = Some(Dialog::CtrlEnter { remember: false, agents: false });
     }
     main_pass(&ctx, &app);
     let main = main_pass(&ctx, &app);
