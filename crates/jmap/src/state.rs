@@ -259,11 +259,42 @@ pub trait Midway {
     fn saved(&mut self);
     /// What's saved is worth showing.
     fn shown(&mut self);
+    /// How far the sync has come ([`progress_of`]): once the folder's list is saved, and every
+    /// [`SyncOptions::shown_every`] sources downloaded ahead.
+    fn progress(&mut self, _: SyncProgress) {}
     /// Whether to go on downloading ahead, asked before each source: not once it was cancelled,
     /// or the account's worker stopped (a batch is up to 200 MB, minutes on a slow line).
     fn going_on(&self) -> bool {
         true
     }
+}
+
+/// How far a folder's sync has come, but the server's total (the sync sets it when it knows it):
+/// its list here, those of it to be downloaded ahead (`ahead` says which, of the newest
+/// [`SyncOptions::prefetch`]) and how many of those are.
+pub fn progress_of(store: &Store, fs: &FolderState, opts: &SyncOptions, ahead: impl Fn(&Summary) -> bool) -> SyncProgress {
+    let (mut meant, mut downloaded) = (0u32, 0u32);
+    for m in fs.messages.iter().take(opts.prefetch).filter(|m| ahead(m)) {
+        meant = meant.saturating_add(1);
+        if store.has_body(&m.key) {
+            downloaded = downloaded.saturating_add(1);
+        }
+    }
+    SyncProgress { listed: u32::try_from(fs.messages.len()).unwrap_or(u32::MAX), total: 0, downloaded, ahead: meant }
+}
+
+/// `so_far` counted again from the folder's list when a save took messages out of it (changes
+/// made here meanwhile, put back over it): those downloaded and removed were still counted
+/// (found in review). Only then: each count asks the disk for every message's source.
+pub fn progress_again(store: &Store, fs: &FolderState, opts: &SyncOptions, ahead: impl Fn(&Summary) -> bool, so_far: &mut SyncProgress) {
+    if u32::try_from(fs.messages.len()).ok() != Some(so_far.listed) {
+        *so_far = SyncProgress { total: so_far.total, ..progress_of(store, fs, opts, ahead) };
+    }
+}
+
+/// How many of a folder's `total` on the server a sync lists: as many as its window keeps.
+pub fn to_list(total: u32, opts: &SyncOptions) -> u32 {
+    total.min(u32::try_from(opts.window).unwrap_or(u32::MAX))
 }
 
 /// Showing alone, nothing waiting (the tests', the CLI's).

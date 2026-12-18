@@ -12,8 +12,10 @@
 //! Inbox is emptied first. `servers.md` in the issues skill has Dovecot, Stalwart (with
 //! `jmap-rewrite.py`) and grommunio.
 
+use std::sync::Mutex;
 use std::time::Instant;
 
+use mailcraft_engine::model::{Event, SyncProgress, SyncStatus};
 use serde_json::json;
 
 use super::servers::{App, Imap};
@@ -33,6 +35,19 @@ fn message(n: usize, size: usize) -> Vec<u8> {
         "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\r\n".repeat(size / 66)
     )
     .into_bytes()
+}
+
+/// How far the Inbox's sync had come, as Activity says it (#454): the latest said.
+static PROGRESS: Mutex<Option<SyncProgress>> = Mutex::new(None);
+
+/// Each event as it comes, so a sync that ends between two looks still has its progress seen.
+fn watch(e: &Event) {
+    if let Event::Status { status: SyncStatus::Syncing { folder, progress: Some(p), .. }, .. } = e
+        && folder == "INBOX"
+    {
+        assert!(p.downloaded <= p.ahead && p.ahead <= p.listed, "{p:?}");
+        *PROGRESS.lock().unwrap() = Some(*p);
+    }
 }
 
 /// How many of the Inbox's messages are listed and how many downloaded, each downloaded one
@@ -93,6 +108,7 @@ fn real_every_message_comes_offline() {
     eprintln!("the list shown after {first:?}, {:?} when closed, {:?}", here(&app, &id), began.elapsed());
     app.close();
     app.reopen();
+    app.watch = watch;
     app.s.run("account.keepMail", &json!({"messages": 0, "offline": "all"})).unwrap();
     app.s.run("account.offlineSizeLimit", &json!({"mb": 2})).unwrap();
     server.append("INBOX", "", &message(SMALL + 3, 0));
@@ -106,4 +122,7 @@ fn real_every_message_comes_offline() {
         app.settle(2);
     }
     eprintln!("every message here after {:?}, the two past the limit left", began.elapsed());
+    let p = PROGRESS.lock().unwrap().expect("how far the Inbox's sync had come, said as it went");
+    eprintln!("the last progress seen: {p:?}");
+    assert!(p.total >= 1000 && p.downloaded > 150, "{p:?}");
 }

@@ -8,7 +8,7 @@
 use std::collections::{HashMap, HashSet};
 
 use mailcraft_mime as mime;
-use mailcraft_model::{Flags, MessageKey, SharedSummary, Summary, sort_newest_first};
+use mailcraft_model::{Flags, MessageKey, SharedSummary, Summary, SyncProgress, sort_newest_first};
 use mailcraft_store::{FolderState, Store};
 
 use crate::jmap::{State, VALIDITY};
@@ -80,7 +80,11 @@ pub(crate) fn sync_folder_as<W: Window>(
     let id = st.mailbox(folder)?.to_string();
     // The list here as it stands (one from elsewhere is cleared as the listing is applied).
     let here = store.load_folder(account, folder)?;
-    let have: HashSet<u32> = if here.validity == VALIDITY { kept_numbers(&here) } else { HashSet::new() };
+    let here = if here.validity == VALIDITY { here } else { FolderState::default() };
+    let have = kept_numbers(&here);
+    // How far it has come said before the listing, which takes minutes in a big folder (the
+    // server's total is the folder list's till the listing says it).
+    midway.progress(crate::sync::progress_of(store, &here, opts, |m| c.ahead(m, opts)));
     drop(here);
     // Only the newest when the list is whole already and this sync is for the next downloads.
     let window = if opts.newest_only { LIST_FIRST.min(opts.window) } else { listed_now(opts.window, have.len()) };
@@ -107,10 +111,42 @@ pub(crate) fn sync_folder_as<W: Window>(
     // older mail kept here that it didn't reach, and its sources with it (thousands of new
     // messages in a folder that kept a few hundred): only the listing that ends it takes any out.
     let listing = if opts.newest_only || part { Listing::Changes(newest, listed, Vec::new()) } else { Listing::Newest(newest, listed) };
-    let mut report = apply_listing(c, st, store, (account, seen), folder, &SyncOptions { window, ..*opts }, listing, counts, midway)?;
+    // How far it has come against the folder's whole, not the part listed now (found on a real
+    // server: a thousand listed of 1,253 said 1,000 of 1,000, the listing never shown).
+    let mut whole = Whole { midway, total: crate::sync::to_list(counts.0, opts) };
+    let mut report = apply_listing(c, st, store, (account, seen), folder, &SyncOptions { window, ..*opts }, listing, counts, &mut whole)?;
     report.more_ahead |= more_listed;
     report.more_listed = more_listed;
     Ok(report)
+}
+
+/// A [`Midway`] whose progress counts against the folder's whole `total`, for a listing of a
+/// part of it.
+struct Whole<'a> {
+    midway: &'a mut dyn Midway,
+    total: u32,
+}
+
+impl Midway for Whole<'_> {
+    fn waiting(&mut self, fs: &mut FolderState) {
+        self.midway.waiting(fs);
+    }
+
+    fn saved(&mut self) {
+        self.midway.saved();
+    }
+
+    fn shown(&mut self) {
+        self.midway.shown();
+    }
+
+    fn progress(&mut self, p: SyncProgress) {
+        self.midway.progress(SyncProgress { total: self.total, ..p });
+    }
+
+    fn going_on(&self) -> bool {
+        self.midway.going_on()
+    }
 }
 
 /// The folder's cache brought up to what its server said (`listing`; the folder's `counts`,
@@ -196,7 +232,9 @@ pub(crate) fn apply_listing<W: Window>(
     if report.new + report.changed + report.removed > 0 || report.reset {
         midway.shown();
     }
-    (report.fetched, report.more_ahead) = prefetch(c, st, store, (account, seen), folder, &mut fs, opts, midway)?;
+    let mut so_far = SyncProgress { total: crate::sync::to_list(total, opts), ..crate::sync::progress_of(store, &fs, opts, |m| c.ahead(m, opts)) };
+    midway.progress(so_far);
+    (report.fetched, report.more_ahead) = prefetch(c, st, store, (account, seen), folder, &mut fs, opts, (midway, &mut so_far))?;
     report.total = total;
     report.unread = unread;
     Ok(report)
@@ -225,7 +263,7 @@ fn prefetch<W: Window>(
     folder: &str,
     fs: &mut FolderState,
     opts: &SyncOptions,
-    midway: &mut dyn Midway,
+    (midway, so_far): (&mut dyn Midway, &mut SyncProgress),
 ) -> Result<(usize, bool)> {
     let wanted: Vec<(u32, String)> = fs
         .messages
@@ -279,6 +317,7 @@ fn prefetch<W: Window>(
         if_kept(store, account, seen, || store.write_body(&m.key, &raw))?;
         fill_from_source(m, &raw);
         fetched += 1;
+        so_far.downloaded = so_far.downloaded.saturating_add(1);
         if fetched % opts.shown_every() == 0 {
             midway.waiting(fs);
             // Places again: a message moved here meanwhile is out of the list.
@@ -286,6 +325,8 @@ fn prefetch<W: Window>(
             if_kept(store, account, seen, || st.save_same(store, account, folder, fs))?;
             midway.saved();
             midway.shown();
+            crate::sync::progress_again(store, fs, opts, |m| c.ahead(m, opts), so_far);
+            midway.progress(*so_far);
         }
     }
     midway.waiting(fs);

@@ -32,7 +32,7 @@ fn a_long_full_sync_doesnt_hold_new_mail_up() {
     server.data.lock().unwrap().mail_slow = Some(LOOK * 2);
     pool.submit(Job::SyncAll { account: id.into() });
     // The Inbox read, the rest of the folders to go: mail comes.
-    until(&pool, "a folder past the Inbox", |e| matches!(e, Event::Status { status: SyncStatus::Syncing { folder }, .. } if folder != "INBOX"));
+    until(&pool, "a folder past the Inbox", |e| matches!(e, Event::Status { status: SyncStatus::Syncing { folder, .. }, .. } if folder != "INBOX"));
     server.data.lock().unwrap().deliver(&inbox, &mail("During the full sync", "during"), false, "2026-12-11T10:00:00Z");
     until(&pool, "the full sync done", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let inbox_now = subjects(&store, id, "INBOX");

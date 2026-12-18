@@ -131,3 +131,27 @@ fn a_worker_replaced_keeps_no_numbers_over_the_next() {
     assert!(kept_both(), "both still listed, their numbers kept");
     pool.submit(Job::Remove { account: "a1".into() });
 }
+
+/// Found in review: a folder with more to download than a batch, waiting for its next, wasn't
+/// said to be waiting while another folder's batch came.
+#[test]
+fn a_folder_between_two_batches_is_said_to_wait() {
+    let st = State::new();
+    let (mut pool, _store) = at_rest(&st, "batch-waiting");
+    {
+        let mut st = st.lock().unwrap();
+        for i in 1..=30 {
+            st.add("INBOX", &format!("Note {i}"), &[]);
+            st.add("Archive", &format!("Kept {i}"), &[]);
+        }
+    }
+    pool.submit(Job::SyncAll { account: "a1".into() });
+    let second = |e: &Event| matches!(e, Event::Status { status: SyncStatus::Syncing { folder, progress: Some(p), .. }, .. } if folder == "INBOX" && p.downloaded >= 20);
+    let seen = until(&pool, "the Inbox's second batch", second);
+    let waiting = seen.iter().rev().find_map(|e| match e {
+        Event::Status { status: SyncStatus::Syncing { waiting, .. }, .. } if second(e) => Some(waiting.clone()),
+        _ => None,
+    });
+    assert_eq!(waiting, Some(vec!["Archive".to_string()]));
+    pool.submit(Job::Remove { account: "a1".into() });
+}

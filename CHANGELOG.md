@@ -21,6 +21,7 @@ on GitHub.
 - The months beside the calendar are as many as there's room for, up to three; drag the line under them, or right-click it, for a number of your own (#496).
 - Danish as an interface language (#507): **File › Options › General › Language › Dansk**, and a Danish system picks it. The translation was made with the help of an AI and checked once over: a native speaker's corrections are welcome.
 - **All** in **File › Options › Mail › Messages downloaded in full to read offline** downloads every message kept, to read and search with no connection; a big folder comes a thousand messages (or 200 MB) at a time, one batch after another, new mail and opened messages going first, and its messages show as they come, every hundred. **Size limit for messages downloaded ahead** (2, 5, 10 or 20 MB, or No limit) leaves larger ones until they are opened (`account.keepMail` `"offline": "all"` and `account.offlineSizeLimit`; an organisation's profile can set `keepOffline` and `keepOfflineMb` the same way). (#448)
+- **Activity** says how far a long sync has come (how many of a folder's messages are listed and downloaded, with a bar) and, under it, the folders waiting after it. (#454)
 
 ### Changed
 

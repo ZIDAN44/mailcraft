@@ -113,7 +113,7 @@ fn outlook_data_files_open_as_accounts_on_this_computer() {
     };
     s.apply(Event::ImportProgress { account: id.clone(), progress });
     assert_eq!(s.notices.len(), notices, "{:?}", s.notices.last());
-    assert_eq!(s.account(&id).unwrap().status, SyncStatus::Syncing { folder: "INBOX".into() });
+    assert_eq!(s.account(&id).unwrap().status, SyncStatus::Syncing { folder: "INBOX".into(), progress: None, waiting: Vec::new() });
     assert_eq!(s.import_state(&id).map(|st| st.progress.imported), Some(200));
     let inbox = mailcraft_model::Folder {
         account: id.clone(),
