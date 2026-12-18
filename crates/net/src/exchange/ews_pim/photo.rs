@@ -119,19 +119,27 @@ pub(super) struct Kept {
 }
 
 /// The picture contact `id` has on the server ([`Kept`]), `None` when the server says it has
-/// none. One the server won't give is an error: the contact isn't made again without it.
+/// none, or hasn't the contact any more. One the server won't give is an error, its file not found
+/// too (changed meanwhile): the contact isn't made again without it.
 pub(super) fn server_picture(c: &Client, id: &str) -> Result<Option<Kept>> {
-    let item = c.call_one(&format!(
+    let item = match c.call_one(&format!(
         "<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties><t:FieldURI FieldURI=\"item:Attachments\"/>\
          </t:AdditionalProperties></m:ItemShape><m:ItemIds><t:ItemId Id=\"{}\"/></m:ItemIds></m:GetItem>",
         esc(id)
-    ))?;
+    )) {
+        Ok(item) => item,
+        Err(e) if crate::ews::gone(&e) => return Ok(None),
+        Err(e) => return Err(e),
+    };
     let Some(file) = item.find("Attachments").and_then(|a| a.children("FileAttachment").find(|f| is_photo(f))) else { return Ok(None) };
     let attachment = file.child("AttachmentId").and_then(|a| a.attr("Id")).ok_or_else(|| NetError::Protocol("a picture without its id".into()))?;
-    let m = c.call_one(&format!(
-        "<m:GetAttachment><m:AttachmentShape/><m:AttachmentIds><t:AttachmentId Id=\"{}\"/></m:AttachmentIds></m:GetAttachment>",
-        esc(attachment)
-    ))?;
+    let m = c
+        .call_one(&format!(
+            "<m:GetAttachment><m:AttachmentShape/><m:AttachmentIds><t:AttachmentId Id=\"{}\"/></m:AttachmentIds></m:GetAttachment>",
+            esc(attachment)
+        ))
+        // Not found isn't "no picture": the contact has one, changed since it was listed.
+        .map_err(|e| if crate::ews::gone(&e) { NetError::Protocol(format!("the picture changed while it was read: {e}")) } else { e })?;
     let content =
         m.find("Content").map(|t| t.text.trim()).filter(|t| !t.is_empty()).ok_or_else(|| NetError::Protocol("a picture without content".into()))?;
     let name = m.text_of("Name").or(file.text_of("Name")).unwrap_or("ContactPicture.jpg").to_string();

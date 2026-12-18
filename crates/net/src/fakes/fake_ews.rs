@@ -167,6 +167,11 @@ pub struct Data {
     /// `GetAttachment` and `CreateAttachment` refused (access denied), as a server may.
     pub refuse_get_attachment: bool,
     pub refuse_create_attachment: bool,
+    /// The next `DeleteItem`s refused (access denied), so many of them.
+    pub refuse_deletes: usize,
+    /// Operations done, whose answer is then cut off (the connection closed instead), once each:
+    /// what the client can't tell from one never done.
+    pub cut_answers: Vec<String>,
     /// The `User-Agent` of each request.
     pub agents: Vec<String>,
     /// Refuse (HTTP 403) every request naming another `User-Agent` (issue #9: a server that lets
@@ -289,6 +294,8 @@ impl Default for Data {
             attachments: Vec::new(),
             refuse_get_attachment: false,
             refuse_create_attachment: false,
+            refuse_deletes: 0,
+            cut_answers: Vec::new(),
             agents: Vec::new(),
             only_agent: None,
             open: false,

@@ -229,6 +229,17 @@ fn serve_connection(mut s: TcpStream, shared: &Arc<Mutex<Data>>, number: usize) 
         } else {
             operation(shared, &doc, r.routed, r.anchor)
         };
+        // Done, and its answer cut off ([`Data::cut_answers`]).
+        {
+            let mut d = shared.lock().unwrap();
+            if let Some(at) = d.cut_answers.iter().position(|n| *n == name) {
+                d.cut_answers.remove(at);
+                if let Some(n) = in_hand.take() {
+                    d.answered(n);
+                }
+                return;
+            }
+        }
         let balanced = shared.lock().unwrap().balanced;
         let cookie = [("Set-Cookie", format!("{}; path=/EWS", super::watching::BACKEND))];
         let headers: &[(&str, String)] = if balanced && affine && name == "Subscribe" { &cookie } else { &[] };

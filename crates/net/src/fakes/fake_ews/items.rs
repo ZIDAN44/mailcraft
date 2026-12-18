@@ -322,6 +322,10 @@ impl Data {
     }
 
     pub(super) fn delete_item(&mut self, op: &El) -> Vec<String> {
+        if self.refuse_deletes > 0 {
+            self.refuse_deletes -= 1;
+            return vec![err("ErrorAccessDenied")];
+        }
         let mut out = Vec::new();
         // An occurrence named by its series and number: deleted from its series.
         for o in op.child("ItemIds").map(|i| i.children("OccurrenceItemId").cloned().collect::<Vec<_>>()).unwrap_or_default() {

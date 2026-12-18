@@ -264,3 +264,85 @@ fn a_picture_of_the_largest_size_is_read() {
     let first = crate::ews_pim::sync(&client(&server), &Pim::default(), 1_792_000_000).unwrap();
     assert_eq!(picture_of(&first, "Ana").map(|p| p.len()), Some(crate::ews::MAX_PHOTO));
 }
+
+/// Ana, her picture on the server only (as one too big to be read here), changed here: her card
+/// as the first sync read it, made dirty.
+fn ana_changed(server: &Server) -> StoredCard {
+    let first = crate::ews_pim::sync(&client(server), &Pim::default(), 1_792_000_000).unwrap();
+    let mut ana: StoredCard = first.cards.iter().find(|k| k.card.name == "Ana").cloned().unwrap();
+    ana.card.set_photo(None);
+    ana.card.extra.push(mailcraft_model::pim::PICTURE_ON_SERVER.into());
+    ana.card.title = "Editor".into();
+    ana.dirty = true;
+    ana
+}
+
+/// The contacts named Ana in the Contacts folder, and whether each has its picture.
+fn anas(server: &Server, contacts: &str) -> Vec<(String, bool)> {
+    let d = server.data.lock().unwrap();
+    d.pim
+        .iter()
+        .filter(|p| p.folder == contacts && p.el.text_of("DisplayName") == Some("Ana"))
+        .map(|p| {
+            let has = d
+                .attachments
+                .iter()
+                .any(|a| a.photo && a.bytes == JPEG && p.el.kids.iter().any(|k| k.name == "Attachments" && xml(k).contains(&a.id)));
+            (p.id.clone(), has)
+        })
+        .collect()
+}
+
+/// The picture's file not found while it's read to be put back (changed meanwhile): that isn't
+/// "no picture", and the contact isn't made again without it.
+#[test]
+fn a_picture_not_found_while_its_read_isnt_taken_for_none() {
+    let (d, contacts) = mailbox(Some(JPEG));
+    let server = serve(d);
+    let ana = ana_changed(&server);
+    server.data.lock().unwrap().attachments.clear();
+    let sync = crate::ews_pim::sync(&client(&server), &Pim { cards: vec![ana], ..Default::default() }, 1_792_000_100).unwrap();
+    assert!(sync.errors.iter().any(|e| e.contains("its picture")), "{:?}", sync.errors);
+    assert!(sync.pushed_cards.is_empty());
+    let left: Vec<String> = anas(&server, &contacts).into_iter().map(|(id, _)| id).collect();
+    assert_eq!(left, ["K1"], "the old one, as it was");
+}
+
+/// The old contact's deletion: refused, the new one is taken away and the old one stays; refused
+/// and the new one can't be taken away either, the new one is the card's (no other is made at the
+/// next sync) and both stay, each with the picture; its answer cut off (deleted or not, nobody
+/// knows), the new one stays, with the picture.
+#[test]
+fn a_contact_made_again_is_taken_back_only_when_the_old_one_surely_stays() {
+    for (refused, cut) in [(1, false), (2, false), (0, true)] {
+        let (d, contacts) = mailbox(Some(JPEG));
+        let server = serve(d);
+        let ana = ana_changed(&server);
+        {
+            let mut d = server.data.lock().unwrap();
+            d.refuse_deletes = refused;
+            if cut {
+                d.cut_answers.push("DeleteItem".into());
+            }
+        }
+        let sync = crate::ews_pim::sync(&client(&server), &Pim { cards: vec![ana], ..Default::default() }, 1_792_000_100).unwrap();
+        let left = anas(&server, &contacts);
+        assert!(left.iter().all(|(_, has)| *has), "every one with its picture: {left:?}");
+        match (refused, cut) {
+            (1, _) => {
+                assert_eq!(left.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(), ["K1"], "{:?}", sync.errors);
+                assert!(sync.pushed_cards.is_empty());
+            }
+            (2, _) => {
+                assert_eq!(left.len(), 2, "{:?}", sync.errors);
+                assert_eq!(sync.pushed_cards.len(), 1, "the new one is the card's");
+                assert!(sync.errors.iter().any(|e| e.contains("twice")), "{:?}", sync.errors);
+            }
+            _ => {
+                assert_eq!(left.len(), 1, "{:?}", sync.errors);
+                assert_ne!(left[0].0, "K1", "the new one stays");
+                assert_eq!(sync.pushed_cards.len(), 1);
+            }
+        }
+    }
+}

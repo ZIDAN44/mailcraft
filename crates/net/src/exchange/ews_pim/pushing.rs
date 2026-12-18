@@ -251,20 +251,21 @@ pub(super) fn event_updates(e: &CalEvent, fields: &[(&'static str, String)], the
 }
 
 /// The contacts made or changed here, made again: a contact's addresses and numbers are
-/// simplest replaced whole. The new one is made, with its picture, before the old one goes: one
-/// that couldn't be made whole is taken away again and the old one stays, the card still to be
-/// sent.
+/// simplest replaced whole. The new one is made, with its picture, before the old one goes, so a
+/// picture is never only in a contact deleted: one that couldn't be made whole, or whose old one
+/// the server refused to delete, is taken away again, the old one stays and the card is sent
+/// again at the next sync.
 pub(super) fn push_cards(c: &Client, pim: &Pim, out: &mut DavSync) {
     for k in pim.cards.iter().filter(|k| k.dirty) {
         let old = k.href.strip_prefix("contact:");
         let picture = super::photo::card_picture(&k.card);
         // A picture on the server the card hasn't (too big to be read here, say) is put back as it
-        // was: made again, the contact would lose it. One removed here isn't.
+        // was: made again, the contact would lose it. One removed here isn't. Not read, the
+        // contact isn't changed.
         let kept = match old {
             Some(old) if picture.is_none() && k.card.extra.iter().any(|l| l == super::photo::ON_SERVER) => {
                 match super::photo::server_picture(c, old) {
                     Ok(kept) => kept,
-                    Err(e) if crate::ews::gone(&e) => None,
                     Err(e) => {
                         out.errors.push(format!("{}: its picture: {e}", k.card.display()));
                         continue;
@@ -284,33 +285,48 @@ pub(super) fn push_cards(c: &Client, pim: &Pim, out: &mut DavSync) {
                 continue;
             }
         };
+        let made = |etag: String| StoredCard { book: CONTACTS.into(), href: format!("contact:{id}"), etag, card: k.card.clone(), dirty: false };
         // Its picture goes up with it, as Outlook attaches it: made again, it would have none.
         let attached = match (&picture, &kept) {
             (Some((kind, data)), _) => Some(super::photo::attach_picture(c, (&id, &etag), kind, data)),
             (None, Some(kept)) => Some(super::photo::attach_kept(c, (&id, &etag), kept)),
             (None, None) => None,
         };
-        let done = match attached {
-            Some(Ok(key)) => {
-                etag = key;
-                Ok(())
+        match attached {
+            Some(Ok(key)) => etag = key,
+            Some(Err(e)) => {
+                // The old one, untouched, keeps its picture.
+                let why = format!("{}: its picture: {e}", k.card.display());
+                take_back(c, &id, made(etag), why, out);
+                continue;
             }
-            Some(Err(e)) => Err(format!("its picture: {e}")),
-            None => Ok(()),
+            None => {}
         }
-        .and_then(|()| match old.map(|old| delete(c, old)) {
-            Some(Err(e)) if !crate::ews::gone(&e) => Err(e.to_string()),
-            _ => Ok(()),
-        });
-        if let Err(e) = done {
-            // The new one taken away: the old one stays as it was, and the card waits to be sent.
-            if let Err(x) = delete(c, &id) {
-                log::warn!("a contact made again couldn't be taken away: {x}");
+        match old.map(|old| delete(c, old)) {
+            None | Some(Ok(())) => {}
+            Some(Err(e)) if crate::ews::gone(&e) => {}
+            // Refused: the old one is there as it was.
+            Some(Err(e @ (NetError::No(_) | NetError::Bad(_) | NetError::Auth(_)))) => {
+                take_back(c, &id, made(etag), format!("{}: {e}", k.card.display()), out);
+                continue;
             }
-            out.errors.push(format!("{}: {e}", k.card.display()));
-            continue;
+            // Gone or not, nobody knows (the answer was cut off, say): the new one, whole, stays,
+            // and the old one may be there beside it.
+            Some(Err(e)) => out.errors.push(format!("{}: the copy before this change may still be there: {e}", k.card.display())),
         }
-        out.pushed_cards.push(StoredCard { book: CONTACTS.into(), href: format!("contact:{id}"), etag, card: k.card.clone(), dirty: false });
+        out.pushed_cards.push(made(etag));
+    }
+}
+
+/// A contact made again (`made`, contact `id`) that couldn't take the old one's place, taken away
+/// again, and `why` said: the old one stays, and the card is sent again at the next sync. One
+/// that can't be taken away stays as the card's, so no other is made at the next sync: two are
+/// on the server then, the old one beside it, and that's said too.
+fn take_back(c: &Client, id: &str, made: StoredCard, why: String, out: &mut DavSync) {
+    out.errors.push(why);
+    if let Err(e) = delete(c, id) {
+        out.errors.push(format!("{}: a copy is there twice: {e}", made.card.display()));
+        out.pushed_cards.push(made);
     }
 }
 
