@@ -478,7 +478,6 @@ pub(crate) fn needs_you(a: &mailcraft_engine::AccountState) -> bool {
     }
 }
 
-/// An account's state in words: what it needs, or what it's doing.
 /// A folder being synced, and how far it has come once that's known: its list (while not all
 /// of it is here) and the messages downloaded to read offline (while some are still to come).
 fn syncing_words(s: &Session, account: &str, folder: &str, progress: Option<&SyncProgress>) -> String {
@@ -556,6 +555,7 @@ fn syncing_detail(s: &Session, a: &mailcraft_engine::AccountState) -> String {
     }
 }
 
+/// An account's state in words: what it needs, or what it's doing.
 pub(crate) fn account_words(s: &Session, a: &mailcraft_engine::AccountState) -> String {
     // A data file being imported, or one waiting on the user.
     if let Some((_, words)) = super::importing::account_status(s, &Tokens::light(), &a.config.id) {
