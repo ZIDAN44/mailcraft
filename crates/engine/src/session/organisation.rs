@@ -254,25 +254,26 @@ impl Session {
     /// The locked settings put back as the organisation locked them, where anything changed
     /// them: after every command, and once the profile is set. Whether any was.
     /// Whether command `id` may run as the organisation locked things: `Ok(None)`, as any other;
-    /// `Ok(Some(jobs queued so far))` when it sets settings that are all locked themselves, so it
+    /// `Ok(Some(the jobs queued so far))` when it sets settings that are all locked themselves, so it
     /// runs to read them, and a change is refused after ([`Session::org_refuses_change`]); an
     /// error when a lock governs something else it changes (trusting a sender, with web pictures
     /// locked off).
-    pub(crate) fn org_locked_run(&self, id: &str) -> Result<Option<usize>, CmdError> {
+    pub(crate) fn org_locked_run(&self, id: &str) -> Result<Option<Vec<Job>>, CmdError> {
         let Some(why) = self.command_locked(id) else { return Ok(None) };
         let setting = self.registry().get(id).map_or("", |c| c.setting);
-        if setting.split(',').all(|k| self.setting_locked(k.trim())) { Ok(Some(self.jobs.len())) } else { Err(CmdError::Disabled(why.to_string())) }
+        if setting.split(',').all(|k| self.setting_locked(k.trim())) { Ok(Some(self.jobs.clone())) } else { Err(CmdError::Disabled(why.to_string())) }
     }
 
-    /// After a command that sets a locked setting has run (`jobs`: how many jobs were queued
-    /// before it, `None` for any other command): a read of it stands; a change is put back, what
-    /// the command queued is dropped, and it's refused, said.
-    pub(crate) fn org_refuses_change(&mut self, jobs: Option<usize>) -> Option<CmdError> {
+    /// After a command that sets a locked setting has run (`jobs`: the jobs queued before it,
+    /// `None` for any other command): a read of it stands; a change is put back, the queue as it
+    /// was, and it's refused, said. The queue whole, not cut to its length: how much mail is kept
+    /// goes ahead of what's queued, and cut, a sync asked before it was lost (found in review).
+    pub(crate) fn org_refuses_change(&mut self, jobs: Option<Vec<Job>>) -> Option<CmdError> {
         let before = jobs?;
         if !self.hold_org_locks() {
             return None;
         }
-        self.jobs.truncate(before);
+        self.jobs = before;
         Some(CmdError::Disabled(BY_ORGANISATION.to_string()))
     }
 

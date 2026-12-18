@@ -447,3 +447,16 @@ fn a_lock_on_the_mail_kept_leaves_the_size_limit() {
     assert_eq!(s.run("account.offlineSizeLimit", &json!({"mb": 5})).unwrap()["mb"], 5);
     assert_eq!(s.prefs.keep_offline_mb, 5);
 }
+
+/// Found in review: a change refused leaves what was queued before it, though how much mail is
+/// kept goes ahead of the queue (cut back to its length, the sync asked before was lost).
+#[test]
+fn a_change_refused_keeps_what_was_queued() {
+    let mut s = sample_session("org-refused-queue");
+    s.set_organisation(org(json!({"settings": {"keepOfflineMb": {"value": 2, "locked": true}}})));
+    s.take_jobs();
+    s.jobs_push_for_test(Job::SyncAll { account: "sample".into() });
+    assert!(s.run("account.offlineSizeLimit", &json!({"mb": 0})).is_err());
+    assert_eq!(s.prefs.keep_offline_mb, 2);
+    assert_eq!(s.take_jobs(), vec![Job::SyncAll { account: "sample".into() }]);
+}
