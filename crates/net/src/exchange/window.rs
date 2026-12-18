@@ -366,9 +366,8 @@ fn prefetch<W: Window>(
     midway.waiting(fs);
     if_kept(store, account, seen, || st.save_same(store, account, folder, fs))?;
     midway.saved();
-    // After a stop, those since the last shown too: the sync ends with its error, and a sync
-    // that did is followed by no showing of its own.
-    if resized || (stopped.is_err() && fetched % opts.shown_every() != 0) {
+    // After a stop too: the sync ends with its error, and nothing shows the folder then.
+    if resized || stopped.is_err() {
         midway.shown();
     }
     stopped?;

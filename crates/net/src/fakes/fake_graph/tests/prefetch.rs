@@ -232,6 +232,29 @@ fn downloads_before_a_stop_are_kept() {
     });
 }
 
+/// Found in review: a batch the disk refuses just as it was to be shown stopped the sync with
+/// the folder saved and not shown.
+#[test]
+fn a_batch_not_written_as_its_to_be_shown_still_shows_the_folder() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    for i in 1..=4 {
+        d.deliver(&inbox, &mail(&format!("Note {i}"), &format!("n{i}")), false, &format!("2024-05-{i:02}T09:00:00Z"));
+    }
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let store = Store::failing();
+    let mut st = crate::jmap::State::default();
+    crate::graph::list_folders(&c, &mut st, "a1").unwrap();
+    store.fail(None, Some(".eml"));
+    // Shown every second message.
+    let opts = crate::sync::SyncOptions { ahead_per_sync: 20, ..Default::default() };
+    let mut shown = 0;
+    let synced = crate::graph::sync_folder_as(&c, &mut st, &store, "a1", "INBOX", &opts, store.removals("a1"), &mut || shown += 1);
+    assert!(synced.is_err());
+    assert_eq!(shown, 2, "once listed, and once stopped");
+}
+
 #[test]
 fn concurrent_prefetch_downloads_in_parallel_over_keep_alive() {
     let count = 12usize;
