@@ -67,16 +67,17 @@ fn search_reads_flowed_text() {
     assert!(found(&mut s, "graph").is_empty(), "nor the half of a word");
 }
 
-/// Every file's name is read, however many there are.
+/// Of a message with more files than the index reads, a name not read isn't taken for missing.
 #[test]
-fn search_reads_every_files_name() {
+fn search_knows_it_hasnt_read_every_name() {
     let mut s = sample_session("agents-names-many");
     let files: Vec<String> = (0..1_100).map(|i| format!("page{i}.pdf")).collect();
     let files: Vec<&str> = files.iter().map(String::as_str).collect();
     let key = next_key(&s, "sample", "INBOX");
     file_whole(&mut s, key, &mail("Many", "All of them.", &files));
-    assert_eq!(found(&mut s, "attachment:page1099"), ["Many"]);
+    assert_eq!(found(&mut s, "attachment:page0"), ["Many"]);
     assert!(found(&mut s, "attachment:page0 -attachment:page1099").is_empty());
+    assert_eq!(found(&mut s, "attachment:page0 -body:absent"), ["Many"], "its text is read whole");
 }
 
 /// A message of these parts, each with its own headers.
@@ -122,27 +123,26 @@ fn search_reads_a_text_once() {
     assert!(found(&mut s, "\"figures reconciled\"").is_empty());
 }
 
-/// A message longer than the index keeps is read whole. Of one attached to it, what's past that
-/// isn't known, so leaving out a word doesn't list it; and a file with no name among more than
-/// the index reads has none made up.
+/// A message longer than the index keeps is read whole, whatever files it has. Of one attached to
+/// it, what's past that isn't known, so leaving out a word doesn't list it.
 #[test]
 fn search_reads_past_what_the_index_keeps() {
-    const FILE: &str = "Content-Type: application/pdf\r\nContent-Disposition: attachment\r\n\r\nx";
+    const FILE: &str = "Content-Type: application/pdf; name=\"scan.pdf\"\r\nContent-Disposition: attachment\r\n\r\nx";
     let mut s = sample_session("agents-names-long");
     let long = format!("Reconciled {}needle", "word ".repeat(210_000));
     let text = format!("Content-Type: text/plain\r\n\r\n{long}");
     let forwarded = format!("Content-Type: message/rfc822\r\n\r\nFrom: Ana <ana@archive.example>\r\nSubject: Figures\r\n\r\n{long}");
-    let mut many = vec!["Content-Type: text/plain\r\n\r\nReconciled."];
-    many.resize(1_101, FILE);
+    let digest = format!("Content-Type: multipart/digest; boundary=\"d\"\r\n\r\n--d\r\n\r\nSubject: Figures\r\n\r\n{long}\r\n--d--");
+    const NOTE: &str = "Content-Type: text/plain\r\n\r\nSee below.";
     for (subject, parts) in
-        [("Long", &[text.as_str()][..]), ("Long one attached", &["Content-Type: text/plain\r\n\r\nSee below.", &forwarded]), ("Many", &many)]
+        [("Long", [text.as_str(), FILE]), ("Long one attached", [NOTE, forwarded.as_str()]), ("Long one in a digest", [NOTE, digest.as_str()])]
     {
         let key = next_key(&s, "sample", "INBOX");
-        file_whole(&mut s, key, &of_parts(subject, parts));
+        file_whole(&mut s, key, &of_parts(subject, &parts));
     }
     assert_eq!(found(&mut s, "needle"), ["Long"]);
     assert_eq!(found(&mut s, "reconciled -needle"), [""; 0]);
-    assert_eq!(found(&mut s, "reconciled -subject:many -absent"), ["Long"]);
+    assert_eq!(found(&mut s, "reconciled -absent"), ["Long"]);
+    assert_eq!(found(&mut s, "attachment:scan -absent"), ["Long"]);
     assert!(found(&mut s, "\"needle reconciled\"").is_empty());
-    assert!(found(&mut s, "attachment:attachment").is_empty(), "no name made up");
 }
