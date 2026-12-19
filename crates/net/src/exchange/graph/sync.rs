@@ -43,6 +43,7 @@ pub fn sync_folder_as(
 
 mod delta;
 mod once;
+mod whole;
 
 impl Window for Client {
     type Item = Value;
@@ -72,13 +73,21 @@ impl Window for Client {
         next
     }
 
-    /// A small gap: per-message GETs with internet headers. A big one: the listing's entries.
+    /// A small gap: per-message GETs with internet headers (the listing's entry for one not had).
+    /// A big one: the listing's entries.
     fn headers_of(&self, missing: &[String], listed: Vec<Value>) -> Result<Vec<Value>> {
+        let mut wanted: HashSet<&str> = missing.iter().map(String::as_str).collect();
+        let mut came = Vec::new();
         if missing.len() <= FEW {
-            return self.headers(missing);
+            // (One the server didn't give, busy past its retries, comes as listed: a delta link
+            // past it wouldn't say it again.)
+            came = self.headers(missing)?;
+            for i in came.iter().filter_map(|m| m["id"].as_str()) {
+                wanted.remove(i);
+            }
         }
-        let wanted: HashSet<&str> = missing.iter().map(String::as_str).collect();
-        Ok(listed.into_iter().filter(|m| m["id"].as_str().is_some_and(|i| wanted.contains(i))).collect())
+        came.extend(listed.into_iter().filter(|m| m["id"].as_str().is_some_and(|i| wanted.contains(i))));
+        Ok(came)
     }
 
     fn id_of(item: &Value) -> Option<&str> {
