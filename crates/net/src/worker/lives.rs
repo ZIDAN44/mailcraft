@@ -15,6 +15,46 @@ pub(super) struct Life {
     writing: Arc<Mutex<()>>,
     /// The account as it was still being taken out of the keychain: it's used after that.
     emptying: Arc<Mutex<Option<std::thread::JoinHandle<()>>>>,
+    /// Its browser sign-ins, and those for its directory's permission.
+    pub(super) sign_ins: Arc<Mutex<Asked>>,
+    pub(super) directory: Arc<Mutex<Asked>>,
+}
+
+/// The times the browser was asked for one thing of an account, counted: how many began, and the
+/// last of those begun when one came through.
+#[derive(Default)]
+pub(super) struct Asked {
+    begun: u64,
+    through: u64,
+}
+
+/// One of them. A page left open (its tab closed, the sign-in begun again) ends minutes later,
+/// and its end is no one's: found reviewing #510, it said an account signed in since on another
+/// page needed signing in again. Whichever page is finished counts, the older one's too.
+pub(super) struct Attempt {
+    all: Arc<Mutex<Asked>>,
+    number: u64,
+}
+
+impl Attempt {
+    pub(super) fn begin(all: &Arc<Mutex<Asked>>) -> Attempt {
+        let mut asked = lock(all);
+        asked.begun = asked.begun.saturating_add(1);
+        Attempt { all: all.clone(), number: asked.begun }
+    }
+
+    /// This one came through: the others begun by now have nothing more to say.
+    pub(super) fn through(&self) {
+        let mut asked = lock(&self.all);
+        asked.through = asked.begun;
+    }
+
+    /// `say` something of this one (its page, or how it failed), unless another was begun after
+    /// it or came through since. Said before another that comes through says so.
+    pub(super) fn say<T>(&self, say: impl FnOnce() -> T) -> Option<T> {
+        let asked = lock(&self.all);
+        (asked.begun == self.number && asked.through < self.number).then(say)
+    }
 }
 
 impl Sink {
@@ -25,6 +65,11 @@ impl Sink {
         {
             let _ = thread.join();
         }
+    }
+
+    /// The browser asked for something of the account: of what `of` counts.
+    pub(super) fn attempt(&self, of: impl Fn(&Life) -> &Arc<Mutex<Asked>>) -> Attempt {
+        Attempt::begin(self.life.as_ref().map_or(&Arc::default(), of))
     }
 
     /// `write` something of the account in the keychain, unless it's over: it was all taken out

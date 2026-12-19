@@ -28,9 +28,13 @@ on GitHub.
 - **Categories** and **Rules** come back once you've made or changed one in them, saved or cancelled, instead of closing with it; and **Signatures** stays open after **Save**, for another (#492).
 - The size limit for messages downloaded ahead to read offline is 20 MB to start, where it was 2 MB and couldn't be changed (2 MB still in the browser, which holds mail in memory) (#448).
 - With more than a thousand messages kept from each folder, an Exchange account's big folder shows its newest thousand in seconds and the rest follow, where nothing showed until every message's details had come (#448).
+- On a Microsoft 365 account, messages downloaded to read offline come faster: connections are reused, three messages come at once (one left free for a message you open), and they're written to the data file together. (#498)
+- **Remind me of attachments I mention** also knows the German *Anlage*, as business mail says it ("in der Anlage", "siehe Anlage", "als Anlage"). "Anlage" in other phrases, where it's often a plant or an investment, doesn't count. In every language, words said together are found with a line's end between them too. (#489)
 
 ### Fixed
 
+- An AI agent's `search_mail` reads the files' names of the messages downloaded, as the search box does: `attachment:invoice` finds a message with a file `invoice.pdf`, not one that only says "invoice", and a word that is only in a file's name is found. So are the words and files of a message attached to another. (#530)
+- Search finds the words a plain text message wraps in the middle (`format=flowed` with `delsp=yes`, as Apple Mail sends): they were kept as two. It finds the words of an HTML message sent with an empty plain text too. Both are so for the messages downloaded from now on. (#530)
 - The **To-Do Bar** shows an account's other calendars' appointments only while they're ticked in Calendar, as before 0.46.0; its main calendar's stay whatever is ticked (#509).
 - The sizes you drag the panes to are kept when the window is small for a while or opens small before it's maximized: the message list's height over the reading pane, and the widths beside it, went back to what had fitted (#488).
 - An account's calendars are all there again when one of them is broken on its server (a calendar subscribed to that's gone): a server that fails the whole listing over it is asked again without what it couldn't say (#493).
@@ -41,6 +45,10 @@ on GitHub.
 - Buttons side by side in a message, and the boxes of a row laid out with CSS (`display: flex`, `inline-block`), are as wide as their words and where the sender puts them, as in a browser, on screen and printed: they were stretched across the whole message. Those that share the row (`flex: 1`, widths in percent) still fill it.
 - Exchange and JMAP: messages no longer open with another's text after MailCraft was closed, or its offline settings changed, while a folder downloaded: the numbers given new messages are kept before the list that uses them, and only by the connection at work now (#448).
 - On a Microsoft 365 account, a message with files that isn't kept yet shows its text first again, where Graph refused the request (HTTP 400) and the message waited for its files. (#458)
+- A **Microsoft 365** account asks each folder only what changed since its last sync, as 0.46.0 meant to: Microsoft 365 refused the question as it was asked, so every folder was still read whole at each sync and every start. A reminder set or snoozed on a flagged message in Outlook still comes. (#503)
+- A **Microsoft 365** folder that keeps every message asks only what changed at each sync too: it was read whole at every sync and every start, half an hour for 57,000 messages. Its first sync shows the newest in seconds and the rest as they come, and goes on from where it was when it's cancelled or the connection is lost. (#499)
+- A follow-up day given to a **Microsoft 365** account's message shows as that day in Microsoft To Do: east of Greenwich it was the day before. And a flag, day or reminder the server refuses for a moment, as the message is being changed there too (HTTP 412), is tried again. (#481)
+- A browser sign-in begun again and finished stays finished: the page of the one before it, left open or cancelled, said minutes later that the account needed signing in again, or opened another page. The same for the permission to search an organisation's directory. (found reviewing #510)
 - In everything with someone, a search for `attachment:` finds the messages with a file of that name alone, not those that only say the word in their text too; an AI agent's `everything_with` as well.
 
 ## 0.46.0

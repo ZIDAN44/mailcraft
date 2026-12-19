@@ -632,6 +632,19 @@ fn one_unreadable_message_holds_up_nothing() {
     });
 }
 
+/// Downloading ahead stopped by three failures in a row keeps what came down before, over EWS
+/// (one message at a time, so the order is the newest first).
+#[test]
+fn downloads_before_a_stop_are_kept() {
+    let server = serve(Data::default());
+    crate::fakes::exchange_e2e::downloads_before_a_stop_are_kept("ews-stopped-ahead", &server, |store| {
+        let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+        let mut st = crate::jmap::State::default();
+        crate::ews::list_folders(&c, &mut st, "a1").unwrap();
+        assert!(crate::ews::sync_folder(&c, &mut st, store, "a1", "INBOX", &crate::sync::SyncOptions::default()).is_err());
+    });
+}
+
 /// Issue #1: a mailbox made in Dutch showed "Inbox", "Sent Items"… where Outlook shows the
 /// names Exchange gave them ("Postvak IN", "Verzonden items"); they're kept now, and the
 /// folders are still the account's Inbox, Sent Items… A folder of the user's own is as it was.
