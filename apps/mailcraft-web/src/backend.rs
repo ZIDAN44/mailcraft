@@ -97,7 +97,8 @@ pub struct WebBackend {
 
 impl WebBackend {
     pub fn new(store: Store, ctx: egui::Context) -> WebBackend {
-        let opts = SyncOptions { window: 300, prefetch: 20, ..SyncOptions::default() };
+        // (The size limit a setting gives on a computer has none here, where mail is held in memory.)
+        let opts = SyncOptions { window: 300, prefetch: 20, prefetch_max_bytes: 2 << 20, ..SyncOptions::default() };
         WebBackend {
             shared: Rc::new(RefCell::new(Shared {
                 store,
@@ -304,7 +305,7 @@ async fn sync_all(sh: &Rcs, id: &str) {
 
 async fn sync_one(sh: &Rcs, id: &str, path: &str) {
     let Some(c) = client(sh, id) else { return };
-    status(sh, id, SyncStatus::Syncing { folder: path.to_string() });
+    status(sh, id, SyncStatus::Syncing { folder: path.to_string(), progress: None, waiting: Vec::new() });
     let (store, opts) = {
         let s = sh.borrow();
         // A folder asked to show more keeps more.

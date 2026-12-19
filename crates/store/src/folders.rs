@@ -4,6 +4,7 @@ use mailcraft_model::Flags;
 
 use crate::*;
 
+mod changes;
 mod lists;
 use lists::page_hash;
 pub use lists::{FolderState, ListTail, ListWriter, PAGE_MESSAGES, TAIL_PAGE_MAX, TAIL_PAGES_MAX};
@@ -530,75 +531,14 @@ impl Store {
         folders.dedup();
         for folder in &folders {
             let mut st = self.load_folder(account, folder)?;
-            let mut sources_gone: Vec<&MessageKey> = Vec::new();
+            let Some(changed) = st.change(account, folder, op) else { continue };
             // Only these messages' flags changed: a big list's other pages aren't made again.
-            let mut flags_of: Option<HashSet<u32>> = None;
-            let in_folder = |k: &MessageKey| k.account == account && &k.folder == folder && k.validity == st.validity;
-            match op {
-                Op::SetFlag { keys, flag, on } => {
-                    // A set: every message of a folder may change at once (looked up in a list, that was quadratic).
-                    let uids: HashSet<u32> = keys.iter().filter(|k| in_folder(k)).map(|k| k.uid).collect();
-                    for m in st.messages.iter_mut().filter(|m| uids.contains(&m.key.uid)) {
-                        flag.set(&mut SharedSummary::make_mut(m).flags, *on);
-                    }
-                    flags_of = Some(uids);
-                }
-                Op::SetKeyword { keys, keyword, on } => {
-                    // A set: every message of a folder may change at once (looked up in a list, that was quadratic).
-                    let uids: HashSet<u32> = keys.iter().filter(|k| in_folder(k)).map(|k| k.uid).collect();
-                    for m in st.messages.iter_mut().filter(|m| uids.contains(&m.key.uid)) {
-                        SharedSummary::make_mut(m).flags.set_keyword(keyword, *on);
-                    }
-                    flags_of = Some(uids);
-                }
-                Op::SetFollowUp { keys, due } => {
-                    let uids: HashSet<u32> = keys.iter().filter(|k| in_folder(k)).map(|k| k.uid).collect();
-                    for m in st.messages.iter_mut().filter(|m| uids.contains(&m.key.uid)) {
-                        SharedSummary::make_mut(m).flags.follow_up_due = due.map(|d| d.day);
-                    }
-                    flags_of = Some(uids);
-                }
-                Op::SetReminder { keys, at } => {
-                    let uids: HashSet<u32> = keys.iter().filter(|k| in_folder(k)).map(|k| k.uid).collect();
-                    for m in st.messages.iter_mut().filter(|m| uids.contains(&m.key.uid)) {
-                        SharedSummary::make_mut(m).flags.reminder = *at;
-                    }
-                    flags_of = Some(uids);
-                }
-                Op::Move { keys, to } => {
-                    if to == folder {
-                        continue;
-                    }
-                    // A set: every message of a folder may change at once (looked up in a list, that was quadratic).
-                    sources_gone = keys.iter().filter(|k| in_folder(k)).collect();
-                    let uids: HashSet<u32> = sources_gone.iter().map(|k| k.uid).collect();
-                    st.messages.retain(|m| !uids.contains(&m.key.uid));
-                }
-                Op::Expunge { keys } => {
-                    sources_gone = keys.iter().filter(|k| in_folder(k)).collect();
-                    let uids: HashSet<u32> = sources_gone.iter().map(|k| k.uid).collect();
-                    st.messages.retain(|m| !uids.contains(&m.key.uid));
-                }
-                // The list's subject; its source here is rewritten by who has the message format
-                // ([`Store::rewrite_body`]).
-                Op::SetSubject { key, subject, .. } => {
-                    if in_folder(key)
-                        && let Some(m) = st.messages.iter_mut().find(|m| m.key.uid == key.uid && m.subject != *subject)
-                    {
-                        SharedSummary::make_mut(m).subject = subject.clone();
-                    } else {
-                        continue;
-                    }
-                }
-                Op::CreateFolder { .. } | Op::RenameFolder { .. } | Op::DeleteFolder { .. } | Op::EmptyFolder { .. } | Op::MarkFolderRead { .. } => {}
-            }
-            match &flags_of {
-                Some(changed) => self.save_folder_changed(account, folder, &st, changed)?,
+            match &changed.flags_of {
+                Some(uids) => self.save_folder_changed(account, folder, &st, uids)?,
                 None => self.save_folder(account, folder, &st)?,
             }
             // Once the list no longer has them: one that can't be saved keeps their sources.
-            let gone: Vec<MessageKey> = sources_gone.into_iter().cloned().collect();
-            self.remove_bodies(account, &gone);
+            self.remove_bodies(account, &changed.gone);
         }
         Ok(folders)
     }
