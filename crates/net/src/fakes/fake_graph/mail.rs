@@ -7,7 +7,11 @@ impl Data {
     /// concurrency cap a 429.
     pub(super) fn batch(&mut self, input: &Value, base: &str) -> Answer {
         let mut out = Vec::new();
-        let asks = |r: &Value, id: &Option<String>| id.as_ref().is_some_and(|id| r["url"].as_str().is_some_and(|u| u.contains(id.as_str())));
+        let asks = |r: &Value, id: &Option<String>| {
+            id.as_ref().is_some_and(|id| {
+                r["url"].as_str().and_then(|u| u.split('?').next()).is_some_and(|u| u.split('/').any(|part| crate::oauth::unpct(part) == *id))
+            })
+        };
         if input["requests"].as_array().is_some_and(|all| all.iter().any(|r| asks(r, &self.batch_down))) {
             return error(500, "InternalServerError", "");
         }
