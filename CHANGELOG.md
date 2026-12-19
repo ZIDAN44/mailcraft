@@ -49,7 +49,7 @@ on GitHub.
 - A **Microsoft 365** folder that keeps every message asks only what changed at each sync too: it was read whole at every sync and every start, half an hour for 57,000 messages. Its first sync shows the newest in seconds and the rest as they come, and goes on from where it was when it's cancelled or the connection is lost. (#499)
 - A follow-up day given to a **Microsoft 365** account's message shows as that day in Microsoft To Do: east of Greenwich it was the day before. And a flag, day or reminder the server refuses for a moment, as the message is being changed there too (HTTP 412), is tried again. (#481)
 - A browser sign-in begun again and finished stays finished: the page of the one before it, left open or cancelled, said minutes later that the account needed signing in again, or opened another page. The same for the permission to search an organisation's directory. (found reviewing #510)
-- In everything with someone, a search for `attachment:` finds the messages with a file of that name alone, not those that only say the word in their text too; an AI agent's `everything_with` as well.
+- In everything with someone, a search for `attachment:` finds the messages with a file of that name alone (one in a forwarded message too), not those that only say the word in their text, and lists those files alone, where it listed them all; an AI agent's `everything_with` as well. (#531)
 
 ## 0.46.0
 

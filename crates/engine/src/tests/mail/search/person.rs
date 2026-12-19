@@ -124,6 +124,47 @@ fn everything_with_someone_from_their_mail() {
     assert_eq!(s.person_activity("not an address").message_count(), 0);
 }
 
+/// The files' names it's searched by are those the search box knows: a forwarded message's files
+/// too, not a picture the text shows, and none made up for a file with no name.
+#[test]
+fn everything_with_someone_by_the_names_the_search_box_knows() {
+    const LOGO: &str = "Content-Type: image/png; name=\"logo.png\"\r\nContent-ID: <logo>\r\nContent-Disposition: inline\r\n\r\nx";
+    const NAMELESS: &str = "Content-Type: application/pdf\r\nContent-Disposition: attachment\r\n\r\nx";
+    const FORWARDED: &str = "Content-Type: message/rfc822\r\n\r\nFrom: Ana <ana@far.example>\r\nSubject: Last quarter\r\nMIME-Version: 1.0\r\n\
+        Content-Type: multipart/mixed; boundary=\"in\"\r\n\r\n--in\r\nContent-Type: text/plain\r\n\r\nSee it.\r\n--in\r\n\
+        Content-Type: application/pdf; name=\"invoice.pdf\"\r\nContent-Disposition: attachment\r\n\r\nx\r\n--in--";
+    let mut s = pats_mailbox();
+    let key = MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: 1, uid: 1 };
+    let raw = format!(
+        "From: Pat Example <pat@far.example>\r\nSubject: The cut\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"b\"\r\n\r\n\
+         --b\r\nContent-Type: text/html\r\n\r\n<p>Hi <img src=\"cid:logo\"></p>\r\n--b\r\n{LOGO}\r\n--b\r\n{NAMELESS}\r\n--b\r\n{FORWARDED}\r\n--b--\r\n"
+    );
+    s.store.as_ref().unwrap().write_body(&key, raw.as_bytes()).unwrap();
+    let a = s.person_activity("pat@far.example");
+    assert_eq!(a.refined("attachment:invoice").message_count(), 1, "in the message forwarded");
+    assert_eq!(a.refined("attachment:logo").message_count(), 0, "shown in the text");
+    assert_eq!(a.refined("attachment:attachment").message_count(), 0, "no name made up");
+}
+
+/// `attachment:` narrows the files by their names too, as it does the mail.
+#[test]
+fn everything_with_someone_narrows_the_files_by_attachment() {
+    let mut s = pats_mailbox();
+    let mut a = s.person_activity("pat@far.example");
+    let other = crate::PersonFile { name: "Q3 plan.xlsx".into(), index: 1, ..a.files[0].clone() };
+    a.files.push(other);
+    let names = |q: &str| a.refined(q).files.iter().map(|f| f.name.clone()).collect::<Vec<_>>();
+    assert_eq!(names("attachment:notes"), ["notes.pdf"]);
+    assert_eq!(names("attachment:\"q3 plan\""), ["Q3 plan.xlsx"]);
+    assert_eq!(names("-attachment:notes"), ["Q3 plan.xlsx"]);
+    assert_eq!(names("attachment:notes,plan"), ["notes.pdf", "Q3 plan.xlsx"]);
+    assert_eq!(names("second attachment:notes"), ["notes.pdf"], "the word is for the mail");
+    assert!(names("attachment:absent").is_empty());
+    // With none asked for, as before.
+    assert_eq!(names("plan"), ["Q3 plan.xlsx"]);
+    assert_eq!(names("from:pat").len(), 2);
+}
+
 /// In the sample mailbox: Zoe's two conversations (one with Sam's answer, one in the Archive),
 /// her file, the meeting she organises, Sam beside her; her contact, whose phone isn't offered
 /// again.

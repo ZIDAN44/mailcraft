@@ -112,8 +112,8 @@ impl PersonActivity {
 
     /// What a search narrows it to (issue #178: refined within the results): the mail by the
     /// search's own terms (`subject:`, `from:`, `received:`, words), a word its summary doesn't
-    /// settle looked for in its text where that was read; the rest by words in their names,
-    /// addresses or titles.
+    /// settle looked for in its text where that was read; the files by `attachment:` when it's
+    /// asked; the rest by words in their names, addresses or titles.
     pub fn refined(&self, query: &str) -> PersonActivity {
         let query = query.trim();
         if query.is_empty() {
@@ -143,12 +143,19 @@ impl PersonActivity {
                 out.threads.push(PersonThread { subject: t.subject.clone(), latest: t.latest, messages });
             }
         }
-        out.files.retain(|f| has(&f.name));
+        let by_name = Query { clauses: q.clauses.iter().filter(|c| c.term.asks_names()).cloned().collect(), ..Default::default() };
+        out.files.retain(|f| if by_name.is_empty() { has(&f.name) } else { is_named(&by_name, &f.name) });
         out.links.retain(|l| has(&l.url));
         out.meetings.retain(|m| has(&m.summary));
         out.people.retain(|p| has(&format!("{} {}", p.name, p.email)));
         out
     }
+}
+
+/// Whether a file of this name is one `q` (its `attachment:` terms) asks for.
+fn is_named(q: &Query, name: &str) -> bool {
+    let text = IndexDoc { names: vec![name.to_string()], ..Default::default() };
+    q.matches(&Doc { summary: &Default::default(), summary_text: &Default::default(), awaiting: false, files: None, text: &text })
 }
 
 impl Session {
@@ -299,8 +306,10 @@ impl Session {
                 Some((i, _)) => parsed.text.get(..i).unwrap_or_default().to_string(),
                 None => parsed.text.clone(),
             };
-            let names = parsed.attachments.iter().map(|a| a.name.clone()).collect();
-            texts.insert(m.key.clone(), IndexDoc { text, names, ..Default::default() });
+            // The names the search box knows: a forwarded message's files too, not a picture the
+            // text shows, nor the name made up for a file without one.
+            let index = mailcraft_mime::index_doc(&raw);
+            texts.insert(m.key.clone(), IndexDoc { text, names: index.names, truncated: index.parts_cut, ..Default::default() });
         }
         out.texts = Arc::new(texts);
         // What the contact has already isn't offered again.
