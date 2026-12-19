@@ -23,6 +23,10 @@ pub struct State {
     /// in its folder since the last ask.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub deltas: BTreeMap<String, String>,
+    /// First delta rounds of whole folders that stopped on the way (issue #499), by folder id:
+    /// gone on with on this run, begun again on the next.
+    #[serde(skip)]
+    pub rounds: HashMap<String, Round>,
     /// The server refused a delta query on this run: its folders are listed whole.
     #[serde(skip)]
     pub delta_refused: bool,
@@ -34,6 +38,15 @@ pub struct State {
     /// Set once another holder of the account's state has taken over ([`State::until`]).
     #[serde(skip)]
     taken_over: Option<Arc<AtomicBool>>,
+}
+
+/// A delta round read in part, all it said so far in the folder's list.
+#[derive(Clone, Debug, Default)]
+pub struct Round {
+    /// The address of its next page.
+    pub next: String,
+    /// The messages it said, by id, with their flags.
+    pub said: HashMap<String, Flags>,
 }
 
 /// Messages a folder's search of the server brings in, at most.

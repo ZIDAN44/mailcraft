@@ -166,7 +166,7 @@ fn text_too_big_is_downloaded_once_too() {
     assert_eq!(downloads, 4, "each downloaded once");
 }
 
-fn notes(d: &mut Data, inbox: &str, count: u32) {
+pub(super) fn notes(d: &mut Data, inbox: &str, count: u32) {
     for n in 1..=count {
         let raw = format!("From: Sam <sam@contoso.example>\r\nSubject: Note {n}\r\nMessage-ID: <n{n}@x>\r\n\r\nHello {n}\r\n");
         d.deliver(inbox, raw.as_bytes(), false, &format!("2024-05-01T{:02}:{:02}:{:02}Z", n / 3600, n / 60 % 60, n % 60));

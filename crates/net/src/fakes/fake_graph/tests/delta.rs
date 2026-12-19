@@ -291,3 +291,169 @@ fn a_new_message_the_server_is_too_busy_to_give_is_listed_still() {
     assert!(!quiet.touched(), "{quiet:?}");
     assert_eq!(subjects(&s.2), ["Fresh", "Note 1", "Note 0"]);
 }
+
+/// An Inbox of `n` messages, `Note 1` the oldest; the server and its id.
+fn big_inbox(n: u32) -> (Server, String) {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    super::offline_all::notes(&mut d, &inbox, n);
+    (serve(d), inbox)
+}
+
+/// What a sync shows as it goes: how many messages the list had each time, and its newest; it's
+/// cancelled once it showed `stop_at` times.
+struct Seen<'a> {
+    store: &'a Store,
+    lists: Vec<(usize, String)>,
+    stop_at: usize,
+}
+
+impl<'a> Seen<'a> {
+    fn new(store: &'a Store, stop_at: usize) -> Seen<'a> {
+        Seen { store, lists: Vec::new(), stop_at }
+    }
+}
+
+impl crate::sync::Midway for Seen<'_> {
+    fn waiting(&mut self, _: &mut mailcraft_store::FolderState) {}
+    fn saved(&mut self) {}
+    fn shown(&mut self) {
+        let list = subjects(self.store);
+        self.lists.push((list.len(), list.first().cloned().unwrap_or_default()));
+    }
+    fn going_on(&self) -> bool {
+        self.lists.len() < self.stop_at
+    }
+}
+
+/// [`sync`] with every message kept, seen as it goes and cancelled once it showed `stop_at` times.
+fn sync_seen(
+    server: &Server,
+    (c, st, store): &mut (crate::graph::Client, crate::jmap::State, Store),
+    stop_at: usize,
+) -> (Vec<(usize, String)>, Vec<String>) {
+    server.data.lock().unwrap().calls.clear();
+    let mut seen = Seen::new(store, stop_at);
+    crate::graph::sync_folder_as(c, st, store, "a1", "INBOX", &options(usize::MAX), 0, &mut seen).unwrap();
+    (seen.lists, server.data.lock().unwrap().calls.clone())
+}
+
+/// Whether a request began a delta round (not its next page, nor a link).
+fn begins(call: &str) -> bool {
+    call.contains("/messages/delta?$select=")
+}
+
+/// The first sync of a big folder that keeps every message shows its newest at once, and the
+/// rest as they come: nothing showed till its round was whole, half an hour for a big Inbox.
+#[test]
+fn a_whole_folders_first_round_shows_as_it_comes() {
+    let (server, inbox) = big_inbox(3500);
+    let mut s = signed_in(&server, "graph-delta-whole-shown");
+    let (lists, calls) = sync_seen(&server, &mut s, usize::MAX);
+    assert_eq!(lists.first(), Some(&(1000, "Note 3500".to_string())), "the newest first");
+    let counts: Vec<usize> = lists.iter().map(|l| l.0).collect();
+    assert!(counts.iter().any(|n| (1001..3500).contains(n)), "some of the rest on the way: {counts:?}");
+    assert_eq!(subjects(&s.2).len(), 3500);
+    assert_eq!(calls.iter().filter(|c| begins(c)).count(), 1);
+    assert!(s.1.deltas.contains_key(&inbox), "its link kept");
+    let (_, calls) = sync(&server, &mut s, usize::MAX);
+    assert_eq!(calls.len(), 2, "then what changed, and the counts: {calls:?}");
+}
+
+/// One cancelled on the way keeps what came and goes on from there at the next sync, taking out
+/// what left the server meanwhile.
+#[test]
+fn a_whole_folders_round_cancelled_goes_on_from_there() {
+    let (server, inbox) = big_inbox(3500);
+    let mut s = signed_in(&server, "graph-delta-whole-cancelled");
+    let (lists, first) = sync_seen(&server, &mut s, 2);
+    let came = lists.last().map_or(0, |l| l.0);
+    assert!((1001..3500).contains(&came), "stopped on the way: {lists:?}");
+    assert!(!s.1.deltas.contains_key(&inbox), "no link yet");
+    server.data.lock().unwrap().messages.remove(0);
+    let (_, rest) = sync_seen(&server, &mut s, usize::MAX);
+    assert!(!rest.iter().any(|c| begins(c) || listing(c)), "not begun again: {rest:?}");
+    let pages = |calls: &[String]| calls.iter().filter(|c| c.contains("/messages/delta?")).count();
+    assert_eq!(pages(&first) + pages(&rest), 70, "each page of 50 once");
+    assert!(s.1.deltas.contains_key(&inbox));
+    sync(&server, &mut s, usize::MAX);
+    assert_eq!(subjects(&s.2).len(), 3499, "all but the one gone meanwhile");
+}
+
+/// The connection lost on the way (here the token refused): gone on from there too.
+#[test]
+fn a_whole_folders_round_that_failed_goes_on_from_there() {
+    let (server, _) = big_inbox(3500);
+    let mut s = signed_in(&server, "graph-delta-whole-failed");
+    server.data.lock().unwrap().token_after = Some(("$skiptoken=0-3000".into(), "t2".into()));
+    let (c, st, store) = &mut s;
+    assert!(crate::graph::sync_folder(c, st, store, "a1", "INBOX", &options(usize::MAX)).is_err());
+    assert!(subjects(store).len() > 1000, "what came is kept");
+    server.data.lock().unwrap().token = None;
+    let (_, calls) = sync(&server, &mut s, usize::MAX);
+    assert!(!calls.iter().any(|c| begins(c)), "not begun again: {calls:?}");
+    assert_eq!(subjects(&s.2).len(), 3500);
+}
+
+/// The folder's list cleared since the round stopped: begun again, as what it said is no longer
+/// there and wouldn't be said again.
+#[test]
+fn a_round_stopped_on_the_way_whose_list_went_is_begun_again() {
+    let (server, _) = big_inbox(3500);
+    let mut s = signed_in(&server, "graph-delta-whole-cleared");
+    sync_seen(&server, &mut s, 2);
+    s.2.clear_folder("a1", "INBOX").unwrap();
+    let (_, calls) = sync_seen(&server, &mut s, usize::MAX);
+    assert!(calls.iter().any(|c| begins(c)), "{calls:?}");
+    assert_eq!(subjects(&s.2).len(), 3500);
+}
+
+/// MailCraft closed (or crashed) after the list was saved with its new window, all its messages
+/// numbered before: the start after finds no link of the old window on disk, which would say
+/// what changed in the newest messages alone.
+#[test]
+fn a_link_of_another_window_is_gone_from_disk_before_the_list_is_saved() {
+    let (server, inbox, _, ids) = inbox_of(6);
+    let mut s = signed_in(&server, "graph-delta-link-on-disk");
+    for window in [usize::MAX, 3] {
+        sync(&server, &mut s, window);
+        s.1.save(&s.2, "a1").unwrap();
+    }
+    assert!(crate::jmap::State::load(&s.2, "a1").deltas.contains_key(&inbox));
+    server.data.lock().unwrap().unreadable = ids;
+    let (c, st, store) = &mut s;
+    let opts = crate::sync::SyncOptions { window: usize::MAX, prefetch: usize::MAX, ..Default::default() };
+    assert!(crate::graph::sync_folder(c, st, store, "a1", "INBOX", &opts).is_err(), "its downloads failed");
+    assert_eq!(store.load_folder("a1", "INBOX").unwrap().window, usize::MAX, "the new list saved");
+    assert!(!crate::jmap::State::load(store, "a1").deltas.contains_key(&inbox), "no link of the 3 newest left");
+}
+
+/// A folder shown more of (Show more) than is asked for after a restart still asks only what
+/// changed, and keeps what it has.
+#[test]
+fn a_folder_with_more_than_asked_for_asks_what_changed() {
+    let (server, _, _, _) = inbox_of(6);
+    let mut s = signed_in(&server, "graph-delta-more-kept");
+    sync(&server, &mut s, 5);
+    let (r, calls) = sync(&server, &mut s, 3);
+    assert!(!r.touched(), "{r:?}");
+    assert_eq!(calls.len(), 2, "what changed, and the counts: {calls:?}");
+}
+
+/// The worker brings a folder in whole by one round, then downloads its messages a batch at a
+/// time, each batch's sync asking only what changed.
+#[test]
+fn the_worker_downloads_a_whole_folder_after_one_round() {
+    let (server, _) = big_inbox(1200);
+    let store = crate::fake::store("graph-delta-whole-worker");
+    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.submit(Job::SetSync { messages: 0, offline: mailcraft_model::OFFLINE_ALL, offline_mb: 20 });
+    pool.submit(Job::Start { account: account("a1", &server.base), password: Some(Secret(TOKEN.into())) });
+    crate::waiting::until_within(&pool, std::time::Duration::from_secs(300), "every message downloaded", |_| {
+        store.load_folder("a1", "INBOX").is_ok_and(|f| f.messages.len() == 1200 && f.messages.iter().all(|m| store.has_body(&m.key)))
+    });
+    pool.submit(Job::Remove { account: "a1".into() });
+    let calls = server.data.lock().unwrap().calls.clone();
+    assert_eq!(calls.iter().filter(|c| begins(c)).count(), 1, "one round");
+    assert_eq!(calls.iter().filter(|c| listing(c)).count(), 1, "the newest listed once");
+}
