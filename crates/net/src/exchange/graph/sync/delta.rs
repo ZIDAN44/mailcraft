@@ -74,8 +74,9 @@ pub(super) fn sync(
             Walk::Done { mut items, gone, link } => {
                 let counts = c.counts(&id)?;
                 let mut said = reminders::said(c, st, store, account, (folder, &id), &mut items)?;
-                said.extend(reminders::left(c, st, &id, &said)?);
-                let r = apply_listing(c, st, store, (account, seen), folder, opts, Listing::Changes(said, items, gone), counts, midway)?;
+                reminders::left(c, st, &id, &mut said)?;
+                let r = apply_listing(c, st, store, (account, seen), folder, opts, Listing::Changes(said.flags, items, gone), counts, midway)?;
+                reminders::kept(st, &id, &said.had);
                 keep_link(st, &id, link);
                 return Ok(r);
             }
@@ -109,7 +110,7 @@ pub(super) fn sync(
         Walk::Done { mut items, link, .. } => {
             let counts = c.counts(&id)?;
             let said = reminders::said(c, st, store, account, (folder, &id), &mut items)?;
-            let r = apply_listing(c, st, store, (account, seen), folder, opts, Listing::Newest(said, items), counts, midway)?;
+            let r = apply_listing(c, st, store, (account, seen), folder, opts, Listing::Newest(said.flags, items), counts, midway)?;
             keep_link(st, &id, link);
             r
         }

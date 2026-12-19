@@ -169,3 +169,67 @@ fn a_reminder_the_server_was_too_busy_to_say_is_asked_again() {
     assert_eq!(f.reminder("Call 0"), Some((26, 7, 0)), "snoozed");
     assert_eq!(f.sync(1000).len(), 2, "what changed, and the counts");
 }
+
+/// A reminder asked again isn't lost when the sync then fails before the list is saved: it's
+/// asked at the one after.
+#[test]
+fn a_reminder_asked_again_outlives_a_sync_that_fails() {
+    let mut f = Flagged::new("graph-reminders-failed-sync", 3);
+    f.sync(1000);
+    f.remind("Call 0", "2026-11-26T07:00:00Z");
+    f.server.data.lock().unwrap().at_once = Some(0);
+    f.sync(1000);
+    {
+        // The reminder is had this time; the new message's headers, asked after, fail.
+        let mut d = f.server.data.lock().unwrap();
+        d.at_once = None;
+        let fresh = d.deliver(&f.inbox, &mail("Fresh", "fresh"), false, "2026-11-19T09:00:00Z");
+        d.batch_down = Some(fresh);
+    }
+    let opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };
+    assert!(crate::graph::sync_folder(&f.c, &mut f.st, &f.store, "a1", "INBOX", &opts).is_err());
+    f.server.data.lock().unwrap().batch_down = None;
+    f.sync(1000);
+    assert_eq!(f.reminder("Call 0"), Some((26, 7, 0)));
+}
+
+/// A server that refuses to say a message's reminder (not that the message is gone) doesn't
+/// take off the one kept here.
+#[test]
+fn a_reminder_the_server_refuses_to_say_stays() {
+    let mut f = Flagged::new("graph-reminders-refused", 3);
+    f.sync(1000);
+    f.remind("Call 0", "2026-11-26T07:00:00Z");
+    let id = f.server.data.lock().unwrap().messages.iter().find(|m| m.flagged).map(|m| m.id.clone()).unwrap();
+    f.server.data.lock().unwrap().refused_in_batch = Some(id);
+    f.sync(1000);
+    assert_eq!(f.reminder("Call 0"), Some((20, 8, 30)), "not taken off");
+    f.server.data.lock().unwrap().refused_in_batch = None;
+    f.sync(1000);
+    assert_eq!(f.reminder("Call 0"), Some((26, 7, 0)), "asked again");
+}
+
+/// One missed in an early part of a whole folder's round is asked again as the round ends.
+#[test]
+fn a_reminder_missed_early_in_a_whole_round_comes_at_its_end() {
+    struct Stop;
+    impl crate::sync::Midway for Stop {
+        fn waiting(&mut self, _: &mut mailcraft_store::FolderState) {}
+        fn saved(&mut self) {}
+        fn shown(&mut self) {}
+        fn going_on(&self) -> bool {
+            false
+        }
+    }
+    // Pages of 50, the newest first: the flagged one is in the first, the round stopped there.
+    let mut f = Flagged::new("graph-reminders-whole-paused", 60);
+    f.remind("Call 59", "2026-11-26T07:00:00Z");
+    f.server.data.lock().unwrap().at_once = Some(0);
+    let opts = crate::sync::SyncOptions { window: usize::MAX, prefetch: 0, ..Default::default() };
+    crate::graph::sync_folder_as(&f.c, &mut f.st, &f.store, "a1", "INBOX", &opts, 0, &mut Stop).unwrap();
+    assert_eq!(f.reminder("Call 59"), None, "not had yet");
+    f.server.data.lock().unwrap().at_once = None;
+    let calls = f.sync(usize::MAX);
+    assert!(!calls.iter().any(|c| c.contains("/messages/delta?$select=")), "gone on with: {calls:?}");
+    assert_eq!(f.reminder("Call 59"), Some((26, 7, 0)));
+}
