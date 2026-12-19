@@ -2,9 +2,16 @@
 
 use super::*;
 
+/// Messages as commands name them.
+pub(crate) fn key_ids(keys: &[MessageKey]) -> Vec<String> {
+    #[cfg(test)]
+    IDS_MADE.with(|n| n.set(n.get() + keys.len()));
+    keys.iter().map(MessageKey::to_id).collect()
+}
+
 pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     match d {
-        Dialog::ConfirmDelete { count, one } => {
+        Dialog::ConfirmDelete { count, keys, one, window } => {
             ui.set_width(crate::sizes::DIALOG_S);
             title(ui, t, "Delete permanently?");
             let what = if *count == 1 {
@@ -17,15 +24,18 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             if ok {
                 // A row's own Delete: its message alone, as the button does.
                 acts.push(match one {
+                    // In a message's own window: that message, listed or not.
+                    Some(k) if *window => Action::InWindow(k.clone(), Box::new(Action::Run("mail.delete", json!({"permanent": true})))),
                     Some(k) => Action::Run("list.rowAction", json!({"key": k.to_id(), "action": "delete", "permanent": true})),
-                    None => Action::Run("mail.delete", json!({"permanent": true})),
+                    None => Action::Run("mail.delete", json!({"permanent": true, "keys": key_ids(keys)})),
                 });
                 return false;
             }
             !cancel
         }
-        Dialog::MoveTo { filter, copy, chosen } => {
+        Dialog::MoveTo { keys, filter, copy, window, chosen } => {
             let copy = *copy;
+            let keys = keys.as_deref().unwrap_or_default();
             ui.set_width(crate::sizes::DIALOG_S);
             title(ui, t, if copy { "Copy to folder" } else { "Move to folder" });
             let r = ui.add(crate::widgets::line_edit(filter).hint_text(tl!("Search folders")).desired_width(f32::INFINITY));
@@ -37,10 +47,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             if before.is_none_or(|last| last.saturating_add(2) < now) {
                 r.request_focus();
             }
-            let mut accounts: Vec<String> = s.selected_iter().map(|m| m.key.account.clone()).collect();
-            accounts.sort_unstable();
-            accounts.dedup();
-            let Some(account) = accounts.first().and_then(|a| s.account(a)) else {
+            let Some(account) = keys.iter().map(|k| k.account.as_str()).min().and_then(|a| s.account(a)) else {
                 ui.label(RichText::new(tl!("Select a message first.")).color(t.dim));
                 return close_row(ui);
             };
@@ -92,7 +99,11 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             let only = (folders.len() == 1).then(|| folders.first().map(|f| (f.account.clone(), f.path.clone()))).flatten();
             let go = now.or_else(|| chosen.clone().filter(|_| ok || enter)).or_else(|| only.filter(|_| enter));
             if let Some((to, path)) = go {
-                acts.push(Action::Run(if copy { "mail.copy" } else { "mail.move" }, json!({"folder": path, "account": to})));
+                let id = if copy { "mail.copy" } else { "mail.move" };
+                acts.push(match keys {
+                    [k] if *window => Action::InWindow(k.clone(), Box::new(Action::Run(id, json!({"folder": path, "account": to})))),
+                    _ => Action::Run(id, json!({"folder": path, "account": to, "keys": key_ids(keys)})),
+                });
                 return false;
             }
             !cancel
@@ -297,4 +308,10 @@ fn folder_matches(f: &Folder, needle: &str) -> bool {
     needle.is_empty()
         || crate::i18n::folder(f).to_lowercase().contains(needle)
         || mailcraft_engine::model::utf7::decode(&f.path).to_lowercase().contains(needle)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many messages' ids [`key_ids`] made (a folder's can be 100,000: never each frame).
+    pub(crate) static IDS_MADE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }

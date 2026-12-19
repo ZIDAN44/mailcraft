@@ -334,9 +334,12 @@ impl Client {
         self.store(raw, folder, draft.then_some(8))
     }
 
-    /// Store a MIME message in a folder as mail received and read (not a draft): issue #38.
-    pub fn create_received(&self, raw: &[u8], folder: &str) -> Result<String> {
-        self.store(raw, folder, Some(1))
+    /// Store a MIME message in a folder marked as `read` and `draft` say (issue #38: as mail
+    /// received, read unless it wasn't). A draft stays one (found in review,
+    /// GHSA-j6hp-9m89-5m2c: a draft copied here came as mail sent, its recipients then taken
+    /// as people the user writes to).
+    pub fn create_marked(&self, raw: &[u8], folder: &str, read: bool, draft: bool) -> Result<String> {
+        self.store(raw, folder, Some(u8::from(read) | if draft { 8 } else { 0 }))
     }
 
     /// Store a MIME message in a folder with its message flags (`PR_MESSAGE_FLAGS`: 8 a draft, 1

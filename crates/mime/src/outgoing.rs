@@ -14,6 +14,17 @@ pub const SOURCE_HEADER: &str = "X-MailCraft-Source";
 /// again to be written, nor in what's sent: both are built anew from what the draft says.
 pub const COPY_HEADER: &str = "X-MailCraft-Copy";
 
+/// The header field a draft kept encrypted has, inside, when it was to nobody yet and its
+/// encryption follows its recipients ([`Draft::follows_recipients`]).
+const FOLLOWS_HEADER: &str = "X-MailCraft-Encryption";
+
+/// Whether `entity`, what was encrypted in a draft, says its encryption follows its recipients
+/// ([`Draft::follows_recipients`]). Never asked of the message around it, which its server has.
+pub fn follows_recipients(entity: &[u8]) -> bool {
+    let Some(m) = MessageParser::default().parse(entity) else { return false };
+    header_raw(m.root(), FOLLOWS_HEADER).is_some_and(|v| v.trim() == "follows-recipients")
+}
+
 /// What a saved message asks of its sending: its importance (high 1, low -1), whether it asks
 /// for a read receipt, and the message it answers or forwards ([`SOURCE_HEADER`]). For a draft
 /// opened to carry on writing it.
@@ -106,6 +117,10 @@ pub struct Draft {
     /// which gets its flag once it's sent ([`SOURCE_HEADER`]).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub source: String,
+    /// In a draft's copy too: it's encrypted as it has no recipients yet, and its encryption
+    /// follows them once it does ([`follows_recipients`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub follows_recipients: bool,
     /// Every part 7-bit (an attached message in base64 when it has 8-bit text), as a signed
     /// message must be to arrive byte for byte (RFC 8551 §3.1.2).
     #[serde(skip)]
@@ -243,6 +258,9 @@ pub fn build<'d>(d: &'d Draft, from: &EmailAddress, date: i64, message_id: &str)
     let source: String = d.source.chars().filter(|c| !c.is_control()).take(900).collect();
     if d.keep_bcc && !source.trim().is_empty() {
         b = b.header(SOURCE_HEADER, mail_builder::headers::text::Text::new(source));
+    }
+    if d.keep_bcc && d.follows_recipients {
+        b = b.header(FOLLOWS_HEADER, mail_builder::headers::raw::Raw::new("follows-recipients"));
     }
     if !d.reply_to.is_empty() {
         b = b.reply_to(b_list(&d.reply_to));

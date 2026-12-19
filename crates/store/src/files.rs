@@ -158,6 +158,20 @@ impl Files {
         }
     }
 
+    /// How long the file at `p` is, without reading it (in a data file, without holding it whole).
+    pub(super) fn len(&self, p: &Path) -> io::Result<u64> {
+        match self {
+            Files::Disk => std::fs::metadata(p).map(|m| m.len()),
+            #[cfg(not(target_arch = "wasm32"))]
+            Files::Packed(x) => x.len(p),
+            Files::Memory(m, _) => Files::with(m, |m| m.get(p).map(|b| b.len() as u64).ok_or_else(not_found)),
+            Files::Failing(f) => {
+                Faults::check(&f.reads, p)?;
+                f.files.len(p)
+            }
+        }
+    }
+
     pub(super) fn read(&self, p: &Path) -> io::Result<Vec<u8>> {
         match self {
             Files::Disk => read_settled(p),
@@ -522,6 +536,10 @@ impl Routed {
 
     pub(super) fn read(&self, p: &Path) -> io::Result<Vec<u8>> {
         self.at(p).read(p)
+    }
+
+    pub(super) fn len(&self, p: &Path) -> io::Result<u64> {
+        self.at(p).len(p)
     }
 
     pub(super) fn write(&self, p: &Path, bytes: &[u8]) -> Result<()> {

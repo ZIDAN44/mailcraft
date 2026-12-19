@@ -2,18 +2,28 @@
 //! Exchange transports share (`exchange::window`).
 
 use super::*;
-use crate::exchange::window::{self, Window};
+use crate::exchange::window::{self, Ahead, Window};
+use crate::sync::Midway;
 
 /// Bring one folder's cache up to date.
 pub fn sync_folder(c: &Client, st: &mut State, store: &Store, account: &str, folder: &str, opts: &SyncOptions) -> Result<SyncReport> {
-    sync_folder_as(c, st, store, account, folder, opts, store.removals(account))
+    sync_folder_as(c, st, store, account, folder, opts, store.removals(account), &mut || {})
 }
 
 /// [`sync_folder`] for a worker that started when its account had been removed `seen` times: a
 /// removal since, while the sync talks to the server, has it write nothing of the account again.
-pub fn sync_folder_as(c: &Client, st: &mut State, store: &Store, account: &str, folder: &str, opts: &SyncOptions, seen: u64) -> Result<SyncReport> {
+pub fn sync_folder_as(
+    c: &Client,
+    st: &mut State,
+    store: &Store,
+    account: &str,
+    folder: &str,
+    opts: &SyncOptions,
+    seen: u64,
+    midway: &mut dyn Midway,
+) -> Result<SyncReport> {
     let id = st.mailbox(folder)?.to_string();
-    c.in_folder(&id, || window::sync_folder_as(c, st, store, account, folder, opts, seen))
+    c.in_folder(&id, || window::sync_folder_as(c, st, store, account, folder, opts, seen, midway))
 }
 
 impl Window for Client {
@@ -59,7 +69,7 @@ impl Window for Client {
         u64::from(m.size) <= u64::from(opts.prefetch_max_bytes)
     }
 
-    fn source(&self, id: &str, _opts: &SyncOptions) -> Result<Option<Vec<u8>>> {
-        self.download(id).map(Some)
+    fn source(&self, id: &str, _opts: &SyncOptions) -> Result<Ahead> {
+        self.download(id).map(Ahead::Came)
     }
 }

@@ -106,6 +106,10 @@ impl SharedMailBox {
 pub struct Data {
     pub folders: Vec<Fo>,
     pub messages: Vec<Msg>,
+    /// Another computer's copy of the next message put here, beside it: when it was made.
+    pub twin: Option<String>,
+    /// The twin's computer takes its own out too, as this one's is.
+    pub both_go: bool,
     /// MIME sources handed to `sendMail`.
     pub sent: Vec<Vec<u8>>,
     /// The shared mailboxes the account has opened ([`Data::shared`]). Their mail answers only
@@ -143,11 +147,17 @@ pub struct Data {
     pub others: Vec<(String, bool)>,
     /// Messages whose source can't be had (the server fails on it).
     pub unreadable: Vec<String>,
+    /// A listing's first page has this many entries with no id, which MailCraft can't keep: its
+    /// list comes that many short of the part asked for (a real mailbox's 16,000 came 15,991).
+    pub short_first_page: usize,
     /// A message's change (its read state, flag…) fails on the server.
     pub unchangeable: bool,
     /// One message PATCH for every entry left here answers 412, as when a preceding Graph
     /// change is still settling.
     pub patch_conflicts: u32,
+    /// A file's `contentId` asked of the attachments by its type's cast
+    /// (`microsoft.graph.fileAttachment/contentId`) is refused as well as asked plainly.
+    pub no_cast_select: bool,
     /// A received message's subject isn't changed, answered with this status: 403 without a
     /// permission an administrator grants (Mail-Advanced.ReadWrite, from 31 December 2026), 400
     /// as Microsoft's reference has it ("updatable only if isDraft = true").
@@ -167,6 +177,10 @@ pub struct Data {
     pub schedule_asks: Vec<Value>,
     /// Per-batch concurrency cap: entries past this index get a 429 with Retry-After.
     pub at_once: Option<usize>,
+    /// A `$batch` asking for this message fails whole (the server down for a moment).
+    pub batch_down: Option<String>,
+    /// Within a `$batch`, what's asked of this message is refused (403).
+    pub refused_in_batch: Option<String>,
     /// Number of upcoming top-level requests to refuse with 429.
     pub throttle: u32,
     /// The one bearer token taken, when not [`TOKEN`] (a test renews it as tokens expire).
@@ -319,6 +333,7 @@ impl Data {
             "toRecipients": p.as_ref().map(|p| p.to.iter().map(addr).collect::<Vec<_>>()),
             "ccRecipients": [],
             "receivedDateTime": m.received,
+            "createdDateTime": m.received,
             "bodyPreview": p.as_ref().map(|p| p.text.chars().take(60).collect::<String>()),
             "hasAttachments": p.as_ref().is_some_and(|p| !p.attachments.is_empty()),
             "internetMessageId": p.as_ref().map(|p| format!("<{}>", p.message_id)),

@@ -214,6 +214,12 @@ pub(crate) fn interface_strings() -> BTreeSet<String> {
     for c in mailcraft_engine::model::organize::default_categories() {
         out.insert(c.name);
     }
+    // MailCraft's own words for a refusal, said whole wherever they're found in an error.
+    out.insert(mailcraft_engine::model::DRAFT_NOT_ENCRYPTED.to_string());
+    out.insert(mailcraft_engine::model::DRAFT_NO_KEY.to_string());
+    out.insert(mailcraft_engine::model::DRAFT_KEY_NOT_READY.to_string());
+    out.insert(mailcraft_engine::model::DRAFT_NOT_KEPT.to_string());
+    out.insert(mailcraft_engine::model::DRAFTS_HELD.to_string());
     for w in [
         "Mon",
         "Tue",

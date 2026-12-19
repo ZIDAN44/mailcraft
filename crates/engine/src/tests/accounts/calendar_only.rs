@@ -110,10 +110,14 @@ fn its_calendar_and_contacts_go_to_its_server() {
         carddav_home: Some("https://cloud.example.org/remote.php/dav/addressbooks/users/zoe/".into()),
         books: Some(vec![mailcraft_model::pim::BookInfo { id: book.clone(), name: "Contacts".into(), ..Default::default() }]),
         checked: NOW,
+        caldav_found_at: Some("dav.cloud.example.org".into()),
         ..Default::default()
     };
     s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(sync) });
     assert!(!s.calendars_pending(&id));
+    // Where the home was found is kept with it, for the next sync to keep it (found in the ninth
+    // review).
+    assert_eq!((s.pim[&id].caldav_found_at.as_deref(), s.pim[&id].carddav_found_at.as_deref()), (Some("dav.cloud.example.org"), None));
     s.module = crate::Module::Calendar;
     s.run("event.create", &json!({"summary": "Dentist", "start": "2026-10-20T10:00", "end": "2026-10-20T11:00", "account": id})).unwrap();
     assert!(s.take_jobs().iter().any(|j| matches!(j, Job::SyncDav { account } if *account == id)), "the server hears of a new event");

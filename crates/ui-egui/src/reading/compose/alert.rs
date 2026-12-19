@@ -37,7 +37,7 @@ impl ComposeAlert {
 /// Why message `id` couldn't go, over it (in its own window when it has one), until OK; one
 /// not sent for want of an account offers to add one while that's still why.
 pub(super) fn alert(ui: &mut Ui, t: &Tokens, st: &mut UiState, id: u64, blocked: Option<SendBlock>, acts: &mut Vec<Action>) {
-    let Some(alert) = st.compose_alert.clone() else { return };
+    let Some((_, alert)) = st.compose_alert.clone().filter(|(of, _)| *of == id) else { return };
     let modal_id = egui::Id::unique(("compose-alert", id));
     let modal = egui::Modal::new(modal_id).frame(crate::dialogs::dialog_frame(t)).show(ui.ctx(), |ui| {
         ui.set_width(crate::sizes::DIALOG_S);

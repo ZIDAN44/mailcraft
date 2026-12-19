@@ -380,6 +380,7 @@ fn conditions_xml(rule: &Rule, was: Option<&El>) -> Result<String> {
             Condition::HasAttachment => attachments = true,
             Condition::AnyText(_) => return Err(cant("look at the sender, recipients and subject together")),
             Condition::Bulk => return Err(cant("tell list mail")),
+            Condition::Every => return Err(cant("run on every message")),
             Condition::ListId(_) => return Err(cant("tell a mailing list by its List-Id")),
         }
     }
@@ -444,6 +445,7 @@ fn actions_xml(rule: &Rule, folder_id: &dyn Fn(&str) -> Option<String>) -> Resul
                 }
             }
             RuleAction::MoveToAccount { .. } => return Err(cant("move mail into another account")),
+            RuleAction::CopyTo { .. } => return Err(cant("copy mail")),
             RuleAction::Flag => return Err(cant("flag mail")),
             RuleAction::Pin => return Err(cant("pin mail")),
         }

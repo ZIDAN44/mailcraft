@@ -4,7 +4,7 @@ use egui::{Margin, Rect, RichText, Sense, Ui, vec2};
 use mailcraft_engine::Compose;
 use mailcraft_engine::Session;
 use mailcraft_engine::model::organize::{Condition, Rule, RuleAction};
-use mailcraft_engine::model::{AccountConfig, Folder, FolderRole, Security, SignInMethod};
+use mailcraft_engine::model::{AccountConfig, Folder, FolderRole, MessageKey, Security, SignInMethod};
 use serde_json::json;
 
 use crate::theme::{self, Tokens};
@@ -30,6 +30,8 @@ pub(crate) use frame::{MAIN_FIRST, button_row, button_row_from};
 use frame::{buttons, buttons_also, close_row, danger_buttons, title_id};
 pub(crate) use frame::{dialog_frame, form_width, from_start, in_a_window, show, show_in_window};
 pub(crate) use frame::{field_error, label_over, title, title_as_is};
+pub use pim_dialogs::calendars::CalendarFileForm;
+pub(crate) use pim_dialogs::calendars::can_choose;
 #[cfg(test)]
 pub(crate) use writing::has_web_pictures;
 mod writing;
@@ -40,6 +42,9 @@ pub use addresses::AddressForm;
 pub use archiving::{ArchiveForm, AutoArchiveForm, FolderArchiveForm, FolderMode};
 pub use backup::RestoreForm;
 pub use dav::DavForm;
+#[cfg(test)]
+pub(crate) use folders::IDS_MADE;
+pub(crate) use folders::key_ids;
 pub(crate) use importing::skip_line;
 pub use mailbox::*;
 pub use organize::*;
@@ -68,11 +73,15 @@ pub enum Dialog {
         /// A portable copy's box: keep it in this computer's keychain (issue #260).
         remember: bool,
     },
-    /// Deleting for good, asked first: `count` messages, the selection's, or (`one`) a row's own
-    /// Delete button's message alone.
+    /// Deleting for good, asked first: `count` messages, those selected as it opened (`keys`,
+    /// their conversations with them where those are shown), or (`one`) a row's own Delete
+    /// button's message alone.
     ConfirmDelete {
         count: usize,
+        keys: Vec<mailcraft_engine::model::MessageKey>,
         one: Option<mailcraft_engine::model::MessageKey>,
+        /// `one` from its own window: that message, whatever the list shows.
+        window: bool,
     },
     /// Closing MailCraft with messages being written (how many): save them as drafts?
     SaveOnClose(usize),
@@ -82,6 +91,8 @@ pub enum Dialog {
         unsent: usize,
         changes: usize,
         sending: usize,
+        /// Notes, tasks, events and contacts kept only in MailCraft ([`Session::pim_lost_on_close`]).
+        kept: usize,
     },
     /// Closing with an update about to be installed, or still downloading: what becomes of it.
     UpdateOnClose(crate::UpdateState),
@@ -124,10 +135,14 @@ pub enum Dialog {
         uid: String,
         name: String,
     },
-    /// Pick the folder the selection is moved to, or (`copy`) copied to.
+    /// Pick the folder the messages selected as it opened are moved to, or (`copy`) copied to.
     MoveTo {
+        /// Those messages; `None` until it opens ([`Dialog::opened_on`]).
+        keys: Option<Vec<mailcraft_engine::model::MessageKey>>,
         filter: String,
         copy: bool,
+        /// From a message's own window: that message, whatever the list shows.
+        window: bool,
         /// The folder picked (its account and path), which Move moves the mail to.
         chosen: Option<(String, String)>,
     },
@@ -135,6 +150,10 @@ pub enum Dialog {
     /// Ctrl+Enter pressed in a message (issue #115): send it? `remember`: "Don't ask again".
     CtrlEnter {
         remember: bool,
+        /// Asked whatever Ctrl+Enter does, and of Alt+S too: an AI agent wrote the message and
+        /// the user changed nothing in it (found in GHSA-j6hp-9m89-5m2c's twenty-seventh review:
+        /// keys meant for the user's own could land on one that had just come up).
+        agents: bool,
     },
     /// What `compose.send` held the message for (a lookalike recipient, many people seeing each
     /// other's addresses).
@@ -186,12 +205,20 @@ pub enum Dialog {
         details: String,
         error: Option<String>,
     },
+    /// Which calendar an opened calendar file's events go to (issue #506).
+    CalendarFile(Box<CalendarFileForm>),
+    /// Which of an account's calendars are listed in Calendar (issue #496).
+    ChooseCalendars {
+        account: String,
+    },
     SubscribeCalendar {
         url: String,
         name: String,
         /// The Gmail account (its id) whose calendar is wanted: how to find its private address
         /// (issue #420).
         google: Option<String>,
+        /// The account it's added to, the one on screen as it opened ([`Dialog::opened_on`]).
+        account: Option<String>,
         error: Option<String>,
     },
     /// Microsoft Graph offered for the calendar of an Outlook.com account read over IMAP (issue
@@ -310,6 +337,8 @@ pub enum Dialog {
     /// A task list to make on the calendars' server (issue #294): its name.
     NewTaskList {
         name: String,
+        /// The account it's made in, as it opened ([`Dialog::opened_on`]).
+        account: Option<String>,
         error: Option<String>,
     },
     /// A category made or changed ([`Dialog::new_category`], [`Dialog::edit_category`],
@@ -440,6 +469,7 @@ fn body(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::reading::Pic
         | Dialog::OpenRecurring { .. }
         | Dialog::WaitingInvites(..)
         | Dialog::Contact(..) => other::draw(ui, d, s, pics, t, acts),
+        Dialog::CalendarFile(..) | Dialog::ChooseCalendars { .. } => pim_dialogs::calendars::draw(ui, d, s, t, acts),
         Dialog::Person(f) => person::draw(ui, f, s, t, acts),
     }
 }

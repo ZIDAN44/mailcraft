@@ -72,6 +72,8 @@ mailcraft-store = { workspace = true, features = ["cache-metrics", "test-drive"]
 # Data files are read back through flate2 with the backend the app's build turns on (another
 # crate of the app's asks for zlib-rs), so the benches take apart what the app does as fast.
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+# A key whose owner's withdrawal comes after false ones, checked on the worker's thread.
+mailcraft-pgp = { workspace = true, features = ["test-support"] }
 # The S/MIME round trip reads the test certificates (PEM).
 der = { version = "0.8", features = ["pem"] }
 proptest = "1"

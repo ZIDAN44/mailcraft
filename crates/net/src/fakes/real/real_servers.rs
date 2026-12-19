@@ -74,7 +74,16 @@ pub(super) fn caldav_env() -> Option<(String, String, crate::dav::Dav)> {
 
 /// Where a CalDAV sync looks: the calendar at `url`, as `user`.
 pub(super) fn caldav_where<'a>(url: &'a str, user: &'a str) -> crate::dav::Where<'a> {
-    crate::dav::Where { email: user, username: "", others: &[], imap_host: "127.0.0.1", caldav: Some(url), carddav: None, mails: true }
+    crate::dav::Where {
+        email: user,
+        username: "",
+        others: &[],
+        imap_host: "127.0.0.1",
+        caldav: Some(url),
+        carddav: None,
+        mails: true,
+        own_sign_in: false,
+    }
 }
 
 /// Events until `f` says yes (`secs` at most, as a real server takes): all of them, that one last.
@@ -94,7 +103,7 @@ fn real_imap_server() {
     };
     let store = crate::fake::store("real-imap");
     let mut pool = Pool::new(store.clone(), std::sync::Arc::new(MemoryCredentials::default()));
-    pool.submit(Job::SetSync { messages: 25, offline: 0 });
+    pool.submit(Job::SetSync { messages: 25, offline: 0, offline_mb: mailcraft_model::OFFLINE_MB });
     let account = imap_account("r1", &user, &imap);
     let began = Instant::now();
     pool.submit(Job::Start { account, password: Some(Secret(pass.clone())) });

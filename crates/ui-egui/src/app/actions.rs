@@ -17,8 +17,14 @@ pub use printing::PrintWhat;
 /// Something a pane asks for; run after drawing so panes only borrow what they read.
 pub enum Action {
     Run(&'static str, Value),
+    /// Delete the messages selected (or this row's alone) for good, not to Deleted Items: a Delete
+    /// button pressed with Shift (issue #495).
+    DeleteForGood(Option<MessageKey>),
     /// Close MailCraft though online-only accounts hold unsent mail or changes (issue #4).
     CloseAnyway,
+    /// Closing, the messages being written kept first: closed only once they are, else what
+    /// went wrong is said and MailCraft stays open (found in review: it closed whatever).
+    KeepAllAndClose,
     /// Close, install the downloaded version, and open it.
     RestartToUpdate,
     /// File › About's Download (issue #386): the newer version downloaded in place, as an
@@ -170,6 +176,8 @@ pub enum Action {
     OpenUrl(String),
     /// Run a command for the open dialog: it closes on success and shows the error otherwise.
     Submit(&'static str, Value),
+    /// [`Action::Submit`] on the invitation in this message ([`MailApp::submit_for_invitation`]).
+    SubmitForInvitation(MessageKey, &'static str, Value),
     /// Bring the main window to the front (after acting from a message window).
     FocusMain,
     /// Open the File page at a page.
@@ -184,6 +192,14 @@ pub enum Action {
     ContactPicture,
     /// A saved message to look at (`.eml`, `.msg`), picked here as one handed over by the system.
     OpenMailFile,
+    /// Open this calendar file, its events into the calendar picked (issue #506).
+    OpenCalendarFile {
+        /// Those of its events picked ([`mailcraft_engine::event_numbers`]); `None`: all of them.
+        only: Option<Vec<usize>>,
+        path: String,
+        account: String,
+        calendar: String,
+    },
     /// Import the data file at `path` (`again`: though it's open as another account already;
     /// `changes`: what becomes of a file changed since MailCraft's copy of it was read;
     /// `take_over`: its copy is an account in another MailCraft data folder, and becomes this
@@ -202,8 +218,11 @@ pub enum Action {
     ActivityPanel,
     /// Choose an existing data file for the account being added (its mail comes in first).
     PickAccountDataFile,
-    /// An action from a message's own window, on that message (its attachments, Save As, Print).
+    /// An action from a message's own window, done to that message whatever the main window shows
+    /// ([`MailApp::act_in_window`]).
     InWindow(MessageKey, Box<Action>),
+    /// Several, one after another, until one fails.
+    InTurn(Vec<Action>),
     /// The window of a message goes on so many messages in the list (issue #391): the next, or
     /// with -1 the one before.
     StepWindow(MessageKey, i64),
@@ -314,16 +333,11 @@ impl MailApp {
     /// saved) are decided in each piece, not by the order of this match's arms.
     pub(crate) fn act(&mut self, a: Action) {
         match a {
-            // Done to the message whose window asked; a dialog it opens shows there.
+            // Done to the message whose window asked; a dialog it opens shows there
+            // ([`MailApp::open_over_this`]).
             Action::ForCompose(id, inner) => {
                 if self.use_compose(id) {
-                    // Opened by it, as a dialog or by a command: for this message (a dialog
-                    // opened for another, the main window's, is said to be for none).
-                    let (opens, had) = (matches!(*inner, Action::Dialog(ref d) if d.for_compose()), self.ui.dialog.is_some());
                     self.act(*inner);
-                    if opens || (!had && self.ui.dialog.as_ref().is_some_and(Dialog::for_compose)) {
-                        self.ui.dialog_for = Some(id);
-                    }
                 }
             }
             Action::ForItem(inner) => match *inner {
@@ -365,34 +379,34 @@ impl MailApp {
                 }
                 inner => self.act(inner),
             },
-            Action::InWindow(key, inner) => {
-                // The window's message stands in as the open one while the action runs. The
-                // main window's copy only once it's read: the window's message is opened there as
-                // its action begins, and read on another thread, and an attachment dragged out
-                // of the window was named "attachment", not found in it yet (issue #120).
-                if self.session.reading.as_ref().is_some_and(|r| r.key == key && r.parsed.is_some()) {
-                    self.act(*inner);
-                } else if let Some(w) = self.session.windows.iter().find(|w| w.key == key).cloned() {
-                    let main = self.session.reading.replace(w);
-                    self.act(*inner);
-                    self.session.reading = main;
-                }
-            }
+            Action::InWindow(key, inner) => self.act_in_window(&key, *inner),
+            Action::InTurn(steps) => self.act_in_turn(steps),
             Action::StepWindow(key, by) => self.step_window(&key, by),
             // Closing.
             Action::CloseAnyway => self.close_anyway(),
+            Action::KeepAllAndClose => match self.session.run("compose.keepAll", &json!({})) {
+                // A message whose encryption is refused as it's handed out is kept here first;
+                // one that can't be stays open.
+                Ok(_) if self.flush_jobs_closing() => {}
+                Ok(_) => self.close_anyway(),
+                Err(e) => self.session.notice(e.to_string(), true),
+            },
             Action::RestartToUpdate => self.restart_to_update(),
             Action::UpdateNow(page) => self.update_now(page),
             Action::CompactOnClose(account) => self.compact_on_close(account),
             Action::UpdateOnClose(install) => self.update_on_close(install),
             // Commands, and what the window does itself.
             Action::Run(id, p) => self.act_run(id, p),
+            Action::DeleteForGood(row) => self.delete_for_good(row),
             Action::RecheckNames => self.check_names(true),
             Action::CheckGuestNames(again) => self.check_guest_names(again),
             Action::GuestsFromBook => self.guests_from_book(),
             Action::Submit(id, p) => self.submit(id, p, false),
-            Action::Open(k) => self.run("list.open", json!({"key": k.to_id()})),
+            Action::SubmitForInvitation(key, id, p) => self.submit_for_invitation(&key, id, p),
+            Action::Open(k) => self.ui.step_failed = self.answer("list.open", json!({"key": k.to_id()})).is_none(),
             Action::Dialog(mut d) => {
+                // Over the list it's opened from, which comes back once it's done with.
+                self.ui.dialog_list = self.ui.dialog.take_if(|list| list.lists(&d));
                 // A folder's own AutoArchive file, when none is named yet: the one suggested
                 // beside the data files, as AutoArchive's settings suggest it (an empty box kept
                 // Save off, with nothing saying why).
@@ -401,10 +415,8 @@ impl MailApp {
                 {
                     a.rule.path = dir.join("archive.pst").display().to_string();
                 }
-                self.ui.dialog = Some(d);
-                // For the main window's message, not one in a window of its own (a window's
-                // action says so once it's open, `ForCompose`).
-                self.ui.dialog_for = None;
+                // For the message acted on, in its window when it has one.
+                self.open_over_this(d);
             }
             Action::FocusSearch => self.ui.focus_search = true,
             Action::FocusMain => self.ui.focus_main = true,
@@ -450,6 +462,9 @@ impl MailApp {
             // Data files and the data folder (`actions/data_files.rs`).
             Action::PickAccountDataFile => self.pick_account_data_file(),
             Action::OpenMailFile => self.open_mail_file(),
+            Action::OpenCalendarFile { path, account, calendar, only } => {
+                self.open_file(&path, json!({"path": path, "account": account, "calendar": calendar, "only": only}))
+            }
             Action::OpenDataFile => self.open_data_file(),
             Action::NewDataFile => self.new_data_file(),
             Action::ContactPicture => self.contact_picture(),
@@ -505,11 +520,11 @@ impl MailApp {
             Action::NoteFile { uid, index, open } => self.note_file(&uid, index, open),
             // Into the message being written or the signature being edited (`actions/inserting.rs`).
             Action::EditSignature { account, insert } => {
-                self.ui.dialog = Some(Dialog::Signature(Box::new(dialogs::SignatureForm::new(&self.session, &account, insert))));
+                self.open_over_this(Dialog::Signature(Box::new(dialogs::SignatureForm::new(&self.session, &account, insert))));
             }
             Action::InsertSignature(name) => self.insert_signature(name),
             Action::Templates { new, text } => {
-                self.ui.dialog = Some(Dialog::Templates(Box::new(dialogs::TemplatesForm::new(&self.session, new, text.map(|t| *t)))));
+                self.open_over_this(Dialog::Templates(Box::new(dialogs::TemplatesForm::new(&self.session, new, text.map(|t| *t)))));
             }
             Action::InsertPicture => self.insert_picture(),
             Action::PastePicture => self.paste_picture(),
@@ -554,10 +569,35 @@ impl MailApp {
                 if matches!(id, "search.clear" | "searchFolder.open") {
                     self.ui.search_text.clear();
                 }
-                self.run(id, p);
+                self.ui.step_failed = self.answer(id, p).is_none();
                 if super::keys::moves_focus(id) {
                     self.ui.scroll_to_focus = true;
                 }
+            }
+        }
+    }
+
+    /// Each of `steps`, until one fails: what follows was for what it would have done.
+    pub(crate) fn act_in_turn(&mut self, steps: Vec<Action>) {
+        for a in steps {
+            self.ui.step_failed = false;
+            self.act(a);
+            if self.ui.step_failed {
+                break;
+            }
+        }
+    }
+
+    /// What a frame was asked to do. A message that couldn't be opened or selected (it's out of
+    /// the list since) ends it: what came with it was for that message, and would be done to
+    /// whichever is selected.
+    pub(crate) fn act_all(&mut self, acts: Vec<Action>) {
+        for a in acts {
+            let chooses = matches!(a, Action::Open(_) | Action::Run("list.select", _));
+            self.ui.step_failed = false;
+            self.act(a);
+            if chooses && self.ui.step_failed {
+                break;
             }
         }
     }
@@ -627,9 +667,30 @@ impl MailApp {
         if let Some(page) = self.ui.backstage.as_mut() {
             page.account = Some(account.to_string());
         }
+        self.ui.new_accounts.push(account.to_string());
         if !config.is_calendar_only() {
             self.run("view.module", json!({"name": "mail"}));
             self.session.open_view(mailcraft_engine::View::Folder { account: account.to_string(), folder: "INBOX".into() });
+        }
+    }
+
+    /// An account just added whose server has several calendars: which to list is asked, once
+    /// they're known (issue #496), as nothing else is open and no message is being written.
+    pub(crate) fn ask_new_accounts_calendars(&mut self) {
+        let busy = self.ui.dialog.is_some() || self.ui.item.is_some() || self.ui.backstage.is_some() || self.session.compose.is_some();
+        if self.ui.new_accounts.is_empty() || busy {
+            return;
+        }
+        let s = &self.session;
+        self.ui.new_accounts.retain(|id| s.account(id).is_some());
+        // Not looked for yet: later.
+        let Some(i) = self.ui.new_accounts.iter().position(|id| !s.calendars_pending(id)) else { return };
+        let account = self.ui.new_accounts.remove(i);
+        let several = |p: &mailcraft_engine::model::pim::Pim| {
+            p.calendars.iter().filter(|c| mailcraft_engine::model::pim::is_server_calendar(&c.id)).count() > 1
+        };
+        if s.pim.get(&account).is_some_and(several) && crate::dialogs::can_choose(&self.session, &account) {
+            self.ui.dialog = Some(Dialog::ChooseCalendars { account });
         }
     }
 

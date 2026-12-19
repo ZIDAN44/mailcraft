@@ -28,12 +28,13 @@ impl Session {
     }
 
     /// The account a calendar group or shared calendar is opened from: the one named, else the
-    /// first Exchange one, else the first whose calendar server schedules.
+    /// first Exchange one, else the first whose calendar server schedules; for an AI agent, of
+    /// those it sees (found in review: it reached one kept from it).
     pub(super) fn people_account(&self, account: Option<&str>) -> Result<String, CmdError> {
         let account = match account {
             Some(a) => self.account_or_shown(Some(a))?,
             None => {
-                let ids = || self.accounts.iter().map(|a| a.config.id.clone());
+                let ids = || self.accounts.iter().map(|a| a.config.id.clone()).filter(|id| self.reaches(id));
                 ids()
                     .find(|id| self.account(id).is_some_and(|a| a.config.graph.is_some() || a.config.ews.is_some()))
                     .or_else(|| ids().find(|id| self.caldav_schedules(id)))

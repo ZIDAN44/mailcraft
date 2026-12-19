@@ -151,6 +151,19 @@ impl Session {
     /// `cc` or `bcc`), those already in the box left out: one level, a group inside it staying a
     /// group of its own, to expand in turn, as Outlook's Expand does.
     pub fn expand_recipient_group(&mut self, field: &str, address: &str) -> CmdResult {
+        let (text, n) = self.group_expanded(field, address)?;
+        let c = self.composing_mut()?;
+        match field {
+            "to" => c.to = text,
+            "cc" => c.cc = text,
+            _ => c.bcc = text,
+        }
+        Ok(serde_json::json!({"expanded": address.trim().to_ascii_lowercase(), "people": n}))
+    }
+
+    /// The box `field` with the group `address` expanded in it, and how many people that puts
+    /// in.
+    pub(super) fn group_expanded(&self, field: &str, address: &str) -> Result<(String, usize), CmdError> {
         let address = address.trim().to_ascii_lowercase();
         let members: Vec<GroupMember> = match self.recipient_group(&address) {
             Some(m) => m.to_vec(),
@@ -159,14 +172,14 @@ impl Session {
         if members.is_empty() {
             return Err(CmdError::Failed(format!("{address} is a group with no one in it")));
         }
-        let c = self.composing_mut()?;
+        let c = self.composing()?;
         if c.sending {
             return Err(CmdError::Disabled("the message is being sent".into()));
         }
         let text = match field {
-            "to" => &mut c.to,
-            "cc" => &mut c.cc,
-            "bcc" => &mut c.bcc,
+            "to" => &c.to,
+            "cc" => &c.cc,
+            "bcc" => &c.bcc,
             other => return Err(CmdError::Params(format!("`{other}` isn't to, cc or bcc"))),
         };
         let (ranges, at) = addr::split_entries(text);
@@ -184,7 +197,6 @@ impl Session {
             .collect();
         let n = people.len();
         entries.splice(i..=i, people);
-        *text = addr::join_entries(&entries, &typing);
-        Ok(serde_json::json!({"expanded": address, "people": n}))
+        Ok((addr::join_entries(&entries, &typing), n))
     }
 }

@@ -16,9 +16,9 @@ fn inbox_of(n: u32) -> Server {
     serve(d)
 }
 
-/// Sync the Inbox, then `quiet` times more with nothing changed (the window takes in every
-/// message): how long the first took and the quickest of the others, and the last one's report
-/// and the server operations it asked for.
+/// Sync the Inbox (a part at a time, till it's all listed), then `quiet` times more with
+/// nothing changed (the window takes in every message): how long the first took and the
+/// quickest of the others, and the last one's report and the server operations it asked for.
 fn sync_then_again(server: &Server, n: u32, name: &str, quiet: usize) -> (Duration, Duration, crate::sync::SyncReport, Vec<String>, Store) {
     let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
     let store = crate::fake::store(name);
@@ -26,9 +26,17 @@ fn sync_then_again(server: &Server, n: u32, name: &str, quiet: usize) -> (Durati
     crate::ews::list_folders(&c, &mut st, "a1").unwrap();
     let opts = crate::sync::SyncOptions { window: n as usize, prefetch: 0, ..Default::default() };
     let at = Instant::now();
-    let first = crate::ews::sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();
+    // The first sync lists the newest thousand, the next ones the rest (`listed_now`).
+    let mut new = 0;
+    loop {
+        let part = crate::ews::sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();
+        new += part.new;
+        if !part.more_ahead {
+            break;
+        }
+    }
     let first_took = at.elapsed();
-    assert_eq!(first.new, n as usize, "the first sync brings in every message");
+    assert_eq!(new, n as usize, "the first syncs bring in every message");
     let mut again_took = Duration::MAX;
     let mut again = crate::sync::SyncReport::default();
     for _ in 0..quiet.max(1) {
@@ -69,4 +77,28 @@ fn measure_ews_large_folder_sync() {
     assert!(!calls.iter().any(|c| c == "GetItem"));
     assert_eq!(store.load_folder("a1", "INBOX").unwrap().messages.len(), n as usize);
     println!("MEASURE ews sync of {n} messages: first {first:?}, again with nothing changed {again:?} (quickest of 5)");
+}
+
+/// Found in review: a folder keeping its newest 20 said, before its listing, the folder list's
+/// whole count as the total to list (20 of 45 listed, the window listed whole already).
+#[test]
+fn the_total_said_before_a_listing_is_up_to_the_window() {
+    let server = inbox_of(45);
+    let store = crate::fake::store("ews-progress-window");
+    let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.submit(Job::SetSync { messages: 20, offline: mailcraft_model::OFFLINE_ALL, offline_mb: 20 });
+    pool.submit(Job::Start { account: account("a1", &server.url), password: Some(Secret(PASSWORD.into())) });
+    let online = |e: &Event| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. });
+    let mut seen = until(&pool, "online", online);
+    pool.submit(Job::SyncFolder { account: "a1".into(), folder: "INBOX".into() });
+    seen.extend(until(&pool, "online again", online));
+    let totals: Vec<u32> = seen
+        .iter()
+        .filter_map(|e| match e {
+            Event::Status { status: SyncStatus::Syncing { folder, progress: Some(p), .. }, .. } if folder == "INBOX" => Some(p.total),
+            _ => None,
+        })
+        .collect();
+    assert!(totals.len() > 2 && totals.iter().all(|t| *t <= 20), "{totals:?}");
+    pool.submit(Job::Remove { account: "a1".into() });
 }
