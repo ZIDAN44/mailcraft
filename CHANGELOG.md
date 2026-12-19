@@ -33,6 +33,8 @@ on GitHub.
 
 ### Fixed
 
+- An AI agent's `search_mail` reads the files' names of the messages downloaded, as the search box does: `attachment:invoice` finds a message with a file `invoice.pdf`, not one that only says "invoice", and a word that is only in a file's name is found. So are the words and files of a message attached to another. (#530)
+- Search finds the words a plain text message wraps in the middle (`format=flowed` with `delsp=yes`, as Apple Mail sends): they were kept as two. It finds the words of an HTML message sent with an empty plain text too. Both are so for the messages downloaded from now on. (#530)
 - The **To-Do Bar** shows an account's other calendars' appointments only while they're ticked in Calendar, as before 0.46.0; its main calendar's stay whatever is ticked (#509).
 - The sizes you drag the panes to are kept when the window is small for a while or opens small before it's maximized: the message list's height over the reading pane, and the widths beside it, went back to what had fitted (#488).
 - An account's calendars are all there again when one of them is broken on its server (a calendar subscribed to that's gone): a server that fails the whole listing over it is asked again without what it couldn't say (#493).

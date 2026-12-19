@@ -160,6 +160,18 @@ fn encoded_text_is_decoded() {
     assert_eq!(d.files, 0);
 }
 
+/// Lines its sender wrapped softly are joined as the reading pane joins them (`format=flowed`),
+/// in a message attached too: a word wrapped (`delsp=yes`, Apple Mail's) was kept as two.
+#[test]
+fn flowed_lines_are_joined() {
+    let flowed = "text/plain; charset=utf-8; format=flowed; delsp=yes";
+    let raw = message(flowed, "One para \r\ngraph.");
+    assert_eq!(index_doc(&raw).text, "One paragraph.");
+    assert_eq!(parse(&raw).unwrap().text.trim(), "One paragraph.");
+    let attached = format!("Content-Type: message/rfc822\r\n\r\n{HEAD}Content-Type: {flowed}\r\n\r\nAn inv \r\noice.");
+    assert_eq!(index_doc(&message("multipart/mixed; boundary=\"mix\"", &parts("mix", &[text("See"), attached]))).text, "See\nPlans\nAn invoice.");
+}
+
 /// Past the old 50,000-character cut a word is found; past a million characters the text stops
 /// there, flagged.
 #[test]
@@ -261,6 +273,24 @@ fn a_big_attachment_is_never_decoded() {
     let (d, stats) = index_doc_stats(&raw);
     assert_eq!((d.files, d.names.clone(), d.text.as_str()), (1, vec!["big.bin".to_string()], "The big one."));
     assert!(stats.decoded_bytes <= 64 << 10, "{} bytes decoded", stats.decoded_bytes);
+}
+
+/// An alternative whose plain text is empty (a newsletter's stub) gives its HTML's words, as the
+/// reading pane shows it.
+#[test]
+fn an_alternative_with_empty_plain_text_gives_its_html() {
+    let encoded = "Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n=20=\r\n=C2=A0\r\n";
+    let long =
+        format!("Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n{}", "=20=20=\r\n".repeat(2_000));
+    for empty in [text(""), text(" \r\n\r\n"), encoded.into(), long] {
+        let raw = message("multipart/alternative; boundary=\"alt\"", &parts("alt", &[empty.clone(), html("<p>html words</p>")]));
+        assert_eq!((index_doc(&raw).text.as_str(), parse(&raw).unwrap().text.trim()), ("html words", "html words"), "{empty:?}");
+    }
+    let alone = message("multipart/alternative; boundary=\"alt\"", &parts("alt", &[text(" ")]));
+    assert!(!index_doc(&alone).has_text);
+    // With no HTML, a plain text after it that isn't empty.
+    let second = message("multipart/alternative; boundary=\"alt\"", &parts("alt", &[text(" "), text("plain words")]));
+    assert_eq!(index_doc(&second).text, "plain words");
 }
 
 /// An alternative with no plain text gives its HTML's words, not those of a calendar or
