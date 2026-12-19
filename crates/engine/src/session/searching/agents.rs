@@ -6,7 +6,7 @@
 
 use std::cmp::Reverse;
 
-use mailcraft_model::search::{Doc, IndexDoc, SummaryText, Tri};
+use mailcraft_model::search::{Doc, SummaryText, Tri};
 use mailcraft_model::summary::SharedSummary;
 
 use super::*;
@@ -44,10 +44,19 @@ impl Session {
         let texts_left = unsure.len().saturating_sub(TEXTS_READ);
         let mut texts_read = 0;
         for m in unsure.into_iter().take(TEXTS_READ) {
-            let Some(p) = self.body_raw(&m.key).and_then(|raw| mailcraft_mime::parse(&raw)) else { continue };
-            // Its files' names apart from its text; a picture shown in the text isn't a file.
-            let names = p.attachments.into_iter().filter(|a| !a.inline).map(|a| a.name).collect();
-            let doc = IndexDoc { text: p.text, names, ..Default::default() };
+            let Some(raw) = self.body_raw(&m.key) else { continue };
+            let Some(p) = mailcraft_mime::parse(&raw) else { continue };
+            // As the search box's index has it: its files' names apart from its text, with those
+            // of the messages attached to it. Its own text whole beside that, its lines joined as
+            // they're read (`format=flowed`), where the index cuts a long one.
+            let mut doc = mailcraft_mime::index_doc(&raw);
+            doc.text.push('\n');
+            doc.text.push_str(&p.text);
+            if doc.parts_cut {
+                // Past the parts the index reads.
+                doc.names.extend(p.attachments.into_iter().filter(|a| !a.inline).map(|a| a.name));
+            }
+            doc.truncated = false;
             texts_read += 1;
             let st = SummaryText::for_query(&m, &q);
             if q.matches(&Doc { summary: &m, summary_text: &st, awaiting: false, files: None, text: &doc.read() }) {
