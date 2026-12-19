@@ -42,7 +42,8 @@ on GitHub.
 - Buttons side by side in a message, and the boxes of a row laid out with CSS (`display: flex`, `inline-block`), are as wide as their words and where the sender puts them, as in a browser, on screen and printed: they were stretched across the whole message. Those that share the row (`flex: 1`, widths in percent) still fill it.
 - Exchange and JMAP: messages no longer open with another's text after MailCraft was closed, or its offline settings changed, while a folder downloaded: the numbers given new messages are kept before the list that uses them, and only by the connection at work now (#448).
 - On a Microsoft 365 account, a message with files that isn't kept yet shows its text first again, where Graph refused the request (HTTP 400) and the message waited for its files. (#458)
-- A **Microsoft 365** folder that keeps every message asks only what changed at each sync, as one that keeps fewer does since 0.46.0: it was read whole at every sync and every start, half an hour for 57,000 messages. Its first sync shows the newest in seconds and the rest as they come, and goes on from where it was when it's cancelled or the connection is lost. (#499)
+- A **Microsoft 365** account asks each folder only what changed since its last sync, as 0.46.0 meant to: Microsoft 365 refused the question as it was asked, so every folder was still read whole at each sync and every start. A reminder set or snoozed on a flagged message in Outlook still comes. (#503)
+- A **Microsoft 365** folder that keeps every message asks only what changed at each sync too: it was read whole at every sync and every start, half an hour for 57,000 messages. Its first sync shows the newest in seconds and the rest as they come, and goes on from where it was when it's cancelled or the connection is lost. (#499)
 
 ## 0.46.0
 

@@ -23,6 +23,10 @@ pub struct State {
     /// in its folder since the last ask.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub deltas: BTreeMap<String, String>,
+    /// Microsoft Graph's flagged messages whose reminder the server couldn't say (busy), by
+    /// folder id: asked again at the folder's next sync, as no delta round says them again.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub reminders_left: BTreeMap<String, BTreeSet<String>>,
     /// First delta rounds of whole folders that stopped on the way (issue #499), by folder id:
     /// gone on with on this run, begun again on the next.
     #[serde(skip)]

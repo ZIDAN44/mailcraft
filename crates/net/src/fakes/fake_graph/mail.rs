@@ -7,6 +7,14 @@ impl Data {
     /// concurrency cap a 429.
     pub(super) fn batch(&mut self, input: &Value, base: &str) -> Answer {
         let mut out = Vec::new();
+        let asks = |r: &Value, id: &Option<String>| {
+            id.as_ref().is_some_and(|id| {
+                r["url"].as_str().and_then(|u| u.split('?').next()).is_some_and(|u| u.split('/').any(|part| crate::oauth::unpct(part) == *id))
+            })
+        };
+        if input["requests"].as_array().is_some_and(|all| all.iter().any(|r| asks(r, &self.batch_down))) {
+            return error(500, "InternalServerError", "");
+        }
         for (i, r) in input["requests"].as_array().cloned().unwrap_or_default().into_iter().enumerate() {
             if self.at_once.is_some_and(|n| i >= n) {
                 let mut refused = serde_json::Map::new();
@@ -15,6 +23,10 @@ impl Data {
                 refused.insert("headers".into(), json!({ "retry-after": 1 }));
                 refused.insert("body".into(), json!({"error": {"code": "TooManyRequests"}}));
                 out.push(Value::Object(refused));
+                continue;
+            }
+            if asks(&r, &self.refused_in_batch) {
+                out.push(json!({"id": r["id"], "status": 403, "body": {"error": {"code": "ErrorAccessDenied"}}}));
                 continue;
             }
             // Graph reads Prefer from each batch entry's own headers.

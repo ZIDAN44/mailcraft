@@ -71,10 +71,12 @@ pub(super) fn sync(
     }
     let walked = match st.deltas.get(&id).cloned() {
         Some(link) => match walk(c, link)? {
-            Walk::Done { items, gone, link } => {
+            Walk::Done { mut items, gone, link } => {
                 let counts = c.counts(&id)?;
-                let said = said(&items);
-                let r = apply_listing(c, st, store, (account, seen), folder, opts, Listing::Changes(said, items, gone), counts, midway)?;
+                let mut said = reminders::said(c, st, store, account, (folder, &id), &mut items)?;
+                reminders::left(c, st, &id, &mut said)?;
+                let r = apply_listing(c, st, store, (account, seen), folder, opts, Listing::Changes(said.flags, items, gone), counts, midway)?;
+                reminders::kept(st, &id, &said.had);
                 keep_link(st, &id, link);
                 return Ok(r);
             }
@@ -97,14 +99,18 @@ pub(super) fn sync(
                 stop
             }
         },
-        Walk::Gone => first_round(c, &id, opts.window)?,
+        // (Every flagged message's reminder is asked again.)
+        Walk::Gone => {
+            st.reminders_left.remove(&id);
+            first_round(c, &id, opts.window)?
+        }
         refused => refused,
     };
     let mut report = match walked {
-        Walk::Done { items, link, .. } => {
+        Walk::Done { mut items, link, .. } => {
             let counts = c.counts(&id)?;
-            let said = said(&items);
-            let r = apply_listing(c, st, store, (account, seen), folder, opts, Listing::Newest(said, items), counts, midway)?;
+            let said = reminders::said(c, st, store, account, (folder, &id), &mut items)?;
+            let r = apply_listing(c, st, store, (account, seen), folder, opts, Listing::Newest(said.flags, items), counts, midway)?;
             keep_link(st, &id, link);
             r
         }
@@ -127,6 +133,7 @@ fn refused(st: &mut State, account: &str, why: &str) {
     log::info!("{account}: Microsoft Graph refused a delta query ({why}); folders are listed whole");
     st.delta_refused = true;
     st.deltas.clear();
+    st.reminders_left.clear();
 }
 
 /// Each message's id and flags.
@@ -152,6 +159,7 @@ pub(super) fn keep_link(st: &mut State, id: &str, link: String) {
     st.deltas.insert(id.to_string(), link);
     let listed: HashSet<String> = st.mailboxes.values().cloned().collect();
     st.deltas.retain(|folder, _| listed.contains(folder));
+    st.reminders_left.retain(|folder, _| listed.contains(folder));
 }
 
 /// A folder's first delta round: its newest `window` messages (those received since the
@@ -172,8 +180,9 @@ fn first_round(c: &Client, id: &str, window: usize) -> Result<Walk> {
 }
 
 /// The address of folder `id`'s first delta round, with no date to filter by: the whole folder.
+/// Without the reminders' `$expand`, which Microsoft 365 refuses in a delta query ([`reminders`]).
 pub(super) fn url_of(c: &Client, id: &str) -> String {
-    c.url(&format!("/me/mailFolders/{}/messages/delta?$select={LIST_FIELDS}&{}", seg(id), reminder_expand()))
+    c.url(&format!("/me/mailFolders/{}/messages/delta?$select={LIST_FIELDS}", seg(id)))
 }
 
 /// A delta round from `url` (a delta link, or a first round's address): its pages followed to

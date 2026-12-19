@@ -138,7 +138,8 @@ messages with strings get stable numbers in their place, used as UIDs under UIDV
     way: its first round is the whole folder, by a delta query with no date filter (#499). Its
     newest thousand are listed first, the round's pages go into the list as they come, and one
     that stopped on the way goes on from there at the next sync (from the start after MailCraft
-    was closed).
+    was closed). A delta query can't say a flag's reminder (Microsoft 365 refuses its `$expand`,
+    #503): the flagged messages of a round are asked for theirs through `$batch`.
   - The Inbox is read every 2 minutes, and between the folders of a full sync that takes
     longer.
   - Calendars and contacts are mapped to MailCraft's PIM model. Microsoft To Do task lists and

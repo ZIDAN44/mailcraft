@@ -43,6 +43,7 @@ pub fn sync_folder_as(
 
 mod delta;
 mod once;
+mod reminders;
 mod whole;
 
 impl Window for Client {

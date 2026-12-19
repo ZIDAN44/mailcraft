@@ -43,6 +43,8 @@ pub(super) fn sync(
                 add(&mut report, &apply_listing(c, st, store, (account, seen), folder, &listing_only, listing, counts, midway)?);
                 (report.total, report.unread) = counts;
             }
+            // (Every flagged message's reminder is asked again.)
+            st.reminders_left.remove(id);
             Round { next: url_of(c, id), said: HashSet::new() }
         }
     };
@@ -74,17 +76,22 @@ pub(super) fn sync(
         match next {
             Next::Link(link) => {
                 counts = c.counts(id)?;
+                let mut items: Vec<Value> = fresh.into_values().collect();
+                let mut said = reminders::said(c, st, store, account, (folder, id), &mut items)?;
+                reminders::left(c, st, id, &mut said)?;
+                let mut new: HashMap<String, Flags> = said.flags.into_iter().collect();
                 // Those in the list already as they are there: what was said of them may be from
                 // before a pause, and they've been read since.
                 let here = store.load_folder(account, folder)?;
                 let kept: HashMap<u32, &Flags> = here.messages.iter().map(|m| (m.key.uid, &m.flags)).collect();
-                let now = |i: &String| match fresh.get(i) {
-                    Some(m) => flags(m),
+                let mut now = |i: &String| match new.remove(i) {
+                    Some(f) => f,
                     None => st.number_of(i).and_then(|n| kept.get(&n)).map(|f| (*f).clone()).unwrap_or_default(),
                 };
                 let whole = round.said.iter().map(|i| (i.clone(), now(i))).collect();
-                let listing = Listing::Newest(whole, fresh.into_values().collect());
+                let listing = Listing::Newest(whole, items);
                 let last = apply_listing(c, st, store, (account, seen), folder, opts, listing, counts, midway)?;
+                reminders::kept(st, id, &said.had);
                 add(&mut report, &last);
                 (report.total, report.unread, report.more_ahead) = (last.total, last.unread, last.more_ahead);
                 st.rounds.remove(id);
@@ -97,8 +104,9 @@ pub(super) fn sync(
         // whole list is written.
         let stop = !midway.going_on();
         if stop || fresh.len() >= LIST_FIRST.max(round.said.len() / 4) {
-            let items: Vec<Value> = std::mem::take(&mut fresh).into_values().collect();
-            let listing = Listing::Changes(said(&items), items, Vec::new());
+            let mut items: Vec<Value> = std::mem::take(&mut fresh).into_values().collect();
+            let said = reminders::said(c, st, store, account, (folder, id), &mut items)?;
+            let listing = Listing::Changes(said.flags, items, Vec::new());
             add(&mut report, &apply_listing(c, st, store, (account, seen), folder, &listing_only, listing, counts, midway)?);
             (report.total, report.unread) = counts;
             st.rounds.insert(id.to_string(), round.clone());
