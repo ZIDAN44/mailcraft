@@ -29,7 +29,7 @@ on GitHub.
 - The size limit for messages downloaded ahead to read offline is 20 MB to start, where it was 2 MB and couldn't be changed (2 MB still in the browser, which holds mail in memory) (#448).
 - With more than a thousand messages kept from each folder, an Exchange account's big folder shows its newest thousand in seconds and the rest follow, where nothing showed until every message's details had come (#448).
 - On a Microsoft 365 account, messages downloaded to read offline come faster: connections are reused, three messages come at once (one left free for a message you open), and they're written to the data file together. (#498)
-- **Remind me of attachments I mention** also knows the German *Anlage*, as business mail says it ("in der Anlage", "siehe Anlage", "als Anlage"). "Anlage" in other phrases, where it's often a plant or an investment, doesn't count. (#489)
+- **Remind me of attachments I mention** also knows the German *Anlage*, as business mail says it ("in der Anlage", "siehe Anlage", "als Anlage"). "Anlage" in other phrases, where it's often a plant or an investment, doesn't count. In every language, words said together are found with a line's end between them too. (#489)
 
 ### Fixed
 
