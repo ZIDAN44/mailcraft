@@ -3,7 +3,7 @@
 //! pages go into its list as they come, and a round that stops on the way goes on from there at
 //! the next sync.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::delta::{DELTA_PAGES, Next, Page, Walk, keep_link, page, said, url_of};
 use super::*;
@@ -11,7 +11,7 @@ use crate::exchange::window::{LIST_FIRST, Listing, apply_listing, kept_numbers};
 use crate::jmap::{Round, VALIDITY};
 
 /// Messages such a round says, at most: as many as a folder holds on Exchange Online. Only
-/// their ids and flags are held for the length of the round.
+/// their ids are held for the length of the round.
 const WHOLE_MAX: usize = 1_000_000;
 
 /// The folder `id` brought in whole, and its link kept; or how the round ended otherwise, with
@@ -43,7 +43,7 @@ pub(super) fn sync(
                 add(&mut report, &apply_listing(c, st, store, (account, seen), folder, &listing_only, listing, counts, midway)?);
                 (report.total, report.unread) = counts;
             }
-            Round { next: url_of(c, id), said: HashMap::new() }
+            Round { next: url_of(c, id), said: HashSet::new() }
         }
     };
     // What the round said of each message not in the list yet.
@@ -63,7 +63,7 @@ pub(super) fn sync(
                 round.said.remove(&i);
                 fresh.remove(&i);
             } else {
-                round.said.insert(i.clone(), flags(&m));
+                round.said.insert(i.clone());
                 fresh.insert(i, m);
             }
         }
@@ -74,7 +74,16 @@ pub(super) fn sync(
         match next {
             Next::Link(link) => {
                 counts = c.counts(id)?;
-                let listing = Listing::Newest(round.said.into_iter().collect(), fresh.into_values().collect());
+                // Those in the list already as they are there: what was said of them may be from
+                // before a pause, and they've been read since.
+                let here = store.load_folder(account, folder)?;
+                let kept: HashMap<u32, &Flags> = here.messages.iter().map(|m| (m.key.uid, &m.flags)).collect();
+                let now = |i: &String| match fresh.get(i) {
+                    Some(m) => flags(m),
+                    None => st.number_of(i).and_then(|n| kept.get(&n)).map(|f| (*f).clone()).unwrap_or_default(),
+                };
+                let whole = round.said.iter().map(|i| (i.clone(), now(i))).collect();
+                let listing = Listing::Newest(whole, fresh.into_values().collect());
                 let last = apply_listing(c, st, store, (account, seen), folder, opts, listing, counts, midway)?;
                 add(&mut report, &last);
                 (report.total, report.unread, report.more_ahead) = (last.total, last.unread, last.more_ahead);
@@ -109,7 +118,7 @@ fn begun(st: &mut State, store: &Store, account: &str, folder: &str, id: &str) -
     let Some(round) = st.rounds.get(id) else { return Ok(None) };
     let fs = store.load_folder(account, folder)?;
     let have = kept_numbers(&fs);
-    if fs.validity == VALIDITY && round.said.keys().all(|i| st.number_of(i).is_some_and(|n| have.contains(&n))) {
+    if fs.validity == VALIDITY && round.said.iter().all(|i| st.number_of(i).is_some_and(|n| have.contains(&n))) {
         return Ok(Some(round.clone()));
     }
     st.rounds.remove(id);
@@ -117,7 +126,7 @@ fn begun(st: &mut State, store: &Store, account: &str, folder: &str, id: &str) -
 }
 
 /// What a part of the sync changed, added to what it has so far.
-fn add(report: &mut SyncReport, part: &SyncReport) {
+pub(super) fn add(report: &mut SyncReport, part: &SyncReport) {
     report.new += part.new;
     report.changed += part.changed;
     report.removed += part.removed;

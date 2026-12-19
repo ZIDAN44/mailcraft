@@ -45,8 +45,8 @@ pub struct State {
 pub struct Round {
     /// The address of its next page.
     pub next: String,
-    /// The messages it said, by id, with their flags.
-    pub said: HashMap<String, Flags>,
+    /// The ids of the messages it said.
+    pub said: HashSet<String>,
 }
 
 /// Messages a folder's search of the server brings in, at most.

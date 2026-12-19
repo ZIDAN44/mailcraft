@@ -52,6 +52,7 @@ pub(super) fn sync(
     if st.delta_refused || !by_delta(opts.window) {
         // (A link of a smaller window's, from before, isn't asked of the list kept now.)
         forget_link(st, store, (account, seen), &id)?;
+        st.rounds.remove(&id);
         return window::sync_folder_as(c, st, store, account, folder, opts, seen, midway);
     }
     // What changed is asked of a list filled from this server, as big as is wanted now: a folder
@@ -81,37 +82,44 @@ pub(super) fn sync(
         },
         None => Walk::Gone,
     };
+    // What a whole folder's round listed before it ended otherwise.
+    let mut listed = SyncReport::default();
     let walked = match walked {
         Walk::Gone if opts.window == usize::MAX => match whole::sync(c, st, store, (account, seen), (folder, &id), opts, midway)? {
             Ok(r) => return Ok(r),
             // Its newest are listed already: the rest at the next sync, a part at a time.
-            Err((Walk::Refused(why), listed)) if listed.new > 0 => {
+            Err((Walk::Refused(why), part)) if part.new > 0 => {
                 refused(st, account, &why);
-                return Ok(SyncReport { more_ahead: true, more_listed: true, ..listed });
+                return Ok(SyncReport { more_ahead: true, more_listed: true, ..part });
             }
-            Err((stop, _)) => stop,
+            Err((stop, part)) => {
+                listed = part;
+                stop
+            }
         },
         Walk::Gone => first_round(c, &id, opts.window)?,
         refused => refused,
     };
-    match walked {
+    let mut report = match walked {
         Walk::Done { items, link, .. } => {
             let counts = c.counts(&id)?;
             let said = said(&items);
             let r = apply_listing(c, st, store, (account, seen), folder, opts, Listing::Newest(said, items), counts, midway)?;
             keep_link(st, &id, link);
-            Ok(r)
+            r
         }
         // (A round just begun said its link was gone: listed whole, asked again next time.)
         Walk::Gone => {
             st.deltas.remove(&id);
-            window::sync_folder_as(c, st, store, account, folder, opts, seen, midway)
+            window::sync_folder_as(c, st, store, account, folder, opts, seen, midway)?
         }
         Walk::Refused(why) => {
             refused(st, account, &why);
-            window::sync_folder_as(c, st, store, account, folder, opts, seen, midway)
+            window::sync_folder_as(c, st, store, account, folder, opts, seen, midway)?
         }
-    }
+    };
+    whole::add(&mut report, &listed);
+    Ok(report)
 }
 
 /// The server doesn't do delta queries as asked: its folders are listed whole on this run.
@@ -128,12 +136,15 @@ pub(super) fn said(items: &[Value]) -> Vec<(String, Flags)> {
 
 /// Folder `id`'s link forgotten, on disk too before anything else is written: the list is saved
 /// with its new window without the state when it has no new number ([`State::save_list`]), and
-/// MailCraft closed then asked the old link at the next start.
+/// MailCraft closed then asked the old link at the next start. Not forgotten when that fails, so
+/// the next sync does it again.
 fn forget_link(st: &mut State, store: &Store, (account, seen): (&str, u64), id: &str) -> Result<()> {
-    if st.deltas.remove(id).is_some() {
-        crate::sync::if_kept(store, account, seen, || Ok(st.save(store, account)))??;
+    let Some(link) = st.deltas.remove(id) else { return Ok(()) };
+    let saved = crate::sync::if_kept(store, account, seen, || Ok(st.save(store, account)));
+    if !matches!(saved, Ok(Ok(()))) {
+        st.deltas.insert(id.to_string(), link);
     }
-    Ok(())
+    Ok(saved??)
 }
 
 /// The link to ask folder `id` next, kept; those of folders no longer listed forgotten.

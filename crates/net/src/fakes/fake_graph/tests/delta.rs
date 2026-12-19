@@ -457,3 +457,66 @@ fn the_worker_downloads_a_whole_folder_after_one_round() {
     assert_eq!(calls.iter().filter(|c| begins(c)).count(), 1, "one round");
     assert_eq!(calls.iter().filter(|c| listing(c)).count(), 1, "the newest listed once");
 }
+
+/// A round gone on with after a pause leaves what was read meanwhile read: it put back the marks
+/// its pages had before it, till the sync after.
+#[test]
+fn a_round_gone_on_with_puts_no_old_marks_back() {
+    let (server, _) = big_inbox(3500);
+    let mut s = signed_in(&server, "graph-delta-whole-marks");
+    sync_seen(&server, &mut s, 2);
+    let newest = |s: &Store| s.load_folder("a1", "INBOX").unwrap().messages.first().map(|m| (m.subject.clone(), m.flags.seen));
+    server.data.lock().unwrap().messages.iter_mut().for_each(|m| m.read |= m.received.ends_with("T00:58:20Z"));
+    let mut fs = s.2.load_folder("a1", "INBOX").unwrap();
+    fs.messages.iter_mut().take(1).for_each(|m| mailcraft_model::SharedSummary::make_mut(m).flags.seen = true);
+    s.2.save_folder("a1", "INBOX", &fs).unwrap();
+    sync_seen(&server, &mut s, usize::MAX);
+    assert_eq!(newest(&s.2), Some(("Note 3500".to_string(), true)));
+}
+
+/// What a whole folder's newest, listed first, changed is told of when the server then refuses
+/// its round and the folder is listed whole.
+#[test]
+fn what_changed_before_a_refused_round_is_told_of() {
+    let (server, _) = big_inbox(1100);
+    let mut s = signed_in(&server, "graph-delta-whole-refused");
+    sync(&server, &mut s, usize::MAX);
+    s.1.deltas.clear();
+    {
+        let mut d = server.data.lock().unwrap();
+        d.delta_refused = true;
+        d.messages.iter_mut().rev().take(1).for_each(|m| m.read = true);
+    }
+    let (r, _) = sync(&server, &mut s, usize::MAX);
+    assert_eq!((r.new, r.changed, r.total), (0, 1, 1100), "{r:?}");
+}
+
+/// A link that couldn't be forgotten on disk (a full disk) isn't forgotten here either, so the
+/// next sync does it before the new list is saved.
+#[test]
+fn a_link_not_forgotten_on_disk_is_forgotten_at_the_next_sync() {
+    let (server, inbox, _, _) = inbox_of(6);
+    let mut s = signed_in(&server, "graph-delta-link-unsaved");
+    sync(&server, &mut s, 3);
+    s.1.save(&s.2, "a1").unwrap();
+    let file = walk_for(s.2.root(), "jmap.json").expect("the state's file");
+    let aside = file.with_extension("aside");
+    std::fs::rename(&file, &aside).unwrap();
+    std::fs::create_dir(&file).unwrap();
+    std::fs::write(file.join("in the way"), b"x").unwrap();
+    let (c, st, store) = &mut s;
+    assert!(crate::graph::sync_folder(c, st, store, "a1", "INBOX", &options(usize::MAX)).is_err(), "the state can't be written");
+    assert!(st.deltas.contains_key(&inbox), "still to forget");
+    std::fs::remove_dir_all(&file).unwrap();
+    std::fs::rename(&aside, &file).unwrap();
+    sync(&server, &mut s, usize::MAX);
+    assert_eq!(subjects(&s.2).len(), 6);
+}
+
+/// The file called `name` somewhere under `dir`.
+fn walk_for(dir: &std::path::Path, name: &str) -> Option<std::path::PathBuf> {
+    std::fs::read_dir(dir).ok()?.flatten().map(|e| e.path()).find_map(|p| match p.is_dir() {
+        true => walk_for(&p, name),
+        false => p.file_name().is_some_and(|f| f == name).then_some(p),
+    })
+}
