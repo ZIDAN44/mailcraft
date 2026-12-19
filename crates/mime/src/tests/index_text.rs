@@ -160,6 +160,18 @@ fn encoded_text_is_decoded() {
     assert_eq!(d.files, 0);
 }
 
+/// Lines its sender wrapped softly are joined as the reading pane joins them (`format=flowed`),
+/// in a message attached too: a word wrapped (`delsp=yes`, Apple Mail's) was kept as two.
+#[test]
+fn flowed_lines_are_joined() {
+    let flowed = "text/plain; charset=utf-8; format=flowed; delsp=yes";
+    let raw = message(flowed, "One para \r\ngraph.");
+    assert_eq!(index_doc(&raw).text, "One paragraph.");
+    assert_eq!(parse(&raw).unwrap().text.trim(), "One paragraph.");
+    let attached = format!("Content-Type: message/rfc822\r\n\r\n{HEAD}Content-Type: {flowed}\r\n\r\nAn inv \r\noice.");
+    assert_eq!(index_doc(&message("multipart/mixed; boundary=\"mix\"", &parts("mix", &[text("See"), attached]))).text, "See\nPlans\nAn invoice.");
+}
+
 /// Past the old 50,000-character cut a word is found; past a million characters the text stops
 /// there, flagged.
 #[test]

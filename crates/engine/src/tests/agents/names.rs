@@ -57,9 +57,14 @@ fn search_reads_the_files_names() {
 fn search_reads_flowed_text() {
     let mut s = sample_session("agents-names-flowed");
     let key = next_key(&s, "sample", "INBOX");
-    let raw = "From: Kai <kai@archive.example>\r\nSubject: Flowed\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; format=flowed; delsp=yes\r\n\r\nOne para \r\ngraph.\r\n";
+    // Past the text the list shows, which is searched too.
+    let before = "Some words.\r\n".repeat(100);
+    let raw = format!(
+        "From: Kai <kai@archive.example>\r\nSubject: Flowed\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; format=flowed; delsp=yes\r\n\r\n{before}One para \r\ngraph.\r\n"
+    );
     file_whole(&mut s, key, raw.as_bytes());
     assert_eq!(found(&mut s, "paragraph"), ["Flowed"]);
+    assert!(found(&mut s, "graph").is_empty(), "nor the half of a word");
 }
 
 /// Every file's name is read, however many there are.
@@ -104,5 +109,40 @@ fn search_reads_the_names_the_search_box_knows() {
     assert_eq!(found(&mut s, "attachment:invoice"), ["Forwarded"]);
     assert_eq!(found(&mut s, "reconciled"), ["Forwarded"]);
     assert_eq!(found(&mut s, "attachment:logo"), ["Not shown"]);
+    assert!(found(&mut s, "attachment:attachment").is_empty(), "no name made up");
+}
+
+/// A phrase is words the message has in a row, not its last one and its first.
+#[test]
+fn search_reads_a_text_once() {
+    let mut s = sample_session("agents-names-once");
+    let key = next_key(&s, "sample", "INBOX");
+    file_whole(&mut s, key, &mail("Once", "Reconciled figures", &[]));
+    assert_eq!(found(&mut s, "\"reconciled figures\""), ["Once"]);
+    assert!(found(&mut s, "\"figures reconciled\"").is_empty());
+}
+
+/// A message longer than the index keeps is read whole. Of one attached to it, what's past that
+/// isn't known, so leaving out a word doesn't list it; and a file with no name among more than
+/// the index reads has none made up.
+#[test]
+fn search_reads_past_what_the_index_keeps() {
+    const FILE: &str = "Content-Type: application/pdf\r\nContent-Disposition: attachment\r\n\r\nx";
+    let mut s = sample_session("agents-names-long");
+    let long = format!("Reconciled {}needle", "word ".repeat(210_000));
+    let text = format!("Content-Type: text/plain\r\n\r\n{long}");
+    let forwarded = format!("Content-Type: message/rfc822\r\n\r\nFrom: Ana <ana@archive.example>\r\nSubject: Figures\r\n\r\n{long}");
+    let mut many = vec!["Content-Type: text/plain\r\n\r\nReconciled."];
+    many.resize(1_101, FILE);
+    for (subject, parts) in
+        [("Long", &[text.as_str()][..]), ("Long one attached", &["Content-Type: text/plain\r\n\r\nSee below.", &forwarded]), ("Many", &many)]
+    {
+        let key = next_key(&s, "sample", "INBOX");
+        file_whole(&mut s, key, &of_parts(subject, parts));
+    }
+    assert_eq!(found(&mut s, "needle"), ["Long"]);
+    assert_eq!(found(&mut s, "reconciled -needle"), [""; 0]);
+    assert_eq!(found(&mut s, "reconciled -subject:many -absent"), ["Long"]);
+    assert!(found(&mut s, "\"needle reconciled\"").is_empty());
     assert!(found(&mut s, "attachment:attachment").is_empty(), "no name made up");
 }

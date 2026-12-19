@@ -150,7 +150,11 @@ impl Walk {
                     for (_, f) in crate::uuencode::blocks(&text) {
                         self.file(Some(f.name.chars().take(MAX_NAME).collect()));
                     }
-                    self.push_text(&crate::uuencode::without(&text));
+                    let own = crate::uuencode::without(&text);
+                    match part {
+                        Some(p) => self.push_text(&crate::html::joined_lines(&p, own)),
+                        None => self.push_text(&own),
+                    }
                 }
             } else if html && part.is_some() {
                 scope.html_raw.push(whole);

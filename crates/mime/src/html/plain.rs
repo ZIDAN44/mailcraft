@@ -12,8 +12,7 @@ pub(crate) fn plain_body(m: &Message<'_>) -> Option<String> {
     for p in m.text_body().filter(|p| p.is_text() && !matches!(p.kind(), PartKind::Html)) {
         let Some(t) = p.text() else { continue };
         // Files written into it (uuencode) are attachments, not its text.
-        let t = crate::uuencode::without(&t);
-        let t = if is_flowed(&p) { unflow(&t, has(&p, "delsp", "yes")) } else { t.into_owned() };
+        let t = joined_lines(&p, crate::uuencode::without(&t));
         match &mut out {
             None => out = Some(t),
             Some(all) => {
@@ -44,7 +43,7 @@ pub(crate) fn html_whole<'m>(m: &'m Message<'m>) -> Option<Cow<'m, str>> {
         // Files written into it (uuencode) are attachments, not its text.
         let t = crate::uuencode::without(&t);
         if !t.trim().is_empty() {
-            let t = if is_flowed(&p) { unflow(&t, has(&p, "delsp", "yes")) } else { t.into_owned() };
+            let t = joined_lines(&p, t);
             out.push_str("<p>");
             for c in t.trim_end().chars() {
                 match c {
@@ -66,8 +65,9 @@ fn has(p: &MessagePart<'_>, attribute: &str, value: &str) -> bool {
     p.content_type().and_then(|c| c.attribute(attribute)).is_some_and(|v| v.trim().eq_ignore_ascii_case(value))
 }
 
-fn is_flowed(p: &MessagePart<'_>) -> bool {
-    has(p, "format", "flowed")
+/// A text part's text with the lines its sender wrapped softly joined, when it says it has them.
+pub(crate) fn joined_lines(p: &MessagePart<'_>, text: Cow<'_, str>) -> String {
+    if has(p, "format", "flowed") { unflow(&text, has(p, "delsp", "yes")) } else { text.into_owned() }
 }
 
 /// `format=flowed` text with its paragraphs whole again (RFC 3676, 4.2): a line ending in a
