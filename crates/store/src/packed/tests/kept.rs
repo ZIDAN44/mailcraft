@@ -165,3 +165,38 @@ fn what_an_earlier_build_kept_reads_as_it_did() {
     }
     drop(s);
 }
+
+/// Found in review: a data file's file was read whole to tell its length, so a cap on what's
+/// read (an old list of drafts) read all of what it capped. Told without holding it: its pieces
+/// aren't read when it isn't compressed (taken away, it's still told), and are let go as
+/// they're counted when it is.
+#[test]
+fn a_files_length_is_told_without_reading_it_whole() {
+    let t = temp("len-unread");
+    let s = packed_store(&t);
+    let (raw, words) = (noise(3_000_000, 5), text(3_000_000, 6));
+    s.write_prepared(vec![(inbox(1), Store::prepare(true, raw.clone())), (inbox(2), Store::prepare(true, words.clone()))], true).unwrap();
+    s.write_body(&inbox(3), b"Subject: small\r\n\r\nx").unwrap();
+    for (uid, len) in [(1, raw.len()), (2, words.len()), (3, 19)] {
+        assert_eq!(s.files.len(&s.body_path(&inbox(uid))).unwrap(), len as u64, "{uid}");
+    }
+    let path = s.body_path(&inbox(1));
+    let inside = path.strip_prefix(t.join("app").join("a1")).unwrap().to_str().unwrap().replace('\\', "/");
+    {
+        let packs = packs(&s);
+        let db = packs.db("a1", false).unwrap().unwrap();
+        let tx = db.begin_write().unwrap();
+        {
+            let mut pieces = tx.open_table(crate::packed::PIECES).unwrap();
+            let n: Vec<u32> = pieces.range((inside.as_str(), 0)..=(inside.as_str(), u32::MAX)).unwrap().map(|r| r.unwrap().0.value().1).collect();
+            assert!(!n.is_empty(), "in pieces");
+            for i in n {
+                pieces.remove((inside.as_str(), i)).unwrap();
+            }
+        }
+        tx.commit().unwrap();
+    }
+    assert!(s.files.read(&path).is_err(), "its pieces gone");
+    assert_eq!(s.files.len(&path).unwrap(), raw.len() as u64, "told from its note alone");
+    drop(s);
+}

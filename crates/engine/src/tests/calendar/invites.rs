@@ -22,6 +22,7 @@ mod scheduling;
 mod sogo;
 mod tentative;
 mod together;
+mod told;
 
 pub(super) const WEEK: i64 = 7 * 86_400;
 pub(super) const ANA: (&str, &str) = ("Ana Lima", "ana@soundlab.example");
@@ -373,4 +374,131 @@ fn the_series_first_invitation_is_out_of_date_once_an_occurrence_moved() {
     let newer = CalEvent { sequence: 3, summary: "Stand-up (new room)".into(), ..series.clone() };
     deliver(&mut s, 3, ZOE, "REQUEST", std::slice::from_ref(&newer), NOW);
     assert_eq!(s.invite().and_then(|i| i.problem), None);
+}
+
+/// Another of the user's accounts, "other" (Robin's address), before the sample's in their order: on
+/// a server, so what it sends is a job, and with no Deleted Items.
+pub(super) fn another_account(s: &mut Session) {
+    let mut other = s.accounts[0].clone();
+    other.config.id = "other".into();
+    other.config.email = ROBIN.into();
+    other.config.username = ROBIN.into();
+    other.config.imap.host = "mail.studio.example".into();
+    other.config.smtp.host = "mail.studio.example".into();
+    other.folders.retain(|f| f.role != FolderRole::Trash);
+    s.accounts.insert(0, other);
+}
+
+/// The address of [`another_account`].
+pub(super) const ROBIN: &str = "robin@studio.example";
+
+/// `account`'s copy of a weekly meeting of `organizer`'s, with Zoe, Sam and the user's two
+/// addresses among its guests.
+pub(super) fn copy_in(s: &mut Session, account: &str, uid: &str, organizer: &str) -> CalEvent {
+    let guest = |email: &str| Attendee { email: email.into(), partstat: "NEEDS-ACTION".into(), ..Default::default() };
+    let riley = me("").email;
+    let guests = [ZOE.1, "sam@studio.example", &riley, ROBIN].into_iter().filter(|g| *g != organizer);
+    let event = CalEvent {
+        rrule: Some("FREQ=WEEKLY;COUNT=8".into()),
+        organizer: Some(guest(organizer)),
+        attendees: guests.map(guest).collect(),
+        ..invitation(uid, "Grade review", 2)
+    };
+    let stored = StoredEvent { calendar: mailcraft_model::pim::LOCAL.into(), event: event.clone(), ..Default::default() };
+    s.pim.entry(account.into()).or_default().events.push(stored);
+    event
+}
+
+/// A message between an organizer and a guest is about one meeting: one whose events are of two,
+/// whichever comes first, says so on its card and does nothing, opened or arriving.
+#[test]
+fn a_message_about_several_meetings_does_nothing() {
+    let mut s = sample_session("invite-several");
+    let uid = "mix@sample.mailcraft";
+    let guests = s.find_event(uid).unwrap().1.event.clone();
+    // The user's own meeting, with a guest who may propose and answer.
+    let p = json!({"summary": "Mix", "start": NOW + 86_400, "end": NOW + 90_000, "attendees": "Zoe Park <zoe@studio.example>"});
+    let own = s.run("event.create", &p).unwrap()["uid"].as_str().unwrap().to_string();
+    let own = s.find_event(&own).unwrap().1.event.clone();
+    let all = |s: &Session| s.pim.get("sample").map(|p| (p.events.clone(), p.held.len(), p.delegate_answers.clone())).unwrap();
+    let (before, sent) = (all(&s), s.store.clone().unwrap().outbox("sample").len());
+    let zoe = Attendee { email: ZOE.1.into(), partstat: "DECLINED".into(), ..Default::default() };
+    let mut n = 20;
+    for (method, real) in [
+        ("CANCEL", CalEvent { status: "CANCELLED".into(), sequence: guests.sequence + 1, ..guests.clone() }),
+        ("REQUEST", CalEvent { summary: "Elsewhere".into(), sequence: guests.sequence + 1, ..guests.clone() }),
+        ("COUNTER", CalEvent { start: own.start + 7200, end: own.end + 7200, attendees: vec![zoe.clone()], ..own.clone() }),
+        ("REPLY", CalEvent { attendees: vec![zoe.clone()], ..own.clone() }),
+        ("DECLINECOUNTER", guests.clone()),
+    ] {
+        // Another meeting, or one day of another: the sender's own, so theirs to send.
+        let theirs = CalEvent {
+            organizer: Some(zoe.clone()),
+            attendees: vec![zoe.clone(), me("NEEDS-ACTION")],
+            ..invitation("other@studio.example", "Other", 0)
+        };
+        let one_day = CalEvent { recurrence_id: Some(theirs.start), ..theirs.clone() };
+        for events in [[one_day.clone(), real.clone()], [real.clone(), one_day.clone()], [theirs.clone(), real.clone()]] {
+            n += 1;
+            deliver(&mut s, n, ZOE, method, &events, NOW);
+            let says = s.invite().unwrap_or_else(|| panic!("{method}: a card"));
+            assert_eq!(says.problem, Some(InviteProblem::SeveralMeetings), "{method}");
+            let invites = [
+                ("invite.apply", json!({})),
+                ("invite.respond", json!({"answer": "accepted"})),
+                ("invite.acceptProposal", json!({})),
+                ("invite.declineProposal", json!({})),
+                ("invite.propose", json!({"start": NOW + 7200, "end": NOW + 10_800})),
+                ("invite.forward", json!({"to": "ana@posteo.example"})),
+                ("invite.delegate", json!({"to": "ana@posteo.example"})),
+            ];
+            for (id, p) in invites {
+                assert!(s.run(id, &p).is_err(), "{id} on {method}");
+            }
+            assert!(all(&s) == before, "{method}: the calendar as it was");
+            assert_eq!(s.store.clone().unwrap().outbox("sample").len(), sent, "{method}: nothing sent");
+        }
+    }
+}
+
+/// Nor is it one of the Inbox's waiting invitations, or tidied with a meeting it names.
+#[test]
+fn a_message_about_several_meetings_is_no_ones_invitation() {
+    let mut s = sample_session("invite-several-tidied");
+    s.prefs.tentative_invites = false;
+    s.run("options.answeredInvites", &json!({"after": "delete"})).unwrap();
+    let (one, two) = (invitation("one@studio.example", "One", 0), invitation("two@studio.example", "Two", 0));
+    deliver(&mut s, 50, ZOE, "REQUEST", &[one.clone(), two], NOW);
+    let waiting = |s: &mut Session| s.waiting_invitations("sample", &mut Default::default()).0.iter().filter(|w| w.uid == one.uid).count();
+    assert_eq!(waiting(&mut s), 0);
+    deliver(&mut s, 51, ZOE, "REQUEST", std::slice::from_ref(&one), NOW);
+    assert_eq!(waiting(&mut s), 1);
+    s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+    let left: Vec<&str> = s.list.iter().map(|m| m.subject.as_str()).filter(|t| t.starts_with("REQUEST")).collect();
+    assert_eq!(left, ["REQUEST 50"], "the invitation answered goes alone");
+}
+
+/// A meeting's part given twice in a message: the one its card shows is the one taken in, not
+/// another after it.
+#[test]
+fn the_part_shown_is_the_one_answered() {
+    let mut s = sample_session("invite-twice");
+    s.prefs.tentative_invites = false;
+    let shown = invitation("twice@studio.example", "Grade review", 1);
+    let after = CalEvent { start: shown.start + 86_400, end: shown.end + 86_400, location: "Elsewhere".into(), ..shown.clone() };
+    deliver(&mut s, 40, ZOE, "REQUEST", &[shown.clone(), after.clone()], NOW);
+    assert_eq!(s.invite().unwrap().event.start, shown.start);
+    s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+    let stored: Vec<(i64, &str)> = parts(&s, "twice@studio.example").iter().map(|e| (e.event.start, e.event.location.as_str())).collect();
+    assert_eq!(stored, [(shown.start, "")]);
+    // As it arrives too; and a series with its occurrences is one meeting.
+    s.prefs.tentative_invites = true;
+    let again = |e: &CalEvent| CalEvent { uid: "arrives@studio.example".into(), ..e.clone() };
+    let series = CalEvent { rrule: Some("FREQ=DAILY;COUNT=5".into()), ..again(&shown) };
+    let moved = CalEvent { recurrence_id: Some(shown.start + 86_400), start: shown.start + 90_000, end: shown.end + 90_000, ..again(&shown) };
+    deliver(&mut s, 41, ZOE, "REQUEST", &[series.clone(), moved.clone(), again(&after)], NOW);
+    assert_eq!(s.invite().unwrap().problem, None);
+    let mut stored: Vec<(Option<i64>, i64)> = parts(&s, "arrives@studio.example").iter().map(|e| (e.event.recurrence_id, e.event.start)).collect();
+    stored.sort_unstable();
+    assert_eq!(stored, [(None, series.start), (moved.recurrence_id, moved.start)]);
 }

@@ -243,7 +243,17 @@ impl Session {
     }
 
     pub fn summary(&self, key: &MessageKey) -> Option<&Summary> {
-        self.index_of(key).and_then(|i| self.list.get(i)).map(|m| &**m)
+        self.index_of(key).and_then(|i| self.list.get(i)).or_else(|| self.unlisted_in_window(key)).map(|m| &**m)
+    }
+
+    /// A message by its key, in the list or not: among the flagged mail, or in its folder as
+    /// it's kept. What an agent's question names its messages by: an agent may open another
+    /// folder first, unasked.
+    pub fn known_summary(&self, key: &MessageKey) -> Option<&Summary> {
+        self.summary(key).or_else(|| self.todo_message(key)).or_else(|| {
+            let folder = self.cache.get(&(key.account.clone(), key.folder.clone()))?;
+            opening::folder_message(folder, key).map(|m| &**m)
+        })
     }
 
     /// The selected messages (in list order), copied. What's drawn each frame uses
@@ -259,6 +269,12 @@ impl Session {
     /// command on all of a big folder's mail doesn't copy each one's addresses and preview
     /// just to read its key and marks.
     pub fn selected_shared(&self) -> Vec<SharedSummary> {
+        // A message acted on in its own window, which the list needn't have.
+        if let [key] = self.selection.as_slice()
+            && self.index_of(key).is_none()
+        {
+            return self.unlisted_in_window(key).cloned().into_iter().collect();
+        }
         if self.selection.len() < 8 {
             let mut at: Vec<usize> = self.selection.iter().filter_map(|k| self.index_of(k)).collect();
             at.sort_unstable();
@@ -277,7 +293,8 @@ impl Session {
 
     /// The selected message highest in the list.
     pub fn first_selected(&self) -> Option<&Summary> {
-        self.selection.iter().filter_map(|k| self.index_of(k)).min().and_then(|i| self.list.get(i)).map(|m| &**m)
+        let highest = self.selection.iter().filter_map(|k| self.index_of(k)).min().and_then(|i| self.list.get(i));
+        highest.or_else(|| self.selection.first().and_then(|k| self.unlisted_in_window(k))).map(|m| &**m)
     }
 
     /// How many summaries [`Session::selected`] has copied out of the list (debug stats). Only

@@ -32,6 +32,7 @@ fn signing_decrypting_and_keys_are_answered() {
         pgp(PgpWork::Protect { id: 5, raw: raw.clone(), sign: true, encrypt_to: Vec::new(), hide_subject: false, signer: None }),
         pgp(PgpWork::Decrypt { key: key.clone(), data: Vec::new(), inline: false, charset: String::new(), verify_with: Vec::new() }),
         pgp(PgpWork::Use { fingerprint: "00aa".into() }),
+        pgp(PgpWork::CheckKeys { keys: vec![Vec::new()], keys_for: mailcraft_model::KeysFor::Imported }),
         Job::Protect { account: account(), id: 6, raw, sign: true, encrypt_to: Vec::new(), gcm: true, hide_subject: false, signer: None },
         Job::Decrypt { account: account(), key: key.clone(), cms: Vec::new() },
         Job::ImportIdentity { account: account(), data: Vec::new(), password: Secret(String::new()) },
@@ -44,12 +45,13 @@ fn signing_decrypting_and_keys_are_answered() {
     found("OpenPGP signed", &|e| matches!(e, Event::Protected { id: 5, raw: None, error, .. } if failed(error)));
     found("OpenPGP decrypted", &|e| matches!(e, Event::PgpDecrypted { key: k, error, .. } if *k == key && failed(error)));
     found("OpenPGP keys", &|e| matches!(e, Event::PgpKeys { keys, error, .. } if keys.is_empty() && failed(error)));
+    found("OpenPGP keys checked", &|e| matches!(e, Event::PgpChecked { keys, error, .. } if keys.is_empty() && failed(error)));
     found("S/MIME signed", &|e| matches!(e, Event::Protected { id: 6, raw: None, error, .. } if failed(error)));
     found("S/MIME decrypted", &|e| matches!(e, Event::Decrypted { key: k, error, .. } if *k == key && failed(error)));
     found("certificate", &|e| matches!(e, Event::Identity { account, error, .. } if account == "a1" && failed(error)));
     found("held keys", &|e| matches!(e, Event::HeldKeys { error, .. } if failed(error)));
     found("revocation", &|e| matches!(e, Event::Revocation { cert, status: Revocation::Unknown { .. } } if *cert == [1, 2, 3]));
-    assert_eq!(said.len(), 8, "forgetting says nothing: {said:?}");
+    assert_eq!(said.len(), 9, "forgetting says nothing: {said:?}");
 }
 
 #[test]

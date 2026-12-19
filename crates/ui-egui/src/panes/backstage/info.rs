@@ -161,6 +161,14 @@ fn account_settings(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, acts
         if !cfg!(target_arch = "wasm32") && a.config.has_server() && a.config.graph.is_none() && a.config.ews.is_none() {
             calendars(s, t, ui, a, acts);
         }
+        // Which of its calendars Calendar lists (issue #496), Exchange's too.
+        if crate::dialogs::can_choose(s, id) {
+            setting_row(ui, t, false, name(t, tl!("Calendars shown")), None, |ui| {
+                if ui.button(tl!("Choose calendars…")).clicked() {
+                    acts.push(Action::Dialog(Dialog::ChooseCalendars { account: id.clone() }));
+                }
+            });
+        }
         setting_row(ui, t, false, name(t, tl!("Signature")), None, |ui| {
             if ui.button(tl!("Signature…")).clicked() {
                 acts.push(Action::EditSignature { account: id.clone(), insert: false });

@@ -4,6 +4,20 @@ use super::*;
 
 mod checking;
 
+impl Session {
+    /// The address and domain `account.discover` with `params` would ask the web and that
+    /// domain's servers about, sending the address: `None` when it asks nothing (an answer
+    /// found already, one being found, or the organisation's).
+    pub fn discovery_reaches_out(&self, params: &Value) -> Option<(String, String)> {
+        let email = p::str(params, "email")?.trim().to_ascii_lowercase();
+        if !mailcraft_model::addr::is_valid_email(&email) || self.org_account_config(&email).is_some() || self.discovered.contains_key(&email) {
+            return None;
+        }
+        let domain = email.rsplit_once('@')?.1.to_string();
+        Some((email, domain))
+    }
+}
+
 pub(super) fn commands() -> Vec<CommandSpec> {
     let mut all = checking::commands();
     all.extend(vec![
@@ -18,17 +32,17 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 (None, None) => return Err(CmdError::Params("`folder` or `role` is required".into())),
             };
             s.empty_folder(&account, &folder)
-        })
+        }).on_shown_account()
         .params(r#"{"account"?: string, "folder"?: string (Deleted Items and Junk are emptied for good; any other folder's mail goes to Deleted Items), "role"?: "trash"|"junk"}"#)
         .asks(),
         CommandSpec::new("account.add", "Add account", "File › Accounts", add_account)
-            .params(r#"{"email": string, "password"?: string, "oauth"?: "google"|"microsoft", "deferSignIn"?: bool, "local"?: bool, "name"?: string, "username"?: string, "imapHost"?: string, "imapPort"?: number, "imapSecurity"?: "tls"|"starttls"|"none", "smtpHost"?: string, "smtpPort"?: number, "smtpSecurity"?: …, "smtpUsername"?: string and "smtpPassword"?: string (the outgoing server's own sign-in, when it isn't the incoming server's), "signIn"?: "automatic"|"password"|"ntlm" (how the incoming server is signed in to), "smtpSignIn"?: "automatic"|"password"|"ntlm"|"none" (the outgoing server's; "none": it takes mail without a sign-in), "jmap"?: string (a JMAP session URL, instead of IMAP and SMTP), "pop"?: true (POP3 instead of IMAP: popHost, popPort, popSecurity, "popDelete"?: bool to remove mail from the server once downloaded, else a copy stays: "popKeepDays"?: number (removed that many days after downloading; 14 when not given, 0 for never), "popDeleteWithTrash"?: bool (removed once deleted here for good)), "pst"?: string (an existing Outlook data file whose mail comes in first), "ews"?: string|true (on-premises Exchange: its EWS address or server name, or true to find it with Autodiscover; username DOMAIN\\user or an address), "graph"?: true|string (Exchange Online through Microsoft Graph; signs in with Microsoft), "dav"?: string (calendars and contacts only, with no mail server: its CalDAV and CardDAV server's address; signs in as username, or the address, with password), "caldav"?: string and "carddav"?: string (a mail account's calendar and contacts servers, as its provider's settings name them; else found from the address), "userAgent"?: string (with ews: the User-Agent its requests name instead of MailCraft's, for a server that lets in only clients it knows), "onlineOnly"?: bool (keep none of its mail on this computer; not for POP), "rootFolder"?: string (IMAP: the folder the server keeps the others in, such as INBOX), "trustedCertificates"?: [string] (fingerprints of servers' own certificates the user trusted as the settings were checked)}"#)
+            .params(r#"{"email": string, "password"?: string, "oauth"?: "google"|"microsoft", "deferSignIn"?: bool, "local"?: bool, "name"?: string, "username"?: string, "imapHost"?: string, "imapPort"?: number, "imapSecurity"?: "tls"|"starttls"|"none", "smtpHost"?: string, "smtpPort"?: number, "smtpSecurity"?: …, "smtpUsername"?: string and "smtpPassword"?: string (the outgoing server's own sign-in, when it isn't the incoming server's), "signIn"?: "automatic"|"password"|"ntlm" (how the incoming server is signed in to), "smtpSignIn"?: "automatic"|"password"|"ntlm"|"none" (the outgoing server's; "none": it takes mail without a sign-in), "jmap"?: string (a JMAP session URL, instead of IMAP and SMTP), "pop"?: true (POP3 instead of IMAP: "popHost"?: string, "popPort"?: number, "popSecurity"?: …, "popDelete"?: bool to remove mail from the server once downloaded, else a copy stays: "popKeepDays"?: number (removed that many days after downloading; 14 when not given, 0 for never), "popDeleteWithTrash"?: bool (removed once deleted here for good)), "pst"?: string (an existing Outlook data file whose mail comes in first), "ews"?: string|true (on-premises Exchange: its EWS address or server name, or true to find it with Autodiscover; username DOMAIN\\user or an address), "graph"?: true|string (Exchange Online through Microsoft Graph; signs in with Microsoft), "dav"?: string (calendars and contacts only, with no mail server: its CalDAV and CardDAV server's address; signs in as username, or the address, with password), "caldav"?: string and "carddav"?: string (a mail account's calendar and contacts servers, as its provider's settings name them; else found from the address), "userAgent"?: string (with ews: the User-Agent its requests name instead of MailCraft's, for a server that lets in only clients it knows), "onlineOnly"?: bool (keep none of its mail on this computer; not for POP), "rootFolder"?: string (IMAP: the folder the server keeps the others in, such as INBOX), "trustedCertificates"?: [string] (fingerprints of servers' own certificates the user trusted as the settings were checked)}"#)
             .asks(),
         CommandSpec::new("account.exportPst", "Export to Outlook data file", "File › Open & Export", |s, v| {
             let path = p::req_str(v, "path")?.to_string();
             let account = account_param(s, v)?;
             s.export_pst(&account, &path)
-        })
+        }).on_shown_account()
         .params(r#"{"path": string (the .pst file to write; one already there in Outlook's Unicode format or Outlook 97–2002's ANSI one, encoded or not, is added to, its messages not written twice), "account"?: string (default: the current one)}"#)
         .asks(),
         CommandSpec::new("account.discover", "Find server settings", "File › Accounts", |s, v| {
@@ -54,7 +68,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 }
             }
         })
-        .params(r#"{"email": string} (asks once; call again for the answer)"#),
+        .params(r#"{"email": string} (asks once; call again for the answer)"#)
+        // Its domain's servers, and the web's, are asked about the address (found in the
+        // eighteenth review: an agent's reached any domain it named, unasked); the answer
+        // already found, or the organisation's, asks nothing of them.
+        .asks(),
         CommandSpec::new("account.move", "Move account", "Folder pane › account menu", |s, v| {
             let id = p::req_str(v, "account")?.to_string();
             let by = p::i64(v, "by").ok_or_else(|| CmdError::Params("`by` is required: -1 (up) or 1 (down)".into()))?;
@@ -113,7 +131,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(
             r#"{"account": string, "host": string (an account's server whose certificate is made out to other names: each of its servers of that name is changed to the one its mail service gives, which the certificate is for, found when the certificate was shown)}"#,
-        ),
+        )
+        // The account's password goes to the servers it changes to (found in the seventeenth
+        // review: changed unasked).
+        .asks(),
         CommandSpec::new("account.trustCertificateFile", "Trust a certificate file", "File › Accounts › Server settings", |s, v| {
             let account = p::req_str(v, "account")?.to_string();
             let data = match p::bytes(v, "data", 64 << 10)? {
@@ -129,7 +150,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("account.forgetCertificate", "Stop trusting this certificate", "File › Accounts › Server settings", |s, v| {
             s.forget_certificate(p::req_str(v, "account")?, p::req_str(v, "fingerprint")?)
         })
-        .params(r#"{"account": string, "fingerprint": string (a certificate it trusts, when asked or from a file)}"#),
+        .params(r#"{"account": string, "fingerprint": string (a certificate it trusts, when asked or from a file)}"#)
+        // What the user set up, gone with no Undo (found in the twenty-third review: unasked).
+        .asks(),
         CommandSpec::new("account.dav", "Calendars and contacts", "File › Info › Account settings", set_dav).params(
             r#"{"account": string, "caldav"?: string (the calendar server's address: its own, the home, or one calendar; empty: found from the account's address), "carddav"?: string (the same for contacts), "username"?: string|null (its own sign-in; null: as the mail server), "password"?: string}"#,
         )
@@ -158,11 +181,16 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("account.addSharedMailbox", "Add a shared mailbox", "File › Info › Account settings", |s, v| {
             shared_mailbox(s, v, true)
         })
-        .params(r#"{"account": string, "address": string (a mailbox the account has access to on the Exchange server, its mail there read and sent from)}"#),
+        .params(r#"{"account": string, "address": string (a mailbox the account has access to on the Exchange server, its mail there read and sent from)}"#)
+        // Someone else's mail into the account, and Microsoft's sign-in asked for more (found in
+        // the twenty-fourth review: unasked).
+        .asks(),
         CommandSpec::new("account.removeSharedMailbox", "Remove a shared mailbox", "File › Info › Account settings", |s, v| {
             shared_mailbox(s, v, false)
         })
-        .params(r#"{"account": string, "address": string}"#),
+        .params(r#"{"account": string, "address": string}"#)
+        // What the user set up, gone with no Undo (found in the twenty-third review: unasked).
+        .asks(),
         CommandSpec::new("account.setAddress", "Add or change an address", "File › Info › Account settings", set_address).params(
             r#"{"account": string, "address": string (another address of the same mailbox, to send from), "name"?: string (shown on mail from it; else the account's), "replyTo"?: string (where replies to it go), "signature"?: string|null (one of the account's, for mail from it; null: the account's own), "newMail"?: bool (new mail is written from it, not from the account's own address: one address at most)}"#,
         )
@@ -174,12 +202,15 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             s.jobs.push(mailcraft_model::Job::FindIdentities { account: id.clone() });
             Ok(json!({"account": id, "asked": true}))
-        })
+        }).on_shown_account()
         .params(r#"{"account"?: string (a JMAP account: its server's identities become its other addresses)}"#),
         CommandSpec::new("account.removeAddress", "Remove an address", "File › Info › Account settings", remove_address)
-            .params(r#"{"account": string, "address": string}"#),
+            .params(r#"{"account": string, "address": string}"#)
+            // Its name and where replies go, gone with no Undo, and a message being written
+            // from it goes from the account's own (found in the twenty-third review: unasked).
+            .asks(),
         CommandSpec::new("account.update", "Account settings", "File › Info › Account settings", update_account).params(
-            r#"{"account": string, "name"?: string, "email"?: string (the address its mail goes from; IMAP and POP accounts), "username"?: string, "imapHost"?: string, "imapPort"?: number, "imapSecurity"?: …, "smtpHost"?: …, "smtpUsername"?: string|null (the outgoing server's own sign-in; null: the incoming server's), "smtpPassword"?: string, "signIn"?: "automatic"|"password"|"ntlm", "smtpSignIn"?: "automatic"|"password"|"ntlm"|"none", "jmap"?: string|null, "popHost"?: …, "popDelete"?: bool, "popKeepDays"?: number, "popDeleteWithTrash"?: bool, "onlineOnly"?: bool, "ews"?: string, "userAgent"?: string (Exchange: the User-Agent its requests name; "" for MailCraft's), "rootFolder"?: string|null (IMAP: the folder the server keeps the others in, such as INBOX; its folders are shown at the top and new ones go in it; ""/null: INBOX when every folder is under it), "trustedCertificates"?: [string] (fingerprints of servers' own certificates the user trusted as the changed settings were checked; added to those trusted)}"#,
+            r#"{"account": string, "name"?: string, "email"?: string (the address its mail goes from; IMAP and POP accounts), "username"?: string, "imapHost"?: string, "imapPort"?: number, "imapSecurity"?: …, "smtpHost"?: string, "smtpPort"?: number, "smtpSecurity"?: …, "smtpUsername"?: string|null (the outgoing server's own sign-in; null: the incoming server's), "smtpPassword"?: string, "signIn"?: "automatic"|"password"|"ntlm", "smtpSignIn"?: "automatic"|"password"|"ntlm"|"none", "jmap"?: string|null, "popHost"?: string, "popPort"?: number, "popSecurity"?: …, "popDelete"?: bool, "popKeepDays"?: number, "popDeleteWithTrash"?: bool, "onlineOnly"?: bool, "ews"?: string, "userAgent"?: string (Exchange: the User-Agent its requests name; "" for MailCraft's), "rootFolder"?: string|null (IMAP: the folder the server keeps the others in, such as INBOX; its folders are shown at the top and new ones go in it; ""/null: INBOX when every folder is under it), "trustedCertificates"?: [string] (fingerprints of servers' own certificates the user trusted as the changed settings were checked; added to those trusted)}"#,
         )
         .asks(),
         CommandSpec::new("account.mailbox", "Mailbox settings", "File › Info › Mailbox settings", |s, v| {
@@ -187,7 +218,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let a = s.account(&id).ok_or_else(|| CmdError::Params(format!("no account `{id}`")))?;
             let quota = a.quota.map(|(used, limit)| json!({"used": used, "limit": limit}));
             Ok(json!({"account": id, "quota": quota, "cached": s.cache_size(&id)}))
-        })
+        }).agents_free(READS).on_shown_account()
         .params(r#"{"account"?: string}"#),
         CommandSpec::new("account.vacation", "Automatic replies", "File › Info › Automatic replies", |s, v| {
             let id = account_param(s, v)?;
@@ -196,7 +227,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             } else {
                 Ok(s.vacation_json(&id))
             }
-        })
+        }).on_shown_account()
         .params(r#"{"account"?: string, "refresh"?: bool} (asks the server; call with refresh=false for the answer)"#),
         CommandSpec::new("account.setVacation", "Turn automatic replies on or off", "File › Info › Automatic replies", |s, v| {
             let id = account_param(s, v)?;
@@ -231,9 +262,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 ..Default::default()
             };
             s.set_vacation(&id, vacation, times)
-        })
+        }).on_shown_account()
         .params(r#"{"account"?: string, "enabled": bool, "subject"?: string, "text": string, "from"?: "YYYY-MM-DD", "until"?: "YYYY-MM-DD", "fromTime"?: "HH:MM" and "untilTime"?: "HH:MM" (local; "" for the whole day; left out, the time the server has on that day stays), "starts"?: and "ends"?: "YYYY-MM-DDTHH:MM:SSZ" (the moments, in place of the days),"external"?: string (Exchange: another reply for people outside the organisation), "outside"?: "all"|"known"|"none" (Exchange: who outside gets one)}"#)
-        .asks_when(|_, v| p::bool(v, "enabled") != Some(false)),
+        .asks(),
     ]);
     all
 }
@@ -554,14 +585,23 @@ pub(super) fn updated_account(s: &Session, v: &Value) -> Result<(AccountConfig, 
         }
         c.email = e.to_string();
     }
+    // A JMAP address for an IMAP or JMAP account alone (IMAP's replaced by it, and back), an
+    // Exchange one for an Exchange account: on one of another kind it was kept beside the server
+    // it connects to (found in the thirteenth review: an agent's question named it, and a check
+    // signed in to another POP server with the password kept).
+    let other_kind = c.pop.is_some() || c.ews.is_some() || c.graph.is_some() || c.is_calendar_only();
     match v.get("jmap") {
+        Some(Value::String(u)) if !u.trim().is_empty() && other_kind => {
+            return Err(CmdError::Params("only an IMAP or JMAP account has a JMAP address".into()));
+        }
         Some(Value::String(u)) if !u.trim().is_empty() => c.jmap = Some(u.trim().to_string()),
         Some(Value::String(_) | Value::Null) => c.jmap = None,
         _ => {}
     }
-    if let Some(u) = p::str(v, "ews").map(str::trim).filter(|u| !u.is_empty())
-        && c.ews.is_some()
-    {
+    if let Some(u) = p::str(v, "ews").map(str::trim).filter(|u| !u.is_empty()) {
+        if c.ews.is_none() {
+            return Err(CmdError::Params("only an Exchange account has an Exchange address".into()));
+        }
         c.ews = Some(ews_url(u));
     }
     if let Some(agent) = user_agent_param(v)?
@@ -756,6 +796,21 @@ pub(super) fn remove_address(s: &mut Session, v: &Value) -> CmdResult {
 /// Add a shared mailbox to an Exchange (EWS or Microsoft 365) account by its address (Outlook's
 /// "Open these additional mailboxes"), or remove one; the account connects again to list its
 /// folders.
+/// Whether a first shared mailbox added to account `c` (with none yet) asks Microsoft's sign-in
+/// for permission to read and send other people's mail: a Microsoft 365 account signed in so.
+fn widens_sign_in(c: &mailcraft_model::AccountConfig) -> bool {
+    c.graph.is_some() && c.oauth.is_some()
+}
+
+impl Session {
+    /// Whether a shared mailbox added to `account` now asks Microsoft's sign-in for permission to
+    /// read and send other people's mail (its first, on Microsoft 365): for an AI agent's
+    /// question to say so.
+    pub fn shared_mailbox_widens(&self, account: &str) -> bool {
+        self.account(account).is_some_and(|a| widens_sign_in(&a.config) && a.config.shared_mailboxes.is_empty())
+    }
+}
+
 pub(super) fn shared_mailbox(s: &mut Session, v: &Value, add: bool) -> CmdResult {
     let id = p::req_str(v, "account")?;
     let mut c = s.config_of(id)?;
@@ -789,7 +844,7 @@ pub(super) fn shared_mailbox(s: &mut Session, v: &Value, add: bool) -> CmdResult
     // The first on Microsoft 365 with Microsoft's sign-in: its permissions for other people's
     // mail are asked for from the next sign-in on (a refreshed token keeps those granted), so
     // the UI signs in now, or the mailbox stays refused.
-    let sign_in = add && c.graph.is_some() && c.oauth.is_some() && c.shared_mailboxes.len() == 1;
+    let sign_in = add && widens_sign_in(&c) && c.shared_mailboxes.len() == 1;
     s.update_account(c, None)?;
     Ok(json!({ "account": id, "address": email, "added": add, "signIn": sign_in }))
 }

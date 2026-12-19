@@ -141,6 +141,8 @@ pub struct Client<S> {
     conn: Conn<S>,
     caps: HashSet<String>,
     selected: Option<String>,
+    /// The UID the message put last got, where the server said.
+    appended: Option<u32>,
     /// QRESYNC is enabled on this connection (RFC 7162 §3.2.3).
     qresync: bool,
     /// What the last `SELECT` of each folder reported on this connection.
@@ -207,6 +209,7 @@ impl<S: Read + Write> Client<S> {
             conn: Conn::new(s),
             caps: HashSet::new(),
             selected: None,
+            appended: None,
             qresync: false,
             seen: Default::default(),
             exists: 0,

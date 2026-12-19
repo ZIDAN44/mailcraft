@@ -74,8 +74,8 @@ impl Session {
                 continue;
             }
             let Some((ics, _)) = self.message_ics(&key, None) else { continue };
-            let cal = ical::parse_in(&ics, self.clock.local_zone());
-            let Some(e) = cal.events.iter().find(|e| e.recurrence_id.is_none()).or_else(|| cal.events.first()).cloned() else { continue };
+            let cal = self.calendar_of(&ics);
+            let Some(e) = event_of(&cal).cloned() else { continue };
             match cal.method.as_deref() {
                 Some("CANCEL") if e.recurrence_id.is_none() => {
                     let seq = cancels.entry(e.uid.clone()).or_insert(e.sequence);

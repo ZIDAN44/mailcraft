@@ -39,6 +39,97 @@ fn a_sign_in_doesnt_follow_a_redirect_to_another_site() {
     assert!(redirected(&bare, &at("https://example.com/a"), &at("https://elsewhere.example/b")).is_none());
 }
 
+/// Found in review: a JMAP account set up at its domain's own `/.well-known/jmap`, which sends
+/// MailCraft on to its provider, another site: the sign-in stays behind, and the provider's
+/// refusal was said to be the password's. It says to type the server's address instead.
+#[test]
+fn a_refusal_where_the_sign_in_didnt_go_says_to_type_the_server() {
+    let (far, far_seen) = serve(vec![
+        b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"mail\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec(),
+    ]);
+    let port = far.rsplit(':').next().unwrap_or_default().to_string();
+    let (near, _) = serve(vec![
+        format!("HTTP/1.1 301 Moved Permanently\r\nLocation: http://localhost:{port}/jmap/session\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+            .into_bytes(),
+    ]);
+    let Err(e) = crate::protocols::jmap::Client::connect(&near, "me", "pw", false) else { panic!("connected") };
+    let said = e.to_string();
+    assert!(said.contains("type the server's address (localhost)") && !said.contains("refused"), "{said}");
+    let seen = far_seen.join().unwrap();
+    assert!(!seen.iter().any(|r| r.to_ascii_lowercase().contains("authorization")), "{seen:?}");
+}
+
+/// Found in review: a short name under a country's was taken for a registry's whatever it was
+/// (`gmx.de`, `web.de`: their own hosts were other sites), and names given out to all comers
+/// that weren't listed were taken for one site (`uk.com`, `s3.amazonaws.com`, `appspot.com`).
+#[test]
+fn a_site_is_told_from_a_registry() {
+    for (a, b) in [
+        ("gmx.de", "api.gmx.de"),
+        ("imap.gmx.de", "caldav.gmx.de"),
+        ("web.de", "mail.web.de"),
+        ("imap.web.de", "dav.web.de"),
+        ("caldav.icloud.com", "p42-caldav.icloud.com"),
+        ("mail.example.co.uk", "dav.example.co.uk"),
+        ("imap.example.com.au", "dav.example.com.au"),
+        ("imap.wp.pl", "dav.wp.pl"),
+        ("imap.ya.ru", "caldav.ya.ru"),
+        ("mail.example.biz.pl", "dav.example.biz.pl"),
+    ] {
+        assert!(same_site(a, b), "{a} / {b}: one site's");
+    }
+    for (a, b) in [
+        ("x.uk.com", "y.uk.com"),
+        ("uk.com", "x.uk.com"),
+        ("one.s3.amazonaws.com", "two.s3.amazonaws.com"),
+        ("one.s3.amazonaws.com", "s3.amazonaws.com"),
+        ("a.compute-1.amazonaws.com", "b.compute-1.amazonaws.com"),
+        ("one.appspot.com", "two.appspot.com"),
+        ("one.blob.core.windows.net", "two.blob.core.windows.net"),
+        ("a.co.jp", "b.co.jp"),
+        ("a.ne.jp", "b.ne.jp"),
+        ("a.com.au", "b.com.au"),
+        ("a.gv.at", "b.gv.at"),
+        // Found in review: registries' names the earlier list didn't have.
+        ("a.biz.pl", "b.biz.pl"),
+        ("a.web.za", "b.web.za"),
+        ("a.nom.br", "b.nom.br"),
+        ("a.gen.in", "b.gen.in"),
+        ("a.ind.in", "b.ind.in"),
+        ("a.tm.fr", "b.tm.fr"),
+        ("a.art.br", "b.art.br"),
+        ("a.id.au", "b.id.au"),
+        ("a.asn.au", "b.asn.au"),
+        ("a.gr.jp", "b.gr.jp"),
+        ("a.ad.jp", "b.ad.jp"),
+        ("a.bj.cn", "b.gd.cn"),
+        ("a.bj.cn", "b.bj.cn"),
+        ("a.info.pl", "b.info.pl"),
+        ("a.name.vn", "b.name.vn"),
+        ("a.firm.in", "b.firm.in"),
+        ("a.kiwi.nz", "b.kiwi.nz"),
+        ("a.blog.br", "b.blog.br"),
+        // Found in review: dynamic DNS, home servers' and tunnels' names, given to anyone.
+        ("alice.synology.me", "bob.synology.me"),
+        ("home.myfritz.net", "x.myfritz.net"),
+        ("me.ddns.net", "you.ddns.net"),
+        ("nas.asuscomm.com", "x.asuscomm.com"),
+        ("nas.myqnapcloud.com", "x.myqnapcloud.com"),
+        ("me.dynu.net", "you.dynu.net"),
+        ("me.hopto.org", "you.hopto.org"),
+        ("me.eu.org", "you.eu.org"),
+        ("svc-1.run.app", "svc-2.run.app"),
+        ("a.ngrok-free.app", "b.ngrok-free.app"),
+        ("me.duckdns.org", "you.duckdns.org"),
+        ("me.no-ip.biz", "you.no-ip.biz"),
+        ("me.no-ip.org", "you.no-ip.org"),
+        ("me.dyndns.info", "you.dyndns.info"),
+        ("me.dyndns.org", "you.dyndns.org"),
+    ] {
+        assert!(!same_site(a, b), "{a} / {b}: two sites");
+    }
+}
+
 /// How long a test's server waits for its next connection, and for each read or write on one,
 /// before it gives up: a client that never comes fails the test that waits on the server, where
 /// it hung the whole run (a test waited for a token request that wasn't coming, for an hour).

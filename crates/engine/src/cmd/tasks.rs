@@ -25,11 +25,11 @@ fn task_json(account: &str, list: &str, t: &Task) -> Value {
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
         // Outlook's key for Tasks.
-        CommandSpec::new("view.tasks", "Tasks", "Navigation", |s, _| set_module(s, crate::Module::Tasks)).key("Mod+4"),
+        CommandSpec::new("view.tasks", "Tasks", "Navigation", |s, _| set_module(s, crate::Module::Tasks)).agents_free(MOVES).key("Mod+4"),
         CommandSpec::new("task.list", "Tasks", "Tasks", |s, v| {
             let list: Vec<Value> = s.tasks(p::str(v, "query").unwrap_or("")).iter().map(|r| task_json(r.account, r.list, r.task)).collect();
             Ok(json!({"tasks": list}))
-        })
+        }).agents_free(READS)
         .params(r#"{"query"?: string (words of its title, notes or categories)}"#),
         // The server's task lists (issue #201).
         CommandSpec::new("task.lists", "Task lists", "Tasks", |s, _| {
@@ -42,7 +42,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 })
                 .collect();
             Ok(json!({"lists": lists}))
-        }),
+        }).agents_free(READS),
         CommandSpec::new("task.create", "New task", "Tasks", |s, v| {
             let mut t = task_from(s, v, Task::default())?;
             // Made from a message (issue #325): linked to it where the link is kept.
@@ -50,7 +50,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 t.set_message(id);
             }
             s.create_task_in(p::str(v, "account"), p::str(v, "list"), t)
-        })
+        }).on_shown_account()
         .params(TASK_PARAMS)
         .when(has_account),
         CommandSpec::new("task.update", "Edit task", "Tasks", |s, v| {
@@ -65,7 +65,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.update_task(&uid, |x| *x = t)
         })
         .params(r#"{"uid": string, … as task.create (what's not given stays; "list" moves it)}"#)
-        .when(has_task),
+        .when(has_task)
+        // What the user wrote replaced or cleared, with no Undo (found in the twenty-second review).
+        .asks(),
         CommandSpec::new("task.complete", "Mark complete", "Tasks", |s, v| {
             s.complete_task(p::req_str(v, "uid")?, p::bool(v, "done").unwrap_or(true))
         })
@@ -73,33 +75,35 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .when(has_task),
         CommandSpec::new("task.delete", "Delete task", "Tasks", |s, v| s.delete_task(p::req_str(v, "uid")?))
             .params(r#"{"uid": string}"#)
-            .when(has_task),
+            .when(has_task)
+            // Gone for good, from the server too: no Undo (found in the eighteenth review: unasked).
+            .asks(),
         CommandSpec::new("task.arrange", "Arrange tasks", "Tasks › Arrange by", |s, v| {
             let by = p::req_str(v, "by")?;
             let codes: Vec<&str> = TasksOrder::ALL.iter().map(|o| o.code()).collect();
             s.prefs.tasks_order =
                 TasksOrder::from_code(by).ok_or_else(|| CmdError::Params(format!("`by` is {}, not `{by}`", codes.join(", "))))?;
             Ok(json!({"by": s.prefs.tasks_order.code()}))
-        })
+        }).agents_free(LOOKS)
         .setting("tasks_order")
         .params(r#"{"by": "due"|"priority"|"title"|"modified"|"categories"|"status"|"list" (all but title and modified under headings)}"#),
         // Outlook's views of Tasks (issue #325).
-        CommandSpec::new("task.view", "Change view", "Tasks", |s, v| s.set_tasks_view(p::req_str(v, "view")?))
+        CommandSpec::new("task.view", "Change view", "Tasks", |s, v| s.set_tasks_view(p::req_str(v, "view")?)).agents_free(LOOKS)
             .setting("tasks_view,tasks_hide_done")
             .params(r#"{"view": "all"|"active"|"next7Days"|"overdue"|"completed"}"#),
         CommandSpec::new("task.hideDone", "Hide completed tasks", "Tasks › View", |s, v| {
             let on = p::bool(v, "on").unwrap_or(s.tasks_view_code() != "active");
             s.set_tasks_view(if on { "active" } else { "all" })?;
             Ok(json!({"on": on}))
-        })
+        }).agents_free(LOOKS)
         .setting("tasks_view,tasks_hide_done")
         .params(r#"{"on"?: bool (default: the other way)} (Active tasks, or All tasks)"#),
         // The task list's headings folded (issue #325), as the message list's.
         CommandSpec::new("task.foldGroup", "Collapse this group", "Tasks (a heading)", |s, v| {
             s.fold_task_group(p::req_str(v, "group")?, p::bool(v, "folded"))
-        })
+        }).agents_free(MOVES)
         .params(r#"{"group": string (a heading's key, from task.lines), "folded"?: bool (default: the other way)}"#),
-        CommandSpec::new("task.foldAll", "Collapse all groups", "Tasks (a heading)", |s, v| s.fold_task_groups(p::bool(v, "folded").unwrap_or(true)))
+        CommandSpec::new("task.foldAll", "Collapse all groups", "Tasks (a heading)", |s, v| s.fold_task_groups(p::bool(v, "folded").unwrap_or(true))).agents_free(MOVES)
             .params(r#"{"folded"?: bool (default true; false expands them all)}"#),
         CommandSpec::new("task.lines", "Task list", "Tasks", |s, v| {
             let lines: Vec<Value> = s
@@ -121,7 +125,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 })
                 .collect();
             Ok(json!({"by": s.prefs.tasks_order.code(), "view": s.tasks_view_code(), "lines": lines}))
-        })
+        }).agents_free(READS)
         .params(r#"{"query"?: string} (the list as Tasks shows it: its headings, and its tasks with how deep a subtask each is)"#),
         // The message a task was made from (issue #325), in a window of its own.
         CommandSpec::new("task.openMessage", "Open the message", "Tasks", |s, v| {
@@ -136,6 +140,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         // One task list alone, or all of them (issue #201).
         // A task list made on the server (issue #294).
         CommandSpec::new("task.newList", "New task list", "Tasks", |s, v| s.new_task_list(p::str(v, "account"), p::req_str(v, "name")?))
+            .on_shown_account()
             .params(r#"{"name": string, "account"?: string (an account with server task lists, CalDAV or Microsoft To Do; else the one on screen's)} (made at its next sync)"#),
         CommandSpec::new("task.showList", "Show a task list", "Tasks › View", |s, v| {
             let list = p::str(v, "list").map(str::trim).filter(|l| !l.is_empty());
@@ -146,7 +151,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             s.prefs.tasks_list = list.map(str::to_string);
             Ok(json!({"list": s.prefs.tasks_list}))
-        })
+        }).agents_free(MOVES)
         .params(r#"{"list"?: string (a task list's id, from task.lists; none or "": every task)}"#),
     ]
 }

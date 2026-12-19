@@ -22,10 +22,10 @@
 pub mod sse;
 pub mod url;
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use mailcraft_mime as mime;
-use mailcraft_model::{Flag, Flags, Folder, FolderRole, MessageKey, Op, SharedSummary, Summary, sort_newest_first, utf7};
+use mailcraft_model::{Flag, Flags, Folder, FolderRole, MessageKey, Op, SharedSummary, Summary, SyncProgress, sort_newest_first, utf7};
 use mailcraft_store::{FolderState, Store, StoreError};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -264,7 +264,7 @@ pub async fn find_on_server<H: Http>(
     if new > 0 {
         sort_newest_first(&mut fs.messages);
         fs.uid_next = fs.messages.iter().map(|m| m.key.uid).max().unwrap_or(0).saturating_add(1);
-        sync::if_kept(store, account, seen, || store.save_folder(account, folder, &fs))?;
+        sync::if_kept(store, account, seen, || st.save_list(store, account, folder, &fs))?;
     }
     // (The first kept under a number, as a search of the list found it.)
     let keys: HashMap<u32, &MessageKey> = fs.messages.iter().rev().map(|m| (m.key.uid, &m.key)).collect();
@@ -345,6 +345,24 @@ pub async fn apply_remote<H: Http>(c: &Client<H>, st: &State, op: &Op) -> Result
 /// Store a message in a folder (a draft, or the copy of a sent message).
 pub async fn append<H: Http>(c: &Client<H>, st: &State, folder: &str, raw: &[u8], keywords: &[&str]) -> Result<String> {
     c.import(raw, st.mailbox(folder)?, keywords).await
+}
+
+/// [`append`] unless the folder has a message of this Message-ID (without its angle brackets),
+/// put there meanwhile too: what was made, `None` when it was there.
+pub async fn append_once<H: Http>(c: &Client<H>, st: &State, folder: &str, raw: &[u8], keywords: &[&str], message_id: &str) -> Result<Option<Made>> {
+    c.import_once(raw, st.mailbox(folder)?, keywords, message_id).await
+}
+
+/// A message [`append_once`] made: its id and its blob's.
+pub struct Made {
+    pub id: String,
+    pub blob: String,
+}
+
+/// Of two messages of one Message-ID put in the folder at the same moment, `made` (the one
+/// [`append_once`] made here) is taken out when the other comes before it: whether one is there then.
+pub async fn keep_first<H: Http>(c: &Client<H>, st: &State, folder: &str, message_id: &str, made: &Made) -> Result<bool> {
+    c.keep_first(st.mailbox(folder)?, message_id, made).await
 }
 
 /// Send a message: stored in the Sent folder, then submitted for the server to deliver (so the

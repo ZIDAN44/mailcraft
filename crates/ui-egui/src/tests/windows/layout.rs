@@ -621,6 +621,57 @@ fn the_single_line_list_has_a_message_on_one_line() {
     assert!(what.top() > who.bottom() - 4.0, "the subject under the sender again: {who:?} {what:?}");
 }
 
+/// Issue #488: a window small for a moment (opened before it's maximized, or restored and then
+/// maximized again) left the panes at the sizes they were squeezed to, for good: the message
+/// list's height over the reading pane went back at the next start. As the user had them again
+/// once there's room, and never saved as squeezed.
+#[test]
+fn the_panes_take_their_sizes_back_when_the_window_grows() {
+    let (big, small) = (egui::vec2(1920.0, 1040.0), egui::vec2(900.0, 520.0));
+    for pane in [ReadingPane::Bottom, ReadingPane::Right] {
+        let (mut a, _) = app("panes-squeezed");
+        a.session.prefs.reading_pane = pane;
+        a.restore_state(&json!({"prefs": a.session.prefs, "panes": {"folders": 350.0, "list": 640.0, "listAbove": 700.0}}));
+        let chosen = a.ui.pane_sizes;
+        let ctx = egui::Context::default();
+        let drawn = |a: &MailApp| {
+            let list = a.ui.panes.iter().find(|(p, _)| *p == crate::Pane::List).unwrap().1;
+            if pane == ReadingPane::Bottom { list.height() } else { list.width() }
+        };
+        for size in [small, big, small, big] {
+            for _ in 0..4 {
+                a.ui.panes.clear();
+                sized_frame(&ctx, &mut a, size, vec![]);
+            }
+            assert_eq!(a.ui.pane_sizes, chosen, "{pane:?} at {size:?}");
+        }
+        let wanted = if pane == ReadingPane::Bottom { 700.0 } else { 640.0 };
+        assert!((drawn(&a) - wanted).abs() <= 1.0, "{pane:?}: drawn {} once there's room", drawn(&a));
+        // Dragged smaller: that's the size now.
+        let edge = {
+            let list = a.ui.panes.iter().find(|(p, _)| *p == crate::Pane::List).unwrap().1;
+            if pane == ReadingPane::Bottom { egui::pos2(list.center().x, list.bottom()) } else { egui::pos2(list.right(), list.center().y) }
+        };
+        let by = if pane == ReadingPane::Bottom { egui::vec2(0.0, -100.0) } else { egui::vec2(-100.0, 0.0) };
+        let press = |pos, pressed| Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        for events in [
+            vec![Event::PointerMoved(edge)],
+            vec![press(edge, true)],
+            vec![Event::PointerMoved(edge + by * 0.5)],
+            vec![Event::PointerMoved(edge + by)],
+            vec![press(edge + by, false)],
+            vec![],
+            vec![],
+        ] {
+            a.ui.panes.clear();
+            sized_frame(&ctx, &mut a, big, events);
+        }
+        let kept = if pane == ReadingPane::Bottom { a.ui.pane_sizes.list_above } else { a.ui.pane_sizes.list };
+        assert!((kept.unwrap() - (wanted - 100.0)).abs() <= 2.0, "{pane:?}: dragged to {kept:?}");
+        assert!((drawn(&a) - (wanted - 100.0)).abs() <= 2.0, "{pane:?}: drawn {}", drawn(&a));
+    }
+}
+
 /// Issue #171: the message list's width, as dragged, is there at the next start (it went back to
 /// its first width every time), as is the folder pane's; a damaged size isn't taken.
 #[test]

@@ -39,6 +39,11 @@ impl Session {
         let Some(p) = self.pim.get(account) else { return Route::Now };
         let mut calendars = p.events.iter().filter(|e| e.event.uid == uid && !p.is_theirs(&e.calendar)).map(|e| e.calendar.as_str());
         let Some(calendar) = calendars.next() else { return Route::Now };
+        self.route_in(account, calendar)
+    }
+
+    /// [`Session::meeting_route`], of the copy in `calendar`.
+    pub(super) fn route_in(&self, account: &str, calendar: &str) -> Route {
         if self.account(account).is_some_and(|a| a.config.graph.is_some()) && calendar != LOCAL {
             return Route::Server;
         }

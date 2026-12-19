@@ -72,3 +72,100 @@ fn a_flags_day_and_reminder_go_both_ways() {
     // `$expand`: asked of the flagged apart.
     assert!(!st.delta_refused && st.deltas.len() == 1, "{:?}", st.deltas);
 }
+
+/// An Inbox of `n` messages, the first flagged with a reminder at 08:30 on the 20th; signed in.
+struct Flagged {
+    server: Server,
+    c: crate::graph::Client,
+    st: crate::jmap::State,
+    store: Store,
+    inbox: String,
+}
+
+impl Flagged {
+    fn new(name: &str, n: u32) -> Flagged {
+        let mut d = Data::default();
+        let inbox = d.folder("Inbox", None, Some("inbox"));
+        for i in 0..n {
+            d.deliver(&inbox, &mail(&format!("Call {i}"), &format!("c{i}")), false, &format!("2026-11-18T09:{i:02}:00Z"));
+        }
+        let server = serve(d);
+        let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+        let mut st = crate::jmap::State::default();
+        crate::graph::list_folders(&c, &mut st, "a1").unwrap();
+        let f = Flagged { server, c, st, store: crate::fake::store(name), inbox };
+        f.remind("Call 0", "2026-11-20T08:30:00Z");
+        f
+    }
+
+    /// Outlook flags `subject`, to remind at `at`.
+    fn remind(&self, subject: &str, at: &str) {
+        for m in self
+            .server
+            .data
+            .lock()
+            .unwrap()
+            .messages
+            .iter_mut()
+            .filter(|m| String::from_utf8_lossy(&m.raw).contains(&format!("Subject: {subject}\r\n")))
+        {
+            m.flagged = true;
+            m.props = vec![(SET.into(), "true".into()), (SIGNAL.into(), at.into())];
+        }
+    }
+
+    /// The Inbox synced, keeping `window`: the requests it made.
+    fn sync(&mut self, window: usize) -> Vec<String> {
+        self.server.data.lock().unwrap().calls.clear();
+        let opts = crate::sync::SyncOptions { window, prefetch: 0, ..Default::default() };
+        crate::graph::sync_folder(&self.c, &mut self.st, &self.store, "a1", "INBOX", &opts).unwrap();
+        assert!(!self.st.delta_refused, "by delta queries");
+        self.server.data.lock().unwrap().calls.clone()
+    }
+
+    /// `subject`'s reminder as kept here, in hours and minutes of November 2026's days.
+    fn reminder(&self, subject: &str) -> Option<(i64, i64, i64)> {
+        let fs = self.store.load_folder("a1", "INBOX").unwrap();
+        let at = fs.messages.iter().find(|m| m.subject == subject).unwrap().flags.reminder?;
+        Some((at.div_euclid(86_400) - day(2026, 11, 1) + 1, at.rem_euclid(86_400) / 3600, at % 3600 / 60))
+    }
+}
+
+/// More new messages than are asked for one at a time come as the round said them, which says no
+/// reminder: a flagged one's is there all the same, from the first round (of a window, or of the
+/// whole folder) and from a later one.
+#[test]
+fn many_new_messages_come_with_their_reminders() {
+    for window in [1000, usize::MAX] {
+        let mut f = Flagged::new(&format!("graph-reminders-many-{window}"), 25);
+        f.sync(window);
+        assert_eq!(f.reminder("Call 0"), Some((20, 8, 30)), "the first round, {window}");
+        {
+            let mut d = f.server.data.lock().unwrap();
+            for i in 0..25 {
+                d.deliver(&f.inbox, &mail(&format!("Later {i}"), &format!("l{i}")), false, &format!("2026-11-19T09:{i:02}:00Z"));
+            }
+        }
+        f.remind("Later 3", "2026-11-21T10:00:00Z");
+        f.sync(window);
+        assert_eq!(f.reminder("Later 3"), Some((21, 10, 0)), "a later one, {window}");
+    }
+}
+
+/// The server too busy to say a changed message's reminder: the one kept here stays, and it's
+/// asked again at the next sync, though no round says the message again; then no more.
+#[test]
+fn a_reminder_the_server_was_too_busy_to_say_is_asked_again() {
+    let mut f = Flagged::new("graph-reminders-busy", 3);
+    f.sync(1000);
+    f.remind("Call 0", "2026-11-26T07:00:00Z");
+    f.server.data.lock().unwrap().at_once = Some(0);
+    f.sync(1000);
+    assert_eq!(f.reminder("Call 0"), Some((20, 8, 30)), "not taken off");
+    f.st.save(&f.store, "a1").unwrap();
+    f.st.reminders_left = crate::jmap::State::load(&f.store, "a1").reminders_left;
+    f.server.data.lock().unwrap().at_once = None;
+    f.sync(1000);
+    assert_eq!(f.reminder("Call 0"), Some((26, 7, 0)), "snoozed");
+    assert_eq!(f.sync(1000).len(), 2, "what changed, and the counts");
+}

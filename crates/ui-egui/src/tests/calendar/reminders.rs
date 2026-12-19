@@ -152,7 +152,7 @@ fn flagged_mail_reminds_in_the_window() {
     let key = a.session.list.iter().find(|m| m.subject == "Character turnarounds").map(|m| m.key.clone()).unwrap();
     a.session.selection = vec![key.clone()];
     let f = crate::pim_dialogs::FollowUpForm::for_selection(&a.session, true).unwrap();
-    assert!(f.remind && f.target == crate::pim_dialogs::follow_up::FollowUpTarget::Selection(1), "{f:?}");
+    assert!(f.remind && matches!(&f.target, crate::pim_dialogs::follow_up::FollowUpTarget::Selection(keys) if keys.len() == 1), "{f:?}");
     a.ui.dialog = Some(Dialog::FollowUp(Box::new(f)));
     for _ in 0..3 {
         frame(&ctx, &mut a, vec![]);

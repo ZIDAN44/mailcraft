@@ -182,10 +182,10 @@ fn a_forwarding_quick_step_is_checked_before_anything_goes() {
     let back = s.all_composes().find(|c| c.id == sent).cloned();
     assert!(back.is_some_and(|c| c.to.contains("ap@books.example") && c.subject.ends_with("Note 1")), "to be fixed and sent again");
     // Agents are asked before a step that forwards, and before one is set to.
-    let asks = |s: &Session, id: &str, v: Value| crate::cmd::registry().get(id).and_then(|c| c.asks).is_some_and(|f| f(s, &v));
+    let asks = |s: &Session, id: &str, v: Value| crate::cmd::registry().get(id).is_some_and(|c| c.agents_ask(s, &v));
     assert!(asks(&s, "quickStep.1", json!({})) && asks(&s, "quickStep.run", json!({"name": "pass on"})));
     assert!(asks(&s, "quickStep.create", json!({"name": "B", "forward": {"to": "x@y.example"}})));
-    assert!(!asks(&s, "quickStep.create", json!({"name": "B", "actions": [{"do": "flag"}]})));
+    // Nor does one that only marks run unasked.
     s.prefs.quick_steps[0].forward = None;
-    assert!(!asks(&s, "quickStep.1", json!({})), "one that only marks and moves isn't");
+    assert!(asks(&s, "quickStep.1", json!({})) && asks(&s, "quickStep.create", json!({"name": "B", "actions": [{"do": "flag"}]})));
 }

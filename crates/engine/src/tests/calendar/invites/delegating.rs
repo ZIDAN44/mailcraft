@@ -100,6 +100,30 @@ fn one_occurrence_is_delegated_on_its_own() {
     assert_eq!((to, events[0].recurrence_id), (vec![ANA.1.to_string()], Some(at)));
 }
 
+/// The invitation to a series the calendar has one occurrence of alone: the series is handed on,
+/// and goes beside that occurrence, in its calendar (found in GHSA-j6hp-9m89-5m2c's
+/// thirty-third review: the occurrence went).
+#[test]
+fn a_series_is_delegated_over_one_occurrence_kept_alone() {
+    let mut s = sample_session("delegate-over-occurrence");
+    let series = weekly_series(&mut s);
+    deliver(&mut s, 1, ANA, "REQUEST", &[CalEvent { sequence: 2, ..series.clone() }], NOW);
+    let at = Some(series.start + WEEK);
+    let p = s.pim.get_mut("sample").unwrap();
+    let home = mailcraft_model::pim::CalendarInfo { id: "https://dav.example.org/cal/home/".into(), ..Default::default() };
+    p.calendars.insert(0, home);
+    p.events.retain(|e| e.event.uid != series.uid || e.event.recurrence_id == at);
+    let calendar = parts(&s, &series.uid)[0].calendar.clone();
+    s.run("invite.delegate", &json!({"to": "Kim Ito <kim@studio.example>"})).unwrap();
+    let [(_, _, events)] = sent(&s, "Invitation: Mix review").try_into().unwrap_or_else(|v: Vec<_>| panic!("{}", v.len()));
+    assert_eq!(events.iter().map(|e| (e.recurrence_id, e.sequence)).collect::<Vec<_>>(), [(None, 2)], "the series");
+    let kept = parts(&s, &series.uid);
+    assert_eq!(kept.iter().map(|p| p.event.recurrence_id).collect::<Vec<_>>(), [at, None]);
+    for p in kept {
+        assert_eq!((&p.calendar, guest(&p.event, "riley@studio.example").partstat.as_str(), p.dirty), (&calendar, "DELEGATED", true));
+    }
+}
+
 /// The organizer's side: a guest's answer handing their place on adds the delegate, waiting; the
 /// delegate's own answer is then recorded as it arrives.
 #[test]

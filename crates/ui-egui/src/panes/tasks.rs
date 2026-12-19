@@ -88,7 +88,7 @@ fn task_lists(s: &Session, ui: &mut Ui, acts: &mut Vec<Action>) {
     if can_make {
         ui.add_space(4.0);
         if ui.button(tl!("New task list…")).clicked() {
-            acts.push(Action::Dialog(Dialog::NewTaskList { name: String::new(), error: None }));
+            acts.push(Action::Dialog(Dialog::NewTaskList { name: String::new(), account: None, error: None }));
         }
     }
 }

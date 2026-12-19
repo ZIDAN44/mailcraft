@@ -152,6 +152,13 @@ impl Session {
         self.templates_shown.iter().find(|t| t.title.eq_ignore_ascii_case(&title)).cloned()
     }
 
+    /// The person's own template `set_template` would put another titled `title` in the place
+    /// of: the one titled `was` (renamed), else the one with its title.
+    pub(crate) fn own_template(&self, was: Option<&str>, title: &str) -> Option<Template> {
+        let at = |t: &str| self.templates.iter().find(|o| o.title.eq_ignore_ascii_case(t.trim()));
+        was.and_then(at).or_else(|| at(title)).cloned()
+    }
+
     /// Whether the organisation gives a template titled `title`: one of the person's can't take
     /// its title, nor can it be changed.
     fn organisations(&self, title: &str) -> bool {

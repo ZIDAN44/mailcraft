@@ -53,6 +53,8 @@ pub enum Condition {
     Bulk,
     /// The mailing list it came through (`List-Id`: its id, or its name, issue #288).
     ListId(String),
+    /// Any message (Outlook's rule without a condition, issue #494).
+    Every,
 }
 
 impl Condition {
@@ -67,6 +69,7 @@ impl Condition {
             Condition::HasAttachment => m.has_attachments,
             Condition::Bulk => m.bulk,
             Condition::ListId(t) => has(&m.list_id, t),
+            Condition::Every => true,
         }
     }
 }
@@ -81,6 +84,13 @@ pub enum RuleAction {
     /// there, then deleted where it came.
     MoveToAccount {
         account: String,
+        folder: String,
+    },
+    /// Copy to a folder (its path) of `account`, or of the mail's own account (`None`): the
+    /// message stays where it is, unless the rule moves it too (issue #494).
+    CopyTo {
+        #[serde(default)]
+        account: Option<String>,
         folder: String,
     },
     /// Move to the folder with this role (Archive, Junk…).

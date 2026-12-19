@@ -113,7 +113,7 @@ fn outlook_data_files_open_as_accounts_on_this_computer() {
     };
     s.apply(Event::ImportProgress { account: id.clone(), progress });
     assert_eq!(s.notices.len(), notices, "{:?}", s.notices.last());
-    assert_eq!(s.account(&id).unwrap().status, SyncStatus::Syncing { folder: "INBOX".into() });
+    assert_eq!(s.account(&id).unwrap().status, SyncStatus::Syncing { folder: "INBOX".into(), progress: None, waiting: Vec::new() });
     assert_eq!(s.import_state(&id).map(|st| st.progress.imported), Some(200));
     let inbox = mailcraft_model::Folder {
         account: id.clone(),
@@ -370,6 +370,8 @@ fn a_discarded_imports_end_never_reaches_the_next_account_with_its_id() {
     // An account added, removed, and another added in its place, under the same id.
     let first = s.run("account.add", &json!({"email": "zoe@example.org", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
     s.run("account.remove", &json!({"account": first})).unwrap();
+    // As once MailCraft has opened again: while it runs, no id is given twice.
+    s.gone_ids.clear();
     let id = s.run("account.add", &json!({"email": "ana@two.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
     assert_eq!(id, first, "the id is given again");
     s.take_jobs();
@@ -381,11 +383,13 @@ fn a_discarded_imports_end_never_reaches_the_next_account_with_its_id() {
     // A file opened, removed while it imports (gone once its import says it's thrown away), and
     // another opened under the same id: a second word of the first one's end isn't the second's.
     s.run("account.remove", &json!({"account": id})).unwrap();
+    s.gone_ids.clear();
     let a = s.run("account.importPst", &json!({"path": r"C:\Users\me\One.pst"})).unwrap()["account"].as_str().unwrap().to_string();
     s.run("account.remove", &json!({"account": a})).unwrap();
     assert!(s.account(&a).is_some(), "until its import has stopped");
     s.apply(discarded(&a));
     assert!(s.account(&a).is_none());
+    s.gone_ids.clear();
     let b = s.run("account.importPst", &json!({"path": r"C:\Users\me\Two.pst"})).unwrap()["account"].as_str().unwrap().to_string();
     assert_eq!(a, b);
     let notices = s.notices.len();

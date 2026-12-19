@@ -85,6 +85,11 @@ pub struct Client {
     /// The mailbox requests are aimed at (`/users/{mailbox}/…` instead of `/me/…`) while a
     /// shared mailbox's folder is worked in.
     anchor: RefCell<Option<String>>,
+    /// Kept-alive HTTP/1.1 connection to `base`.
+    conn: RefCell<conn::KeepAlive>,
+    /// The server refused a file's `contentId` asked by its type: not asked again on this
+    /// connection ([`Client::download_text`]).
+    no_content_id: Cell<bool>,
 }
 
 /// Turn an HTTP failure into the error the worker knows how to handle.
@@ -140,6 +145,7 @@ impl Client {
         if !url.https && !http::is_loopback(&url.host) {
             return Err(NetError::Tls("the Graph address isn't https".into()));
         }
+        let conn = RefCell::new(conn::KeepAlive::new(&base));
         let c = Client {
             base,
             auth: format!("Bearer {token}"),
@@ -152,6 +158,8 @@ impl Client {
             shared_tried: Cell::new(None),
             shared_again: Cell::new(shared::SHARED_AGAIN),
             anchor: RefCell::new(None),
+            conn,
+            no_content_id: Cell::new(false),
         };
         c.get("/me/mailFolders/inbox?$select=id")?;
         Ok(c)
@@ -199,7 +207,7 @@ impl Client {
         r = r.header("Authorization", self.auth.as_str()).header("Accept", "application/json");
         let todo = r.url.split('?').next().unwrap_or_default().contains("/todo/");
         r = if todo { r } else { r.header("Prefer", PREFER) };
-        let resp = send_through_limits(&r)?;
+        let resp = self.send_through_limits(&r)?;
         check(&resp)?;
         if resp.body.iter().all(u8::is_ascii_whitespace) {
             return Ok(Value::Null);
@@ -380,12 +388,22 @@ impl Client {
         Ok(self.batch(&reqs)?.into_iter().filter(|(s, _)| *s == 200).map(|(_, b)| b).collect())
     }
 
+    /// Send a request on the client's kept-alive connection, retrying 429s.
+    pub(super) fn send_through_limits(&self, r: &Request) -> Result<Response> {
+        self.conn.borrow_mut().send_through_limits(r)
+    }
+
+    /// Build the `$value` download request for message `id`.
+    pub(super) fn download_request(&self, id: &str) -> Request {
+        Request::get(&self.url(&format!("/me/messages/{}/$value", seg(id))), MAX_MIME)
+            .header("Authorization", &self.auth)
+            .header("Prefer", "IdType=\"ImmutableId\"")
+    }
+
     /// A message's MIME source.
     pub fn download(&self, id: &str) -> Result<Vec<u8>> {
-        let r = Request::get(&self.url(&format!("/me/messages/{}/$value", seg(id))), MAX_MIME)
-            .header("Authorization", &self.auth)
-            .header("Prefer", "IdType=\"ImmutableId\"");
-        let resp = send_through_limits(&r)?;
+        let r = self.download_request(id);
+        let resp = self.send_through_limits(&r)?;
         check(&resp)?;
         Ok(resp.body)
     }
@@ -411,81 +429,6 @@ impl Client {
             NetError::No(m) | NetError::Bad(m) => NetError::Smtp(m),
             e => e,
         })
-    }
-
-    /// The automatic replies.
-    pub fn vacation(&self) -> Result<mailcraft_model::job::Vacation> {
-        let v = self.get("/me/mailboxSettings/automaticRepliesSetting")?;
-        let status = v.get("status").and_then(Value::as_str).unwrap_or("disabled").to_ascii_lowercase();
-        let scheduled = status == "scheduled";
-        // To the second, as Outlook schedules them (issue #330), in the zone they're given in
-        // (UTC unless asked otherwise).
-        let at = |k: &str| {
-            let d = v.get(k)?;
-            let local = mailcraft_jmap::utc_date(d.get("dateTime").and_then(Value::as_str)?)?;
-            let zone = d.get("timeZone").and_then(Value::as_str).and_then(mailcraft_model::dates::zone::Zone::named);
-            scheduled.then(|| zone.unwrap_or(mailcraft_model::dates::zone::Zone::UTC).to_utc(local))
-        };
-        let (start, end) = (at("scheduledStartDateTime"), at("scheduledEndDateTime"));
-        let day = |t: i64| mailcraft_model::dates::day_string(t.div_euclid(86_400));
-        let message = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default();
-        let (inside, outside_html) = (message("internalReplyMessage"), message("externalReplyMessage"));
-        let (text, external) = (crate::exchange::reply_text(inside), crate::exchange::reply_text(outside_html));
-        let outside = match v.get("externalAudience").and_then(Value::as_str).unwrap_or("all").to_ascii_lowercase().as_str() {
-            "none" => "none",
-            "contactsonly" => "known",
-            _ => "",
-        };
-        Ok(mailcraft_model::job::Vacation {
-            enabled: status != "disabled",
-            subject: String::new(),
-            external: (!external.is_empty() && external != text).then_some(external),
-            outside: outside.to_string(),
-            text,
-            from: start.map(day),
-            until: end.map(|t| day(t.saturating_sub(1))),
-            starts: start.map(mailcraft_model::dates::utc_stamp),
-            ends: end.map(mailcraft_model::dates::utc_stamp),
-            formatted: crate::exchange::reply_formatted(inside) || crate::exchange::reply_formatted(outside_html),
-            ..Default::default()
-        })
-    }
-
-    pub fn set_vacation(&self, v: &mailcraft_model::job::Vacation) -> Result<()> {
-        let bound = |exact: &Option<String>, day: &Option<String>, at: &str| crate::exchange::reply_bound(exact.as_deref(), day.as_deref(), at);
-        let (start, end) = (bound(&v.starts, &v.from, "00:00:00"), bound(&v.ends, &v.until, "23:59:59"));
-        let dated = start.is_some() || end.is_some();
-        let audience = match v.outside.as_str() {
-            "none" => "none",
-            "known" => "contactsOnly",
-            _ => "all",
-        };
-        // The messages as the server keeps them now: their formatting stays while their words do
-        // (unread, nothing is written: they'd go as plain text). With no one outside answered and
-        // no reply for outside given, the server's stays (inside's was written over it).
-        let now = self.get("/me/mailboxSettings/automaticRepliesSetting")?;
-        let has = |k: &str| now.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
-        let kept = |k: &str, text: &str| {
-            if k == "externalReplyMessage" && v.outside == "none" && v.external.is_none() {
-                has(k)
-            } else {
-                crate::exchange::reply_kept(&has(k), text)
-            }
-        };
-        let mut s = json!({
-            "status": if !v.enabled { "disabled" } else if dated { "scheduled" } else { "alwaysEnabled" },
-            "externalAudience": audience,
-            "internalReplyMessage": kept("internalReplyMessage", &v.text),
-            "externalReplyMessage": kept("externalReplyMessage", v.external_text()),
-        });
-        if v.enabled && dated {
-            // From the first moment to the last (open ends far off), in UTC.
-            let utc = |t: i64| json!({"dateTime": mailcraft_model::dates::utc_date_time(t), "timeZone": "UTC"});
-            s["scheduledStartDateTime"] = utc(start.unwrap_or(946_684_800));
-            s["scheduledEndDateTime"] = utc(end.unwrap_or(4_102_444_799));
-        }
-        let body = serde_json::to_vec(&json!({ "automaticRepliesSetting": s })).map_err(|e| NetError::Protocol(e.to_string()))?;
-        self.send_raw("PATCH", "/me/mailboxSettings", "application/json", body).map(|_| ())
     }
 
     /// Delete every message in a folder, a batch at a time.
@@ -607,26 +550,6 @@ fn entry_retry_after(r: &Value) -> Option<String> {
         Value::Number(n) => Some(n.to_string()),
         _ => None,
     }
-}
-
-/// `http::send`, resubmitted while the answer is 429, up to [`BUSY_ROUNDS`] attempts.
-fn send_through_limits(r: &Request) -> Result<Response> {
-    let mut round = 0;
-    loop {
-        round += 1;
-        let resp = http::send(r)?;
-        if resp.status != 429 || round >= BUSY_ROUNDS {
-            return Ok(resp);
-        }
-        std::thread::sleep(std::time::Duration::from_secs(backoff_secs(resp.header("Retry-After"), round)));
-    }
-}
-
-/// Seconds to pause before attempt `round + 1`: a numeric `Retry-After` hint if present,
-/// otherwise 2 s per round so far; clamped to 1..=[`BUSY_WAIT_CAP`].
-fn backoff_secs(hint: Option<&str>, round: u32) -> u64 {
-    let fallback = 2 * u64::from(round.max(1));
-    hint.and_then(|h| h.trim().parse().ok()).unwrap_or(fallback).clamp(1, BUSY_WAIT_CAP)
 }
 
 /// Refresh the folder list (and the folder ids behind it).
@@ -931,14 +854,17 @@ pub fn send(c: &Client, raw: &[u8], from: Option<&str>, recipients: &[String]) -
 }
 
 mod availability;
+mod conn;
 mod directory;
 mod flags;
+use conn::{backoff_secs, send_through_limits};
 pub use directory::{needs_consent, search_directory, search_directory_full};
 use flags::{flag_patch, flags, reminder_expand};
 mod shared;
 mod sync;
 pub use sync::{sync_folder, sync_folder_as};
 mod text_first;
+mod vacation;
 pub use text_first::fetch_text;
 
 #[cfg(test)]

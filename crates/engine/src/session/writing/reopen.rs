@@ -40,9 +40,13 @@ impl Session {
             c.draft = Some(key.clone());
         }
         // Kept encrypted, it was to be sent encrypted: it still is, whatever the account does
-        // by itself (opened again and sent, it went in the clear, with the text it quoted).
+        // by itself (opened again and sent, it went in the clear, with the text it quoted). But
+        // one that was to nobody yet, its encryption following its recipients, follows them still
+        // (while the account's does): said inside what was encrypted alone, as a server could
+        // add it outside.
         if self.body_raw(key).is_some_and(|stored| is_sealed(&stored)) {
-            c.encrypt = true;
+            let follows = self.opened.get(key).is_some_and(|(inside, _)| mime::follows_recipients(inside));
+            c.encrypt = !(follows && self.smime_settings(&account).auto_encrypt && self.can_protect(&account));
         }
         c.window = self.prefs.new_mail_window;
         let id = c.id;
@@ -92,6 +96,7 @@ impl Session {
             importance,
             read_receipt,
             draft_id: p.message_id.clone(),
+            reopened: true,
             ..Default::default()
         };
         match html.as_deref() {
