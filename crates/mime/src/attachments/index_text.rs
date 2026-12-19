@@ -195,10 +195,15 @@ impl Walk {
         let alternative = mime == "multipart/alternative";
         let chosen = alternative.then(|| {
             let types: Vec<Option<String>> = heads.iter().map(|(_, _, h)| h.as_ref().and_then(|m| mime_of(m.root_part()))).collect();
-            let plain = types.iter().position(|t| t.as_deref().is_none_or(|m| m == "text/plain"));
-            let other = || types.iter().rposition(|t| t.as_deref().is_some_and(|m| m == "text/html" || m.starts_with("multipart/")));
-            let stub = plain.and_then(|i| heads.get(i)).is_some_and(|(whole, body, _)| is_blank(whole, body));
-            plain.filter(|_| !stub).or_else(other).or(plain).unwrap_or(heads.len().saturating_sub(1))
+            let plain = |t: &Option<String>| t.as_deref().is_none_or(|m| m == "text/plain");
+            let says = |i: &usize| heads.get(*i).is_some_and(|(whole, body, _)| !is_blank(whole, body));
+            let first = types.iter().position(plain);
+            first
+                .filter(says)
+                .or_else(|| types.iter().rposition(|t| t.as_deref().is_some_and(|m| m == "text/html" || m.starts_with("multipart/"))))
+                .or_else(|| (0..types.len()).rev().find(|i| types.get(*i).is_some_and(plain) && says(i)))
+                .or(first)
+                .unwrap_or(heads.len().saturating_sub(1))
         });
         for (i, (whole, body, head)) in heads.iter().enumerate() {
             if self.stats.parts >= MAX_PARTS {
@@ -331,7 +336,7 @@ impl Walk {
 }
 
 /// Most bytes of a text part decoded to see whether it's blank.
-const MAX_BLANK: usize = 1024;
+const MAX_BLANK: usize = 64 << 10;
 
 /// Whether a text part says nothing: spaces and empty lines alone, as sent or once decoded.
 fn is_blank(whole: &[u8], body: &[u8]) -> bool {

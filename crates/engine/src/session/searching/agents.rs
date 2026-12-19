@@ -66,10 +66,9 @@ fn read_of(raw: &[u8]) -> (IndexDoc, Vec<IndexDoc>) {
     let names = IndexDoc { names: std::mem::take(&mut index.names), truncated: index.parts_cut, ..Default::default() };
     let whole = index.truncated.then(|| mailcraft_mime::parse(raw)).flatten().map(|p| IndexDoc {
         text: p.text,
-        // What was left out may be of a message attached to it (one in a digest is told by the
-        // name the index gives it), which isn't read further: a word not found is then not known
-        // to be missing.
-        truncated: p.attachments.iter().any(|a| a.mime.starts_with("message/")) || names.names.iter().any(|n| n.ends_with(".eml")),
+        // What was left out may be of a message attached to it, which isn't read further: a word
+        // not found is then not known to be missing. One in a digest may not say it's a message.
+        truncated: p.attachments.iter().any(|a| a.mime.starts_with("message/") || a.mime == "application/octet-stream"),
         ..Default::default()
     });
     (names, std::iter::once(index).chain(whole).collect())

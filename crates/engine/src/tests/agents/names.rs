@@ -132,7 +132,7 @@ fn search_reads_past_what_the_index_keeps() {
     let long = format!("Reconciled {}needle", "word ".repeat(210_000));
     let text = format!("Content-Type: text/plain\r\n\r\n{long}");
     let forwarded = format!("Content-Type: message/rfc822\r\n\r\nFrom: Ana <ana@archive.example>\r\nSubject: Figures\r\n\r\n{long}");
-    let digest = format!("Content-Type: multipart/digest; boundary=\"d\"\r\n\r\n--d\r\n\r\nSubject: Figures\r\n\r\n{long}\r\n--d--");
+    let digest = format!("Content-Type: multipart/digest; boundary=\"d\"\r\n\r\n--d\r\n\r\nFrom: ana@archive.example\r\n\r\n{long}\r\n--d--");
     const NOTE: &str = "Content-Type: text/plain\r\n\r\nSee below.";
     for (subject, parts) in
         [("Long", [text.as_str(), FILE]), ("Long one attached", [NOTE, forwarded.as_str()]), ("Long one in a digest", [NOTE, digest.as_str()])]

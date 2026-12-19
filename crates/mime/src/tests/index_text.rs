@@ -280,12 +280,17 @@ fn a_big_attachment_is_never_decoded() {
 #[test]
 fn an_alternative_with_empty_plain_text_gives_its_html() {
     let encoded = "Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n=20=\r\n=C2=A0\r\n";
-    for empty in [text(""), text(" \r\n\r\n"), encoded.into()] {
+    let long =
+        format!("Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n{}", "=20=20=\r\n".repeat(2_000));
+    for empty in [text(""), text(" \r\n\r\n"), encoded.into(), long] {
         let raw = message("multipart/alternative; boundary=\"alt\"", &parts("alt", &[empty.clone(), html("<p>html words</p>")]));
         assert_eq!((index_doc(&raw).text.as_str(), parse(&raw).unwrap().text.trim()), ("html words", "html words"), "{empty:?}");
     }
     let alone = message("multipart/alternative; boundary=\"alt\"", &parts("alt", &[text(" ")]));
     assert!(!index_doc(&alone).has_text);
+    // With no HTML, a plain text after it that isn't empty.
+    let second = message("multipart/alternative; boundary=\"alt\"", &parts("alt", &[text(" "), text("plain words")]));
+    assert_eq!(index_doc(&second).text, "plain words");
 }
 
 /// An alternative with no plain text gives its HTML's words, not those of a calendar or
