@@ -45,7 +45,7 @@ fn a_flags_day_and_reminder_go_both_ways() {
     crate::graph::apply_remote(&c, &st, &Op::SetReminder { keys: vec![m.key.clone()], at: Some(at(day(2026, 11, 25), 9, 0)) }).unwrap();
     let on_server = || server.data.lock().unwrap().message(&id).cloned().unwrap();
     let s = on_server();
-    assert_eq!(s.due.as_deref(), Some("2026-11-24T23:00:00"));
+    assert_eq!(s.due.as_deref(), Some("2026-11-25T00:00:00"));
     assert!(s.props.contains(&(SET.into(), "true".into())) && s.props.contains(&(SIGNAL.into(), "2026-11-25T09:00:00Z".into())), "{:?}", s.props);
     sync(&mut st);
     assert_eq!(kept(&store).flags.reminder, Some(at(day(2026, 11, 25), 9, 0)), "read back");
@@ -232,4 +232,60 @@ fn a_reminder_missed_early_in_a_whole_round_comes_at_its_end() {
     let calls = f.sync(usize::MAX);
     assert!(!calls.iter().any(|c| c.contains("/messages/delta?$select=")), "gone on with: {calls:?}");
     assert_eq!(f.reminder("Call 59"), Some((26, 7, 0)));
+}
+
+/// A message being changed on the server just as its follow-up day is sent (HTTP 412): the day
+/// is sent again, not said to have failed (#481).
+#[test]
+fn a_flags_change_key_conflict_is_retried() {
+    let mut d = Data { patch_conflicts: 1, ..Default::default() };
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    let id = d.deliver(&inbox, &mail("Call Ben", "m-conflict"), false, "2026-11-18T09:00:00Z");
+    let server = serve(d);
+    let store = Store::open(crate::data_files::scratch::scratch("graph-follow-up-conflict")).unwrap();
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let mut st = crate::jmap::State::default();
+    crate::graph::list_folders(&c, &mut st, "a1").unwrap();
+    crate::graph::sync_folder(&c, &mut st, &store, "a1", "INBOX", &crate::sync::SyncOptions::default()).unwrap();
+    let key = store.load_folder("a1", "INBOX").unwrap().messages[0].key.clone();
+    let due = FollowUpDay { day: day(2026, 11, 25), at: day(2026, 11, 25) * 86_400 - 3600 };
+    crate::graph::apply_remote(&c, &st, &Op::SetFollowUp { keys: vec![key], due: Some(due) }).unwrap();
+    let data = server.data.lock().unwrap();
+    assert_eq!(data.message(&id).and_then(|m| m.due.as_deref()), Some("2026-11-25T00:00:00"));
+    assert_eq!(data.calls.iter().filter(|call| call.starts_with("PATCH /me/messages/")).count(), 2);
+    assert_eq!(data.patch_conflicts, 0);
+}
+
+/// One message refused in a change of several: the others, in a conflict at the same time, are
+/// tried again all the same, and the refusal is said.
+#[test]
+fn a_conflict_is_tried_again_beside_a_message_refused() {
+    let mut f = Flagged::new("graph-conflict-beside-refused", 3);
+    f.sync(1000);
+    let keys: Vec<_> = f.store.load_folder("a1", "INBOX").unwrap().messages.iter().map(|m| m.key.clone()).collect();
+    // The first one asked for is refused, the two after it in a conflict.
+    let first = crate::exchange::window::server_ids(&f.st, &keys[..1])[0].0.clone();
+    {
+        let mut d = f.server.data.lock().unwrap();
+        d.refused_in_batch = Some(first.clone());
+        d.patch_conflicts = 2;
+    }
+    let due = FollowUpDay { day: day(2026, 11, 25), at: day(2026, 11, 25) * 86_400 - 3600 };
+    let said = crate::graph::apply_remote(&f.c, &f.st, &Op::SetFollowUp { keys, due: Some(due) });
+    assert!(matches!(&said, Err(crate::NetError::No(m)) if m.starts_with("HTTP 403")), "{said:?}");
+    let d = f.server.data.lock().unwrap();
+    let given = d.messages.iter().filter(|m| m.id != first).filter(|m| m.due.as_deref() == Some("2026-11-25T00:00:00")).count();
+    assert_eq!(given, 2, "the others have their day");
+}
+
+/// A conflict that doesn't pass is said after three tries, not taken as done.
+#[test]
+fn a_conflict_that_stays_is_said() {
+    let mut f = Flagged::new("graph-conflict-stays", 1);
+    f.sync(1000);
+    let keys = vec![f.store.load_folder("a1", "INBOX").unwrap().messages[0].key.clone()];
+    f.server.data.lock().unwrap().patch_conflicts = 100;
+    let said = crate::graph::apply_remote(&f.c, &f.st, &Op::SetFollowUp { keys, due: None });
+    assert!(matches!(&said, Err(crate::NetError::No(m)) if m.starts_with("HTTP 412")), "{said:?}");
+    assert_eq!(f.server.data.lock().unwrap().patch_conflicts, 97);
 }

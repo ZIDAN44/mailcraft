@@ -208,6 +208,14 @@ impl Data {
             },
             ("GET", ["me", "messages", id]) => self.message(id).map_or_else(not_found, |m| ok(self.message_json(m))),
             ("PATCH", ["me", "messages", _]) if self.unchangeable => error(500, "ErrorInternalServerError", "can't change it"),
+            ("PATCH", ["me", "messages", _]) if self.patch_conflicts > 0 => {
+                self.patch_conflicts -= 1;
+                error(
+                    412,
+                    "ErrorIrresolvableConflict",
+                    "The send or update operation could not be performed because the change key passed in the request does not match the current change key for the item.",
+                )
+            }
             ("PATCH", ["me", "messages", _]) if input.get("subject").is_some() && self.subject_refused == Some(403) => {
                 error(403, "ErrorAccessDenied", "Access is denied. Check credentials and try again.")
             }

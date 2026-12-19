@@ -767,11 +767,7 @@ fn op_with_keys(op: &Op, keys: Vec<MessageKey>) -> Op {
 
 fn apply_one(c: &Client, st: &State, op: &Op) -> Result<()> {
     let ids = |keys: &[MessageKey]| crate::exchange::window::server_ids(st, keys);
-    let patch_all = |keys: &[MessageKey], patch: Value| -> Result<()> {
-        let reqs: Vec<(&str, String, Option<Value>)> =
-            ids(keys).into_iter().map(|(id, _)| ("PATCH", format!("/me/messages/{}", seg(&id)), Some(patch.clone()))).collect();
-        c.batch_ok(&reqs)
-    };
+    let patch_all = |keys: &[MessageKey], patch: Value| -> Result<()> { flags::patch_all(c, ids(keys).into_iter().map(|(id, _)| id), patch) };
     match op {
         Op::SetFlag { keys, .. } | Op::SetFollowUp { keys, .. } | Op::SetReminder { keys, .. } | Op::SetKeyword { keys, .. } => {
             match flag_patch(op) {

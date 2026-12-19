@@ -152,6 +152,9 @@ pub struct Data {
     pub short_first_page: usize,
     /// A message's change (its read state, flag…) fails on the server.
     pub unchangeable: bool,
+    /// So many changes to messages are answered 412, as when the message is being changed there
+    /// too.
+    pub patch_conflicts: u32,
     /// A file's `contentId` asked of the attachments by its type's cast
     /// (`microsoft.graph.fileAttachment/contentId`) is refused as well as asked plainly.
     pub no_cast_select: bool,
