@@ -24,6 +24,9 @@
 #[path = "support/servers.rs"]
 mod servers;
 
+#[path = "real_folding/offline_all.rs"]
+mod offline_all;
+
 use std::time::{Duration, Instant};
 
 use mailcraft_engine::Row;

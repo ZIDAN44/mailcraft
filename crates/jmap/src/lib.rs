@@ -22,10 +22,10 @@
 pub mod sse;
 pub mod url;
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use mailcraft_mime as mime;
-use mailcraft_model::{Flag, Flags, Folder, FolderRole, MessageKey, Op, SharedSummary, Summary, sort_newest_first, utf7};
+use mailcraft_model::{Flag, Flags, Folder, FolderRole, MessageKey, Op, SharedSummary, Summary, SyncProgress, sort_newest_first, utf7};
 use mailcraft_store::{FolderState, Store, StoreError};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -264,7 +264,7 @@ pub async fn find_on_server<H: Http>(
     if new > 0 {
         sort_newest_first(&mut fs.messages);
         fs.uid_next = fs.messages.iter().map(|m| m.key.uid).max().unwrap_or(0).saturating_add(1);
-        sync::if_kept(store, account, seen, || store.save_folder(account, folder, &fs))?;
+        sync::if_kept(store, account, seen, || st.save_list(store, account, folder, &fs))?;
     }
     // (The first kept under a number, as a search of the list found it.)
     let keys: HashMap<u32, &MessageKey> = fs.messages.iter().rev().map(|m| (m.key.uid, &m.key)).collect();

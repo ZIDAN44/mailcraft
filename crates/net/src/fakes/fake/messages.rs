@@ -21,6 +21,7 @@ impl Fake {
         let sel = self.selected.clone().unwrap_or_default();
         let modseq_now = st.modseq;
         let permanent = st.permanent_flags;
+        let others = st.bodies_of_others;
         // Gmail mode: an EXPUNGE in a label folder (anything but Trash/Spam) drops the label
         // and archives the message into "[Gmail]/All Mail".
         let labels = st.caps.contains("X-GM-EXT-1");
@@ -54,7 +55,7 @@ impl Fake {
         } else if verb == "SEARCH" {
             search(b, rest, literal.as_deref(), max)
         } else if verb == "FETCH" {
-            fetch(b, &words, rest, upper, max)
+            fetch(b, &words, rest, upper, max, others)
         } else if verb == "STORE" {
             store(b, &words, rest, permanent, modseq_now, max);
             Done::default()
@@ -120,14 +121,16 @@ fn search(b: &Mailbox, rest: &str, literal: Option<&[u8]>, max: u32) -> Done {
     Done { lines: vec![format!("* SEARCH {}\r\n", hits.join(" ")).trim_end().as_bytes().to_vec()], ..Done::default() }
 }
 
-/// `UID FETCH`: what's asked of each message in the set (changed since a modseq, if asked).
-fn fetch(b: &Mailbox, words: &[&str], rest: &str, upper: &str, max: u32) -> Done {
+/// `UID FETCH`: what's asked of each message in the set (changed since a modseq, if asked);
+/// whole messages, with `others` ([`State::bodies_of_others`]), of every message but those.
+fn fetch(b: &Mailbox, words: &[&str], rest: &str, upper: &str, max: u32, others: bool) -> Done {
     let set = words.get(2).copied().unwrap_or("");
+    let others = others && upper.contains("BODY.PEEK[]");
     let since: u64 = rest.split("CHANGEDSINCE ").nth(1).and_then(|s| s.trim_end_matches(')').trim().parse().ok()).unwrap_or(0);
     let mut lines = Vec::new();
     let (bodystructure, sections) = (upper.contains("BODYSTRUCTURE"), structure::asked_sections(upper));
     for (i, m) in b.msgs.iter().enumerate() {
-        if !in_set(m.uid, set, max) || m.modseq <= since {
+        if in_set(m.uid, set, max) == others || m.modseq <= since {
             continue;
         }
         let mut item = format!("* {} FETCH (UID {} FLAGS ({}) MODSEQ ({})", i + 1, m.uid, m.flags.join(" "), m.modseq).into_bytes();

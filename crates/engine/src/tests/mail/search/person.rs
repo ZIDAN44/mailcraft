@@ -113,12 +113,90 @@ fn everything_with_someone_from_their_mail() {
     let r = a.refined("second");
     assert_eq!((r.message_count(), r.threads[0].messages[0].subject.as_str()), (1, "The cut"));
     assert_eq!(a.refined("notes").message_count(), 1, "by its file's name");
+    assert_eq!(a.refined("attachment:notes").message_count(), 1);
+    assert_eq!(a.refined("attachment:second").message_count(), 0, "a word of the text isn't a file's name");
+    assert_eq!(a.refined("-attachment:second").message_count(), 2);
     assert_eq!(a.refined("nowhere-word").message_count(), 0);
 
     // Someone with no mail, and no address at all.
     let none = s.person_activity("nobody@nowhere.example");
     assert_eq!((none.message_count(), none.name.as_str()), (0, "nobody@nowhere.example"));
     assert_eq!(s.person_activity("not an address").message_count(), 0);
+}
+
+/// The names it's searched by are those its files are listed by, a PDF its text refers to and one
+/// with a name made up included, and a forwarded message's files'; not a picture the text shows.
+#[test]
+fn everything_with_someone_by_its_files_and_those_forwarded() {
+    const LOGO: &str = "Content-Type: image/png; name=\"logo.png\"\r\nContent-ID: <logo>\r\nContent-Disposition: inline\r\n\r\nx";
+    const PLAN: &str = "Content-Type: application/pdf; name=\"plan.pdf\"\r\nContent-ID: <plan>\r\nContent-Disposition: inline\r\n\r\nx";
+    const NAMELESS: &str = "Content-Type: application/pdf\r\nContent-Disposition: attachment\r\n\r\nx";
+    const FORWARDED: &str = "Content-Type: message/rfc822\r\n\r\nFrom: Ana <ana@far.example>\r\nSubject: Last quarter\r\nMIME-Version: 1.0\r\n\
+        Content-Type: multipart/mixed; boundary=\"in\"\r\n\r\n--in\r\nContent-Type: text/plain\r\n\r\nSee it.\r\n--in\r\n\
+        Content-Type: application/pdf; name=\"invoice.pdf\"\r\nContent-Disposition: attachment\r\n\r\nx\r\n--in--";
+    let mut s = pats_mailbox();
+    let key = MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: 1, uid: 1 };
+    let raw = format!(
+        "From: Pat Example <pat@far.example>\r\nSubject: The cut\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"b\"\r\n\r\n\
+         --b\r\nContent-Type: text/html\r\n\r\n<p>Hi <img src=\"cid:logo\"><a href=\"cid:plan\">Plan</a></p>\r\n--b\r\n{LOGO}\r\n--b\r\n{PLAN}\r\n--b\r\n{NAMELESS}\r\n--b\r\n{FORWARDED}\r\n--b--\r\n"
+    );
+    s.store.as_ref().unwrap().write_body(&key, raw.as_bytes()).unwrap();
+    let a = s.person_activity("pat@far.example");
+    assert_eq!(a.refined("attachment:invoice").message_count(), 1, "in the message forwarded");
+    assert_eq!(a.refined("attachment:logo").message_count(), 0, "shown in the text");
+    let names: Vec<&str> = a.files.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!((names.len(), names[0]), (3, "plan.pdf"), "{names:?}");
+    for name in names {
+        let r = a.refined(&format!("attachment:\"{name}\""));
+        assert_eq!((r.message_count(), r.files.len()), (1, 1), "{name}");
+    }
+}
+
+/// A message nested deeper, or of more parts, than the search box reads still has its own text
+/// and files: a word, or a name, it doesn't have is known to be missing.
+#[test]
+fn everything_with_someone_knows_what_a_message_hasnt() {
+    let mut s = pats_mailbox();
+    let key = MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: 1, uid: 1 };
+    let deep: String = (0..9).map(|i| format!("Content-Type: multipart/mixed; boundary=\"n{i}\"\r\n\r\n--n{i}\r\n")).collect();
+    let many: String = (0..1_100)
+        .map(|i| format!("--b\r\nContent-Type: application/pdf; name=\"page{i}.pdf\"\r\nContent-Disposition: attachment\r\n\r\nx\r\n"))
+        .collect();
+    for raw in [
+        format!("Subject: The cut\r\nMIME-Version: 1.0\r\n{deep}Content-Type: text/plain\r\n\r\nHello there.\r\n"),
+        format!(
+            "Subject: The cut\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"b\"\r\n\r\n\
+             --b\r\nContent-Type: text/plain\r\n\r\nHello there.\r\n{many}--b--\r\n"
+        ),
+    ] {
+        s.store.as_ref().unwrap().write_body(&key, raw.as_bytes()).unwrap();
+        let a = s.person_activity("pat@far.example");
+        assert_eq!(a.refined("from:pat -body:absent").message_count(), 1);
+        assert_eq!(a.refined("from:pat -attachment:absent").message_count(), 1);
+        assert_eq!(a.refined("from:pat -attachment:page1099").message_count(), usize::from(a.files.is_empty()));
+    }
+}
+
+/// `attachment:` narrows the files by their names too, as it does the mail.
+#[test]
+fn everything_with_someone_narrows_the_files_by_attachment() {
+    let mut s = pats_mailbox();
+    let mut a = s.person_activity("pat@far.example");
+    let other = crate::PersonFile { name: "Q3 plan.xlsx".into(), index: 1, ..a.files[0].clone() };
+    a.files.push(other);
+    let names = |q: &str| a.refined(q).files.iter().map(|f| f.name.clone()).collect::<Vec<_>>();
+    assert_eq!(names("attachment:notes"), ["notes.pdf"]);
+    assert_eq!(names("attachment:\"q3 plan\""), ["Q3 plan.xlsx"]);
+    assert_eq!(names("-attachment:notes"), ["Q3 plan.xlsx"]);
+    assert_eq!(names("attachment:notes,plan"), ["notes.pdf", "Q3 plan.xlsx"]);
+    assert_eq!(names("second attachment:notes"), ["notes.pdf"], "the word is for the mail");
+    assert!(names("attachment:absent").is_empty());
+    // What else a term asks is asked of the file's own message.
+    assert_eq!(names("attachment:notes OR (from:pat attachment:plan)"), ["notes.pdf", "Q3 plan.xlsx"]);
+    assert_eq!(names("attachment:notes OR (from:kim attachment:plan)"), ["notes.pdf"]);
+    // With none asked for, as before.
+    assert_eq!(names("plan"), ["Q3 plan.xlsx"]);
+    assert_eq!(names("from:pat").len(), 2);
 }
 
 /// In the sample mailbox: Zoe's two conversations (one with Sam's answer, one in the Archive),

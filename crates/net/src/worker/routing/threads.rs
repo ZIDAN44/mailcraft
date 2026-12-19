@@ -30,17 +30,20 @@ impl Pool {
             return self.sink.emit(Event::Status { account: account.id, status: SyncStatus::NeedsPassword { error } });
         };
         let (sink, creds, id) = (self.sink_of(&account.id), self.creds.clone(), account.id.clone());
+        let attempt = sink.attempt(|life| &life.sign_ins);
         let spawned = spawn("mail-sign-in", move || {
             let mut open = |url: &str| -> std::result::Result<(), String> {
-                sink.emit(Event::OpenUrl { url: url.to_string() });
-                Ok(())
+                attempt.say(|| sink.emit(Event::OpenUrl { url: url.to_string() })).ok_or_else(|| "it was begun again".to_string())
             };
             match crate::oauth::authorize(&p, &account.email, &mut open, Duration::from_secs(5 * 60)) {
                 Ok(t) => match t.refresh {
                     Some(r) => match sink.while_on(|| creds.set(&account, &r)) {
                         // Removed, or moved to Microsoft Graph, which signs in anew.
                         None => log::info!("{}: signed in too late: the account isn't that one any more", account.id),
-                        Some(Ok(())) => sink.emit(Event::SignedIn { account: account.id, user: t.user }),
+                        Some(Ok(())) => {
+                            attempt.through();
+                            sink.emit(Event::SignedIn { account: account.id, user: t.user });
+                        }
                         Some(Err(e)) => sink.emit(Event::Status {
                             account: account.id,
                             status: SyncStatus::NeedsPassword { error: format!("the sign-in couldn't be kept in the keychain: {e}") },
@@ -51,7 +54,10 @@ impl Pool {
                         status: SyncStatus::NeedsPassword { error: format!("{} gave no lasting sign-in; try again", p.name) },
                     }),
                 },
-                Err(e) => sink.emit(Event::Status { account: account.id, status: SyncStatus::NeedsPassword { error: e.to_string() } }),
+                Err(e) => {
+                    let failed = Event::Status { account: account.id, status: SyncStatus::NeedsPassword { error: e.to_string() } };
+                    let _ = attempt.say(|| sink.emit(failed));
+                }
             }
         });
         if let Err(e) = spawned {
@@ -70,10 +76,10 @@ impl Pool {
             return self.sink.emit(Event::DirectoryAllowed { account: account.id, error: Some(error) });
         };
         let (sink, creds, id) = (self.sink_of(&account.id), self.creds.clone(), account.id.clone());
+        let attempt = sink.attempt(|life| &life.directory);
         let spawned = spawn("mail-directory-consent", move || {
             let mut open = |url: &str| -> std::result::Result<(), String> {
-                sink.emit(Event::OpenUrl { url: url.to_string() });
-                Ok(())
+                attempt.say(|| sink.emit(Event::OpenUrl { url: url.to_string() })).ok_or_else(|| "it was begun again".to_string())
             };
             let error = match crate::oauth::authorize(&p, &account.email, &mut open, Duration::from_secs(5 * 60)) {
                 Ok(t) => match t.refresh {
@@ -83,8 +89,14 @@ impl Pool {
                         .map(|e| format!("the permission couldn't be kept in the keychain: {e}")),
                     None => Some(format!("{} gave no lasting permission; try again", p.name)),
                 },
-                Err(e) => Some(e.to_string()),
+                Err(e) => {
+                    let _ = attempt.say(|| sink.emit(Event::DirectoryAllowed { account: account.id, error: Some(e.to_string()) }));
+                    return;
+                }
             };
+            if error.is_none() {
+                attempt.through();
+            }
             sink.emit(Event::DirectoryAllowed { account: account.id, error });
         });
         if let Err(e) = spawned {
@@ -328,3 +340,6 @@ impl Pool {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

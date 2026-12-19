@@ -1,3 +1,29 @@
+## box-rows, light
+   0 1f2328 on ffffff  Hello Sam, can you take the late shift on Friday?
+  16 ffffff on 0077cc  Accept
+ 118 ffffff on 555555  Decline
+   0 1f2328 on ffffff  Where it stands:
+   8 1f2328 on dde8ff  Asked
+  76 1f2328 on dde8ff  Waiting for you
+ 204 1f2328 on eeeeee  Settled
+ 313 1f2328 on dde8ff  Friday
+ 365 1f2328 on dde8ff  18 to 23
+   0 1f2328 on eeeeee  Half of the row
+ 378 1f2328 on dde8ff  The other half
+
+## box-rows, dark
+   0 e8eaed on 25282c  Hello Sam, can you take the late shift on Friday?
+  16 ffffff on 0077cc  Accept
+ 118 ffffff on 555555  Decline
+   0 e8eaed on 25282c  Where it stands:
+   8 e8eaed on 283651  Asked
+  76 e8eaed on 283651  Waiting for you
+ 204 e8eaed on 35383c  Settled
+ 313 e8eaed on 283651  Friday
+ 365 e8eaed on 283651  18 to 23
+   0 e8eaed on 35383c  Half of the row
+ 378 e8eaed on 283651  The other half
+
 ## excel-table, light
    0 1f2328 on ffffff  Hallo,
    0 1f2328 on ffffff  die Zahlung unten fehlt noch in der Abrechnung.

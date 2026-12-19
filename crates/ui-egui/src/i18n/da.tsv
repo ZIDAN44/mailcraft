@@ -2232,6 +2232,9 @@ count	occurrences	forekomster
 	{n} seconds after it's shown	{n} sekunder efter, at den vises
 	Messages kept from each folder	Meddelelser, der beholdes fra hver mappe
 	Messages downloaded in full to read offline	Meddelelser, der hentes i deres helhed til offlinelæsning
+	Size limit for messages downloaded ahead	Størrelsesgrænse for meddelelser, der hentes på forhånd
+	Larger messages are downloaded when opened.	Større meddelelser hentes, når de åbnes.
+	No limit	Ingen grænse
 	Keep messages light in the dark theme	Hold meddelelser lyse i det mørke tema
 	Top bar in the panes' colours	Øverste linje i rudernes farver
 	Use a certificate on this computer	Brug et certifikat på denne computer
@@ -2903,3 +2906,8 @@ count	occurrences	forekomster
 	Ask where an opened calendar file goes	Spørg, hvor en åbnet kalenderfil skal lægges
 	Off, its events go to the default calendar of the account you're in.	Når det er slået fra, lægges dens begivenheder i standardkalenderen på den konto, du er i.
 	As many months as fit	Så mange måneder, der er plads til
+	Updating {folder}: {listed} of {total} listed, {done} of {all} downloaded	Opdaterer {folder}: {listed} af {total} på listen, {done} af {all} hentet
+	Updating {folder}: {listed} of {total} listed	Opdaterer {folder}: {listed} af {total} på listen
+	Updating {folder}: {done} of {all} downloaded	Opdaterer {folder}: {done} af {all} hentet
+	Waiting: {folders}	Venter: {folders}
+	Waiting: {folders} and {n} more	Venter: {folders} og {n} mere
