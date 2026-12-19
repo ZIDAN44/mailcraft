@@ -38,6 +38,8 @@ const WORDS: &[&str] = &[
     "bifogade",
     "bifogar",
     "bifogas",
+    "bifogats",
+    "bifogades",
     "bifogning",
     "bilaga",
     "bilagan",
@@ -223,6 +225,8 @@ mod tests {
         assert_eq!(says_attached("Se den vedhæftede faktura."), Some("vedhæftede"));
         assert_eq!(says_attached("Se den bifogade fakturan."), Some("bifogade"));
         assert_eq!(says_attached("Fakturan bifogas."), Some("bifogas"));
+        assert_eq!(says_attached("Filen har bifogats."), Some("bifogats"));
+        assert_eq!(says_attached("Fakturan bifogades."), Some("bifogades"));
         assert_eq!(says_attached("请查收附件"), Some("附件"));
         assert_eq!(says_attached("ملف مرفق"), Some("مرفق"));
         assert_eq!(says_attached("Te adjunto el informe."), Some("Te adjunto"));
