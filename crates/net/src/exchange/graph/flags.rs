@@ -9,7 +9,8 @@ use serde_json::{Value, json};
 use super::{Client, seg, status_error_of};
 use crate::Result;
 
-/// Retries for an idempotent message PATCH whose item changed between the caller's operations.
+/// How many times a message's change is sent while the server answers that the message is being
+/// changed there too (HTTP 412).
 const PATCH_CONFLICT_ROUNDS: u32 = 3;
 
 /// The reminder's properties, as Graph names them (PSETID_Common).
@@ -83,9 +84,9 @@ pub(super) fn flag_patch(op: &Op) -> Option<Value> {
         Op::SetKeyword { keyword, on, .. } if keyword.eq_ignore_ascii_case(mailcraft_model::FOLLOW_UP_COMPLETE) => {
             Some(json!({"flag": {"flagStatus": if *on { "complete" } else { "notFlagged" }}}))
         }
-        // A flagged message's days (gap 9). To Do takes the calendar date in dateTime, not the
-        // equivalent UTC instant: a user's local midnight east of UTC would otherwise be the
-        // previous date and show in Microsoft To Do as the day before.
+        // A flagged message's days (gap 9), each as its date at midnight UTC, not as the instant
+        // it starts where the user is: Microsoft To Do shows the date as written, which east of
+        // UTC was the day before's (#481). Sent only for a flagged one (Graph flags one given days).
         Op::SetFollowUp { due, .. } => {
             let at = |d: &mailcraft_model::FollowUpDay| json!({"dateTime": format!("{}T00:00:00", mailcraft_model::dates::day_string(d.day)), "timeZone": "UTC"});
             let day = due.as_ref().map(at).unwrap_or(Value::Null);
@@ -106,30 +107,31 @@ pub(super) fn flag_patch(op: &Op) -> Option<Value> {
     }
 }
 
-/// Apply one PATCH to each Graph message, retrying the brief conflicts Microsoft can answer while
-/// a preceding flag, due-date or reminder change is still settling.
+/// Make one change to each message, sent again to those the server says are being changed there
+/// too (412: a flag, its day and its reminder go one after the other), as it comes out the same
+/// sent twice. One that's gone is fine. Every message is seen to before a refusal is said: one
+/// refused doesn't leave the others without the change.
 pub(super) fn patch_all(c: &Client, ids: impl IntoIterator<Item = String>, patch: Value) -> Result<()> {
     let mut reqs: Vec<(&str, String, Option<Value>)> =
         ids.into_iter().map(|id| ("PATCH", format!("/me/messages/{}", seg(&id)), Some(patch.clone()))).collect();
-    for round in 0..PATCH_CONFLICT_ROUNDS {
+    let mut refused = Ok(());
+    for round in 1..=PATCH_CONFLICT_ROUNDS {
         let answers = c.batch(&reqs)?;
         let mut again = Vec::new();
         for (request, (status, body)) in reqs.into_iter().zip(answers) {
-            if status == 412 && round + 1 < PATCH_CONFLICT_ROUNDS {
-                again.push(request);
-                continue;
-            }
-            if status != 404 {
-                status_error_of(status, Some(&body))?;
+            match status {
+                412 if round < PATCH_CONFLICT_ROUNDS => again.push(request),
+                404 => {}
+                _ => refused = refused.and_then(|()| status_error_of(status, Some(&body))),
             }
         }
         if again.is_empty() {
-            return Ok(());
+            break;
         }
         reqs = again;
-        std::thread::sleep(std::time::Duration::from_millis(50_u64.saturating_mul(u64::from(round + 1))));
+        std::thread::sleep(std::time::Duration::from_millis(u64::from(round) * 50));
     }
-    Ok(())
+    refused
 }
 
 #[cfg(test)]
@@ -151,15 +153,16 @@ mod tests {
         assert_eq!([status(complete(false)), status(flag(true))], [Some("notFlagged".into()), Some("flagged".into())]);
         assert_eq!(flag_patch(&Op::SetKeyword { keys: keys.clone(), keyword: "work".into(), on: true }), None);
         assert_eq!(flag_patch(&Op::SetFlag { keys: keys.clone(), flag: Flag::Seen, on: true }), Some(json!({"isRead": true})));
-        // A day (gap 9): the requested calendar date at UTC midnight, which Microsoft To Do
-        // keeps as that date; none, taken off.
+        // A day (gap 9): its date at midnight UTC, as Microsoft To Do shows it (#481), read back
+        // as that day, east and west of UTC; none, taken off.
         let day = mailcraft_model::dates::days_from_civil(2026, 11, 25);
-        let due = mailcraft_model::FollowUpDay { day, at: day * 86_400 - 3600 };
         let at = json!({"dateTime": "2026-11-25T00:00:00", "timeZone": "UTC"});
-        assert_eq!(
-            flag_patch(&Op::SetFollowUp { keys: keys.clone(), due: Some(due) }),
-            Some(json!({"flag": {"flagStatus": "flagged", "startDateTime": at, "dueDateTime": at}}))
-        );
+        for hours_east in [13, 1, 0, -5, -11] {
+            let due = mailcraft_model::FollowUpDay { day, at: day * 86_400 - hours_east * 3600 };
+            let sent = flag_patch(&Op::SetFollowUp { keys: keys.clone(), due: Some(due) }).unwrap();
+            assert_eq!(sent, json!({"flag": {"flagStatus": "flagged", "startDateTime": at, "dueDateTime": at}}), "{hours_east}");
+            assert_eq!(flags(&sent).follow_up_due, Some(day), "{hours_east}");
+        }
         assert_eq!(
             flag_patch(&Op::SetFollowUp { keys, due: None }),
             Some(json!({"flag": {"flagStatus": "flagged", "startDateTime": null, "dueDateTime": null}}))

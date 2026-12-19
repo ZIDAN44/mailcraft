@@ -234,8 +234,8 @@ fn a_reminder_missed_early_in_a_whole_round_comes_at_its_end() {
     assert_eq!(f.reminder("Call 59"), Some((26, 7, 0)));
 }
 
-/// A task-list sync or another change can update a message just as MailCraft applies a follow-up
-/// field. The idempotent Graph PATCH is tried again instead of being reported as an error.
+/// A message being changed on the server just as its follow-up day is sent (HTTP 412): the day
+/// is sent again, not said to have failed (#481).
 #[test]
 fn a_flags_change_key_conflict_is_retried() {
     let mut d = Data { patch_conflicts: 1, ..Default::default() };
@@ -254,4 +254,38 @@ fn a_flags_change_key_conflict_is_retried() {
     assert_eq!(data.message(&id).and_then(|m| m.due.as_deref()), Some("2026-11-25T00:00:00"));
     assert_eq!(data.calls.iter().filter(|call| call.starts_with("PATCH /me/messages/")).count(), 2);
     assert_eq!(data.patch_conflicts, 0);
+}
+
+/// One message refused in a change of several: the others, in a conflict at the same time, are
+/// tried again all the same, and the refusal is said.
+#[test]
+fn a_conflict_is_tried_again_beside_a_message_refused() {
+    let mut f = Flagged::new("graph-conflict-beside-refused", 3);
+    f.sync(1000);
+    let keys: Vec<_> = f.store.load_folder("a1", "INBOX").unwrap().messages.iter().map(|m| m.key.clone()).collect();
+    // The first one asked for is refused, the two after it in a conflict.
+    let first = crate::exchange::window::server_ids(&f.st, &keys[..1])[0].0.clone();
+    {
+        let mut d = f.server.data.lock().unwrap();
+        d.refused_in_batch = Some(first.clone());
+        d.patch_conflicts = 2;
+    }
+    let due = FollowUpDay { day: day(2026, 11, 25), at: day(2026, 11, 25) * 86_400 - 3600 };
+    let said = crate::graph::apply_remote(&f.c, &f.st, &Op::SetFollowUp { keys, due: Some(due) });
+    assert!(matches!(&said, Err(crate::NetError::No(m)) if m.starts_with("HTTP 403")), "{said:?}");
+    let d = f.server.data.lock().unwrap();
+    let given = d.messages.iter().filter(|m| m.id != first).filter(|m| m.due.as_deref() == Some("2026-11-25T00:00:00")).count();
+    assert_eq!(given, 2, "the others have their day");
+}
+
+/// A conflict that doesn't pass is said after three tries, not taken as done.
+#[test]
+fn a_conflict_that_stays_is_said() {
+    let mut f = Flagged::new("graph-conflict-stays", 1);
+    f.sync(1000);
+    let keys = vec![f.store.load_folder("a1", "INBOX").unwrap().messages[0].key.clone()];
+    f.server.data.lock().unwrap().patch_conflicts = 100;
+    let said = crate::graph::apply_remote(&f.c, &f.st, &Op::SetFollowUp { keys, due: None });
+    assert!(matches!(&said, Err(crate::NetError::No(m)) if m.starts_with("HTTP 412")), "{said:?}");
+    assert_eq!(f.server.data.lock().unwrap().patch_conflicts, 97);
 }
