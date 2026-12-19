@@ -2,6 +2,9 @@
 
 use super::*;
 
+mod archive;
+use archive::archive_name;
+
 impl Client {
     /// The account's mail folders, with their roles and counts.
     pub fn mailboxes(&self) -> Result<Vec<Mailbox>> {
@@ -33,6 +36,22 @@ impl Client {
             m.role = role_of.get(&m.id).copied().unwrap_or(FolderRole::Other);
         }
         keep_rooted(&mut out);
+        // The online archive, under a folder of its own (an account without one has none), named
+        // so it can't be taken for one of the account's folders: their paths would be one.
+        let mut top = archive_name(&self.email);
+        let mut n = 2;
+        // As many tries as there are folders: one is free by then.
+        while out.iter().any(|m| m.parent.is_none() && m.name.eq_ignore_ascii_case(&top)) && n <= out.len() + 2 {
+            top = format!("{} ({n})", archive_name(&self.email));
+            n += 1;
+        }
+        match self.archive_folders(&top) {
+            Ok(a) => out.extend(a),
+            // The connection lost: the listing stops, so the archive isn't taken for gone (its
+            // open folder left, its paths dropped) until the next.
+            Err(e @ (NetError::Io(_) | NetError::Closed(_) | NetError::Tls(_))) => return Err(e),
+            Err(e) => log::info!("no online archive: {e}"),
+        }
         // Exchange's public folders, under a folder of their own (a server without them, or
         // one that won't show them, just has none).
         match self.public_folders() {

@@ -224,6 +224,13 @@ fn serve_connection(mut s: TcpStream, shared: &Arc<Mutex<Data>>, number: usize) 
             respond(&mut s, 200, &[], answer.as_bytes());
             continue;
         }
+        // The archive out of reach ([`Data::archive_unreachable`]).
+        if shared.lock().unwrap().archive_unreachable && String::from_utf8_lossy(&r.body).contains("archivemsgfolderroot") {
+            if let Some(n) = in_hand.take() {
+                shared.lock().unwrap().answered(n);
+            }
+            return;
+        }
         let (status, answer) = if doc.find("Autodiscover").is_some_and(|a| a.find("EMailAddress").is_some()) {
             (200, autodiscover(shared, &doc))
         } else {

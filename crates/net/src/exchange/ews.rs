@@ -162,6 +162,9 @@ pub struct Client {
     /// The folders of the shared mailboxes listed: the mailbox each is in (its address) and the
     /// role it has there (`Other` for its top folder and the folders that aren't special).
     shared_roles: RefCell<HashMap<String, (String, FolderRole)>>,
+    /// The online archive's folders the last listing found, and the role each has there (its
+    /// Deleted Items, the rest `Other`): shown as a mailbox of the account's own address.
+    archive_roles: RefCell<HashMap<String, FolderRole>>,
     /// The public folders the last folder listing walked (the root's id and the tree), and the
     /// shared mailboxes it found: the calendars and contacts read next take them ([`Listed`]).
     pf_listed: RefCell<Option<Listed<(String, Vec<TreeFolder>)>>>,
@@ -291,6 +294,7 @@ impl Client {
             shared_refused: RefCell::new(Vec::new()),
             discovered: RefCell::new(None),
             shared_roles: RefCell::new(HashMap::new()),
+            archive_roles: RefCell::new(HashMap::new()),
             pf_listed: RefCell::new(None),
             shared_listed: RefCell::new(None),
             user_agent: None,
@@ -376,6 +380,14 @@ pub fn list_folders(c: &Client, st: &mut State, account: &str) -> Result<Vec<Fol
     for (f, id) in &mut found {
         if let Some((address, role)) = shared.get(id.as_str()) {
             f.mailbox = Some(address.clone());
+            f.mailbox_role = *role;
+        }
+    }
+    // The online archive's folders are a mailbox of the account's own address beside it.
+    let archive = c.archive_roles.borrow();
+    for (f, id) in &mut found {
+        if let Some(role) = archive.get(id.as_str()) {
+            f.mailbox = Some(c.email.clone());
             f.mailbox_role = *role;
         }
     }

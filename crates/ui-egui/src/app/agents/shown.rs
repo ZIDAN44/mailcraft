@@ -810,7 +810,7 @@ impl MailApp {
                 && folder
                     .as_deref()
                     .and_then(|f| s.account(&account)?.folders.iter().find(|x| x.path == f))
-                    .is_some_and(|f| matches!(f.role, mailcraft_engine::model::FolderRole::Trash | mailcraft_engine::model::FolderRole::Junk));
+                    .is_some_and(|f| matches!(f.look(), mailcraft_engine::model::FolderRole::Trash | mailcraft_engine::model::FolderRole::Junk));
             if emptied_for_good || params.get("permanent").and_then(Value::as_bool) == Some(true) {
                 out.push(tl!("For good, not to Deleted Items").to_string());
             }
