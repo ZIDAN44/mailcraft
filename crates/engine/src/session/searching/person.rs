@@ -144,7 +144,12 @@ impl PersonActivity {
             }
         }
         let by_name = Query { clauses: q.clauses.iter().filter(|c| c.term.asks_names()).cloned().collect(), ..Default::default() };
-        out.files.retain(|f| if by_name.is_empty() { has(&f.name) } else { is_named(&by_name, &f.name) });
+        if by_name.is_empty() {
+            out.files.retain(|f| has(&f.name));
+        } else {
+            let mail: HashMap<&MessageKey, &SharedSummary> = self.threads.iter().flat_map(|t| &t.messages).map(|m| (&m.key, m)).collect();
+            out.files.retain(|f| mail.get(&f.key).is_some_and(|m| is_named(&by_name, &f.name, m)));
+        }
         out.links.retain(|l| has(&l.url));
         out.meetings.retain(|m| has(&m.summary));
         out.people.retain(|p| has(&format!("{} {}", p.name, p.email)));
@@ -152,10 +157,10 @@ impl PersonActivity {
     }
 }
 
-/// Whether a file of this name is one `q` (its `attachment:` terms) asks for.
-fn is_named(q: &Query, name: &str) -> bool {
+/// Whether a file of this name, in the message `m`, is one `q` (its `attachment:` terms) asks for.
+fn is_named(q: &Query, name: &str, m: &SharedSummary) -> bool {
     let text = IndexDoc { names: vec![name.to_string()], ..Default::default() };
-    q.matches(&Doc { summary: &Default::default(), summary_text: &Default::default(), awaiting: false, files: None, text: &text })
+    q.matches(&Doc { summary: m, summary_text: &SummaryText::for_query(m, q), awaiting: false, files: None, text: &text })
 }
 
 impl Session {
@@ -306,10 +311,11 @@ impl Session {
                 Some((i, _)) => parsed.text.get(..i).unwrap_or_default().to_string(),
                 None => parsed.text.clone(),
             };
-            // The names the search box knows: a forwarded message's files too, not a picture the
-            // text shows, nor the name made up for a file without one.
-            let index = mailcraft_mime::index_doc(&raw);
-            texts.insert(m.key.clone(), IndexDoc { text, names: index.names, truncated: index.parts_cut, ..Default::default() });
+            // Its files by the names they're listed by, and those the search box knows: a forwarded
+            // message's files too. Not a picture the text shows.
+            let mut names = mailcraft_mime::index_doc(&raw).names;
+            names.extend(parsed.attachments.iter().filter(|a| !a.inline).map(|a| a.name.clone()));
+            texts.insert(m.key.clone(), IndexDoc { text, names, ..Default::default() });
         }
         out.texts = Arc::new(texts);
         // What the contact has already isn't offered again.
