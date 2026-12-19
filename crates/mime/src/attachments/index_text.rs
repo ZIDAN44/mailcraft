@@ -150,7 +150,11 @@ impl Walk {
                     for (_, f) in crate::uuencode::blocks(&text) {
                         self.file(Some(f.name.chars().take(MAX_NAME).collect()));
                     }
-                    self.push_text(&crate::uuencode::without(&text));
+                    let own = crate::uuencode::without(&text);
+                    match part {
+                        Some(p) => self.push_text(&crate::html::joined_lines(&p, own)),
+                        None => self.push_text(&own),
+                    }
                 }
             } else if html && part.is_some() {
                 scope.html_raw.push(whole);
@@ -169,8 +173,8 @@ impl Walk {
     }
 
     /// A multipart's parts, in order; of an alternative's, only the one read as text gives text
-    /// (its plain text, as the reading pane takes it, else the last that can give text), the
-    /// others their files and pictures. `false` when its boundary never comes.
+    /// (its plain text, as the reading pane takes it; with none, or an empty stub, the last that
+    /// can give text), the others their files and pictures. `false` when its boundary never comes.
     fn multipart<'b>(&mut self, mime: &str, boundary: &[u8], body: &'b [u8], depth: usize, text_on: bool, scope: &mut Scope<'b>) -> bool {
         if depth >= MAX_DEPTH || boundary.len() > MAX_BOUNDARY {
             self.parts_cut();
@@ -191,10 +195,14 @@ impl Walk {
         let alternative = mime == "multipart/alternative";
         let chosen = alternative.then(|| {
             let types: Vec<Option<String>> = heads.iter().map(|(_, _, h)| h.as_ref().and_then(|m| mime_of(m.root_part()))).collect();
-            types
-                .iter()
-                .position(|t| t.as_deref().is_none_or(|m| m == "text/plain"))
+            let plain = |t: &Option<String>| t.as_deref().is_none_or(|m| m == "text/plain");
+            let says = |i: &usize| heads.get(*i).is_some_and(|(whole, body, _)| !is_blank(whole, body));
+            let first = types.iter().position(plain);
+            first
+                .filter(says)
                 .or_else(|| types.iter().rposition(|t| t.as_deref().is_some_and(|m| m == "text/html" || m.starts_with("multipart/"))))
+                .or_else(|| (0..types.len()).rev().find(|i| types.get(*i).is_some_and(plain) && says(i)))
+                .or(first)
                 .unwrap_or(heads.len().saturating_sub(1))
         });
         for (i, (whole, body, head)) in heads.iter().enumerate() {
@@ -325,6 +333,16 @@ impl Walk {
         self.chars = self.chars.saturating_add(kept.chars().count());
         self.doc.text.push_str(kept);
     }
+}
+
+/// Most bytes of a text part decoded to see whether it's blank.
+const MAX_BLANK: usize = 64 << 10;
+
+/// Whether a text part says nothing: spaces and empty lines alone, as sent or once decoded.
+fn is_blank(whole: &[u8], body: &[u8]) -> bool {
+    body.trim_ascii().is_empty()
+        || (body.len() <= MAX_BLANK
+            && MessageParser::default().parse(whole).is_some_and(|m| m.root_part().text().is_some_and(|t| t.trim().is_empty())))
 }
 
 /// A header block parsed (`None`: no headers).

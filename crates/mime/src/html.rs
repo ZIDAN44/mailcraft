@@ -28,7 +28,7 @@ use mailcraft_model::work;
 pub use outlook::as_outlook_reads;
 pub(crate) use outlook::{HIDDEN_RULE, OUTLOOK_MARK, OUTLOOK_TABLE, OutlookCopy, marked_hidden, mso_hidden, outlook_copy};
 use page::no_page_background;
-pub(crate) use plain::{html_whole, plain_body, readable_headers};
+pub(crate) use plain::{html_whole, joined_lines, plain_body, readable_headers};
 pub use quote::*;
 use scripts::scripts_split;
 pub(crate) use scripts::{SIZE_END, TYPEFACE_END, mark_scripts, plain_scripts, size_mark, typeface_mark};
