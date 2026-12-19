@@ -93,7 +93,7 @@ fn signatures_are_made_renamed_and_chosen_in_the_editor() {
     f.compose.set_text("Riley".into());
     f.for_reply = Some("Short".into());
     click_named(&ctx, &mut a, "Save");
-    assert!(a.ui.dialog.is_none(), "saved and closed");
+    assert!(matches!(a.ui.dialog, Some(Dialog::Signature(_))), "saved, and open for another (issue #492)");
     let config = a.session.account("sample").unwrap().config.clone();
     assert_eq!(config.signatures.iter().map(|g| g.name.as_str()).collect::<Vec<_>>(), ["Signature", "Short"]);
     assert_eq!(config.signature_named("Signature").map(|g| g.text.as_str()), Some("Riley Moreno · Studio Lantern"), "kept as it was");
@@ -458,4 +458,48 @@ fn the_signature_editor_is_one_row_with_labels_over_its_pickers() {
     assert!(label.bottom() <= picker.top() + 1.0, "over its picker");
     assert!(!texts.iter().any(|d| d.text.ends_with(':')), "no label ends in a colon");
     assert!(all.iter().any(|n| n.label.as_deref() == Some("Formatted") && n.selected), "a segment chosen");
+}
+
+/// Issue #492: saving a signature closed the editor, opened again from File for each one. It stays
+/// open, saying it's saved, for another; Close keeps all of them, and a change cancelled after a
+/// save goes back to what was saved.
+#[test]
+fn the_editor_stays_open_after_a_save() {
+    let (mut a, _) = app("signature-stays");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    a.ui.dialog = Dialog::signature(&a.session);
+    frame(&ctx, &mut a, vec![]);
+    let names = |a: &MailApp| a.session.account("sample").unwrap().config.signatures.iter().map(|g| g.name.clone()).collect::<Vec<_>>();
+    let before = names(&a);
+    for name in ["English", "Deutsch"] {
+        press(&ctx, &mut a, "New");
+        let f = form_mut(&mut a);
+        (f.name, f.compose.body) = (name.into(), format!("Regards ({name})"));
+        press(&ctx, &mut a, "Save");
+        assert!(matches!(a.ui.dialog, Some(Dialog::Signature(_))), "open after {name}");
+    }
+    let all: Vec<String> = before.iter().cloned().chain(["English".into(), "Deutsch".into()]).collect();
+    assert_eq!(names(&a), all);
+    // Changed and cancelled: as it was saved, the two kept.
+    form_mut(&mut a).compose.body = "Never".into();
+    press(&ctx, &mut a, "Cancel");
+    assert!(a.ui.dialog.is_none());
+    assert_eq!(names(&a), all);
+    assert_eq!(a.session.signature_of("sample", "Deutsch").unwrap().text, "Regards (Deutsch)");
+}
+
+/// Press the dialog's button called `label`.
+fn press(ctx: &egui::Context, a: &mut MailApp, label: &str) {
+    frame(ctx, a, vec![]);
+    let id = egui::Id::unique(("dialog", std::mem::discriminant(a.ui.dialog.as_ref().unwrap())));
+    let dialog = ctx.memory(|m| m.area_rect(id)).expect("the dialog");
+    let at = named(ctx, a, egui::vec2(1280.0, 800.0))
+        .iter()
+        .filter(|n| n.role == egui::accesskit::Role::Button && n.label.as_deref() == Some(label))
+        .filter_map(Named::centre)
+        .find(|c| dialog.contains(*c));
+    click(ctx, a, at.unwrap_or_else(|| panic!("no {label}")));
+    frame(ctx, a, vec![]);
 }

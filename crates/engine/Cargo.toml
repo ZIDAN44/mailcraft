@@ -48,6 +48,10 @@ test-fixtures = []
 der = { version = "0.8", features = ["pem"] }
 rand_core = "0.10"
 getrandom = { version = "0.4", features = ["sys_rng"] }
+# A key whose part that signs is withdrawn.
+mailcraft-pgp = { workspace = true, features = ["test-support"] }
+# OpenPGP tests sign keys of their own (rPGP, as mailcraft-pgp has it).
+rpgp = { package = "pgp", version = "0.22.1", default-features = false }
 # Property tests of the list's index and arrangement (tests/mail/nav.rs).
 proptest = "1"
 # The sample's pictures, drawn in code, decoded (the version the PDF export uses already).

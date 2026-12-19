@@ -216,3 +216,57 @@ fn a_rows_categories_are_said_with_it() {
     a.run("view.categoryNames", json!({"on": true}));
     assert!(said(&ctx, &mut a).ends_with(", Work, Personal"), "the same with their names shown");
 }
+
+/// Issue #492: a category made from the list closed the list too, opened again from the menu for
+/// each one. The list is back once the category is made or changed, cancelled or put away with
+/// Esc; so is the Rules list after a rule. Opened from elsewhere, neither opens a list.
+#[test]
+fn a_list_is_back_once_one_of_its_items_is_done_with() {
+    use crate::Action;
+    let (mut a, _) = app("list-back");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let esc = || Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE };
+    // What a click in the list or the form does, at a frame's end as a click's is.
+    let does = |a: &mut MailApp, act: Action| {
+        a.after_drawing(&ctx, vec![act]);
+        frame(&ctx, a, vec![]);
+    };
+    a.ui.dialog = Some(Dialog::Categories);
+    for name in ["Studio", "Press"] {
+        let d = Dialog::new_category(&a.session);
+        does(&mut a, Action::Dialog(d));
+        assert!(matches!(a.ui.dialog, Some(Dialog::NewCategory { .. })));
+        does(&mut a, Action::Submit("category.create", json!({"name": name, "color": 2})));
+        assert!(matches!(a.ui.dialog, Some(Dialog::Categories)), "after {name}: {:?}", a.ui.dialog);
+    }
+    assert!(["Studio", "Press"].iter().all(|n| a.session.prefs.categories.iter().any(|c| c.name == *n)));
+    // Refused (a name taken): the form stays, with why.
+    let d = Dialog::new_category(&a.session);
+    does(&mut a, Action::Dialog(d));
+    does(&mut a, Action::Submit("category.create", json!({"name": "Studio", "color": 2})));
+    assert!(matches!(&a.ui.dialog, Some(Dialog::NewCategory { error: Some(_), .. })), "{:?}", a.ui.dialog);
+    frame(&ctx, &mut a, vec![esc()]);
+    assert!(matches!(a.ui.dialog, Some(Dialog::Categories)), "Esc: {:?}", a.ui.dialog);
+    frame(&ctx, &mut a, vec![esc()]);
+    assert!(a.ui.dialog.is_none(), "and Esc there puts the list away: {:?}", a.ui.dialog);
+
+    a.ui.dialog = Some(Dialog::Rules);
+    does(&mut a, Action::Dialog(Dialog::rule_from("zoe@studio.example", None)));
+    assert!(matches!(a.ui.dialog, Some(Dialog::EditRule(_))));
+    frame(&ctx, &mut a, vec![esc()]);
+    assert!(matches!(a.ui.dialog, Some(Dialog::Rules)), "{:?}", a.ui.dialog);
+
+    // Another dialog in place of the form: the list doesn't come back after it.
+    let d = Dialog::new_category(&a.session);
+    a.ui.dialog = Some(Dialog::Categories);
+    does(&mut a, Action::Dialog(d.clone()));
+    does(&mut a, Action::Dialog(Dialog::EmptySubject));
+    a.ui.dialog = None;
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.ui.dialog.is_none(), "{:?}", a.ui.dialog);
+    // From the message's menu: no list.
+    does(&mut a, Action::Dialog(d));
+    frame(&ctx, &mut a, vec![esc()]);
+    assert!(a.ui.dialog.is_none(), "{:?}", a.ui.dialog);
+}

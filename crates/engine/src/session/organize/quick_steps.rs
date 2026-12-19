@@ -61,6 +61,7 @@ impl Session {
                 RuleAction::MoveTo(f) if !self.accounts.iter().any(|a| a.folders.iter().any(|x| x.path == *f)) => {
                     return Err(CmdError::Params(format!("no folder `{f}`")));
                 }
+                RuleAction::CopyTo { .. } => return Err(CmdError::Params("a Quick Step moves mail, it doesn't copy it".into())),
                 RuleAction::MoveToRole(r) if !self.accounts.iter().any(|a| a.folder(*r).is_some()) => {
                     return Err(CmdError::Params("no account has that folder".into()));
                 }
@@ -86,7 +87,23 @@ impl Session {
         Ok(serde_json::json!({ "name": q.name, "index": self.prefs.quick_steps.len() - 1 }))
     }
 
-    /// `forward`: `None` leaves it as it was, `Some(None)` takes it away.
+    /// The Quick Step `name` as it is, and as an edit would make it, with its place; `forward`:
+    /// `None` leaves it as it was, `Some(None)` takes it away.
+    pub(crate) fn quick_step_changed(
+        &self,
+        name: &str,
+        new_name: Option<&str>,
+        actions: Option<Vec<RuleAction>>,
+        forward: Option<Option<QuickForward>>,
+    ) -> Result<(usize, QuickStep, QuickStep), CmdError> {
+        let at = self.quick_step_at(name).ok_or_else(|| CmdError::Params(format!("no Quick Step `{}`", name.trim())))?;
+        let old = self.prefs.quick_steps.get(at).cloned().ok_or_else(|| CmdError::Params("no such Quick Step".into()))?;
+        let (actions, forward) = (actions.unwrap_or_else(|| old.actions.clone()), forward.unwrap_or_else(|| old.forward.clone()));
+        let new = self.checked_quick_step(new_name.unwrap_or(&old.name), actions, forward, Some(at))?;
+        Ok((at, old, new))
+    }
+
+    /// As [`Session::quick_step_changed`] says.
     pub fn edit_quick_step(
         &mut self,
         name: &str,
@@ -94,9 +111,7 @@ impl Session {
         actions: Option<Vec<RuleAction>>,
         forward: Option<Option<QuickForward>>,
     ) -> CmdResult {
-        let at = self.quick_step_at(name).ok_or_else(|| CmdError::Params(format!("no Quick Step `{}`", name.trim())))?;
-        let old = self.prefs.quick_steps.get(at).cloned().ok_or_else(|| CmdError::Params("no such Quick Step".into()))?;
-        let q = self.checked_quick_step(new_name.unwrap_or(&old.name), actions.unwrap_or(old.actions), forward.unwrap_or(old.forward), Some(at))?;
+        let (at, _, q) = self.quick_step_changed(name, new_name, actions, forward)?;
         if let Some(slot) = self.prefs.quick_steps.get_mut(at) {
             *slot = q.clone();
         }
@@ -109,14 +124,40 @@ impl Session {
         Ok(serde_json::json!({ "deleted": gone.name }))
     }
 
-    /// Whether the Quick Step named, or at `index`, forwards: agents are asked each time
-    /// before it's done.
-    pub(crate) fn quick_step_forwards(&self, name: Option<&str>, index: Option<usize>) -> bool {
+    /// What the Quick Step named, or at `index`, does: an agent's question says each.
+    pub fn quick_step_actions(&self, name: Option<&str>, index: Option<usize>) -> Vec<RuleAction> {
+        self.quick_step_named(name, index).map(|q| q.actions.clone()).unwrap_or_default()
+    }
+
+    /// Whom the Quick Step named, or at `index`, forwards each message to, as its To has them;
+    /// `None` when it forwards nothing (an agent's question says who).
+    pub fn quick_step_forward_to(&self, name: Option<&str>, index: Option<usize>) -> Option<String> {
+        self.quick_step_named(name, index).and_then(|q| q.forward.as_ref()).map(|f| f.to.clone())
+    }
+
+    /// What the Quick Step named, or at `index`, adds to each forward's subject; `None` when it
+    /// forwards nothing or adds nothing (an agent's question says it).
+    pub fn quick_step_subject_added(&self, name: Option<&str>, index: Option<usize>) -> Option<String> {
+        self.quick_step_named(name, index).and_then(|q| q.forward.as_ref()).map(|f| f.add_to_subject.clone()).filter(|a| !a.trim().is_empty())
+    }
+
+    /// The Quick Step named, or at `index`.
+    fn quick_step_named(&self, name: Option<&str>, index: Option<usize>) -> Option<&QuickStep> {
         let at = match (name, index) {
             (Some(n), _) => self.quick_step_at(n),
             (None, i) => i,
         };
-        at.and_then(|i| self.prefs.quick_steps.get(i)).is_some_and(|q| q.forward.is_some())
+        at.and_then(|i| self.prefs.quick_steps.get(i))
+    }
+
+    /// What the Quick Step named, or at `index`, does, by its SHA-256: an agent's question
+    /// about doing it is allowed for the Quick Step it was, not one changed, deleted or put in
+    /// its place meanwhile (found in review). `None` when there's none.
+    pub fn quick_step_digest(&self, name: Option<&str>, index: Option<usize>) -> Option<String> {
+        use sha2::Digest as _;
+        let q = self.quick_step_named(name, index)?;
+        let digest = sha2::Sha256::digest(serde_json::to_vec(q).unwrap_or_default());
+        Some(digest.iter().map(|b| format!("{b:02x}")).collect())
     }
 
     /// What a Quick Step's move needs, there for the selection before anything of it is done:
@@ -167,6 +208,11 @@ impl Session {
             (None, None) => return Err(CmdError::Params("`name` or `index` is required".into())),
         };
         let q = self.prefs.quick_steps.get(at).cloned().ok_or_else(|| CmdError::Params("no such Quick Step".into()))?;
+        // An AI agent's moves no mail to an account kept from agents (found in the ninth review:
+        // the mail it sees went there).
+        if q.actions.iter().any(|a| matches!(a, RuleAction::MoveToAccount { account, .. } if !self.reaches(account))) {
+            return Err(CmdError::Disabled(format!("the Quick Step “{}” moves mail to an account kept from AI agents", q.name)));
+        }
         if self.selection.is_empty() {
             return Err(CmdError::Disabled("no message selected".into()));
         }
@@ -215,6 +261,8 @@ impl Session {
                 RuleAction::MoveToRole(r) => target = Some(MoveTarget::Role(*r)),
                 RuleAction::Delete => target = Some(MoveTarget::Role(FolderRole::Trash)),
                 RuleAction::MoveToAccount { account, folder } => across = Some((account.clone(), folder.clone())),
+                // None is made with one ([`Session::checked_quick_step`]).
+                RuleAction::CopyTo { .. } => {}
             }
         }
         let n = self.selection.len();

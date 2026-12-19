@@ -320,6 +320,39 @@ fn the_bars_appointments_dont_follow_the_calendars_ticks() {
     assert_eq!(bar(&s), ["Mine"], "the bar keeps the user's own");
 }
 
+/// Issue #509: an account's other calendars, unticked in the Calendar, came into the To-Do Bar
+/// with the fix for #433. Only the account's main calendar (where new events go) is there whatever
+/// is ticked; the others follow their ticks, whichever of them is the main one.
+#[test]
+fn the_bars_other_calendars_follow_their_ticks() {
+    use mailcraft_model::ical::CalEvent;
+    use mailcraft_model::pim::{CalendarInfo, StoredEvent};
+    let mut s = sample_session("todo-others-unticked");
+    let account = s.accounts[0].config.id.clone();
+    let ids = ["https://dav.example/ann/personal/", "https://dav.example/ann/astronomy/"];
+    let p = s.pim_mut(&account);
+    p.calendars.clear();
+    p.events.clear();
+    for (id, name) in ids.iter().zip(["Personal", "Astronomy"]) {
+        p.calendars.push(CalendarInfo { id: (*id).into(), name: name.into(), ..Default::default() });
+        let event = CalEvent { uid: name.into(), summary: name.into(), start: NOW + 3600, end: NOW + 7200, ..Default::default() };
+        p.events.push(StoredEvent { calendar: (*id).into(), event, ..Default::default() });
+    }
+    let bar = |s: &Session| {
+        let of_account = s.todo_appointments(NOW, NOW + 86_400).into_iter().filter(|i| i.account == account);
+        let mut n: Vec<String> = of_account.map(|i| i.summary).collect();
+        n.sort();
+        n
+    };
+    assert_eq!(bar(&s), ["Astronomy", "Personal"], "both ticked");
+    for id in ids {
+        s.run("calendar.show", &json!({"account": account, "calendar": id, "shown": false})).unwrap();
+    }
+    assert_eq!(bar(&s), ["Personal"], "the main one alone");
+    s.run("calendar.setDefault", &json!({"account": account, "calendar": ids[1]})).unwrap();
+    assert_eq!(bar(&s), ["Astronomy"], "the one the user made the main one");
+}
+
 /// A message marked complete from the bar while its mark is still being written (the store's
 /// thread for marks slow, as on a busy disk) stays off the list: its folder is read again once
 /// the mark is on disk, not before. It was read at once, the window's frame waiting up to ten

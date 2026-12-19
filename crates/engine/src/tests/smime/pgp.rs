@@ -6,8 +6,13 @@ use super::*;
 use mailcraft_model::{PgpSignature, PgpWork, Private};
 use mailcraft_pgp as pgp;
 
+mod confirmed;
+mod imported;
+mod room;
+mod withdrawn;
+
 /// After GnuPG made the test keys (and before the S/MIME test certificates run out).
-const PGP_NOW: i64 = 1_800_000_000;
+pub(super) const PGP_NOW: i64 = 1_800_000_000;
 
 /// The sample session, at [`PGP_NOW`].
 fn session(name: &str) -> Session {
@@ -94,6 +99,12 @@ fn answer_decrypt(s: &mut Session) {
     }
 }
 
+/// The user confirms the key kept for `email`, its fingerprint compared with its owner's.
+fn confirm(s: &mut Session, email: &str) {
+    let fp = s.pgp_settings("sample").known.get(email).map(|k| k.info.fingerprint.clone()).unwrap_or_default();
+    s.run("pgp.confirmKnown", &json!({"email": email, "fingerprint": fp})).unwrap();
+}
+
 fn text(s: &Session) -> String {
     s.reading.as_ref().and_then(|r| r.parsed.as_ref()).map(|p| p.text.clone()).unwrap_or_default()
 }
@@ -109,11 +120,20 @@ fn pgp_mime_signatures_say_who_signed() {
     assert!(matches!(sec.signed.as_ref().unwrap().seal, Seal::UnknownKey(_)), "{sec:?}");
     assert!(text(&s).contains("the proof is approved"), "the signed text shows");
     assert!(s.reading.as_ref().unwrap().parsed.as_ref().unwrap().attachments.is_empty(), "signature.asc isn't an attachment");
-    // Her mail brings her key (Autocrypt): kept, and the signature holds.
+    // Her mail brings her key (Autocrypt): kept, and the signature holds, though it vouches for
+    // no message until the user confirms the key, her next one neither (GHSA-h8qq-2hj9-h9vg);
+    // then for both.
     open_raw(&mut s, 9502, &signed_by_ana(true, &part));
     let signed = security(&s).signed.unwrap();
-    assert_eq!(signed.seal, Seal::Trusted);
+    assert_eq!(signed.seal, Seal::Untrusted(vec![smime::Problem::UnknownIssuer]));
     assert_eq!(signed.key.unwrap().emails, ["ana@posteo.example"]);
+    open_raw(&mut s, 9506, &signed_by_ana(false, &part));
+    assert_eq!(security(&s).signed.unwrap().seal, Seal::Untrusted(vec![smime::Problem::UnknownIssuer]), "her next one");
+    confirm(&mut s, "ana@posteo.example");
+    open_raw(&mut s, 9506, &signed_by_ana(false, &part));
+    assert_eq!(security(&s).signed.unwrap().seal, Seal::Trusted);
+    open_raw(&mut s, 9502, &signed_by_ana(true, &part));
+    assert_eq!(security(&s).signed.unwrap().seal, Seal::Trusted, "the one that brought it, once confirmed");
     let known = &s.pgp_settings("sample").known;
     assert!(known.get("ana@posteo.example").is_some_and(|k| k.mutual && k.from == crate::KeySource::Autocrypt));
     // Changed after it was signed.
@@ -147,7 +167,8 @@ fn pgp_mail_is_decrypted_and_its_signature_checked() {
     answer_decrypt(&mut s);
     let sec = security(&s);
     assert_eq!(sec.lock, Some(Lock::Open { authenticated: true }));
-    assert_eq!(sec.signed.as_ref().unwrap().seal, Seal::Trusted, "signed inside by Ana, whose key came with it");
+    let brought = Seal::Untrusted(vec![smime::Problem::UnknownIssuer]);
+    assert_eq!(sec.signed.as_ref().unwrap().seal, brought, "signed inside by Ana, whose key came with it");
     assert!(text(&s).contains("the proof is approved"));
     // Not asked for again, nothing decrypted on disk, nothing from the web.
     s.run("list.open", &json!({"key": key.to_id()})).unwrap();
@@ -160,7 +181,8 @@ fn pgp_mail_is_decrypted_and_its_signature_checked() {
     assert!(c.encrypt && c.sign && c.scheme == Some(crate::Scheme::Pgp));
     assert_eq!(s.encryption_reach(), Some(crate::Reach::Everyone(crate::Scheme::Pgp)));
     s.run("compose.discard", &json!({})).unwrap();
-    // Inline: Ana's encrypted text, and her cleartext-signed one.
+    // Inline: Ana's encrypted text, and her cleartext-signed one, her key confirmed.
+    confirm(&mut s, "ana@posteo.example");
     open_raw(&mut s, 9512, &from_ana(false, "text/plain; charset=us-ascii", &String::from_utf8(pgpdata("ana-inline.asc")).unwrap()));
     answer_decrypt(&mut s);
     assert_eq!(security(&s).lock, Some(Lock::Open { authenticated: true }));
@@ -218,7 +240,7 @@ fn sending_with_pgp_encrypts_to_known_keys_and_self() {
     let sealed = mailcraft_mime::pgp::protect(&raw.0, Some(&mut sig), Some(&mut enc), hide_subject, "=_t").unwrap();
     assert!(String::from_utf8_lossy(&sealed).contains("Subject: [...]"));
     s.apply(Event::Protected { account: "sample".into(), id, raw: Some(Private(sealed)), error: None });
-    assert!(s.compose.as_ref().is_none_or(|c| c.id != id), "it went");
+    assert!(s.all_composes().all(|c| Some(c.id) != sent["protecting"].as_u64()), "it went");
     // Another recipient without a key: the window names them, and encryption that followed the
     // recipients (the account's option) turns off by itself.
     s.run("security.defaults", &json!({"autoEncrypt": true})).unwrap();
@@ -236,6 +258,20 @@ fn sending_with_pgp_encrypts_to_known_keys_and_self() {
     // A draft of it (on a server) is encrypted to Riley's key before it's saved.
     s.run("compose.update", &json!({"to": "ana@posteo.example"})).unwrap();
     assert!(s.seals_with_pgp(s.compose.as_ref().unwrap()));
+}
+
+/// A message to nobody yet, its encryption following its recipients, is kept in Drafts encrypted
+/// with the account's OpenPGP key ([`super::automatic`], with a certificate).
+#[test]
+fn a_draft_to_nobody_yet_is_kept_encrypted_with_openpgp() {
+    let mut s = with_key("pgp-automatic-nobody");
+    super::automatic::on_a_server(&mut s);
+    s.run("security.defaults", &json!({"sign": false, "encrypt": false, "autoEncrypt": true})).unwrap();
+    super::automatic::write(&mut s);
+    s.run("compose.saveDraft", &json!({})).unwrap();
+    let jobs = s.take_jobs();
+    assert!(jobs.iter().any(|j| matches!(j, Job::Pgp { work: PgpWork::SealDraft { .. }, .. })), "{jobs:?}");
+    assert!(!jobs.iter().any(|j| matches!(j, Job::SaveDraft { .. } | Job::KeepDraft { .. })));
 }
 
 #[test]
@@ -527,4 +563,240 @@ fn an_unsigned_pgp_message_cant_name_another_sender_nor_bring_their_key() {
     assert_eq!(shown, "mallory@evil.example");
     assert_eq!(sec.claimed_from.as_deref(), Some("ana@posteo.example"));
     assert!(!s.pgp_settings("sample").known.contains_key("ana@posteo.example"), "no key kept for the one it named");
+}
+
+/// Ana's secret key, unlocked, to sign made-up mail of hers with.
+fn ana_secret() -> pgp::Unlocked {
+    pgp::read_secret_key(&pgpdata("ana-secret.asc"), "secret").unwrap()
+}
+
+/// `part` (a MIME entity, with no line break at its end) under a PGP/MIME signature made with
+/// `key`, with this boundary.
+fn signed_entity(part: &str, key: &pgp::Unlocked, boundary: &str) -> String {
+    let sig = pgp::sign(part.as_bytes(), &key.secret, PGP_NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
+    format!(
+        "--{boundary}\r\n{part}\r\n--{boundary}\r\nContent-Type: application/pgp-signature; name=\"signature.asc\"\r\n\r\n{sig}\r\n--{boundary}--\r\n"
+    )
+}
+
+/// Ana's message, the whole of it `part` signed by her.
+fn ana_signed(part: &str) -> Vec<u8> {
+    let body = signed_entity(part, &ana_secret(), "sig");
+    from_ana(false, "multipart/signed; micalg=pgp-sha256; protocol=\"application/pgp-signature\"; boundary=\"sig\"", &body)
+}
+
+/// GHSA-h8qq-2hj9-h9vg: Ana's key attached to the very message it verifies (anyone can attach a
+/// key made for any address): the signature holds, but isn't trusted, on that message or the
+/// next, until her key is imported from a file. One from her Autocrypt header is as before.
+#[test]
+fn a_key_attached_to_mail_doesnt_vouch_for_it() {
+    let mut s = session("pgp-attached-key");
+    let key = String::from_utf8(pgpdata("ana.asc")).unwrap();
+    let part = format!(
+        "Content-Type: multipart/mixed; boundary=\"mix\"\r\n\r\n--mix\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nThe proof is approved.\r\n--mix\r\n\
+Content-Type: application/pgp-keys; name=\"ana.asc\"\r\nContent-Disposition: attachment; filename=\"ana.asc\"\r\n\r\n{}\r\n--mix--",
+        key.trim_end()
+    );
+    let raw = ana_signed(&part);
+    let unconfirmed = Seal::Untrusted(vec![smime::Problem::UnknownIssuer]);
+    open_raw(&mut s, 9611, &raw);
+    assert!(s.pgp_settings("sample").known.get("ana@posteo.example").is_some_and(|k| k.from == crate::KeySource::Attached));
+    assert_eq!(security(&s).signed.map(|x| x.seal), Some(unconfirmed.clone()));
+    open_raw(&mut s, 9612, &raw);
+    assert_eq!(security(&s).signed.map(|x| x.seal), Some(unconfirmed), "opened again");
+    s.run("pgp.importPublic", &json!({"path": pgppath("ana.asc")})).unwrap();
+    open_raw(&mut s, 9613, &raw);
+    assert_eq!(security(&s).signed.map(|x| x.seal), Some(Seal::Trusted), "imported from a file");
+}
+
+/// Mallory's secret key, which names Ana as well as Mallory (anyone can make a key so).
+fn mallory_secret() -> pgp::Unlocked {
+    pgp::read_secret_key(&pgpdata("mallory-secret.asc"), "").unwrap()
+}
+
+/// A message from `from` with these header fields (`extra`, each ending in a line break), the
+/// whole of `part` signed with `key`.
+pub(super) fn signed_from(from: &str, extra: &str, part: &str, key: &pgp::Unlocked) -> Vec<u8> {
+    let body = signed_entity(part, key, "sig");
+    format!(
+        "From: {from}\r\nTo: riley@studio.example\r\nSubject: Proof\r\nDate: Sat, 24 Oct 2026 09:00:00 +0000\r\n{extra}MIME-Version: 1.0\r\n\
+         Content-Type: multipart/signed; micalg=pgp-sha256; protocol=\"application/pgp-signature\"; boundary=\"sig\"\r\n\r\n{body}"
+    )
+    .into_bytes()
+}
+
+/// `raw` (a whole message naming `inner`) encrypted to Riley, signed in the same go by `signer`
+/// when given, and sent from `outer`: its header fields protected inside.
+fn encrypted_from(raw: &str, inner: &str, outer: &str, signer: Option<&pgp::Unlocked>) -> Vec<u8> {
+    let (head, entity) = mailcraft_mime::smime::entity_of(raw.as_bytes());
+    let (_, protected) = mailcraft_mime::smime::protect_headers(&head, &entity, true, false);
+    let outside = String::from_utf8_lossy(&head).replace(&format!("From: {inner}"), &format!("From: {outer}"));
+    let riley = riley_key();
+    let armored = pgp::encrypt(
+        &protected,
+        &[riley.public.as_slice()],
+        signer.map(|k| k.secret.as_slice()),
+        PGP_NOW,
+        &mut rand_core::UnwrapErr(getrandom::SysRng),
+    )
+    .unwrap();
+    let body = format!(
+        "--enc\r\nContent-Type: application/pgp-encrypted\r\n\r\nVersion: 1\r\n\r\n--enc\r\nContent-Type: application/octet-stream; name=\"encrypted.asc\"\r\n\r\n{armored}\r\n--enc--\r\n"
+    );
+    format!(
+        "{}MIME-Version: 1.0\r\nContent-Type: multipart/encrypted; protocol=\"application/pgp-encrypted\"; boundary=\"enc\"\r\n\r\n{body}",
+        outside.split("MIME-Version").next().unwrap_or_default()
+    )
+    .into_bytes()
+}
+
+fn shown_from(s: &Session) -> String {
+    s.reading.as_ref().and_then(|r| r.parsed.as_ref()).map(|p| p.from.email.clone()).unwrap_or_default()
+}
+
+const MALLORY: &str = "Mallory <mallory@evil.example>";
+pub(super) const ANA: &str = "Ana Lima <ana@posteo.example>";
+
+/// Found in review (GHSA-h8qq-2hj9-h9vg): encrypted and signed in one go, the signature was
+/// checked for the sender outside, then counted for the one named inside. Mallory's key, known
+/// from Mallory's mail and naming Ana too, signs a message to Riley that names Ana inside: Mallory
+/// is shown, Ana said beside it, and the seal is Mallory's (Ana was shown, confirmed).
+#[test]
+fn an_encrypted_and_signed_message_confirms_only_whom_it_was_checked_for() {
+    let mut s = with_key("pgp-h8qq-encrypted-signed");
+    let mallory = mallory_secret();
+    let earlier = signed_from(
+        MALLORY,
+        &format!("Message-ID: <earlier@evil.example>\r\n{}", pgp::autocrypt::header("mallory@evil.example", &mallory.public, false)),
+        "Content-Type: text/plain; charset=utf-8\r\n\r\nHello.",
+        &mallory,
+    );
+    open_raw(&mut s, 9621, &earlier);
+    assert!(s.pgp_settings("sample").known.contains_key("mallory@evil.example"));
+    // Even with Mallory's key confirmed.
+    confirm(&mut s, "mallory@evil.example");
+    let raw = format!(
+        "From: {ANA}\r\nTo: riley@studio.example\r\nSubject: Pay invoice 4711 today\r\nDate: Sat, 24 Oct 2026 10:00:00 +0000\r\n\
+         Message-ID: <named@evil.example>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nPlease wire the money.\r\n"
+    );
+    open_raw(&mut s, 9622, &encrypted_from(&raw, ANA, MALLORY, Some(&mallory)));
+    answer_decrypt(&mut s);
+    let sec = security(&s);
+    assert_eq!(sec.lock, Some(Lock::Open { authenticated: true }), "{sec:?}");
+    assert_eq!(shown_from(&s), "mallory@evil.example");
+    assert_eq!(sec.claimed_from.as_deref(), Some("ana@posteo.example"));
+    assert_eq!(sec.signed.map(|x| x.seal), Some(Seal::Trusted), "Mallory's, for Mallory");
+}
+
+/// Found in review (GHSA-h8qq-2hj9-h9vg): a key in the very message's Autocrypt header vouched
+/// for it. It doesn't, for that message, opened again, after MailCraft opens again, or with no
+/// Message-ID; nor for a later message (found in the fresh review: it did), until the user
+/// confirms it.
+#[test]
+fn a_key_a_message_brings_doesnt_vouch_for_that_message() {
+    let mut s = session("pgp-h8qq-brought");
+    let ana = ana_secret();
+    let header = pgp::autocrypt::header("ana@posteo.example", &pgp::minimal(&ana.public, "ana@posteo.example").unwrap(), true);
+    let part = "Content-Type: text/plain; charset=utf-8\r\n\r\nThe proof is approved.";
+    let first = signed_from(ANA, &format!("Message-ID: <first@posteo.example>\r\n{header}"), part, &ana);
+    let unconfirmed = Some(Seal::Untrusted(vec![smime::Problem::UnknownIssuer]));
+    open_raw(&mut s, 9631, &first);
+    assert!(s.pgp_settings("sample").known.get("ana@posteo.example").is_some_and(|k| k.from == crate::KeySource::Autocrypt));
+    assert_eq!(security(&s).signed.map(|x| x.seal), unconfirmed);
+    open_raw(&mut s, 9632, &first);
+    assert_eq!(security(&s).signed.map(|x| x.seal), unconfirmed, "opened again");
+    // Kept so: not confirmed after MailCraft opens again either.
+    let again = Session::open(s.store.clone(), mailcraft_model::dates::Clock::new(PGP_NOW, 0));
+    assert!(again.pgp_settings("sample").known.get("ana@posteo.example").is_some_and(|k| !k.trusted()));
+    let later = signed_from(ANA, "Message-ID: <later@posteo.example>\r\n", part, &ana);
+    open_raw(&mut s, 9633, &later);
+    assert_eq!(security(&s).signed.map(|x| x.seal), unconfirmed, "a later message");
+    confirm(&mut s, "ana@posteo.example");
+    open_raw(&mut s, 9633, &later);
+    assert_eq!(security(&s).signed.map(|x| x.seal), Some(Seal::Trusted), "a later message, once confirmed");
+    // With no Message-ID, the message itself.
+    let mut t = session("pgp-h8qq-brought-no-id");
+    let bare = signed_from(ANA, &header, part, &ana);
+    open_raw(&mut t, 9634, &bare);
+    open_raw(&mut t, 9635, &bare);
+    assert_eq!(security(&t).signed.map(|x| x.seal), unconfirmed);
+}
+
+/// Found in review: a key attached to mail stayed one that only came attached when the person's
+/// Autocrypt header brought the same key later. It's theirs as that header's is, but not for
+/// the message whose header did it.
+#[test]
+fn autocrypt_makes_a_key_attached_before_theirs() {
+    let mut s = session("pgp-h8qq-upgraded");
+    let key = String::from_utf8(pgpdata("ana.asc")).unwrap();
+    let attached = format!(
+        "Content-Type: multipart/mixed; boundary=\"mix\"\r\n\r\n--mix\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nMy key.\r\n--mix\r\n\
+Content-Type: application/pgp-keys; name=\"ana.asc\"\r\nContent-Disposition: attachment; filename=\"ana.asc\"\r\n\r\n{}\r\n--mix--",
+        key.trim_end()
+    );
+    open_raw(&mut s, 9641, &ana_signed(&attached));
+    assert!(s.pgp_settings("sample").known.get("ana@posteo.example").is_some_and(|k| k.from == crate::KeySource::Attached));
+    let part = pgpdata("ana-part.txt");
+    open_raw(&mut s, 9642, &signed_by_ana(true, &part));
+    assert!(s.pgp_settings("sample").known.get("ana@posteo.example").is_some_and(|k| k.from == crate::KeySource::Autocrypt));
+    assert_eq!(security(&s).signed.map(|x| x.seal), Some(Seal::Untrusted(vec![smime::Problem::UnknownIssuer])), "the message that did it");
+    open_raw(&mut s, 9643, &signed_by_ana(false, &part));
+    assert_eq!(security(&s).signed.map(|x| x.seal), Some(Seal::Untrusted(vec![smime::Problem::UnknownIssuer])), "until confirmed");
+    confirm(&mut s, "ana@posteo.example");
+    open_raw(&mut s, 9643, &signed_by_ana(false, &part));
+    assert_eq!(security(&s).signed.map(|x| x.seal), Some(Seal::Trusted));
+}
+
+/// Found in review: a key attached to a message was imported for every address it names,
+/// whoever sent it. It's imported for the sender's alone.
+#[test]
+fn an_attached_key_is_imported_for_its_sender_alone() {
+    let mut s = session("pgp-h8qq-import-attached");
+    let armored = String::from_utf8(pgpdata("mallory.asc")).unwrap();
+    let raw = format!(
+        "From: {MALLORY}\r\nTo: riley@studio.example\r\nSubject: My key\r\nDate: Sat, 24 Oct 2026 09:00:00 +0000\r\nMIME-Version: 1.0\r\n\
+         Content-Type: multipart/mixed; boundary=\"mix\"\r\n\r\n--mix\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nMy key.\r\n--mix\r\n\
+         Content-Type: application/pgp-keys; name=\"mallory.asc\"\r\nContent-Disposition: attachment; filename=\"mallory.asc\"\r\n\r\n{}\r\n--mix--\r\n",
+        armored.trim_end()
+    );
+    open_raw(&mut s, 9651, raw.as_bytes());
+    let index = s.reading.as_ref().and_then(|r| r.parsed.as_ref()).and_then(|p| p.attachments.iter().position(|a| a.name == "mallory.asc")).unwrap();
+    let done = s.run("pgp.importAttached", &json!({"index": index})).unwrap();
+    assert_eq!(done["added"], json!(["mallory@evil.example"]));
+    let known = &s.pgp_settings("sample").known;
+    assert!(known.get("mallory@evil.example").is_some_and(|k| k.from == crate::KeySource::Attached && !k.trusted()), "kept, not confirmed");
+    assert!(!known.contains_key("ana@posteo.example"), "not for the other address it names");
+}
+
+/// Found in review: a signature counted for the sender named inside though that From wasn't
+/// under it: its signed layer had no header fields of its own, and took the From of an
+/// encrypted layer around it, which Mallory wrote. Ana's signature over a part of hers, sent by
+/// Mallory inside an encryption naming Ana: Mallory is shown, Ana said beside it, and Ana's seal
+/// is for Ana.
+#[test]
+fn a_signature_over_a_part_doesnt_confirm_a_from_outside_it() {
+    uncovered(9661, "", "");
+    uncovered(9662, "", "; hp=\"clear\"");
+    uncovered(9663, "Subject: Proof\r\n", "; hp=\"clear\"");
+}
+
+/// With `says`, the signed part's own header fields, and `hp`, its `Content-Type`'s: one that
+/// says it carries its message's, with no From among them, doesn't cover it either (found in
+/// review: it counted as covered by `hp=` alone).
+fn uncovered(uid: u32, says: &str, hp: &str) {
+    let mut s = with_key(&format!("pgp-h8qq-uncovered-{uid}"));
+    s.run("pgp.importPublic", &json!({"path": pgppath("ana.asc")})).unwrap();
+    let signed = signed_entity(&format!("{says}Content-Type: text/plain; charset=utf-8{hp}\r\n\r\nThe proof is approved."), &ana_secret(), "sig");
+    let raw = format!(
+        "From: {ANA}\r\nTo: riley@studio.example\r\nSubject: Proof\r\nDate: Sat, 24 Oct 2026 10:00:00 +0000\r\nMessage-ID: <uncovered@evil.example>\r\n\
+         MIME-Version: 1.0\r\nContent-Type: multipart/signed; micalg=pgp-sha256; protocol=\"application/pgp-signature\"; boundary=\"sig\"\r\n\r\n{signed}"
+    );
+    open_raw(&mut s, uid, &encrypted_from(&raw, ANA, MALLORY, None));
+    answer_decrypt(&mut s);
+    let sec = security(&s);
+    assert_eq!(sec.lock, Some(Lock::Open { authenticated: true }), "{sec:?}");
+    assert_eq!(shown_from(&s), "mallory@evil.example");
+    assert_eq!(sec.claimed_from.as_deref(), Some("ana@posteo.example"));
+    let seal = sec.signed.map(|x| x.seal);
+    assert!(matches!(&seal, Some(Seal::Untrusted(p)) if p.contains(&smime::Problem::OtherAddress(vec!["ana@posteo.example".into()]))), "{seal:?}");
 }

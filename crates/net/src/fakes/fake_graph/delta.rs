@@ -7,13 +7,13 @@ use std::collections::HashMap;
 
 use super::*;
 
-/// What a round saw of its folder: its messages as it said them, by id, and what it was asked
-/// (its folder, from when on, with the reminders' properties): its link asks the same.
+/// What a round saw of its folder: its messages as it said them, with their extended properties
+/// (a reminder snoozed changes a message, though no round says them), by id, and what it was
+/// asked (its folder, from when on): its link asks the same.
 pub(super) struct Seen {
     folder: String,
     since: Option<String>,
-    props: bool,
-    messages: HashMap<String, Value>,
+    messages: HashMap<String, (Value, Vec<(String, String)>)>,
 }
 
 impl Data {
@@ -25,11 +25,15 @@ impl Data {
         if self.delta_refused {
             return error(400, "BadRequest", "Unsupported query.");
         }
+        // As Microsoft 365 answers a delta query asking for extended properties.
+        if self.asked_props {
+            return error(400, "BadRequest", "Parsing OData Select and Expand failed: Value cannot be null. (Parameter 'initialState')");
+        }
         if let Some(page) = param(query, "$skiptoken") {
             return self.delta_page(&page, path, base);
         }
         let Some(folder) = self.resolve(id) else { return not_found() };
-        let (since, props, before) = match param(query, "$deltatoken") {
+        let (since, before) = match param(query, "$deltatoken") {
             Some(token) => {
                 if std::mem::take(&mut self.delta_gone) {
                     let status = self.delta_gone_status.unwrap_or(410);
@@ -41,7 +45,7 @@ impl Data {
                 if seen.folder != folder {
                     return self.refuse(format!("a delta link asked of another folder: {path}"));
                 }
-                (seen.since.clone(), seen.props, Some(seen.messages.clone()))
+                (seen.since.clone(), Some(seen.messages.clone()))
             }
             None => {
                 let since = match param(query, "$filter").map(|f| crate::oauth::unpct(&f)) {
@@ -54,24 +58,23 @@ impl Data {
                 if param(query, "$orderby").is_some() || param(query, "$search").is_some() {
                     return self.refuse(format!("a delta query in an order, or searched: {query}"));
                 }
-                (since, self.asked_props, None)
+                (since, None)
             }
         };
-        self.asked_props = props;
-        let now: HashMap<String, Value> = self
+        let now: HashMap<String, (Value, Vec<(String, String)>)> = self
             .messages
             .iter()
             .filter(|m| m.folder == folder && since.as_ref().is_none_or(|s| m.received.as_str() >= s.as_str()))
-            .map(|m| (m.id.clone(), self.message_json(m)))
+            .map(|m| (m.id.clone(), (self.message_json(m), m.props.clone())))
             .collect();
         let before = before.unwrap_or_default();
-        let mut said: Vec<Value> = now.iter().filter(|(id, m)| before.get(*id) != Some(*m)).map(|(_, m)| m.clone()).collect();
+        let mut said: Vec<Value> = now.iter().filter(|(id, m)| before.get(*id) != Some(*m)).map(|(_, (m, _))| m.clone()).collect();
         // Newest first, so a test can tell; Graph says them in no order of its own.
         said.sort_by(|a, b| b["receivedDateTime"].as_str().cmp(&a["receivedDateTime"].as_str()));
         let mut gone: Vec<&String> = before.keys().filter(|id| !now.contains_key(*id)).collect();
         gone.sort();
         said.extend(gone.into_iter().map(|id| json!({"id": id, "@removed": {"reason": "deleted"}})));
-        self.delta_seen.push(Seen { folder, since, props, messages: now });
+        self.delta_seen.push(Seen { folder, since, messages: now });
         let link = format!("{base}{path}?$deltatoken={}", self.delta_seen.len() - 1);
         self.delta_pages.push((said, link));
         self.delta_page(&format!("{}-0", self.delta_pages.len() - 1), path, base)

@@ -22,6 +22,16 @@ const WORDS: &[&str] = &[
     "enclosed you",
     "have enclosed",
     "i've enclosed",
+    // Danish
+    "vedhæftet",
+    "vedhæftede",
+    "vedhæfter",
+    "vedhæftning",
+    "vedlagt",
+    "vedlagte",
+    "vedlægger",
+    "se bilag",
+    "se bilaget",
     // German
     "anhang",
     "anhänge",
@@ -209,6 +219,7 @@ mod tests {
         assert_eq!(says_attached("Details siehe Anlage"), Some("siehe Anlage"));
         assert_eq!(says_attached("Das Protokoll sende ich Ihnen als Anlage."), Some("als Anlage"));
         assert_eq!(says_attached("Je vous envoie la Pièce Jointe demain"), Some("Pièce Jointe"));
+        assert_eq!(says_attached("Se den vedhæftede faktura."), Some("vedhæftede"));
         assert_eq!(says_attached("请查收附件"), Some("附件"));
         assert_eq!(says_attached("ملف مرفق"), Some("مرفق"));
         assert_eq!(says_attached("Te adjunto el informe."), Some("Te adjunto"));

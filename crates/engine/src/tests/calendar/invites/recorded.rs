@@ -168,3 +168,111 @@ fn an_answer_whose_body_comes_after_it_is_recorded() {
     s.apply(Event::FolderChanged { account: id.clone(), folder: "INBOX".into() });
     assert_eq!(zoe(&s).as_deref(), Some("ACCEPTED"), "recorded");
 }
+
+/// Found in GHSA-j6hp-9m89-5m2c's thirty-eighth review: a guest's answer was recorded in the first
+/// account that had the meeting, though it's a guest's copy, and not in the organizer's. Where the
+/// user organizes it nowhere, it isn't recorded, and its card says why.
+#[test]
+fn an_answer_is_recorded_where_the_user_organizes_the_meeting() {
+    use super::{ROBIN, another_account, copy_in};
+    const NOT_MINE: &str = "You don't organize this meeting, so this message can't change your calendar.";
+    let riley = super::me("").email;
+    let sam = ("Sam", "sam@studio.example");
+    for (organizer, owner, has) in [
+        (riley.as_str(), Some("sample"), vec!["other", "sample"]),
+        (ROBIN, Some("other"), vec!["other", "sample"]),
+        (ROBIN, Some("other"), vec!["other"]),
+        (ZOE.1, None, vec!["other", "sample"]),
+        (ZOE.1, None, vec!["sample"]),
+    ] {
+        for arriving in [true, false] {
+            let name = format!("{organizer} {has:?} {arriving}");
+            let mut s = sample_session("recorded-organizer");
+            another_account(&mut s);
+            s.prefs.record_answers = arriving;
+            let own = has.iter().map(|a| copy_in(&mut s, a, "r9", organizer)).last().unwrap();
+            let answer = |s: &Session, a: &str| {
+                let part = s.pim.get(a)?.events.iter().find(|e| e.event.uid == "r9")?;
+                part.event.attendees.iter().find(|a| a.email == sam.1).map(|a| a.partstat.clone())
+            };
+            deliver(&mut s, 1, sam, "REPLY", &[reply(&own, sam, "DECLINED")], NOW);
+            let card = s.invite().unwrap();
+            let ran = if arriving { Ok(json!(null)) } else { s.run("invite.apply", &json!({})) };
+            match owner {
+                Some(owner) => {
+                    assert_eq!((card.problem, card.in_calendar, card.recorded), (None, true, arriving), "{name}");
+                    ran.unwrap_or_else(|e| panic!("{name}: {e}"));
+                    assert_eq!(answer(&s, owner).as_deref(), Some("DECLINED"), "{name}");
+                    assert!(s.invite().is_none_or(|i| i.recorded), "{name}");
+                }
+                None => {
+                    assert_eq!(card.problem.map(|p| p.reason()), Some(NOT_MINE), "{name}");
+                    assert!(arriving || ran.is_err_and(|e| e.to_string().contains(NOT_MINE)), "{name}");
+                }
+            }
+            for a in has.iter().filter(|a| Some(**a) != owner) {
+                assert_eq!(answer(&s, a).as_deref(), Some("NEEDS-ACTION"), "{name}: a guest's copy as it was");
+            }
+        }
+    }
+}
+
+/// Found in the thirty-ninth review: an answer was refused wherever the organizer is no address
+/// MailCraft knows: in a manager's calendar shared to be changed, or organized under an alias not
+/// given here. Only a guest of a meeting none of the user's addresses organizes is refused. One
+/// that isn't in the organizer's own copy waits for the button, as it did.
+#[test]
+fn an_answer_is_recorded_for_an_organizer_not_known() {
+    use super::{ROBIN, another_account, copy_in};
+    let sam = ("Sam", "sam@studio.example");
+    let (boss, alias) = ("boss@studio.example", "riley.m@studio.example");
+    // Whose it is, whether Riley and Robin, the user's two, are its guests, and if it's recorded.
+    for (organizer, guests, recorded) in [(boss, false, true), (alias, false, true), (ROBIN, true, true), (boss, true, false)] {
+        let name = format!("{organizer} {guests}");
+        let mut s = sample_session("recorded-unknown");
+        another_account(&mut s);
+        copy_in(&mut s, "sample", "r11", organizer);
+        let riley = super::me("").email;
+        let event = &mut s.pim.get_mut("sample").unwrap().events.iter_mut().find(|e| e.event.uid == "r11").unwrap().event;
+        event.attendees.retain(|a| guests || (a.email != riley && a.email != ROBIN));
+        let own = event.clone();
+        deliver(&mut s, 1, sam, "REPLY", &[reply(&own, sam, "ACCEPTED")], NOW);
+        assert_eq!(answer_of(&s, "r11", sam.1).as_deref(), Some("NEEDS-ACTION"), "{name}: waits for the button");
+        let card = s.invite().unwrap();
+        assert_eq!((card.problem, card.in_calendar, card.recorded), ((!recorded).then_some(InviteProblem::NotOrganizer), true, false), "{name}");
+        assert_eq!(s.run("invite.apply", &json!({})).is_ok(), recorded, "{name}");
+        assert_eq!(answer_of(&s, "r11", sam.1).as_deref(), Some(if recorded { "ACCEPTED" } else { "NEEDS-ACTION" }), "{name}");
+        // A proposal is refused, as it was.
+        deliver(&mut s, 2, sam, "COUNTER", &[CalEvent { start: own.start + 7200, end: own.end + 7200, ..reply(&own, sam, "TENTATIVE") }], NOW);
+        assert_eq!(s.invite().unwrap().problem, Some(InviteProblem::NotOrganizer), "{name}");
+    }
+}
+
+/// A calendar account of its own address (a server whose calendars name the mail account as
+/// organizer, issue #61) isn't a guest of the meeting: an answer's recorded there, as it was. A
+/// proposal isn't taken there: the meeting moved, said so, and no guest was told. A meeting with no
+/// organizer named is the user's own: an answer's recorded by the button.
+#[test]
+fn an_answer_is_recorded_in_a_calendar_under_another_address() {
+    let mut s = sample_session("recorded-calendar-account");
+    super::another_account(&mut s);
+    super::copy_in(&mut s, "other", "r10", &super::me("").email);
+    let events = &mut s.pim.get_mut("other").unwrap().events;
+    events.iter_mut().for_each(|e| e.event.attendees.retain(|a| a.email != super::ROBIN));
+    let own = events[0].event.clone();
+    let sam = ("Sam", "sam@studio.example");
+    deliver(&mut s, 1, sam, "REPLY", &[reply(&own, sam, "ACCEPTED")], NOW);
+    assert_eq!(s.invite().unwrap().problem, None);
+    assert_eq!(answer_of(&s, "r10", sam.1).as_deref(), Some("ACCEPTED"));
+    let later = CalEvent { start: own.start + 7200, end: own.end + 7200, ..reply(&own, sam, "TENTATIVE") };
+    deliver(&mut s, 2, sam, "COUNTER", &[later], NOW);
+    assert_eq!(s.invite().unwrap().problem, Some(InviteProblem::NotOrganizer));
+    assert!(s.run("invite.acceptProposal", &json!({})).is_err());
+    assert_eq!(s.find_event("r10").map(|(_, e)| (e.event.start, e.event.sequence)), Some((own.start, 2)));
+    s.pim.get_mut("other").unwrap().events.iter_mut().for_each(|e| e.event.organizer = None);
+    assert_eq!(s.invite().unwrap().problem, None);
+    deliver(&mut s, 3, sam, "REPLY", &[reply(&own, sam, "DECLINED")], NOW + 60);
+    assert_eq!(s.invite().unwrap().problem, None);
+    s.run("invite.apply", &json!({})).unwrap();
+    assert_eq!(answer_of(&s, "r10", sam.1).as_deref(), Some("DECLINED"));
+}

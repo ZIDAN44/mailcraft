@@ -313,7 +313,7 @@ pub(super) fn online_only(ui: &mut Ui, t: &Tokens, on: &mut bool) {
 /// What online only means, said where it's chosen.
 pub(crate) fn online_only_about() -> &'static str {
     tl!(
-        "Messages download when you open them and are held in memory only: nothing is written to this computer. Changes made while offline, mail still waiting to be sent, and calendars, contacts and notes kept only in MailCraft are lost when it closes (you're asked first)."
+        "Messages download when you open them and are held in memory only: nothing is written to this computer. Changes made while offline, mail still waiting to be sent, and calendars, contacts, notes and tasks kept only in MailCraft are lost when it closes (you're asked first)."
     )
 }
 

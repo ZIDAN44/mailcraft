@@ -301,3 +301,22 @@ pub(super) fn one_unreadable_message_holds_up_nothing(name: &str, server: &impl 
     let with_body: Vec<&str> = fs.messages.iter().filter(|m| store.has_body(&m.key)).map(|m| m.subject.as_str()).collect();
     assert_eq!(with_body, ["three", "one"], "the others downloaded");
 }
+
+/// Downloading ahead stopped by failures running (three in a row): those already brought down
+/// are kept, not left to be downloaded again. `sync` returns the error the folder stopped with.
+pub(super) fn downloads_before_a_stop_are_kept(name: &str, server: &impl Exchange, sync: impl FnOnce(&Store)) {
+    let mail =
+        |s: &str| format!("From: Zoe <zoe@studio.example>\r\nTo: me@x.example\r\nSubject: {s}\r\nMessage-ID: <{s}@x>\r\n\r\nHello.\r\n").into_bytes();
+    let inbox = server.folder("Inbox", None, Some("inbox"));
+    for (s, at) in [("one", "09"), ("two", "10"), ("three", "11")] {
+        let bad = server.deliver(&inbox, &mail(s), false, &format!("2026-10-01T{at}:00:00Z"));
+        server.unreadable(&bad);
+    }
+    server.deliver(&inbox, &mail("four"), false, "2026-10-01T12:00:00Z");
+    server.deliver(&inbox, &mail("five"), false, "2026-10-01T13:00:00Z");
+    let store = crate::fakes::fake::store(name);
+    sync(&store);
+    let fs = store.load_folder("a1", "INBOX").unwrap();
+    let with_body: Vec<&str> = fs.messages.iter().filter(|m| store.has_body(&m.key)).map(|m| m.subject.as_str()).collect();
+    assert_eq!(with_body, ["five", "four"], "those downloaded before the stop kept");
+}

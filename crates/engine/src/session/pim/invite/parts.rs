@@ -75,21 +75,41 @@ pub(crate) fn exceptions_full(p: &Pim, uid: &str, at: i64) -> bool {
         .is_some_and(|m| m.event.exdates.len() >= MAX_EXDATES && !m.event.exdates.contains(&at))
 }
 
+/// The place among the events of the occurrence `e` in `calendar`, as it was found there
+/// ([`current_occurrence`]): its own part, that very one (found in GHSA-j6hp-9m89-5m2c's
+/// thirty-seventh review: where a calendar had the meeting twice, the first was taken, not the
+/// one asked about), or put in now when it was made from the series, in no item of its own yet:
+/// CalDAV keeps it in the series' item, Exchange makes it from the series' own. And whether it
+/// was put in now.
+pub(in crate::session::pim) fn occurrence_placed(p: &mut Pim, calendar: &str, e: &CalEvent) -> (usize, bool) {
+    if let Some(i) = p.events.iter().position(|x| x.calendar == calendar && x.event == *e) {
+        return (i, false);
+    }
+    p.events.push(StoredEvent { calendar: calendar.to_string(), event: e.clone(), ..Default::default() });
+    (p.events.len().saturating_sub(1), true)
+}
+
 /// Put one changed occurrence of a series in the calendar, replacing an earlier copy of it (and
 /// bringing it back if it had been taken out). True when the server has something to learn.
-pub(super) fn put_occurrence(p: &mut Pim, calendar: &str, e: CalEvent) -> bool {
+pub(crate) fn put_occurrence(p: &mut Pim, calendar: &str, e: CalEvent) -> bool {
     let at = e.recurrence_id;
-    // Not a colleague's copy of the meeting (one they may only read): that one only goes.
-    let old = p.events.iter().find(|x| x.event.uid == e.uid && x.event.recurrence_id == at && !p.is_theirs(&x.calendar)).cloned();
+    // Not a colleague's copy of the meeting (one they may only read): that one only goes. Where
+    // two calendars have it, `calendar`'s is replaced.
+    let theirs = p.theirs();
+    let copies = p.events.iter().filter(|x| x.event.uid == e.uid && x.event.recurrence_id == at && !theirs.contains(&x.calendar));
+    let old = copies.min_by_key(|x| x.calendar != calendar).cloned();
     p.events.retain(|x| !(x.event.uid == e.uid && x.event.recurrence_id == at));
+    let calendar = old.as_ref().map_or_else(|| calendar.to_string(), |o| o.calendar.clone());
+    // Brought back in the series beside it (found in GHSA-j6hp-9m89-5m2c's thirty-seventh
+    // review: in the first there was, another calendar's), or the only one there is.
+    let series = p.events.iter_mut().filter(|x| x.event.uid == e.uid && x.event.recurrence_id.is_none() && !theirs.contains(&x.calendar));
     if let Some(at) = at
-        && let Some(m) = p.events.iter_mut().find(|x| x.event.uid == e.uid && x.event.recurrence_id.is_none())
+        && let Some(m) = series.min_by_key(|x| x.calendar != calendar)
         && m.event.exdates.contains(&at)
     {
         m.event.exdates.retain(|x| *x != at);
         m.dirty |= m.calendar != LOCAL;
     }
-    let calendar = old.as_ref().map_or_else(|| calendar.to_string(), |o| o.calendar.clone());
     let remote = calendar != LOCAL;
     p.events.push(StoredEvent {
         href: old.as_ref().map(|o| o.href.clone()).unwrap_or_default(),

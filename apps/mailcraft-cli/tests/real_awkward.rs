@@ -221,3 +221,61 @@ fn real_uuencoded_file_is_an_attachment() {
     app.settle(2);
     assert_eq!(std::fs::read(&saved).unwrap(), b"Cat\nCat\n");
 }
+
+/// Issue #494, through a real IMAP server (as [`real_awkward_names_and_mail_between_accounts`]'s):
+/// mail that arrives is copied by rules for every message into a folder of its own account and
+/// into the other account's Inbox, then moved out of the Inbox; the other account's rule copies
+/// all of its mail back, and nothing goes round.
+#[test]
+#[ignore = "needs a real IMAP server in MAILCRAFT_REAL_AWKWARD"]
+fn real_rules_copy_every_message() {
+    let Ok(imap) = std::env::var("MAILCRAFT_REAL_AWKWARD") else {
+        eprintln!("MAILCRAFT_REAL_AWKWARD isn't set: skipped");
+        return;
+    };
+    let imap = imap.trim();
+    let pid = std::process::id();
+    let (kim, lee) = (format!("kimr{pid}"), format!("leer{pid}"));
+    let (mut hers, mut theirs) = (Imap::connect(imap, &kim, "pw"), Imap::connect(imap, &lee, "pw"));
+    for f in ["Kept", "Done", "Trash"] {
+        hers.create(f);
+    }
+    theirs.create("Trash");
+    let mut app = App::open("rules-copy", "pw");
+    let smtp = format!("{}:1", imap.rsplit_once(':').unwrap().0);
+    let add = |app: &mut App, user: &str| {
+        app.add_plain(imap, &smtp, json!({"email": format!("{user}@test.example"), "username": user, "name": "Kim", "password": "pw"}))
+    };
+    let (a, b) = (add(&mut app, &kim), add(&mut app, &lee));
+    app.pump(120, "the folders", |s, _| s.folder(&a, "Done").is_some() && s.folder(&b, "Trash").is_some());
+    app.settle(6);
+    let copy = |account: &str, folder: &str| json!({"do": "copyTo", "value": {"account": account, "folder": folder}});
+    let every = json!([{"if": "every"}]);
+    app.s
+        .run(
+            "rules.set",
+            &json!({"rules": [
+                {"name": "Keep", "account": a, "conditions": every, "actions": [copy(&a, "Kept"), copy(&b, "INBOX"), {"do": "flag"}, {"do": "moveTo", "value": "Done"}]},
+                {"name": "Back", "account": b, "conditions": every, "actions": [copy(&a, "INBOX")]},
+            ]}),
+        )
+        .unwrap();
+    // Arriving while it runs: bodies not downloaded yet.
+    for n in [1, 2, 3] {
+        hers.append("INBOX", "", &message(n));
+    }
+    for _ in 0..4 {
+        app.s.run("mail.sync", &json!({})).unwrap();
+        app.settle(6);
+    }
+    let sorted = |mut v: Vec<String>| {
+        v.sort();
+        v
+    };
+    let all = ["Note 1", "Note 2", "Note 3"];
+    assert_eq!(sorted(hers.subjects("Kept")), all);
+    assert_eq!(sorted(hers.subjects("Done")), all, "moved, once copied");
+    assert_eq!(sorted(theirs.subjects("INBOX")), all, "one each, and none came back round");
+    assert_eq!(hers.subjects("INBOX"), Vec::<String>::new());
+    assert!(hers.messages("Kept").iter().all(|m| m.flags.iter().any(|f| f == "\\Flagged")), "as the rules marked them");
+}

@@ -48,3 +48,29 @@ fn a_note_s_files_are_listed_and_saved() {
     let n = s.notes("").into_iter().find(|n| n.note.uid == uid).unwrap();
     assert_eq!(n.note.kept_files().len(), 2);
 }
+
+/// Found in the eighth review: an AI agent's command changed, deleted and saved the files of a
+/// note in an account kept from agents, by its uid. It finds none there; the user's does.
+#[test]
+fn an_agent_reaches_no_note_of_an_account_kept_from_it() {
+    let mut s = sample_session("note-agents-kept");
+    let uid = with_files(&mut s);
+    s.run("options.agents", &json!({"on": true})).unwrap();
+    s.run("options.agentsRun", &json!({"on": true})).unwrap();
+    s.run("options.agentsAccount", &json!({"account": "sample", "on": false})).unwrap();
+    // Outside the data folder, where a file of its own may go; emptied first.
+    let folder = scratch("note-agents-kept-out");
+    std::fs::create_dir_all(&folder).unwrap();
+    let out = folder.join("swatch.pdf");
+    for (command, params) in [
+        ("note.update", json!({"uid": uid, "text": "Changed"})),
+        ("note.saveFile", json!({"uid": uid, "index": 0, "path": out.to_string_lossy()})),
+        ("note.delete", json!({"uid": uid})),
+    ] {
+        let e = s.run_for_agent(command, &params).unwrap_err().to_string();
+        assert!(e.contains("no note"), "{command}: {e}");
+    }
+    assert!(!out.exists());
+    assert!(s.pim.values().flat_map(|p| &p.notes).any(|n| n.note.uid == uid && n.note.text == "Paper"));
+    s.run("note.delete", &json!({"uid": uid})).unwrap();
+}

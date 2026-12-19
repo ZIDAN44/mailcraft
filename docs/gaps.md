@@ -44,15 +44,19 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 ### 3. OpenPGP: what isn't done yet
 
 - **Impact:** Your own OpenPGP key works in the desktop app only: in the browser, OpenPGP mail
-  sent to you stays locked and can't be signed or encrypted with OpenPGP. Inline PGP is read only
+  sent to you stays locked and can't be signed or encrypted with OpenPGP. A message whose
+  encryption follows its recipients (S/MIME's too) goes in plain text once one of them can't
+  receive it encrypted, and so does its draft on the server. Inline PGP is read only
   in a message that is one plain text (quoted-printable or 8-bit); a PGP block in an HTML message,
   in a base64 text, or beside attachments isn't. MailCraft encrypts with version 4 keys
   (SEIPDv1), so a correspondent with only a version 6 key can't be encrypted to. A key's
   trust comes from where it came from (their own mail, or a file you imported): there's no web of
-  trust and no key servers.
+  trust and no key servers. In the browser, someone's key you import that carries more
+  withdrawals than a read checks holds the page up while every one is checked.
 - **Workaround:** Read OpenPGP mail in the desktop app; ask for version 4 keys.
 - **Cause:** The browser keeps no secret keys yet (its S/MIME certificates' way, a file locked
-  with its password, would need an unlock dialog of its own). The rest is left for later.
+  with its password, would need an unlock dialog of its own), and a page has no other thread to
+  check a key on away from the window. The rest is left for later.
 
 ### 4. Newsletters nested past what's read
 
@@ -328,7 +332,8 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Impact:** An Exchange mailbox's rule made in Outlook that forwards, replies, has an exception,
   or looks at what MailCraft's rules don't (the body, importance, a size) is listed, turned on or
   off, moved and deleted, but not edited (#214); nor is one with several people or words in one
-  condition beside another condition.
+  condition beside another condition. A rule for every message, and one that copies, are
+  MailCraft's own there, run while it's open (#494).
 - **Workaround:** Edit it in Outlook or Outlook on the web.
 - **Cause:** MailCraft's rule editor has one condition of each kind and the actions MailCraft's own
   rules have; several texts are "any of them" only when they're the rule's one condition.
@@ -455,6 +460,50 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Cause:** rustls, MailCraft's TLS, has none of the older kinds, on purpose: RSA key exchange
   keeps no forward secrecy, and a 1024-bit DHE key is too short. Using the system's TLS for such
   a server, when the user asks, would be a second TLS path through `net/src/stream.rs`.
+
+### 35. Mail copied into a Microsoft 365 account
+
+- **Impact:** Mail you copy or move into a Microsoft 365 account (one signed in through
+  Microsoft Graph) is kept there as drafts, as Outlook shows them too. Sent mail moved there
+  doesn't count as people you write to: they aren't suggested as you type an address, and mail
+  from their domains can be pointed out as a lookalike's.
+- **Workaround:** It fills back in as you send from that account. An Exchange account signed in
+  through EWS, or an IMAP one, keeps copies as they were.
+- **Cause:** Microsoft Graph makes a message from its source only as a draft, and a message's
+  draft state can't be changed once it's been saved.
+
+### 36. Which servers are one site's
+
+- **Impact:** MailCraft gives a calendar or contacts server the account's password, and follows
+  a redirect with it, only on the account's own site: its mail server's, or its address's. A
+  name given out to anyone that MailCraft doesn't know (a small dynamic DNS service, a region's
+  name under a country's) is taken for one person's, so two strangers' servers there count as
+  one site; a provider's own name it takes for a registry's counts as two, and a calendar
+  server beside its mail server is then not found by itself.
+  Beside the mail server, only a server named for its service (`caldav.`, `dav.`, `calendar.`,
+  `contacts.`, `sync.` and the like) counts as the account's, as a provider's other machines
+  there may be rented by anyone: a provider whose calendar server has another name beside its
+  mail server (a numbered one, say) isn't found by itself, except iCloud's and Yahoo's, which
+  MailCraft knows.
+  Every host under the address's own domain counts as the account's, so at a free mail
+  provider that also gives its users web addresses under its own domain (personal pages at
+  `<user>.<provider>`), another user's server there counts as the account's too.
+- **Workaround:** Type the calendar and contacts servers' addresses in the account's settings
+  (**Calendars and contacts**); an address typed is used as it is.
+- **Cause:** Which names are given out to anyone is the Public Suffix List, under MPL-2.0, which
+  MailCraft's licences don't take. A short rule and a list kept by hand stand in for it
+  (`crates/model/src/site.rs`): the names under a country's short ones, and the shared hosting,
+  dynamic DNS and tunnel names most used.
+
+### 37. Boxes in a row: what's still stretched
+
+- **Impact:** Boxes side by side in a message are as wide as their words, as in a browser, but
+  still share the whole row when the row has a width or a colour of its own, spreads its boxes
+  (`justify-content: space-between`), floats one to the right, or is a flex row in centred words.
+- **Workaround:** None: everything in them can be read, only wider than in a browser.
+- **Cause:** A row is laid out as one table, as wide as its colour and its width: boxes narrower
+  than it need the room left over kept beside, between or after them
+  (`crates/mime/src/layout/box_row.rs`).
 
 ## Not planned
 

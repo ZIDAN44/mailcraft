@@ -108,9 +108,10 @@ impl super::Worker {
     pub(super) fn settle_password(&mut self) -> bool {
         let Some(given) = self.keychain.take() else { return true };
         let Some(creds) = self.creds.clone() else { return true };
+        self.sink.emptied();
         let password = match given {
             Some(p) => {
-                if let Err(e) = creds.set(&self.acc, &p) {
+                if let Some(Err(e)) = self.sink.while_on(|| creds.set(&self.acc, &p)) {
                     self.sink.not_kept(&self.acc.id, "the password", &e);
                 }
                 p
@@ -133,7 +134,7 @@ impl super::Worker {
         };
         super::Auth::held(&self.auth).secret = password;
         if let Some(start) = self.quick_start.take() {
-            start();
+            start(true);
         }
         true
     }

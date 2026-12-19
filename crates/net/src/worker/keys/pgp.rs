@@ -16,10 +16,16 @@ const LIST: &str = "pgp";
 /// The most keys kept for an account.
 pub(crate) const KEYS_MAX: usize = 16;
 
-/// Held while the entries change (each job runs on a thread of its own).
+/// Held while the entries change, then while what they came to is listed and sent (each job runs
+/// on a thread of its own): an answer listing them as they were can't come after one listing them
+/// since (found in the fifteenth review: an import's answer, listed after a key was forgotten and
+/// sent after the forgetting's, brought it back).
 static CHANGING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-fn changing() -> std::sync::MutexGuard<'static, ()> {
+/// What holds the account's own keys still.
+type Held = std::sync::MutexGuard<'static, ()>;
+
+fn changing() -> Held {
     CHANGING.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
@@ -75,9 +81,8 @@ fn publics(creds: &dyn Credentials, account: &AccountConfig) -> Vec<Vec<u8>> {
     secrets(creds, account).iter().filter_map(|s| pgp::read_secret_key(s, "").ok()).map(|k| k.public).collect()
 }
 
-/// Keep `key`, which signs and decrypts from now on.
+/// Keep `key`, which signs and decrypts from now on (the caller holds [`changing`]).
 fn take(creds: &dyn Credentials, account: &AccountConfig, key: &pgp::Unlocked) -> std::result::Result<(), String> {
-    let _changing = changing();
     let fp = key.info.fingerprint.clone();
     let mut l = list(creds, account);
     l.retain(|f| !f.eq_ignore_ascii_case(&fp));
@@ -89,9 +94,8 @@ fn take(creds: &dyn Credentials, account: &AccountConfig, key: &pgp::Unlocked) -
     set_list(creds, account, &l)
 }
 
-/// Key `fingerprint` signs and decrypts again.
+/// Key `fingerprint` signs and decrypts again (the caller holds [`changing`]).
 fn use_key(creds: &dyn Credentials, account: &AccountConfig, fingerprint: &str) -> std::result::Result<(), String> {
-    let _changing = changing();
     let mut l = list(creds, account);
     let Some(at) = l.iter().position(|f| f.eq_ignore_ascii_case(fingerprint.trim())) else { return Err("that key isn't kept".into()) };
     let fp = l.remove(at);
@@ -99,8 +103,8 @@ fn use_key(creds: &dyn Credentials, account: &AccountConfig, fingerprint: &str) 
     set_list(creds, account, &l)
 }
 
+/// Key `fingerprint` gone (the caller holds [`changing`]).
 fn forget(creds: &dyn Credentials, account: &AccountConfig, fingerprint: &str) {
-    let _changing = changing();
     creds.delete_secret(account, &entry(fingerprint));
     let mut l = list(creds, account);
     l.retain(|f| !f.eq_ignore_ascii_case(fingerprint.trim()));
@@ -179,31 +183,54 @@ fn keys_now(creds: &dyn Credentials, account: &AccountConfig, imported: Option<S
 }
 
 /// What `work` comes to, on its thread: the event that answers it (`None` for a draft, sealed
-/// before any thread).
-fn work_on(creds: &dyn Credentials, account: &AccountConfig, work: PgpWork) -> Option<Event> {
+/// before any thread, and for the keys of an account removed meanwhile), and, for the account's
+/// own keys, what holds them still until it's sent.
+fn work_on(creds: &dyn Credentials, account: &AccountConfig, work: PgpWork, still: &Still) -> Option<(Event, Option<Held>)> {
     Some(match work {
-        PgpWork::Import { file, passphrase } => match pgp::read_secret_key(&file.0, &passphrase.0) {
-            Ok(key) => {
-                let fp = key.info.fingerprint.clone();
-                keys_now(creds, account, Some(fp), take(creds, account, &key))
+        // Every withdrawal of its public part checked, however many false ones come first: the
+        // user's own import, on this thread, the keys held still only once that's done.
+        PgpWork::Import { file, passphrase } => {
+            let read = pgp::import_secret_key(&file.0, &passphrase.0);
+            let held = changing();
+            if !still.here() {
+                return None;
             }
-            Err(e) => keys_now(creds, account, None, Err(e.to_string())),
-        },
-        PgpWork::Use { fingerprint } => keys_now(creds, account, None, use_key(creds, account, &fingerprint)),
+            let event = match read {
+                Ok(key) => {
+                    let fp = key.info.fingerprint.clone();
+                    keys_now(creds, account, Some(fp), take(creds, account, &key))
+                }
+                Err(e) => keys_now(creds, account, None, Err(e.to_string())),
+            };
+            (event, Some(held))
+        }
+        PgpWork::Use { fingerprint } => {
+            let held = changing();
+            if !still.here() {
+                return None;
+            }
+            (keys_now(creds, account, None, use_key(creds, account, &fingerprint)), Some(held))
+        }
         PgpWork::Forget { fingerprint } => {
+            let held = changing();
             forget(creds, account, &fingerprint);
-            keys_now(creds, account, None, Ok(()))
+            (keys_now(creds, account, None, Ok(())), Some(held))
         }
         PgpWork::Decrypt { key, data, inline, charset, verify_with } => match decrypt(creds, account, &data, inline, &charset, &verify_with) {
-            Ok((entity, signature)) => Event::PgpDecrypted { key, content: Some(Private(entity)), signature, error: None },
-            Err(e) => Event::PgpDecrypted { key, content: None, signature: None, error: Some(e) },
+            Ok((entity, signature)) => (Event::PgpDecrypted { key, content: Some(Private(entity)), signature, error: None }, None),
+            Err(e) => (Event::PgpDecrypted { key, content: None, signature: None, error: Some(e) }, None),
         },
         PgpWork::Protect { id, raw, sign, encrypt_to, hide_subject, signer } => {
             let done = signing_key(creds, account, signer.as_deref()).and_then(|s| protect(&raw.0, &s, sign, &encrypt_to, hide_subject));
-            match done {
+            let event = match done {
                 Ok(r) => Event::Protected { account: account.id.clone(), id, raw: Some(Private(r)), error: None },
                 Err(e) => Event::Protected { account: account.id.clone(), id, raw: None, error: Some(e) },
-            }
+            };
+            (event, None)
+        }
+        PgpWork::CheckKeys { keys, keys_for } => {
+            let keys = keys.iter().filter_map(|k| pgp::own_only_in_full(k).ok()).collect();
+            (Event::PgpChecked { account: account.id.clone(), keys, keys_for, error: None }, None)
         }
         PgpWork::SealDraft { .. } => return None,
     })
@@ -217,8 +244,10 @@ impl Pool {
         }
         let (creds, sink) = (self.creds.clone(), self.sink.clone());
         let unstarted = Unstarted::of(&account.id, &work);
+        let still = self.still(&account.id);
         let spawned = crate::worker::routing::spawn("mail-pgp", move || {
-            if let Some(event) = work_on(creds.as_ref(), &account, work) {
+            // Sent before the keys are let change again.
+            if let Some((event, _held)) = work_on(creds.as_ref(), &account, work, &still) {
                 sink.emit(event);
             }
         });
@@ -231,7 +260,7 @@ impl Pool {
     }
 
     /// A draft encrypted to the account's own key, then saved (or kept, `keep`). Without the key
-    /// it's saved as it is, and the user is told.
+    /// it isn't, and its save says why ([`unsealed`]): never filed as it is.
     fn seal_pgp_draft(&mut self, account: &AccountConfig, raw: Private, folder: String, replaces: Option<mailcraft_model::MessageKey>, keep: bool) {
         let sealed = list(self.creds.as_ref(), account)
             .first()
@@ -243,13 +272,7 @@ impl Pool {
             });
         let raw = match sealed {
             Ok(s) => s,
-            Err(e) => {
-                self.sink.emit(Event::Notice {
-                    account: account.id.clone(),
-                    message: format!("the draft couldn't be encrypted, so it's saved as it is: {e}"),
-                });
-                raw.0
-            }
+            Err(e) => return self.sink.emit(unsealed(&account.id, &raw.0, &e, keep)),
         };
         let account = account.id.clone();
         self.submit(if keep { Job::KeepDraft { account, raw, folder, replaces } } else { Job::SaveDraft { account, raw, folder, replaces } });
@@ -263,6 +286,7 @@ enum Unstarted {
     Keys(String),
     Decrypted(mailcraft_model::MessageKey),
     Protected(String, u64),
+    Checked(String, mailcraft_model::KeysFor),
     /// A draft is sealed before any thread.
     Nothing,
 }
@@ -273,6 +297,7 @@ impl Unstarted {
             PgpWork::Import { .. } | PgpWork::Use { .. } | PgpWork::Forget { .. } => Unstarted::Keys(account.to_string()),
             PgpWork::Decrypt { key, .. } => Unstarted::Decrypted(key.clone()),
             PgpWork::Protect { id, .. } => Unstarted::Protected(account.to_string(), *id),
+            PgpWork::CheckKeys { keys_for, .. } => Unstarted::Checked(account.to_string(), keys_for.clone()),
             PgpWork::SealDraft { .. } => Unstarted::Nothing,
         }
     }
@@ -283,6 +308,7 @@ impl Unstarted {
             Unstarted::Keys(account) => Event::PgpKeys { account, keys: Vec::new(), imported: None, error: Some(error) },
             Unstarted::Decrypted(key) => Event::PgpDecrypted { key, content: None, signature: None, error: Some(error) },
             Unstarted::Protected(account, id) => Event::Protected { account, id, raw: None, error: Some(error) },
+            Unstarted::Checked(account, keys_for) => Event::PgpChecked { account, keys: Vec::new(), keys_for, error: Some(error) },
             Unstarted::Nothing => return None,
         })
     }

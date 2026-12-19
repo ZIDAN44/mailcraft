@@ -173,9 +173,15 @@ pub(super) struct Has {
 }
 
 /// Keep a certificate just imported (or found on a card or in the system's store): the newer of
-/// it and the one in use signs and encrypts, the other is kept for reading.
-pub(super) fn take(creds: &dyn Credentials, account: &AccountConfig, me: &Me, now: i64) -> std::result::Result<Has, String> {
+/// it and the one in use signs and encrypts, the other is kept for reading. `None`, and nothing
+/// kept, when the account was removed meanwhile.
+pub(super) fn take(creds: &dyn Credentials, account: &AccountConfig, me: &Me, now: i64, still: &Still) -> Option<std::result::Result<Has, String>> {
     let _changing = changing();
+    still.here().then(|| take_held(creds, account, me, now))
+}
+
+/// [`take`], the entries held still.
+fn take_held(creds: &dyn Credentials, account: &AccountConfig, me: &Me, now: i64) -> std::result::Result<Has, String> {
     let fp = fingerprint(me.certificate());
     let mut for_reading = false;
     match kept(creds, account) {

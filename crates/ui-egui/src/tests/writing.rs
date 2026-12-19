@@ -12,6 +12,7 @@ mod mentions;
 mod names;
 mod quote;
 mod saved;
+mod sealed;
 mod sending;
 mod signatures;
 mod suggest;
@@ -379,7 +380,7 @@ fn closing_while_a_message_is_sent_asks() {
         c.sending = true;
     }
     close(&ctx, &mut a);
-    assert!(matches!(a.ui.dialog, Some(Dialog::LostOnClose { sending: 1, unsent: 0, changes: 0 })), "{:?}", a.ui.dialog);
+    assert!(matches!(a.ui.dialog, Some(Dialog::LostOnClose { sending: 1, unsent: 0, changes: 0, kept: 0 })), "{:?}", a.ui.dialog);
     for _ in 0..2 {
         frame(&ctx, &mut a, vec![]);
     }
@@ -627,7 +628,7 @@ fn a_signature_keeps_a_picture_pasted_into_it() {
     let nodes = named(&ctx, &mut a, egui::vec2(1280.0, 800.0));
     let save = nodes.iter().find(|n| n.role == egui::accesskit::Role::Button && n.label.as_deref() == Some("Save")).and_then(Named::centre);
     click(&ctx, &mut a, save.expect("a Save button"));
-    assert!(form(&a).is_none(), "saved and closed");
+    assert!(form(&a).is_some(), "saved, and open for another (issue #492)");
     let html = a.session.default_signature("sample", false).unwrap().html;
     assert!(html.contains("src=\"data:image/png;base64,"), "{html}");
     a.run("mail.new", json!({}));
@@ -709,4 +710,31 @@ fn the_address_book_shows_job_titles() {
     }
     let shown = answer(&mut a, "sam", vec![person("Sam Lee", "sam@contoso.example", "", "")]);
     assert!(!shown.iter().any(|s| s == "Job title" || s == "Department"), "none given, no columns: {shown:?}");
+}
+
+/// Found in review: closing with Save went on whatever keeping the messages did, and those it
+/// couldn't keep on this computer were lost. The window stays open, saying why.
+#[test]
+fn a_close_that_couldnt_keep_whats_written_stays_open() {
+    let (mut a, _) = app("close-keep-failed");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({"subject": "Half done"}));
+    // Its account gone: kept on this computer, where twenty others leave no room.
+    if let Some(c) = a.session.compose.as_mut() {
+        c.account = "gone".into();
+    }
+    let others: Vec<mailcraft_engine::Compose> =
+        (0..20).map(|i| mailcraft_engine::Compose { id: 1000 + i, subject: format!("Other {i}"), ..Default::default() }).collect();
+    a.session.store.as_ref().unwrap().save_doc("unsent.json", &others).unwrap();
+    a.ui.dialog = Some(Dialog::SaveOnClose(1));
+    frame(&ctx, &mut a, vec![]);
+    let before = a.session.notices.len();
+    click_named(&ctx, &mut a, "Save");
+    frame(&ctx, &mut a, vec![]);
+    assert!(!a.ui.close_now && !a.ui.closing_anyway, "still open");
+    assert!(a.session.notices.len() > before, "said why: {:?}", a.session.notices);
+    assert!(a.session.compose.as_ref().is_some_and(|c| c.subject == "Half done"));
 }
