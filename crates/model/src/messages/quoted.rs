@@ -202,7 +202,11 @@ pub fn is(line: &str, field: Field) -> bool {
 pub(crate) fn quote_starts(line: &str) -> bool {
     let l = line.trim();
     let lower = l.to_ascii_lowercase();
-    l.starts_with('>') || lower.starts_with("-----original message") || (is(l, Field::From) && l.contains('@')) || says_wrote(l)
+    l.starts_with('>')
+        || lower.starts_with("-----original message")
+        || lower.starts_with("-----ursprungligt meddelande")
+        || (is(l, Field::From) && l.contains('@'))
+        || says_wrote(l)
 }
 
 /// A "… wrote:" line, which may head a quote, or be the writer's own ("Ana wrote: …").
@@ -245,6 +249,8 @@ mod tests {
             assert_eq!(label(line), None, "{line:?}");
         }
         assert!(is("Betreff: x", Field::Subject) && !is("Betreff: x", Field::From));
+        assert!(quote_starts("-----Original Message-----"));
+        assert!(quote_starts("-----Ursprungligt meddelande-----"));
     }
 
     /// Mail is anyone's: every piece of every label, cut anywhere (in a letter too), is read

@@ -255,6 +255,7 @@ mod tests {
         assert_eq!(says_attached("My colleague wrote:\nthe attached plan is fine"), Some("attached"));
         assert_eq!(says_attached("Sure.\n\nOn Mon, Zoe wrote:\n\n> See the attached plan"), None);
         assert_eq!(says_attached("Fine.\n\n-----Original Message-----\nFrom: Zoe <zoe@example.com>\nattached"), None);
+        assert_eq!(says_attached("Toppen!\n\n-----Ursprungligt meddelande-----\nFilen har bifogats."), None);
     }
 
     /// A long text, or one in many scripts, is read safely.
