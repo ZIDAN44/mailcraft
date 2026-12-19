@@ -29,6 +29,7 @@ on GitHub.
 - The size limit for messages downloaded ahead to read offline is 20 MB to start, where it was 2 MB and couldn't be changed (2 MB still in the browser, which holds mail in memory) (#448).
 - With more than a thousand messages kept from each folder, an Exchange account's big folder shows its newest thousand in seconds and the rest follow, where nothing showed until every message's details had come (#448).
 - On a Microsoft 365 account, messages downloaded to read offline come faster: connections are reused, three messages come at once (one left free for a message you open), and they're written to the data file together. (#498)
+- **Remind me of attachments I mention** also knows the German *Anlage*, as business mail says it ("in der Anlage", "siehe Anlage", "als Anlage"). "Anlage" in other phrases, where it's often a plant or an investment, doesn't count. (#489)
 
 ### Fixed
 
@@ -94,7 +95,6 @@ Thanks to Peter Páleník for reviewing the Slovak translation (#410), and to HP
 - On Windows, MailCraft's installer no longer closes a program to update a file it has open: opened by hand while MailCraft is running, it lists what's open and goes on with **Continue**, and the new version starts once the old one is closed.
 - The Slovak translation reviewed by a native speaker (#410): the strings added since 0.41 use the same words as the rest (*konto*, *údajový súbor*, *hostia*), read right for any number, and no longer assume a gender.
 - The German translation reviewed again by a native speaker (#474): *E-Mail* and *Kennwort* throughout, and the names of MailCraft's commands, which an AI agent's question, **File › Options › AI agents** and **Keyboard shortcuts** show, are in German: they were in English.
-- **Remind me of attachments I mention** also knows the German *Anlage*, as German business mail says it ("in der Anlage", "siehe Anlage", "als Anlage"); "Anlage" alone, which is also a plant or an investment, doesn't count (#406).
 - The names of MailCraft's commands are in every other interface language too, where they were in English: in **Keyboard shortcuts**, **File › Options › AI agents**, an AI agent's question and what the screen reader says. These translations were made with the help of an AI: a native speaker's corrections are welcome.
 - In the folder pane, the row or heading you right-click stays highlighted while its menu is open, so it's plain what the menu is for.
 - In the dark theme, a message's pale boxes and highlights (a form's bands, a green or yellow notice) are a dark shade of their own colour, and its light grey parts a dark grey, where pale ones glared and white text on them couldn't be read. Strong colours stay as sent, and black text is as clear as the rest (#419).
