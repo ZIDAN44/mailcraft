@@ -128,6 +128,22 @@ impl Store {
         Ok(())
     }
 
+    /// The first of `waiting` can't be made for now: put after the others, which don't wait for
+    /// it, in one write.
+    pub fn op_put_last(&self, account: &str, waiting: &mut Waiting) -> Result<()> {
+        let _held = self.hold_changes();
+        if let Some(op) = waiting.ops.front() {
+            let mut ops = self.load_ops(account)?;
+            if let Some(i) = ops.iter().position(|o| o == op) {
+                let op = ops.remove(i);
+                ops.push(op);
+                self.save_ops(account, &ops)?;
+            }
+        }
+        *waiting = self.waiting_held(account)?;
+        Ok(())
+    }
+
     /// [`Store::remove_op`] for change `made`, the first of those alike, with `then` done to each
     /// change left (the browser's queue, which has no [`Waiting`]).
     pub fn remove_op_then(&self, account: &str, made: &Op, then: impl FnMut(&mut Op)) -> Result<()> {

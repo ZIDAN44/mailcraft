@@ -178,8 +178,12 @@ pub struct Data {
     pub exchange_2010: bool,
     /// Requests refused so ([`Data::exchange_2010`]).
     pub schema_refusals: usize,
-    /// A request naming the online archive's folders has its connection closed, unanswered.
+    /// A request naming one of the online archive's folders has its connection closed, unanswered.
     pub archive_unreachable: bool,
+    /// The connection is lost for good as the archive is asked for: nothing is answered after.
+    pub lost_at_archive: bool,
+    /// The error the archive's own folders are answered with.
+    pub archive_error: Option<String>,
     /// Fields its schema doesn't know besides those none does (`schema.rs`): a request naming
     /// one is refused whole, as one naming a field no Exchange knows is (issue #191).
     pub refused_fields: Vec<String>,
@@ -290,6 +294,8 @@ impl Default for Data {
             exchange_2010: false,
             schema_refusals: 0,
             archive_unreachable: false,
+            lost_at_archive: false,
+            archive_error: None,
             refused_fields: Vec::new(),
             field_refusals: Vec::new(),
             unsettable: Vec::new(),
@@ -553,7 +559,7 @@ impl Data {
 
     /// The online archive's folders: its root (the distinguished `archivemsgfolderroot`) and
     /// everything under it.
-    fn archive_ids(&self) -> Vec<String> {
+    pub(super) fn archive_ids(&self) -> Vec<String> {
         let mut ids: Vec<String> =
             self.folders.iter().filter(|f| f.owner.is_empty() && f.known.as_deref() == Some("archivemsgfolderroot")).map(|f| f.id.clone()).collect();
         let mut i = 0;

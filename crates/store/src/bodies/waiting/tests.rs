@@ -174,3 +174,23 @@ fn a_message_replaced_is_named_anew_after_it() {
         assert_eq!(waiting.iter().cloned().collect::<Vec<_>>(), rest);
     }
 }
+
+/// A change that can't be made for now goes behind the others, one queued meanwhile too, and
+/// those put there keep their order.
+#[test]
+fn a_change_put_last_waits_behind_the_others() {
+    for (s, _) in stores("last") {
+        s.save_ops("a1", &[seen(1, true), seen(1, false), seen(2, true)]).unwrap();
+        let mut waiting = s.waiting_ops("a1").unwrap();
+        s.add_op("a1", seen(3, true)).unwrap();
+        s.op_put_last("a1", &mut waiting).unwrap();
+        assert_eq!(s.load_ops("a1").unwrap(), [seen(1, false), seen(2, true), seen(3, true), seen(1, true)]);
+        s.op_put_last("a1", &mut waiting).unwrap();
+        let rest = [seen(2, true), seen(3, true), seen(1, true), seen(1, false)];
+        assert_eq!(s.load_ops("a1").unwrap(), rest);
+        assert_eq!(waiting.iter().cloned().collect::<Vec<_>>(), rest);
+        s.save_ops("a1", &[]).unwrap();
+        s.op_put_last("a1", &mut waiting).unwrap();
+        assert!(waiting.is_empty(), "the account's changes gone meanwhile");
+    }
+}

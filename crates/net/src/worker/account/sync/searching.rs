@@ -44,6 +44,9 @@ impl Worker {
             if !still() {
                 break;
             }
+            if self.archive_left(f) {
+                continue;
+            }
             // What a folder finds goes out as it's found.
             let mut sent = |keys: Vec<MessageKey>, new: usize| {
                 if new > 0 {
@@ -61,6 +64,9 @@ impl Worker {
             if let Err(e) = found {
                 log::info!("{id}/{f}: searching the server: {e}");
                 failed = Some(e.to_string());
+                if self.archive_failed(f, &e) {
+                    continue;
+                }
                 // Nothing more is asked on a connection that may hold half an answer.
                 if e.is_fatal() {
                     self.conn = None;

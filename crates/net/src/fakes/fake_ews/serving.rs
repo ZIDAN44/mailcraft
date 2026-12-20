@@ -225,7 +225,18 @@ fn serve_connection(mut s: TcpStream, shared: &Arc<Mutex<Data>>, number: usize) 
             continue;
         }
         // The archive out of reach ([`Data::archive_unreachable`]).
-        if shared.lock().unwrap().archive_unreachable && String::from_utf8_lossy(&r.body).contains("archivemsgfolderroot") {
+        let archives = {
+            let mut d = shared.lock().unwrap();
+            let body = String::from_utf8_lossy(&r.body);
+            d.archive_unreachable |= d.lost_at_archive && body.contains("archivemsgfolderroot");
+            d.archive_unreachable
+                && (d.lost_at_archive || body.contains("archivemsgfolderroot") || {
+                    let ids = d.archive_ids();
+                    let items = d.items.iter().filter(|i| ids.contains(&i.folder)).map(|i| &i.id);
+                    ids.iter().chain(items).any(|id| body.contains(&format!("\"{id}\"")))
+                })
+        };
+        if archives {
             if let Some(n) = in_hand.take() {
                 shared.lock().unwrap().answered(n);
             }

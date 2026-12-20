@@ -45,12 +45,14 @@ impl Client {
             top = format!("{} ({n})", archive_name(&self.email));
             n += 1;
         }
+        self.archive_unread.set(false);
         match self.archive_folders(&top) {
             Ok(a) => out.extend(a),
-            // The connection lost: the listing stops, so the archive isn't taken for gone (its
-            // open folder left, its paths dropped) until the next.
-            Err(e @ (NetError::Io(_) | NetError::Closed(_) | NetError::Tls(_))) => return Err(e),
-            Err(e) => log::info!("no online archive: {e}"),
+            // The connection lost, and the mailbox itself out of reach: the listing stops.
+            Err(e) if e.is_fatal() && !self.answers() => return Err(e),
+            // The archive's trouble alone (it may be on another server, or in the cloud): the
+            // account goes on without it, and it isn't taken for gone.
+            Err(e) => self.leave_archive(&e),
         }
         // Exchange's public folders, under a folder of their own (a server without them, or
         // one that won't show them, just has none).

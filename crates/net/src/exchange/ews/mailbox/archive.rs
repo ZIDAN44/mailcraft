@@ -8,37 +8,99 @@ const ARCHIVE_ROOT: &str = "archivemsgfolderroot";
 /// The archive's own Deleted Items, where what's deleted in it goes.
 const ARCHIVE_TRASH: &str = "archivedeleteditems";
 
+/// What a server answers when the archive can't be read for now. Any other refusal: the account
+/// has none (one turned off isn't kept for ever).
+const FOR_NOW: [&str; 15] = [
+    "ErrorADUnavailable",
+    "ErrorArchiveMailboxServiceDiscoveryFailed",
+    "ErrorConnectionFailed",
+    "ErrorExceededConnectionCount",
+    "ErrorFindRemoteArchiveFolderFailed",
+    "ErrorGetRemoteArchiveFolderFailed",
+    "ErrorInsufficientResources",
+    "ErrorInternalServerError",
+    "ErrorInternalServerTransientError",
+    "ErrorMailboxFailover",
+    "ErrorMailboxMoveInProgress",
+    "ErrorMailboxStoreUnavailable",
+    "ErrorServerBusy",
+    "ErrorTimeoutExpired",
+    "ErrorTooManyObjectsOpened",
+];
+
 impl Client {
+    /// Whether the online archive couldn't be read when it was last tried: its folders stay as
+    /// they were, and aren't asked for again before the next listing.
+    pub(crate) fn archive_unread(&self) -> bool {
+        self.archive_unread.get()
+    }
+
+    /// The online archive is left alone until the next listing.
+    pub(crate) fn leave_archive(&self, why: &NetError) {
+        log::info!("the online archive isn't read for now: {why}");
+        self.archive_unread.set(true);
+    }
+
+    /// Whether `f` is a folder of the online archive: of a mailbox of the account's own address.
+    pub(crate) fn in_archive(&self, f: &Folder) -> bool {
+        f.mailbox.as_deref().is_some_and(|m| m.eq_ignore_ascii_case(&self.email))
+    }
+
+    /// The archive's top folder in `folders`, which every one of its folders is in, and the
+    /// delimiter of their paths.
+    pub(crate) fn archive_top<'a>(&self, folders: &'a [Folder]) -> Option<(&'a str, Option<char>)> {
+        let f = folders.iter().find(|f| self.in_archive(f))?;
+        let top = f.delimiter.and_then(|d| f.path.split(d).next()).unwrap_or(&f.path);
+        Some((top, f.delimiter))
+    }
+
+    /// Whether the account's own mailbox answers (its Inbox): what failed in the archive is then
+    /// the archive's trouble, not the connection's.
+    pub(crate) fn answers(&self) -> bool {
+        self.get_one("inbox").is_ok()
+    }
+
+    /// Whether the archive answers again; it's read from then on.
+    pub(crate) fn archive_back(&self) -> bool {
+        let back = self.get_one(ARCHIVE_ROOT).is_ok_and(|doc| messages(&doc).first().is_some_and(|m| check_message(m).is_ok()));
+        if back {
+            self.archive_unread.set(false);
+        }
+        back
+    }
+
+    /// One of Exchange's own folders asked for by its name.
+    fn get_one(&self, name: &str) -> Result<El> {
+        self.call(&format!(
+            "<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape></m:FolderShape>\
+             <m:FolderIds><t:DistinguishedFolderId Id=\"{name}\"/></m:FolderIds></m:GetFolder>"
+        ))
+    }
+
     /// The online archive's mail folders, under a folder named for it (`top`), or none when the
-    /// account has no archive. The archive is the account's own, so its folders are asked for
-    /// as the account's, with no mailbox named and no other routing; they're noted in
-    /// `archive_roles`, the archive's Deleted Items as its bin.
+    /// account has no archive; an error when that can't be told. The archive is the account's
+    /// own, so its folders are asked for as the account's, with no mailbox named and no other
+    /// routing; they're noted in `archive_roles`, the archive's Deleted Items as its bin.
     pub(super) fn archive_folders(&self, top: &str) -> Result<Vec<Mailbox>> {
         // What the last listing found isn't taken for this one's, whatever comes.
         self.archive_roles.borrow_mut().clear();
         let ids: String = [ARCHIVE_ROOT, ARCHIVE_TRASH].iter().map(|n| format!("<t:DistinguishedFolderId Id=\"{n}\"/>")).collect();
-        let found = self.call(&format!(
+        let doc = self.call(&format!(
             "<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>\
              <t:FieldURI FieldURI=\"folder:DisplayName\"/><t:FieldURI FieldURI=\"folder:TotalCount\"/>\
              <t:FieldURI FieldURI=\"folder:UnreadCount\"/></t:AdditionalProperties></m:FolderShape><m:FolderIds>{ids}</m:FolderIds></m:GetFolder>"
-        ));
-        let (found, bin) = match found {
-            Ok(doc) => {
-                // The bin as the server has it: its name and counts.
-                let bin = messages(&doc).get(1).and_then(|m| m.find("Folder")).map(|f| {
-                    let name = f.text_of("DisplayName").map(|n| n.trim().to_string()).filter(|n| !n.is_empty());
-                    (name, count_of(f, "TotalCount"), count_of(f, "UnreadCount"))
-                });
-                (folder_ids(&doc), bin)
+        ))?;
+        for m in messages(&doc) {
+            if m.text_of("ResponseCode").is_some_and(|code| FOR_NOW.contains(&code.trim())) {
+                check_message(m)?;
             }
-            // A server that refuses to be asked (one whose schema hasn't the archive's
-            // folders): none.
-            Err(e @ (NetError::Protocol(_) | NetError::Bad(_))) => {
-                log::info!("no online archive: {e}");
-                return Ok(Vec::new());
-            }
-            Err(e) => return Err(e),
-        };
+        }
+        // The bin as the server has it: its name and counts.
+        let bin = messages(&doc).get(1).and_then(|m| m.find("Folder")).map(|f| {
+            let name = f.text_of("DisplayName").map(|n| n.trim().to_string()).filter(|n| !n.is_empty());
+            (name, count_of(f, "TotalCount"), count_of(f, "UnreadCount"))
+        });
+        let found = folder_ids(&doc);
         // No archive (one may be turned on later, so it's asked for at each listing): left out.
         let Some(root_id) = found.first().cloned().flatten() else { return Ok(Vec::new()) };
         let trash = found.get(1).cloned().flatten();

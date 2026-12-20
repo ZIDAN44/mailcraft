@@ -5,6 +5,7 @@ use super::*;
 use crate::sync::Midway;
 use mailcraft_store::FolderState;
 
+mod archive;
 mod calendars;
 mod searching;
 mod waiting;
@@ -39,11 +40,12 @@ impl Worker {
     /// [`Worker::relist_as`]; the main connection's list not said (nor written) unless `say`.
     pub(crate) fn relist_with(&mut self, quiet: bool, say: bool) -> bool {
         let id = self.id();
+        let before = self.archive_before();
         let listed = match self.conn.as_mut() {
             Some(Conn::Imap(c)) => c.list(&id),
             Some(Conn::Jmap(c)) => jmap::list_folders(c, &mut self.jstate, &id),
             Some(Conn::Graph(c)) => crate::graph::list_folders(c, &mut self.jstate, &id),
-            Some(Conn::Ews(c)) => crate::ews::list_folders(c, &mut self.jstate, &id),
+            Some(Conn::Ews(c)) => crate::ews::list_folders_after(c, &mut self.jstate, &id, &before),
             Some(Conn::Pop) => crate::pop::folders(&self.store, &id),
             None => Err(NetError::Closed("not connected".into())),
         };
@@ -133,6 +135,7 @@ impl Worker {
     /// The folder list, then every folder (Inbox first), staying responsive to opened messages.
     pub(crate) fn sync_all(&mut self, rx: &Receiver<Job>) {
         let began = Instant::now();
+        self.archive_again();
         if !self.relist() {
             return;
         }
@@ -450,14 +453,18 @@ impl Worker {
     /// [`Self::sync_one`], its count left for the caller to say: whether it's to be said (it
     /// changed, or the folder's mail did).
     fn sync_counted(&mut self, path: &str) -> bool {
+        if self.archive_left(path) {
+            return false;
+        }
         self.working(true);
         let waiting = self.waiting_folders(path);
         self.status(SyncStatus::Syncing { folder: path.to_string(), progress: None, waiting: waiting.clone() });
         // A folder asked to keep more keeps them (the API servers keep only the newest window).
-        let window = self.windows.get(path).copied().unwrap_or(0).max(self.opts.window);
+        let opts = self.opts_for(path);
+        let window = opts.window;
         let newest_only = self.ahead_only.remove(path) == Some(window);
         self.more_ahead.retain(|f| f != path);
-        let (store, opts, id, seen) = (self.store.clone(), SyncOptions { window, newest_only, ..self.opts }, self.id(), self.removals);
+        let (store, opts, id, seen) = (self.store.clone(), SyncOptions { newest_only, ..opts }, self.id(), self.removals);
         // Nothing of it written once its account is removed, the sync on its way (found in review:
         // its folder came back with the Inbox in it, over IMAP, JMAP, Graph, Exchange and POP).
         // What's saved shown as the sync goes: the folder's new list, then every hundred messages
@@ -529,7 +536,9 @@ impl Worker {
                 false
             }
             Err(e) => {
-                self.failed(e);
+                if !self.archive_failed(path, &e) {
+                    self.failed(e);
+                }
                 false
             }
         }
@@ -631,9 +640,8 @@ impl Worker {
     /// The folder list's total is up to the folder's window, as a sync's own is (found in
     /// review: a folder keeping its newest thousand of 5,000 said 1,000 of 5,000 listed).
     fn says_progress(&self, path: &str, waiting: Vec<String>) -> Option<SaysProgress> {
-        let window = self.windows.get(path).copied().unwrap_or(0).max(self.opts.window);
         let total = self.folders.iter().find(|f| f.path == path).map_or(0, |f| f.total);
-        let total = crate::sync::to_list(total, &SyncOptions { window, ..self.opts });
+        let total = crate::sync::to_list(total, &self.opts_for(path));
         self.main.is_none().then_some(SaysProgress { waiting, total })
     }
 

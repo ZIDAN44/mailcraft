@@ -148,6 +148,11 @@ messages with strings get stable numbers in their place, used as UIDs under UIDV
 - **EWS** (`crates/net/src/exchange/ews.rs`), Exchange Web Services, serves on-premises Exchange
   2010 SP2 and later.
   - It signs in with NTLMv2 (Windows sign-in) or Basic, and finds the server with Autodiscover.
+  - The account's online archive (`ews/mailbox/archive.rs`) is listed as a mailbox of the account's
+    own address. It may be on another server: when it can't be read and the mailbox itself
+    answers, its folders and cache stay as they were, changes made in it wait behind the others, and
+    it's left until the next listing.
+    Settings that keep every message aren't applied to it (`worker/account/sync/archive.rs`).
   - Calendars and contacts are in `ews_pim.rs`, read a step at a time (`ews_pim/pass.rs`): the
     mail is looked at between steps, and Send / Receive reads it then.
   - A pull subscription to the mailbox's folders (`ews/watch.rs`) says which changed. It's

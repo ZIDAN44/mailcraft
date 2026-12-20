@@ -25,6 +25,10 @@ impl Data {
                 out.push(err("ErrorAccessDenied"));
                 continue;
             }
+            if let Some(e) = self.archive_error.as_deref().filter(|_| f.attr("Id").is_some_and(|id| id.starts_with("archive") && id != "archive")) {
+                out.push(err(e));
+                continue;
+            }
             let root = f.attr("Id") == Some("publicfoldersroot");
             match self.folder_id(&f).and_then(|id| self.folders.iter().find(|x| x.id == id).cloned()) {
                 // The root is the hierarchy's; any other public folder, its content's.
