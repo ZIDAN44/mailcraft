@@ -125,6 +125,18 @@ impl Session {
         self.stood_in.last().filter(|w| w.key == *key).and_then(|w| w.summary.as_ref())
     }
 
+    /// Whether message `key` is kept here, in the list shown or not: its folder's list is read
+    /// for it when it isn't in memory (let go of to make room, or read again since a sync), and
+    /// one that can't be read now says so. An AI agent's isn't read for: the question it's asked
+    /// about by names only what's in memory.
+    pub(crate) fn kept_in_folder(&mut self, key: &MessageKey) -> Result<bool, CmdError> {
+        if self.for_agent.get() || self.summary(key).is_some() || self.folder(&key.account, &key.folder).is_none() {
+            return Ok(self.known_summary(key).is_some());
+        }
+        self.folders_ready(&[(key.account.clone(), key.folder.clone())])?;
+        Ok(self.in_its_folder(key).is_some())
+    }
+
     /// The message `key` as its folder keeps it here, whatever the list shows.
     fn in_its_folder(&mut self, key: &MessageKey) -> Option<SharedSummary> {
         let folder = self.folder_state(&key.account, &key.folder);

@@ -122,3 +122,100 @@ fn a_windows_folder_stays_in_memory() {
     s.run("mail.archive", &json!({"keys": [own.to_id()]})).unwrap();
     assert!(s.gone_from_folder(&own));
 }
+
+/// Unread messages of another folder than the one shown, as "Everything with them…" lists them.
+fn unread_elsewhere(name: &str) -> (Session, Vec<mailcraft_model::MessageKey>) {
+    let mut s = sample_session(name);
+    s.run("folder.open", &json!({"account": "sample", "folder": "Archive"})).unwrap();
+    let unread = s.folder_state("sample", "INBOX").messages.iter().filter(|m| !m.flags.seen).map(|m| m.key.clone()).collect::<Vec<_>>();
+    assert!(!unread.is_empty() && unread.iter().all(|k| s.summary(k).is_none()), "not in the list shown");
+    (s, unread)
+}
+
+/// A message from a folder not shown, opened in a window of its own, is marked read as one from
+/// the list is; the main window stays where it was (#547).
+#[test]
+fn a_message_from_another_folder_is_read_in_its_window() {
+    let (mut s, unread) = unread_elsewhere("window-elsewhere-read");
+    let (shown, k) = (s.row_keys(), &unread[0]);
+    s.run("message.popOut", &json!({"key": k.to_id()})).unwrap();
+    assert!(s.known_summary(k).unwrap().flags.seen);
+    assert_eq!((s.view_title().as_str(), s.row_keys(), s.selection.len()), ("Archive", shown, 0));
+}
+
+/// Its folder's list isn't in memory (let go of to make room, or read again as mail came): the
+/// message opens all the same. One gone from its folder since is refused, and so is an AI
+/// agent's command: the user would be asked about a message the question can't name (#547).
+#[test]
+fn a_message_opens_whose_folder_is_not_in_memory() {
+    for changed in [true, false] {
+        let mut s = sample_session(&format!("window-elsewhere-let-go-{changed}"));
+        let k = s.folder_state("sample", "Archive").messages[0].key.clone();
+        if changed {
+            s.apply(Event::FolderChanged { account: "sample".into(), folder: "Archive".into() });
+        } else {
+            s.set_cache_limit(1);
+        }
+        assert!(s.known_summary(&k).is_none(), "not in memory");
+        assert!(s.run_for_agent("message.popOut", &json!({"key": k.to_id()})).is_err());
+        let gone = mailcraft_model::MessageKey { uid: u32::MAX, ..k.clone() };
+        assert!(s.run("message.popOut", &json!({"key": gone.to_id()})).is_err());
+        assert!(s.windows.is_empty());
+        // Read for that one; let go of again.
+        if changed {
+            s.apply(Event::FolderChanged { account: "sample".into(), folder: "Archive".into() });
+        } else {
+            s.set_cache_limit(1);
+        }
+        s.run("message.popOut", &json!({"key": k.to_id()})).unwrap();
+        assert!(s.windows.len() == 1 && s.windows[0].parsed.is_some(), "{changed}");
+    }
+}
+
+/// A message without a `Date`, in a folder not shown: its window gives the time the server took
+/// it in, as the list does, not 1 January 1970 (#547).
+#[test]
+fn a_message_from_another_folder_without_a_date_has_the_lists() {
+    let (mut s, unread) = unread_elsewhere("window-elsewhere-date");
+    let k = &unread[0];
+    let when = s.known_summary(k).unwrap().date;
+    s.store.clone().unwrap().write_body(k, b"From: zoe@studio.example\r\nSubject: Undated\r\n\r\nhi\r\n").unwrap();
+    s.run("message.popOut", &json!({"key": k.to_id()})).unwrap();
+    assert!(when > 0);
+    assert_eq!(s.windows[0].parsed.as_ref().unwrap().date, when);
+}
+
+/// The task list's copy of flagged mail, read again a while after a folder changes, isn't what a
+/// message opens by: one marked unread since is read when opened (#547).
+#[test]
+fn a_flagged_message_marked_unread_is_read_in_its_window() {
+    let (mut s, unread) = unread_elsewhere("window-elsewhere-flagged");
+    let k = &unread[0];
+    for flag in [Flag::Flagged, Flag::Seen] {
+        s.apply_op("sample", Op::SetFlag { keys: vec![k.clone()], flag, on: true });
+    }
+    assert!(s.store.as_ref().unwrap().flush_marks());
+    while s.todo_step() {}
+    s.apply_op("sample", Op::SetFlag { keys: vec![k.clone()], flag: Flag::Seen, on: false });
+    assert!(s.todo_message(k).unwrap().flags.seen, "not read again yet");
+    s.run("message.popOut", &json!({"key": k.to_id()})).unwrap();
+    assert!(s.folder_state("sample", "INBOX").messages.iter().find(|m| m.key == *k).unwrap().flags.seen);
+}
+
+/// Nor is one gone from its folder since opened, the task list having it still (#547).
+#[test]
+fn a_flagged_message_gone_from_its_folder_is_not_opened() {
+    let mut s = sample_session("window-elsewhere-flagged-gone");
+    let k = s.folder_state("sample", "Archive").messages[0].key.clone();
+    s.apply_op("sample", Op::SetFlag { keys: vec![k.clone()], flag: Flag::Flagged, on: true });
+    let store = s.store.clone().unwrap();
+    assert!(store.flush_marks());
+    while s.todo_step() {}
+    let mut st = store.load_folder("sample", "Archive").unwrap();
+    st.messages.retain(|m| m.key != k);
+    store.save_folder("sample", "Archive", &st).unwrap();
+    s.apply(Event::FolderChanged { account: "sample".into(), folder: "Archive".into() });
+    assert!(s.known_summary(&k).is_some(), "the task list's, not read again yet");
+    assert!(s.run("message.popOut", &json!({"key": k.to_id()})).is_err());
+    assert!(s.windows.is_empty());
+}

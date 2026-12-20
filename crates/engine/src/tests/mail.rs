@@ -317,6 +317,24 @@ hi
     assert_eq!(s.windows.len(), keys.len().min(crate::session::MAX_WINDOWS));
 }
 
+/// "Everything with them…" lists mail from every folder; one of them clicked while
+/// another folder is shown opens in its window, not refused as not in the list (#547). A key no
+/// folder holds is still refused.
+#[test]
+fn a_message_from_another_folder_opens_in_its_window() {
+    let mut s = sample_session("window-other-folder");
+    assert_eq!(s.view_title(), "Inbox");
+    let k = s.folder_state("sample", "Sent").messages.first().map(|m| m.key.clone()).unwrap();
+    assert!(s.summary(&k).is_none(), "not in the list shown");
+    s.run("message.popOut", &json!({"key": k.to_id()})).unwrap();
+    assert_eq!(s.windows.len(), 1);
+    assert_eq!(s.windows[0].key, k);
+    let mut gone = k.clone();
+    gone.uid = u32::MAX;
+    assert!(s.run("message.popOut", &json!({"key": gone.to_id()})).is_err());
+    assert_eq!(s.windows.len(), 1);
+}
+
 /// A message waiting in the reading pane and in a window of its own is parsed once when it
 /// comes, both showing that one parse (each frame copies it for nothing); a reply quotes a copy
 /// of its own, the one shown left as it was.
