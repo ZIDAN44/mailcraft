@@ -6,6 +6,7 @@ use egui::accesskit::Role;
 
 use super::*;
 
+mod assistant_page;
 mod event_read;
 mod event_window;
 

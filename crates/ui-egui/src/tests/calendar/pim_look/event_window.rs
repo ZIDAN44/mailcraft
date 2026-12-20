@@ -44,12 +44,25 @@ fn button(named: &[Named], label: &str) -> egui::Rect {
 /// What a window of its own `size` with the form in it tells a screen reader, as it settles
 /// (`items.rs` draws it so).
 pub(super) fn in_its_window(a: &mut MailApp, size: egui::Vec2) -> Vec<Named> {
+    named_in(&window_of_its_own(a, size, None).0)
+}
+
+/// The form drawn in a window of its own `size`, as it settles, `at` clicked once it has; and the
+/// form after.
+pub(super) fn window_of_its_own(a: &mut MailApp, size: egui::Vec2, at: Option<egui::Pos2>) -> (egui::FullOutput, Dialog) {
     let Some(mut d) = a.ui.dialog.take() else { panic!("no form") };
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
     let mut out = None;
-    for _ in 0..5 {
-        let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)), ..Default::default() };
+    let press = |pos, pressed| Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    for step in 0..8 {
+        let events = match (step, at) {
+            (4, Some(p)) => vec![Event::PointerMoved(p)],
+            (5, Some(p)) => vec![press(p, true)],
+            (6, Some(p)) => vec![press(p, false)],
+            _ => vec![],
+        };
+        let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)), events, ..Default::default() };
         let mut full = ctx.run_ui(input, |ui| {
             let t = a.ui.tokens;
             let mut acts = Vec::new();
@@ -61,7 +74,7 @@ pub(super) fn in_its_window(a: &mut MailApp, size: egui::Vec2) -> Vec<Named> {
         full.textures_delta.clear();
         out = Some(full);
     }
-    named_in(&out.expect("drawn"))
+    (out.expect("drawn"), d)
 }
 
 /// #426: in Russian a series' buttons were wider than a narrow window: Cancel and Save were drawn

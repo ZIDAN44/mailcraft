@@ -192,7 +192,7 @@ pub struct EventForm {
     pub reading_notes: bool,
     /// Its online meeting (issue #25): the rooms to add, and what Save asks.
     pub meeting: MeetingState,
-    /// The Scheduling Assistant opened (issue #277); the guests and day whose times were asked
+    /// The Scheduling Assistant opened (issue #277), in the form's place (issue #525); the guests and day whose times were asked
     /// for last; what Next free time said.
     pub assist: bool,
     pub assist_asked: Option<(String, i64)>,
@@ -592,6 +592,11 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
     // What's needed less in a toolbar over it (issue #429): Delete, Show as, the reminder,
     // Private, Print.
     reading::form_bar(ui, t, f, acts);
+    // The Scheduling Assistant is a page of it, as a tab in Outlook (issue #525).
+    if f.assist && f.can_invite && !f.read_only && !f.is_guest() && !f.all_day {
+        guests::assistant_page(ui, s, t, f, acts);
+        return form_buttons(ui, t, f, acts);
+    }
     // An online meeting (Teams, Zoom…): Join, as Outlook has it, read-only calendar or not.
     if let Some(url) = f.join.clone() {
         if ui.add(egui::Button::new(RichText::new(tl!("Join meeting")).color(t.on_accent).strong()).fill(t.accent)).on_hover_text(&url).clicked() {
@@ -633,6 +638,17 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
 /// repeats.
 fn when_rows(ui: &mut Ui, t: &Tokens, f: &mut EventForm) {
     title_field(ui, &mut f.summary);
+    when_row(ui, t, f);
+    // One occurrence on its own has no repeat of its own (issue #241).
+    if !f.this_occurrence {
+        repeat_row(ui, t, "event-repeat", &mut f.repeat);
+        pattern::follow_choice(f, date_pick::first_day(ui.ctx()));
+        pattern::rows(ui, t, f);
+    }
+}
+
+/// When it is, on one line.
+fn when_row(ui: &mut Ui, t: &Tokens, f: &mut EventForm) {
     let start_before = typed_moment(&f.date, &f.start, f.all_day);
     // Its end's day once it ends on another, or doesn't end after it starts (an end typed
     // before the start: its day is what's wrong, or what's meant).
@@ -660,12 +676,6 @@ fn when_rows(ui: &mut Ui, t: &Tokens, f: &mut EventForm) {
         });
     });
     end_follows_start(f, start_before);
-    // One occurrence on its own has no repeat of its own (issue #241).
-    if !f.this_occurrence {
-        repeat_row(ui, t, "event-repeat", &mut f.repeat);
-        pattern::follow_choice(f, date_pick::first_day(ui.ctx()));
-        pattern::rows(ui, t, f);
-    }
 }
 
 /// The form under its fields: the guests by their answers, the notes, the answer, what else can
@@ -739,6 +749,11 @@ fn event_rest(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm, acts: &mu
     // Forwarding someone else's meeting (issue #234) and delegating one's place (#254) are the
     // meeting's as it's read (issue #429: its toolbar and ⋯), where it opens; they were buttons
     // under each other here.
+    form_buttons(ui, t, f, acts)
+}
+
+/// What went wrong saving it, and its buttons. Whether it stays open.
+fn form_buttons(ui: &mut Ui, t: &Tokens, f: &mut EventForm, acts: &mut Vec<Action>) -> bool {
     if let Some(e) = &f.error {
         ui.add_space(6.0);
         crate::dialogs::field_error(ui, t, e);

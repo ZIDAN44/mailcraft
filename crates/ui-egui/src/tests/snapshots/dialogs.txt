@@ -3289,3 +3289,42 @@ JW
 Two weeks ago
 SO
 
+## 97 Event
+Home | Send / Receive | View
+New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
+Favorites | Inbox | Re: Storyboard review on Thursday
+Inbox | 2 | 7 items · 2 unread
+Sam Okafor | <sam@studio.example>
+SO | Wed Oct 14 11:48
+All | Unread | Flagged | Has files | To: | Zoe Park | ; | Riley Moreno
+New event
+Today
+Busy | 15 minutes | Private | Print
+riley@studio.example (sample)
+Works for me. I'll book the small screening room from 2 pm and set up the projector. /  / Sam
+SO
+Inbox | 2
+Storyboard review
+Zoe Park
+ZP | When | – | 2026-10-15 | 10:00 | 11:00 | All day
+Storyboard review on Thursday
+Location | Add a place
+Junk Email | 1
+PS
+Invite | Zoe Park | Sam Okafor | Invite…
+Yesterday
+Ana Lima | Hide Scheduling Assistant | Next free time
+AL
+Search Folders | Sound mix, version 3
+Thu Oct 15
+08:00 | 09:00 | 10:00 | 11:00 | 12:00 | 13:00 | 14:00 | 15:00 | 16:00 | 17:00
+Last week | All together
+You
+CG
+Zoe Park | Asking their server…
+Sam Okafor | Asking their server…
+JW
+Save | Cancel
+Two weeks ago
+SO
+

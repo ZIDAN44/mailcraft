@@ -58,6 +58,15 @@ fn later(a: &MailApp) -> Vec<Dialog> {
     out.extend(file.map(|f| Dialog::CalendarFile(Box::new(f))));
     // Which calendars are listed (issue #496).
     out.push(Dialog::ChooseCalendars { account: "sample".into() });
+    // A meeting's Scheduling Assistant (issue #525).
+    let ten = a.session.clock.midnight(a.session.clock.local_day(a.session.clock.now) + 1) + 10 * 3600;
+    let mut assistant = Dialog::new_event(&a.session, Some(ten));
+    if let Dialog::Event(f) = &mut assistant {
+        f.summary = "Storyboard review".into();
+        f.guests = "Zoe Park <zoe@studio.example>, Sam Okafor <sam@studio.example>; ".into();
+        f.assist = true;
+    }
+    out.push(assistant);
     out
 }
 
