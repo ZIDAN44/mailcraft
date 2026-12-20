@@ -3,6 +3,8 @@
 
 use super::*;
 
+mod contact_photos;
+
 #[test]
 fn calendars_and_contacts_sync_and_autodiscover_finds_the_server() {
     use mailcraft_model::ical::CalEvent;

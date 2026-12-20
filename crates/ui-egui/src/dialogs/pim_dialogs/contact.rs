@@ -330,7 +330,7 @@ fn web_rows(ui: &mut Ui, t: &Tokens, f: &mut ContactForm) {
     }
 }
 
-/// `pictures`: the contact keeps a picture where it's saved (not in an Exchange account's
+/// `pictures`: the contact keeps a picture where it's saved (not in a Microsoft 365 account's
 /// contacts), so one can be added.
 pub fn contact(ui: &mut Ui, f: &mut ContactForm, pictures: bool, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     ui.set_width(crate::dialogs::form_width(ui, crate::sizes::DIALOG_L));

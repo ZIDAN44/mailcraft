@@ -145,15 +145,17 @@ pub(crate) fn card_from(v: &Value, mut c: mailcraft_model::vcard::Card) -> Resul
     }
     if let Some(x) = p::str(v, "photo") {
         c.set_photo(photo_of(x)?.as_ref().map(|(kind, bytes)| (*kind, bytes.as_slice())));
+        // Chosen or taken away here: the picture the server had isn't kept.
+        c.extra.retain(|l| !mailcraft_model::pim::is_picture_note(l));
     }
     Ok(c)
 }
 
-/// A picture given for a contact where it isn't kept (an Exchange account's contacts, issue
+/// A picture given for a contact where it isn't kept (a Microsoft 365 account's contacts, issue
 /// #307): refused, rather than shown until the next sync takes it away.
 pub(super) fn picture_kept(s: &Session, account: Option<&str>, uid: Option<&str>, v: &Value) -> Result<(), CmdError> {
     if p::str(v, "photo").is_some_and(|x| !x.trim().is_empty()) && !s.keeps_contact_picture(account, uid) {
-        return Err(CmdError::Disabled("a picture isn't kept in an Exchange account's contacts".into()));
+        return Err(CmdError::Disabled("a picture isn't kept in a Microsoft 365 account's contacts".into()));
     }
     Ok(())
 }

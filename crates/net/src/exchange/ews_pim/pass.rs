@@ -36,6 +36,8 @@ pub struct Pass {
     again: Vec<PimFolder>,
     /// Whether what was sent has been told ([`Pass::sent`]).
     told: bool,
+    /// What's left of the bytes of contacts' pictures this pass reads, in every folder.
+    pictures: super::photo::Budget,
 }
 
 impl Pass {
@@ -52,6 +54,7 @@ impl Pass {
             read: Vec::new(),
             again: Vec::new(),
             told: false,
+            pictures: super::photo::budget(),
         }
     }
 
@@ -114,7 +117,7 @@ impl Pass {
     }
 
     /// Read `f` again, in place of what this pass read of it before.
-    fn read_again(&mut self, c: &Client, f: PimFolder) -> Result<()> {
+    fn read_again(&mut self, c: &Client, pim: &Pim, f: PimFolder) -> Result<()> {
         let out = &mut self.out;
         match f {
             PimFolder::Calendar => {
@@ -127,7 +130,7 @@ impl Pass {
                 out.cards.retain(|k| k.book != CONTACTS);
                 out.synced_books.retain(|id| id != CONTACTS);
                 self.books.retain(|b| b.id != CONTACTS);
-                self.books.insert(0, read_contacts(c, out)?);
+                self.books.insert(0, read_contacts(c, pim, out, &self.pictures)?);
             }
             PimFolder::Tasks | PimFolder::Notes => {}
         }
@@ -149,7 +152,7 @@ impl Pass {
         // What changed meanwhile in a folder read already (issue #388).
         if !self.again.is_empty() {
             let f = self.again.remove(0);
-            self.read_again(c, f)?;
+            self.read_again(c, pim, f)?;
             return Ok(None);
         }
         let only = self.only.is_some();
@@ -183,14 +186,14 @@ impl Pass {
             Step::Shared(..) => {
                 // None left: on to the contacts, now.
                 if contacts {
-                    self.books.push(read_contacts(c, out)?);
+                    self.books.push(read_contacts(c, pim, out, &self.pictures)?);
                     self.read.push(PimFolder::Contacts);
                 }
                 Step::Contacts
             }
             Step::Contacts => {
                 if !only {
-                    read_public(c, out, &mut self.calendars, &mut self.books);
+                    read_public(c, pim, out, &mut self.calendars, &mut self.books, &self.pictures);
                 }
                 Step::Public
             }

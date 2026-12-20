@@ -428,17 +428,18 @@ impl Session {
         Ok(serde_json::json!({"uid": uid, "account": account}))
     }
 
-    /// Whether a contact's picture is kept with its card (issue #307): one on this computer, or
-    /// in a CardDAV address book, which takes the whole card; not in an Exchange account's
-    /// contacts, sent to Graph and EWS field by field without one, where a picture set here would
-    /// be gone at the next sync. `uid`: the contact's; `None`, a new one in `account` (or the
+    /// Whether a contact's picture is kept with its card (issue #307): one on this computer, in a
+    /// CardDAV address book, which takes the whole card, or in an on-premises Exchange account's
+    /// contacts, which have it as the file Outlook attaches; not in a Microsoft 365 account's,
+    /// sent to Graph field by field without one, where a picture set here would be gone at the
+    /// next sync. `uid`: the contact's; `None`, a new one in `account` (or the
     /// account shown).
     pub fn keeps_contact_picture(&self, account: Option<&str>, uid: Option<&str>) -> bool {
         let (account, here) = match uid.and_then(|u| self.find_person(u)) {
             Some(p) => (Some(p.account.to_string()), p.book == LOCAL),
             None => (self.account_or_shown(account).ok(), false),
         };
-        here || account.and_then(|a| self.pim.get(&a)).is_none_or(|p| !matches!(p.carddav_home.as_deref(), Some("graph" | "ews")))
+        here || account.and_then(|a| self.pim.get(&a)).is_none_or(|p| p.carddav_home.as_deref() != Some("graph"))
     }
 
     /// Whether a person is in an address book that can't be changed here (an organisation's
@@ -453,10 +454,16 @@ impl Session {
             return Err(CmdError::Disabled("this contact is in a shared address book that can't be changed here".into()));
         }
         let p = self.pim_mut(&account);
+        let exchange = p.carddav_home.as_deref() == Some("ews");
         let Some(c) = p.cards.iter_mut().find(|c| c.card.uid == uid) else { return Err(CmdError::Params(format!("no contact `{uid}`"))) };
         let mut card = c.card.clone();
         change(&mut card);
         check_card(&card)?;
+        // An Exchange contact's picture taken away: said, or the one on the server is kept.
+        let pictured = |c: &Card| mailcraft_mime::vcard_photo(&c.extra).is_some() || c.extra.iter().any(|l| mailcraft_model::pim::is_picture_note(l));
+        if exchange && c.book != LOCAL && pictured(&c.card) && !pictured(&card) {
+            card.extra.push(mailcraft_model::pim::PICTURE_REMOVED.into());
+        }
         c.card = card;
         let remote = c.book != LOCAL;
         c.dirty |= remote;
