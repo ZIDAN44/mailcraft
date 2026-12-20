@@ -127,6 +127,10 @@ fn what_changed_as_the_subscription_was_lost_is_read() {
     let m = mailbox("watch-lost", &[], |_| {});
     until(&m.pool, "the calendars read", |e| matches!(e, Event::DavSynced { .. }));
     eventually("subscribed", || !m.data.lock().unwrap().subscriptions.is_empty());
+    // Lost after it answered once: one lost before then is made again and reads nothing (on a
+    // slow machine it went before its first look, and the contact never came).
+    let asked = m.data.lock().unwrap().get_events_asked;
+    eventually("a look answered", || m.data.lock().unwrap().get_events_asked > asked);
     {
         let mut d = m.data.lock().unwrap();
         let contacts = d.by_name("Contacts").unwrap().id.clone();
