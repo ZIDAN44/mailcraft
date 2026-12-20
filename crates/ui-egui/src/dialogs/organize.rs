@@ -799,7 +799,7 @@ pub(crate) fn describe_actions(s: &Session, actions: &[RuleAction]) -> String {
                 let email = s.account(account).map_or(account.as_str(), |a| a.config.email.as_str());
                 tf!("copy to {folder}", folder = format!("{} ({email})", folder_path_label(s, folder)))
             }
-            RuleAction::MoveToRole(role) => tf!("move to {folder}", folder = tl!(role.label().unwrap_or("folder"))),
+            RuleAction::MoveToRole(role) => tf!("move to {folder}", folder = crate::i18n::tc("folder", role.label().unwrap_or("folder"))),
             RuleAction::MarkRead => tl!("mark read").to_string(),
             RuleAction::Flag => tl!("flag").to_string(),
             RuleAction::Pin => tl!("pin").to_string(),

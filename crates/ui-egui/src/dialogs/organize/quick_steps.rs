@@ -123,10 +123,8 @@ impl QuickStepForm {
     pub(crate) fn move_label(m: &StepMove) -> String {
         match m {
             StepMove::Stay => tl!("Don't move").to_string(),
-            StepMove::Role(FolderRole::Archive) => tl!("Archive").to_string(),
-            StepMove::Role(FolderRole::Trash) => tl!("Deleted Items").to_string(),
-            StepMove::Role(FolderRole::Junk) => tl!("Junk Email").to_string(),
-            StepMove::Role(r) => r.label().unwrap_or("").to_string(),
+            // As the folder pane names it: the Archive folder, not the Archive command.
+            StepMove::Role(r) => crate::i18n::tc("folder", r.label().unwrap_or("")).to_string(),
             StepMove::Folder(p) => p.clone(),
         }
     }

@@ -71,3 +71,44 @@ fn scrolling_past_the_last_rule_leaves_no_room_under_it() {
     let after = scroll(&mut a, -37.0, egui::MouseWheelSource::Trackpad).expect("the last rule, still drawn");
     assert!((after - end).abs() < 1.0, "the last rule's bottom went from {end} to {after}: blank space under it");
 }
+
+/// The folder a rule or a Quick Step moves to is named as the folder pane names it: the Archive
+/// folder took the Archive command's word, a verb in most languages (German's "Archivieren" for
+/// "Archiv"), in **Then move to** and in what a rule is said to do.
+#[test]
+fn the_archive_moved_to_is_the_folder_not_the_command() {
+    use crate::dialogs::{QuickStepForm, StepMove};
+    use mailcraft_engine::model::{FolderRole, organize::RuleAction};
+    let (mut a, _) = app("rules-archive-folder");
+    let ctx = egui::Context::default();
+    let mut apart = 0;
+    for lang in crate::i18n::Lang::all() {
+        a.ui.language = lang.code().to_string();
+        crate::i18n::set_current(lang);
+        for role in [FolderRole::Archive, FolderRole::Trash, FolderRole::Junk] {
+            let pane = a.session.accounts[0].folders.iter().find(|f| f.role == role).map(crate::i18n::folder).expect("the sample's");
+            assert_eq!(QuickStepForm::move_label(&StepMove::Role(role)), pane, "{}", lang.code());
+            let said = crate::dialogs::describe_actions(&a.session, &[RuleAction::MoveToRole(role)]);
+            assert_eq!(said, tf!("move to {folder}", folder = pane), "{}", lang.code());
+        }
+        apart += usize::from(crate::i18n::tc("folder", "Archive") != crate::i18n::t("Archive"));
+    }
+    assert!(apart > 10, "{apart} languages tell the folder from the command");
+    // As the dialog draws it: a new step moves to the Archive.
+    a.ui.language = "de".into();
+    crate::i18n::set_current(crate::i18n::Lang::all().find(|l| l.code() == "de").expect("German"));
+    a.ui.dialog = Some(Dialog::QuickStep(Box::new(QuickStepForm::new(&a.session))));
+    let size = egui::vec2(1280.0, 800.0);
+    for _ in 0..4 {
+        let _ = drawn_text(&ctx, &mut a, size);
+    }
+    let texts = drawn_text(&ctx, &mut a, size);
+    let label = texts.iter().find(|d| d.text == crate::i18n::t("Then move to")).map(|d| d.rect).expect("Then move to");
+    let beside: Vec<&str> = texts
+        .iter()
+        .filter(|d| (d.rect.center().y - label.center().y).abs() < 4.0 && d.rect.left() > label.right())
+        .map(|d| d.text.as_str())
+        .collect();
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+    assert!(beside.contains(&"Archiv"), "{beside:?}");
+}
