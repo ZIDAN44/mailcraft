@@ -188,7 +188,8 @@ impl EventForm {
 
 /// When it is, on one line, as the calendar writes a time: `Wed Dec 9 14:00 – 15:00`, the end's
 /// day too when it ends on another (`Wed Dec 9 22:00 – Thu Dec 10 01:00`), `All day` for one that
-/// takes whole days. A series opened whole says the occurrence it was opened at.
+/// takes whole days; its days in the interface's language. A series opened whole says the
+/// occurrence it was opened at.
 pub(super) fn when_text(f: &EventForm, s: &Session) -> String {
     let (Some(first), Some(last)) = (pattern::form_day(&f.date), pattern::form_day(&f.end_date)) else {
         return String::new();
@@ -200,7 +201,7 @@ pub(super) fn when_text(f: &EventForm, s: &Session) -> String {
         _ => first,
     };
     let end_day = day.saturating_add(last.saturating_sub(first));
-    let short = |d: i64| dates::day_short(d, &s.clock);
+    let short = |d: i64| crate::i18n::date(&dates::day_short(d, &s.clock));
     if f.all_day {
         let days = if end_day > day { format!("{} – {}", short(day), short(end_day)) } else { short(day) };
         return format!("{days} · {}", tl!("All day"));

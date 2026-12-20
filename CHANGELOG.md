@@ -54,6 +54,7 @@ on GitHub.
 - A follow-up day given to a **Microsoft 365** account's message shows as that day in Microsoft To Do: east of Greenwich it was the day before. And a flag, day or reminder the server refuses for a moment, as the message is being changed there too (HTTP 412), is tried again. (#481)
 - A browser sign-in begun again and finished stays finished: the page of the one before it, left open or cancelled, said minutes later that the account needed signing in again, or opened another page. The same for the permission to search an organisation's directory. (found reviewing #510)
 - In everything with someone, a search for `attachment:` finds the messages with a file of that name alone (one in a forwarded message too), not those that only say the word in their text, and lists those files alone, where it listed them all; an AI agent's `everything_with` as well. (#531)
+- A meeting's window says when it is in the interface's language: its date was in English in every one.
 
 ## 0.46.0
 

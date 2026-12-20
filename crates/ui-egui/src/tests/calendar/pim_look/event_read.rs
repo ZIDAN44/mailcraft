@@ -401,3 +401,44 @@ fn each_accounts_copy_opens_and_changes_alone() {
     assert_eq!(notes(&a, "sample"), "Mine");
     assert_ne!(notes(&a, &desk), "Mine");
 }
+
+/// When a meeting is, in its window and over a guest's form, is in the interface's language, as
+/// the list and the calendar write a date: it was in English in every one (`Thu Dec 17`).
+#[test]
+fn when_it_is_is_in_the_interfaces_language() {
+    use mailcraft_engine::model::dates;
+    let (mut a, _) = zoes_meeting("when");
+    let opened = a.ui.dialog.clone();
+    let (start, end) = a.session.find_event(UID).map(|(_, e)| (e.event.start, e.event.end)).expect("the sample's meeting");
+    let day = a.session.clock.local_day(start);
+    let english = dates::day_short(day, &a.session.clock);
+    for code in ["sv", "de", "ja", "en"] {
+        a.ui.language = code.into();
+        let lang = crate::i18n::Lang::all().find(|l| l.code() == code).expect(code);
+        crate::i18n::set_current(lang);
+        let short = |d: i64| crate::i18n::date(&dates::day_short(d, &a.session.clock));
+        let (today, tomorrow) = (short(day), short(day + 1));
+        assert!(code == "en" || today != english, "{code}: {today}");
+        let hm = |t: i64| crate::calendar::hm(t, &a.session);
+        let (from, to, all_day) = (hm(start), hm(end), crate::i18n::t("All day").to_string());
+        // To read, then its form; then one that ends the next day, and one that takes both days.
+        for editing in [false, true] {
+            for (over, whole, said) in [
+                (false, false, format!("{today} {from} – {to}")),
+                (true, false, format!("{today} {from} – {tomorrow} {to}")),
+                (true, true, format!("{today} – {tomorrow} · {all_day}")),
+            ] {
+                a.ui.dialog = opened.clone();
+                let Some(Dialog::Event(f)) = &mut a.ui.dialog else { panic!("its window") };
+                (f.reading, f.all_day) = (!editing, whole);
+                if over {
+                    f.end_date = dates::day_string(day + 1);
+                }
+                let shown = in_its_window(&mut a, egui::vec2(900.0, 900.0));
+                let names: Vec<_> = shown.iter().filter_map(Named::name).collect();
+                assert!(names.contains(&said.as_str()), "{code}, editing {editing}: no {said:?} in {names:?}");
+            }
+        }
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
