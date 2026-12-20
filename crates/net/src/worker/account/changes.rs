@@ -41,7 +41,7 @@ impl Worker {
             }
             Job::MoreMail { folder, more, .. } => {
                 let kept = self.store.load_folder(&self.acc.id, &folder).map(|f| f.messages.len()).unwrap_or(0);
-                let now = self.windows.get(&folder).copied().unwrap_or(0).max(self.opts.window).max(kept);
+                let now = self.opts_for(&folder).window.max(kept);
                 self.windows.insert(folder.clone(), now.saturating_add(more as usize).min(1_000_000));
                 let windows = &self.windows;
                 if let Some(Err(e)) =
@@ -353,6 +353,17 @@ impl Worker {
             if self.let_go_of() {
                 return;
             }
+            // Those in an online archive that can't be read wait, in their order, and those that
+            // build on them: the first of the others goes ahead.
+            let Some(next) = self.next_to_make(waiting.iter()) else { break };
+            if next > 0 {
+                if let Err(e) = self.store.op_put_first(&self.acc.id, &mut waiting, next) {
+                    self.notice(e.to_string());
+                    break;
+                }
+                retried = false;
+                continue;
+            }
             let Some(mut op) = waiting.first().cloned() else { break };
             // Named as it was before the server replaced it: made on the copy.
             for (from, to) in &self.replaced {
@@ -425,6 +436,7 @@ impl Worker {
                         relist = more || !listed;
                     }
                 }
+                Err(e) if self.archive_refused(&op, &e) => {}
                 Err(e) if e.is_fatal() => {
                     self.failed(e);
                     return;

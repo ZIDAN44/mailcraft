@@ -2,6 +2,10 @@
 
 use super::*;
 
+mod archive;
+use archive::archive_name;
+pub(crate) use archive::{FOR_NOW, archive_top, for_now, in_archive};
+
 impl Client {
     /// The account's mail folders, with their roles and counts.
     pub fn mailboxes(&self) -> Result<Vec<Mailbox>> {
@@ -33,6 +37,26 @@ impl Client {
             m.role = role_of.get(&m.id).copied().unwrap_or(FolderRole::Other);
         }
         keep_rooted(&mut out);
+        // The online archive, under a folder of its own (an account without one has none), named
+        // so it can't be taken for one of the account's folders: their paths would be one.
+        let mut top = archive_name(&self.email);
+        let mut n = 2;
+        // As many tries as there are folders: one is free by then.
+        // (A slash in a name is written another way in a path: `jmap::folders`.)
+        let written = |name: &str| name.replace('/', "∕");
+        while out.iter().any(|m| m.parent.is_none() && written(&m.name).eq_ignore_ascii_case(&written(&top))) && n <= out.len() + 2 {
+            top = format!("{} ({n})", archive_name(&self.email));
+            n += 1;
+        }
+        self.archive_unread.set(false);
+        match self.archive_folders(&top) {
+            Ok(a) => out.extend(a),
+            // The connection lost, and the mailbox itself out of reach: the listing stops.
+            Err(e) if e.is_fatal() && !self.answers() => return Err(e),
+            // The archive's trouble alone (it may be on another server, or in the cloud): the
+            // account goes on without it, and it isn't taken for gone.
+            Err(e) => self.leave_archive(&e),
+        }
         // Exchange's public folders, under a folder of their own (a server without them, or
         // one that won't show them, just has none).
         match self.public_folders() {
@@ -51,7 +75,7 @@ impl Client {
         let found = self.shared_mailboxes();
         *self.shared_listed.borrow_mut() = Listed::now(found.clone());
         for sm in found {
-            let taken = |n: &str| out.iter().any(|m| m.parent.is_none() && m.name.eq_ignore_ascii_case(n));
+            let taken = |n: &str| out.iter().any(|m| m.parent.is_none() && written(&m.name).eq_ignore_ascii_case(&written(n)));
             let top = if taken(&sm.name) { format!("{} ({})", sm.name, sm.address) } else { sm.name.clone() };
             match self.shared_folders(&sm, &top) {
                 Ok(f) if !f.is_empty() => {

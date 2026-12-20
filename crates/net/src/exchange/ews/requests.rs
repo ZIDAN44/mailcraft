@@ -528,7 +528,9 @@ pub(crate) fn check_message(m: &El) -> Result<()> {
                     let text = text.trim();
                     NetError::No(if field.is_empty() { format!("{text} ({code})") } else { format!("{text} ({field}, {code})") })
                 }
-                // Any other (the server busy) is refused as it says.
+                // Refused for now: its code kept ([`for_now`]).
+                _ if super::mailbox::FOR_NOW.contains(&code) && !text.contains(code) => NetError::No(format!("{text} ({code})")),
+                // Any other is refused as it says.
                 _ => NetError::No(text.to_string()),
             })
         }

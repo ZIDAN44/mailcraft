@@ -962,6 +962,7 @@ month	May	maj
 	Remove shared mailbox	Fjern delt postkasse
 	Opened by the server for your access to it	Åbnet af serveren, fordi du har adgang til den
 	Shared mailbox {address}, opened by {email}	Delt postkasse {address}, åbnet af {email}
+	Online archive of {email}	Onlinearkiv for {email}
 	The outgoing server has its own user name and password	Den udgående server har sit eget brugernavn og sin egen adgangskode
 	Sign in with	Log på med
 	NTLM (Secure Password Authentication)	NTLM (sikker godkendelse med adgangskode)
