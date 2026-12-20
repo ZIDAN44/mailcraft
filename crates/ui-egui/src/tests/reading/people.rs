@@ -229,6 +229,14 @@ fn a_long_to_and_cc_start_folded_to_a_line() {
     let link = more(&nodes).expect("+N more");
     assert_eq!(link.name(), Some(format!("+{} more", 38 - folded.len()).as_str()));
     assert!(says(&nodes, "Team"), "the Cc, which fits, whole");
+    // "To:" and "Cc:" apart from the names after them, semibold (issue #514).
+    for label in ["To:", "Cc:"] {
+        let texts = drawn_text(&ctx, &mut a, egui::vec2(1280.0, 800.0));
+        let wide = texts.iter().find(|d| d.text == label).map(|d| d.rect.width()).expect(label);
+        let font = crate::theme::semibold(crate::sizes::CAPTION);
+        let semibold = ctx.fonts_mut(|f| f.layout_no_wrap(label.into(), font, egui::Color32::WHITE).size().x);
+        assert!((wide - semibold).abs() < 0.1, "{label}: {wide} {semibold}");
+    }
 
     click(&ctx, &mut a, link.centre().unwrap());
     let nodes = shown(&ctx, &mut a, vec![]);

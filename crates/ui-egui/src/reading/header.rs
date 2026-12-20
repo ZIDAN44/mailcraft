@@ -265,7 +265,8 @@ fn sender_card(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, acts: &mut 
                     // Room after the words, not a space in them: in a right-to-left interface the
                     // space was on their other side, and the name touched them.
                     let room = 4.0;
-                    ui.label(RichText::new(*label).color(t.dim).small());
+                    // Apart from the names after it (issue #514).
+                    ui.label(RichText::new(*label).color(t.dim).font(list_label()));
                     ui.add_space(room);
                     for (i, a) in list.iter().take(shown).enumerate() {
                         if i > 0 {
@@ -329,6 +330,11 @@ fn sender_card(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, acts: &mut 
     drawn
 }
 
+/// How "To:" and "Cc:" are written.
+fn list_label() -> egui::FontId {
+    theme::semibold(crate::sizes::CAPTION)
+}
+
 /// How many of `list` fit on one line `width` wide after `label`, with "+N more" after them
 /// when that's not all (at least one: a name too long for the line wraps); all of them when they
 /// fit (issue #430). Measured as [`sender_card`] draws them: small, a ";" and 4 points between.
@@ -337,7 +343,7 @@ fn people_fitting(ui: &Ui, label: &str, list: &[EmailAddress], width: f32) -> us
     let w = |text: String| ui.painter().layout_no_wrap(text, small.clone(), Color32::WHITE).size().x;
     let sep = w(";".into()) + 4.0;
     let names: Vec<f32> = list.iter().take(MAX_PEOPLE_SHOWN).map(|a| w(a.display().to_string())).collect();
-    let start = w(label.to_string()) + 4.0;
+    let start = ui.painter().layout_no_wrap(label.to_string(), list_label(), Color32::WHITE).size().x + 4.0;
     let all = start + names.iter().sum::<f32>() + sep * names.len().saturating_sub(1) as f32;
     if names.len() == list.len() && all <= width {
         return list.len();

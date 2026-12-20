@@ -36,6 +36,7 @@ on GitHub.
 - On a Microsoft 365 account, messages downloaded to read offline come faster: connections are reused, three messages come at once (one left free for a message you open), and they're written to the data file together. (#498)
 - **Remind me of attachments I mention** also knows the German *Anlage*, as business mail says it ("in der Anlage", "siehe Anlage", "als Anlage"). "Anlage" in other phrases, where it's often a plant or an investment, doesn't count. In every language, words said together are found with a line's end between them too. (#489)
 - A meeting's window has **Edit** first on its toolbar and **Close** alone at its foot; its form has **Delete** and **Print** on the toolbar, and **Save** and **Cancel** alone at the foot (#517).
+- **To:** and **Cc:** over a message are in Semibold, apart from the names after them (#514).
 
 ### Fixed
 
