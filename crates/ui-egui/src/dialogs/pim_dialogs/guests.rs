@@ -350,8 +350,11 @@ fn people(ui: &mut Ui, s: &Session, t: &Tokens, head: &str, these: &[(String, Em
 /// times are asked for of the calendar's account's server as they're named, and as the day
 /// changes.
 pub(super) fn scheduling(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm, acts: &mut Vec<Action>) {
-    let guests: Vec<(String, String)> =
-        mailcraft_engine::model::addr::parse_list(&f.guests).unwrap_or_default().into_iter().map(|a| (a.name, a.email)).collect();
+    // Not the user's own address among them: they have a row already, and no server is asked for
+    // their times (issue #523: theirs stayed "Asking their server…").
+    let mine = my_addresses(s);
+    let others = mailcraft_engine::model::addr::parse_list(&f.guests).unwrap_or_default().into_iter();
+    let guests: Vec<(String, String)> = others.filter(|a| !mine.contains(&a.email.trim().to_ascii_lowercase())).map(|a| (a.name, a.email)).collect();
     let at = |date: &str, time: &str| mailcraft_engine::parse_local(&format!("{}T{}", date.trim(), time_param(time)), &s.clock).map(|(t, _)| t);
     let (Some(start), false) = (at(&f.date, &f.start), guests.is_empty() || f.all_day) else { return };
     let end = at(&f.end_date, &f.end).filter(|e| *e > start).unwrap_or(start + 1800);

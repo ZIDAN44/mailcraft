@@ -380,6 +380,13 @@ fn a_meetings_form_has_a_scheduling_assistant() {
     for want in ["All together", "You", "Ana Lima", "Hide Scheduling Assistant"] {
         assert!(texts.iter().any(|t| t == want), "{want}: {texts:?}");
     }
+    // The user's own address among the guests (issue #523): they have their row, "You", and no
+    // other, whose times no server is asked for.
+    if let Some(Dialog::Event(f)) = a.ui.dialog.as_mut() {
+        f.guests = format!("Ana Lima <{ANA}>, Riley <riley@studio.example>");
+    }
+    let texts = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 1000.0));
+    assert!(texts.iter().any(|t| t == "2 of 2 free") && !texts.iter().any(|t| t.contains("Asking their server")), "{texts:?}");
     // Open, it finds the next time too: all free now, so the half hour after.
     settle(&ctx, &mut a);
     click_named(&ctx, &mut a, "Next free time");
