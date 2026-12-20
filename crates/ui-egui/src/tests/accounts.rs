@@ -14,6 +14,7 @@ pub(super) mod importing;
 mod naming;
 mod offers;
 mod options_look;
+mod provider_help;
 mod send_receive;
 mod shared_mailboxes;
 

@@ -28,6 +28,7 @@ on GitHub.
 - A meeting of your own can be forwarded, as Outlook lets you: whoever you send it to gets the invitation from you, and the meeting's guests stay as they are (#518).
 - **Propose new time** is in a meeting's window too, beside your answer, for one day of a series as well, where it was only on the invitation's message (#519).
 - An account can have a name of its own, as Outlook's **Account name**: **Rename account…** on its menu in the folder pane, or **Rename…** beside **Account name** in **File › Info**. The folder pane, **Favorites**, **All Inboxes** and the folder pickers then show it by that name instead of its address (#450). The name on mail you send stays as it was.
+- An account added with the settings its mail service gives for its domain (its own autoconfig file, or the organisation's) has the pages of help that file names in **File › Info**, under **Help from your mail service**, in your language where it gives one: where to change your password, say. Opened only when you click **Open**. Those of Thunderbird's provider database aren't taken: they're about setting up Thunderbird (#486).
 
 ### Changed
 

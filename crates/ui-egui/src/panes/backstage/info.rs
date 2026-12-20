@@ -184,6 +184,19 @@ fn account_settings(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, acts
                 acts.push(Action::EditSignature { account: id.clone(), insert: false });
             }
         });
+        // The pages of help its mail service gives for it (issue #486), its own words in the
+        // window's language where it gave them, and where each goes.
+        for h in &a.config.provider_help {
+            let about = match h.about_in(crate::i18n::current().code()) {
+                Some(text) => format!("{text} · {}", h.host()),
+                None => h.host().to_string(),
+            };
+            setting_row(ui, t, false, name(t, tl!("Help from your mail service")), Some(note(t, &about)), |ui| {
+                if ui.button(tl!("Open")).on_hover_text(&h.url).clicked() {
+                    acts.push(Action::OpenUrl(h.url.clone()));
+                }
+            });
+        }
         setting_row(ui, t, false, name(t, tl!("Remove account")), None, |ui| {
             if ui.button(RichText::new(tl!("Remove account…")).color(t.danger)).clicked() {
                 acts.push(Action::Dialog(Dialog::RemoveAccount { account: id.clone(), email: a.config.email.clone() }));

@@ -3,6 +3,7 @@
 use super::*;
 
 mod checking;
+mod help;
 
 impl Session {
     /// The address and domain `account.discover` with `params` would ask the web and that
@@ -364,6 +365,7 @@ pub(super) fn new_account(s: &Session, v: &Value) -> Result<NewAccount, CmdError
         id: String::new(),
         name: p::str(v, "name").map(str::to_string).unwrap_or(guess.name.clone()),
         account_name: String::new(),
+        provider_help: Vec::new(),
         email: email.to_string(),
         username: p::str(v, "username").map(str::to_string).unwrap_or(guess.username.clone()),
         imap: if plain || pop.is_some() { ServerConfig::default() } else { server(v, "imap", &guess.imap)? },
@@ -438,6 +440,8 @@ pub(super) fn new_account(s: &Session, v: &Value) -> Result<NewAccount, CmdError
         None => None,
     };
     config.trusted_certificates = trusted_certificates(s, v)?;
+    // The pages of help found with its settings (issue #486).
+    config.provider_help = help::found_help(s, &config);
     Ok(NewAccount { config, password, smtp_password, pst })
 }
 

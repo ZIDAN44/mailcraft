@@ -6,7 +6,10 @@ use serde::{Deserialize, Serialize};
 
 use super::*;
 
+mod help;
 pub mod signature;
+
+pub use help::{MAX_PROVIDER_HELP, ProviderHelp};
 
 /// How an address's servers are looked for (issue #245: an organisation can turn each way off,
 /// and name its own autoconfig file, asked first). Every way, by default.
@@ -257,6 +260,10 @@ pub struct AccountConfig {
     /// only when the organisation's changes, so one the person changed or removed stays so.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub org_signature: String,
+    /// The pages of help its mail service gives for it (issue #486), from the configuration file
+    /// its own domain or organisation served as it was added: shown in File › Info.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub provider_help: Vec<ProviderHelp>,
 }
 
 /// Where an account's mail comes in from ([`AccountConfig::incoming_server`]).
@@ -296,6 +303,7 @@ impl AccountConfig {
             name: _,
             account_name: _,
             color: _,
+            provider_help: _,
             signatures: _,
             signature_new: _,
             signature_reply: _,

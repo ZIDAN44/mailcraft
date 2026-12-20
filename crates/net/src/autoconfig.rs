@@ -14,12 +14,14 @@
 //!
 //! The first answer wins; a POP server offered alongside is kept (`pop`) for POP accounts, and the
 //! calendar and address book servers a file names (`<calendar type="caldav">`, `<addressBook
-//! type="carddav">`, issue #176) for the account's calendars and contacts. Only
+//! type="carddav">`, issue #176) for the account's calendars and contacts. The pages of help a
+//! file names (`<documentation url>`, issue #486) are kept only from the organisation's file and
+//! the domain's own: the ISP database's are about setting up Thunderbird. Only
 //! the domain's own server is told the address; the others are asked about the domain, and
 //! only when the user types an address into the account dialog. Everything fetched is hostile input: sizes are capped and
 //! a bad file is simply skipped.
 
-use mailcraft_model::{AccountConfig, DavSettings, DiscoverRules, Security, ServerConfig};
+use mailcraft_model::{AccountConfig, DavSettings, DiscoverRules, MAX_PROVIDER_HELP, ProviderHelp, Security, ServerConfig};
 
 use crate::xml::{self, El};
 
@@ -89,7 +91,34 @@ pub fn parse_config(xml: &str, email: &str) -> Option<AccountConfig> {
     if !caldav.is_empty() || !carddav.is_empty() {
         c.dav = Some(DavSettings { caldav, carddav, username: None });
     }
+    c.provider_help = help(&doc);
     Some(c)
+}
+
+/// The pages of help a file names (`<documentation url="…"><descr lang="en">…</descr>`, issue
+/// #486), as many as an account keeps: each a web page's address, once.
+fn help(doc: &El) -> Vec<ProviderHelp> {
+    let mut blocks = Vec::new();
+    doc.all("documentation", &mut blocks);
+    let mut out: Vec<ProviderHelp> = Vec::new();
+    for b in blocks {
+        let about = b.children("descr").map(|d| (d.attr("lang").unwrap_or_default().to_string(), d.text.clone()));
+        if let Some(h) = b.attr("url").and_then(|u| ProviderHelp::new(u, about))
+            && !out.iter().any(|o| o.url == h.url)
+        {
+            out.push(h);
+        }
+        if out.len() >= MAX_PROVIDER_HELP {
+            break;
+        }
+    }
+    out
+}
+
+/// `c` without pages of help: a file other than the domain's own or the organisation's.
+fn without_help(mut c: AccountConfig) -> AccountConfig {
+    c.provider_help.clear();
+    c
 }
 
 /// A calendar or address book server's address from a configuration file: https alone (the file
@@ -188,7 +217,7 @@ pub fn discover_ruled(email: &str, l: &mut Lookups<'_>, rules: &DiscoverRules) -
     if rules.thunderbird
         && let Some(c) = try_url(l, &format!("https://autoconfig.thunderbird.net/v1.1/{domain}"))
     {
-        return Some(Found { config: c, source: "the ISP database".into() });
+        return Some(Found { config: without_help(c), source: "the ISP database".into() });
     }
     if rules.mx
         && let Some(mx) = (l.mx)(&domain).into_iter().next()
@@ -198,11 +227,11 @@ pub fn discover_ruled(email: &str, l: &mut Lookups<'_>, rules: &DiscoverRules) -
             if rules.thunderbird
                 && let Some(c) = try_url(l, &format!("https://autoconfig.thunderbird.net/v1.1/{base}"))
             {
-                return Some(Found { config: c, source: format!("the ISP database ({base} handles this domain's mail)") });
+                return Some(Found { config: without_help(c), source: format!("the ISP database ({base} handles this domain's mail)") });
             }
             // The mail provider's own configuration (asked about the domain, not the address).
             if let Some(c) = try_url(l, &format!("https://autoconfig.{base}/mail/config-v1.1.xml?emaildomain={domain}")) {
-                return Some(Found { config: own_dav_only(c, email), source: base });
+                return Some(Found { config: without_help(own_dav_only(c, email)), source: base });
             }
         }
     }
@@ -215,7 +244,7 @@ pub fn discover_ruled(email: &str, l: &mut Lookups<'_>, rules: &DiscoverRules) -
         && host.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-'))
         && let Some(c) = try_url(l, &format!("https://{host}/mail/config-v1.1.xml?emaildomain={domain}"))
     {
-        return Some(Found { config: own_dav_only(c, email), source: base_domain(&host) });
+        return Some(Found { config: without_help(own_dav_only(c, email)), source: base_domain(&host) });
     }
     let imap = (l.srv)(&format!("_imaps._tcp.{domain}"))
         .map(|(h, p)| ServerConfig { host: h, port: p, security: Security::Tls })
@@ -538,5 +567,43 @@ mod tests {
         assert!(discover_with("nobody", &mut Lookups { fetch: &mut none, mx: &mut no_mx, srv: &mut srv_none }).is_none());
         assert_eq!(base_domain("aspmx.l.google.com"), "google.com");
         assert_eq!(base_domain("mx1.mail.example.co.uk."), "example.co.uk");
+    }
+
+    /// Issue #486: the pages of help a file names (`<documentation>`) come with its servers from
+    /// the domain's own file; a page that isn't a web page's is left out, and those of the ISP
+    /// database (about setting up Thunderbird) aren't taken.
+    #[test]
+    fn help_pages_come_from_the_domains_own_file() {
+        let with_help = XML.replace(
+            "</emailProvider>",
+            r#"  <documentation url="https://www.example.org/help/mail?a=1&amp;b=2">
+      <descr lang="en">Change your password</descr>
+      <descr lang="de">Passwort &#228;ndern</descr>
+    </documentation>
+    <documentation url="javascript:alert(1)"><descr lang="en">Click</descr></documentation>
+    <documentation url="http://www.example.org/help/mail?a=1&amp;b=2"/>
+  </emailProvider>"#,
+        );
+        let c = parse_config(&with_help, "zoe@example.org").unwrap();
+        let urls: Vec<&str> = c.provider_help.iter().map(|h| h.url.as_str()).collect();
+        assert_eq!(urls, ["https://www.example.org/help/mail?a=1&b=2", "http://www.example.org/help/mail?a=1&b=2"]);
+        assert_eq!(c.provider_help[0].about_in("de"), Some("Passwort ändern"));
+        assert!(parse_config(XML, "zoe@example.org").unwrap().provider_help.is_empty());
+        let mut no_mx = |_: &str| Vec::new();
+        let mut srv = |_: &str| None;
+        let own =
+            |url: &str| (url == "https://autoconfig.example.org/mail/config-v1.1.xml?emailaddress=zoe%40example.org").then(|| with_help.clone());
+        let mut fetch = own;
+        let f = discover_with("zoe@example.org", &mut Lookups { fetch: &mut fetch, mx: &mut no_mx, srv: &mut srv }).unwrap();
+        assert_eq!(f.config.provider_help.len(), 2, "the domain's own file");
+        let mut database = |url: &str| (url == "https://autoconfig.thunderbird.net/v1.1/example.org").then(|| with_help.clone());
+        let f = discover_with("zoe@example.org", &mut Lookups { fetch: &mut database, mx: &mut no_mx, srv: &mut srv }).unwrap();
+        assert_eq!((f.source.as_str(), f.config.provider_help.len()), ("the ISP database", 0));
+        let mut many = |_: &str| {
+            let docs: String = (0..9).map(|i| format!(r#"<documentation url="https://example.org/{i}"/>"#)).collect();
+            Some(XML.replace("</emailProvider>", &format!("{docs}</emailProvider>")))
+        };
+        let f = discover_with("zoe@example.org", &mut Lookups { fetch: &mut many, mx: &mut no_mx, srv: &mut srv }).unwrap();
+        assert_eq!(f.config.provider_help.len(), MAX_PROVIDER_HELP);
     }
 }

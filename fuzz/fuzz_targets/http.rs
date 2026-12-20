@@ -1,7 +1,8 @@
 //! What a web server sends: an HTTP answer read whole and read as it streams (lengths, chunks, to
 //! the end of the connection), an event stream (JMAP push), a download's `Content-Range`; and
 //! what the updater reads from GitHub: the release list, a `SHA256SUMS.txt`, the quota header
-//! and release tags.
+//! and release tags; and a mail service's autoconfig file (its servers, calendars and pages of
+//! help).
 #![no_main]
 
 use std::io::{Read, Write};
@@ -67,5 +68,8 @@ fuzz_target!(|data: &[u8]| {
         // A release's checksums signature, as a key and as a signature (never one that checks out).
         let key = "RWQliLDa3ZytQjuBRmVLoTUtf0v4mJRwUxCKRqfeCbYmCCPEOrmGKJ6t";
         let _ = updates::signed::verify_sums(&[key, text], "v0.43.0", body, text);
+        if let Some(c) = mailcraft_net::autoconfig::parse_config(text, "zoe@example.org") {
+            assert!(c.provider_help.len() <= mailcraft_model::MAX_PROVIDER_HELP, "more pages of help than an account keeps");
+        }
     }
 });

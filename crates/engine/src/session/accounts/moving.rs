@@ -138,6 +138,8 @@ pub(super) fn on_graph(c: AccountConfig) -> AccountConfig {
         name,
         account_name,
         email,
+        // Help its mail service gives (the same service).
+        provider_help,
         // Who signs in: the address, until the browser says who did.
         username: _,
         oauth_user: _,
@@ -184,6 +186,7 @@ pub(super) fn on_graph(c: AccountConfig) -> AccountConfig {
         name,
         account_name,
         email,
+        provider_help,
         oauth: Some("microsoft".into()),
         graph: Some(mailcraft_model::GRAPH_URL.to_string()),
         signatures,
