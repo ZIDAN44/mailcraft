@@ -244,3 +244,20 @@ fn a_guest_is_who_the_engine_says() {
     let said: Vec<&str> = named.iter().filter_map(Named::name).collect();
     assert!(said.contains(&when(second).as_str()), "{} in {said:?}", when(second));
 }
+
+/// One's own meeting saved with its guests as they were sends none: those a sync brought while
+/// the form was open (a guest put in from Outlook) stay, where the form's list took them off
+/// again on Exchange (found reviewing #522). Changed, they're sent.
+#[test]
+fn a_meetings_guests_go_with_it_only_when_changed() {
+    let (mut a, _) = app("event-window-guests-sent");
+    let p = json!({"summary": "Mix", "start": "2026-10-20T10:00", "end": "2026-10-20T11:00", "attendees": "Ana <ana@x.example>, bo@x.example"});
+    let uid = a.session.run("event.create", &p).unwrap()["uid"].as_str().unwrap().to_string();
+    let start = a.session.find_event(&uid).map(|(_, e)| e.event.start).expect("made");
+    let mut f = crate::pim_dialogs::EventForm::open(&a.session, None, &uid, start).expect("its form");
+    f.summary = "Mix, take two".into();
+    let p = f.save_params();
+    assert!(p.get("attendees").is_none() && p["summary"] == "Mix, take two", "{p}");
+    f.guests = format!("{}, cy@x.example", f.guests.trim().trim_end_matches([',', ';']));
+    assert!(f.save_params()["attendees"].as_str().is_some_and(|g| g.contains("cy@x.example")));
+}

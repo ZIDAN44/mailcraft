@@ -49,6 +49,8 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
         let mine = (e.calendar == CALENDAR).then_some(me.as_slice());
         let fields = event_fields(&e.event);
         let owner = mailcraft_model::pim::shared_calendar_owner(&e.calendar);
+        // Whose meetings are the calendar's own to invite to: the account's, or its owner's.
+        let whose = owner.map_or_else(|| me.clone(), |o| vec![o]);
         // A changed occurrence made here (issue #241): made from the series' own occurrence on
         // the server (by the series' item and its number), not a new appointment beside it. Its
         // series not on the server yet: it goes once the series is there.
@@ -59,23 +61,19 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
             },
             None => None,
         };
+        let mut guests_kept = false;
         let r = in_calendar(c, &e.calendar, || {
             if let Some(occurrence) = &occurrence {
-                update(c, occurrence, &e.event, &fields, mine).map(|r| (r.id, r.key, r.answer))
-            } else if e.href.is_empty() {
-                let body: String = fields.iter().map(|(_, x)| x.as_str()).collect();
-                c.call_one(&format!(
-                    "<m:CreateItem SendMeetingInvitations=\"SendToNone\"><m:SavedItemFolderId>{}</m:SavedItemFolderId>\
-                     <m:Items><t:CalendarItem>{body}</t:CalendarItem></m:Items></m:CreateItem>",
-                    calendar_folder(owner)
-                ))
-                .map(|m| {
-                    let (id, key) = id_and_key(m.find("ItemId"));
-                    (id, key, Answer::Nothing)
+                update(c, occurrence, e, &fields, mine, &whose).map(|r| {
+                    guests_kept = r.guests_kept;
+                    (r.id, r.key, r.answer)
                 })
+            } else if e.href.is_empty() {
+                create(c, &calendar_folder(owner), &e.event, &fields, &whose).map(|(id, key)| (id, key, Answer::Nothing))
             } else {
-                update(c, &format!("<t:ItemId Id=\"{}\"/>", esc(&e.href)), &e.event, &fields, mine)
+                update(c, &format!("<t:ItemId Id=\"{}\"/>", esc(&e.href)), e, &fields, mine, &whose)
                     .and_then(|r| {
+                        guests_kept = r.guests_kept;
                         // Declined, it's gone from the calendar there: nothing left to take out.
                         if r.answer != Answer::Declined {
                             take_out_occurrences(c, &e.href, &e.event, r.taken_out.as_deref())?;
@@ -96,6 +94,9 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
         match r {
             // Someone else's event stays in their calendar.
             Ok((href, etag, answer)) => {
+                if guests_kept {
+                    out.errors.push(format!("{}: its guests were changed on the server meanwhile; the server's are kept", e.event.summary));
+                }
                 if answer == Answer::Unanswerable {
                     out.mail_answers.push((e.event.uid.clone(), e.event.recurrence_id));
                 }
@@ -119,14 +120,50 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
     }
 }
 
+/// Make the appointment `e` in `folder`: its id and change key. A meeting the calendar's own
+/// (`whose`) goes with its guests (issue #522: they were left out, and gone here at the next read),
+/// nobody mailed by the server, and under the uid its invitation was mailed with, which its
+/// guests' answers and MailCraft's updates name. A server that won't have a uid given gives its
+/// own, as ever.
+fn create(c: &Client, folder: &str, e: &CalEvent, fields: &[(&'static str, String)], whose: &[&str]) -> Result<(String, String)> {
+    let guests = guests::all(e, whose);
+    let make = |uid: &str| {
+        let mut body = String::new();
+        for (name, x) in fields {
+            // In the schema's order: the uid before the times, the guests after the place.
+            if *name == "Start" {
+                body.push_str(uid);
+            }
+            body.push_str(x);
+            if *name == "Location" {
+                body.push_str(&guests);
+            }
+        }
+        c.call_one(&format!(
+            "<m:CreateItem SendMeetingInvitations=\"SendToNone\"><m:SavedItemFolderId>{folder}</m:SavedItemFolderId>\
+             <m:Items><t:CalendarItem>{body}</t:CalendarItem></m:Items></m:CreateItem>"
+        ))
+        .map(|m| id_and_key(m.find("ItemId")))
+    };
+    if guests.is_empty() || e.uid.trim().is_empty() {
+        return make("");
+    }
+    match make(&format!("<t:UID>{}</t:UID>", esc(&e.uid))) {
+        Err(x) if crate::ews::property_refused(&x) => make(""),
+        made => made,
+    }
+}
+
 /// Change the appointment `target` (its `ItemId`, or an `OccurrenceItemId`) to `e`: only the
 /// fields its copy on the server doesn't have as they are here, as Outlook writes only what was
 /// changed. Every field went, those not changed too: an answer or a reminder set here rewrote the
 /// series' rule and times, which Exchange won't let be set on some items (issue #312), and a rule
 /// set again makes the series anew, without its changed occurrences (grommunio). The
 /// server's copy can't be read: every field, as before. Nothing to change: nothing sent. In the
-/// user's own calendar (`me`, their addresses), their answer goes first ([`answering`]).
-fn update(c: &Client, target: &str, e: &CalEvent, fields: &[(&'static str, String)], me: Option<&[&str]>) -> Result<Updated> {
+/// user's own calendar (`me`, their addresses), their answer goes first ([`answering`]). The
+/// guests of a meeting of the calendar's own (`whose`) go as they are here ([`guests`]).
+fn update(c: &Client, target: &str, stored: &StoredEvent, fields: &[(&'static str, String)], me: Option<&[&str]>, whose: &[&str]) -> Result<Updated> {
+    let e = &stored.event;
     let theirs = server_copy(c, target);
     let answer = match (me, theirs.as_ref()) {
         (Some(me), Some(t)) => answering::answer(c, e, t, me)?,
@@ -135,15 +172,29 @@ fn update(c: &Client, target: &str, e: &CalEvent, fields: &[(&'static str, Strin
     // Declined there, it's out of the calendar: nothing left to change.
     if answer == Answer::Declined {
         let (id, key) = id_and_key(theirs.as_ref().and_then(|t| t.child("ItemId")));
-        return Ok(Updated { id, key, taken_out: None, answer });
+        return Ok(Updated { id, key, taken_out: None, answer, guests_kept: false });
     }
     let before = theirs.as_ref().and_then(|t| appointment(t, None));
-    let (updates, names) = event_updates(e, fields, before.as_ref());
+    let (mut updates, mut names) = event_updates(e, fields, before.as_ref());
+    let guests_kept = match theirs.as_ref() {
+        Some(t) => {
+            // Changed there since it was read here (a guest's answer, or Outlook): a guest put in
+            // there isn't taken out for being missing here, and that's said.
+            let (_, key) = id_and_key(t.child("ItemId"));
+            let as_read = stored.etag.is_empty() || key == stored.etag;
+            let (guests, lists, stayed) = guests::changes(e, t, whose, as_read);
+            updates.push_str(&guests);
+            names.extend(lists);
+            stayed
+        }
+        // Its guests can't be compared: the server's stay as they are, which is said.
+        None => !guests::all(e, whose).is_empty(),
+    };
     // A rule set again makes the series anew, none of its occurrences taken out.
     let taken_out = before.map(|b| b.exdates).filter(|_| !names.contains(&"Recurrence"));
     if names.is_empty() {
         let (id, key) = id_and_key(theirs.as_ref().and_then(|t| t.child("ItemId")));
-        return Ok(Updated { id, key, taken_out, answer });
+        return Ok(Updated { id, key, taken_out, answer, guests_kept });
     }
     c.call_one(&format!(
         "<m:UpdateItem ConflictResolution=\"AlwaysOverwrite\" SendMeetingInvitationsOrCancellations=\"SendToNone\"><m:ItemChanges>\
@@ -151,7 +202,7 @@ fn update(c: &Client, target: &str, e: &CalEvent, fields: &[(&'static str, Strin
     ))
     .map(|m| {
         let (id, key) = id_and_key(m.find("ItemId"));
-        Updated { id, key, taken_out, answer }
+        Updated { id, key, taken_out, answer, guests_kept }
     })
     .inspect_err(|x| {
         // What kind of item, and what was sent: the notice says the appointment's title alone.
@@ -167,6 +218,8 @@ struct Updated {
     key: String,
     taken_out: Option<Vec<i64>>,
     answer: Answer,
+    /// Whether the server's guests stayed, its copy changed there since it was read.
+    guests_kept: bool,
 }
 
 /// The occurrences taken out of the series `e` here (its `EXDATE`s, a deleted or declined one)

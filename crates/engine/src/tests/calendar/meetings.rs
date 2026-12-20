@@ -277,3 +277,17 @@ fn each_accounts_copy_of_a_meeting_is_its_own() {
     assert!(s.find_event_in(Some(&desk), &uid).is_some_and(|(a, _)| a == desk));
     assert!(s.pim.get("sample").is_some_and(|p| !p.events.iter().any(|e| e.event.uid == uid)));
 }
+
+/// A meeting is saved with all its guests, past 200 too: they were cut to 200, and the rest taken
+/// off it on Exchange as it was saved again. One with more than Exchange's lists are read with is
+/// refused, not cut.
+#[test]
+fn a_meeting_keeps_every_guest() {
+    let mut s = sample_session("many-guests");
+    let list = |n: usize| (0..n).map(|i| format!("guest{i}@studio.example")).collect::<Vec<_>>().join(", ");
+    let p = json!({"summary": "All hands", "start": "2026-10-22T09:00", "end": "2026-10-22T10:00", "attendees": list(300)});
+    let uid = s.run("event.create", &p).unwrap()["uid"].as_str().unwrap().to_string();
+    assert_eq!(s.find_event(&uid).unwrap().1.event.attendees.len(), 300);
+    let p = json!({"summary": "Everyone", "start": "2026-10-22T09:00", "end": "2026-10-22T10:00", "attendees": list(1501)});
+    assert!(matches!(s.run("event.create", &p), Err(CmdError::Params(_))));
+}

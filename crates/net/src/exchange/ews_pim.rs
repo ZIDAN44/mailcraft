@@ -24,6 +24,8 @@ pub const CONTACTS: &str = "ews:contacts";
 const MAX_ITEMS: usize = 5000;
 /// A series' occurrences taken out, and its changed ones, kept at most.
 const MAX_EXDATES: usize = 1000;
+/// Guests read of each of a meeting's lists, at most.
+const MAX_GUESTS: usize = 500;
 const BATCH: usize = 50;
 const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -178,9 +180,9 @@ fn appointment(it: &El, original: Option<i64>) -> Option<CalEvent> {
     let mut attendees = Vec::new();
     // Its rooms and equipment too (issue #293), which Exchange keeps apart, as guests the server
     // answers for.
-    for list in ["RequiredAttendees", "OptionalAttendees", "Resources"] {
+    for list in guests::LISTS {
         if let Some(l) = it.child(list) {
-            for a in l.children("Attendee").take(500) {
+            for a in l.children("Attendee").take(MAX_GUESTS) {
                 if let Some(mut p) = person(a) {
                     if list == "Resources" {
                         p.cutype = "RESOURCE".into();
@@ -614,6 +616,7 @@ fn item_may_change(it: &El) -> bool {
 }
 
 mod answering;
+mod guests;
 mod pass;
 mod photo;
 #[cfg(test)]

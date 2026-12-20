@@ -431,7 +431,23 @@ impl EventForm {
             }
             return p;
         }
-        self.params()
+        let mut p = self.params();
+        // Its guests as they were: not sent, so those a sync brought while it was open (a guest
+        // put in from Outlook) stay; sent, they were taken off again (found reviewing #522).
+        if self.uid.is_some()
+            && !self.guests_changed()
+            && let Some(o) = p.as_object_mut()
+        {
+            o.remove("attendees");
+        }
+        p
+    }
+
+    /// Whether the guests typed aren't those it opened with.
+    fn guests_changed(&self) -> bool {
+        let set = |l: Vec<String>| l.into_iter().map(|e| e.trim().to_ascii_lowercase()).collect::<std::collections::BTreeSet<_>>();
+        let typed = mailcraft_engine::model::addr::parse_list(&self.guests).map(|l| set(l.into_iter().map(|a| a.email).collect()));
+        typed.is_err() || typed.ok() != Some(set(self.attendees.iter().map(|g| g.email.clone()).collect()))
     }
 
     /// Another of its account's calendars picked for it, to move it to.
