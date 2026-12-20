@@ -4,6 +4,7 @@ use super::*;
 
 mod archive;
 use archive::archive_name;
+pub(crate) use archive::{FOR_NOW, for_now};
 
 impl Client {
     /// The account's mail folders, with their roles and counts.
@@ -41,7 +42,9 @@ impl Client {
         let mut top = archive_name(&self.email);
         let mut n = 2;
         // As many tries as there are folders: one is free by then.
-        while out.iter().any(|m| m.parent.is_none() && m.name.eq_ignore_ascii_case(&top)) && n <= out.len() + 2 {
+        // (A slash in a name is written another way in a path: `jmap::folders`.)
+        let written = |name: &str| name.replace('/', "∕");
+        while out.iter().any(|m| m.parent.is_none() && written(&m.name).eq_ignore_ascii_case(&written(&top))) && n <= out.len() + 2 {
             top = format!("{} ({n})", archive_name(&self.email));
             n += 1;
         }

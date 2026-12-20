@@ -342,6 +342,117 @@ fn changes_in_the_archive_wait_for_it_alone() {
     eventually("listed as renamed", || store.load_folders("a1").unwrap().iter().any(|f| f.path == new) && kept(&store, &new) == 1);
 }
 
+/// Changes of one message in the archive wait in the order they were made, with one of the
+/// account's between them that goes ahead: made the other way round, the message was left as the
+/// first had it.
+#[test]
+fn changes_waiting_for_the_archive_keep_their_order() {
+    let (d, _) = with_archive();
+    let server = serve(d);
+    let store = mailcraft_store::Store::open(crate::data_files::scratch::scratch("ews-archive-order")).unwrap();
+    let old = format!("{TOP}/Old");
+    let mut pool = worker(&server, &store);
+    online(&pool);
+    let key = |path: &str| store.load_folder("a1", path).unwrap().messages[0].key.clone();
+    let read = |subject: &str| {
+        let d = server.data.lock().unwrap();
+        d.items.iter().find(|i| String::from_utf8_lossy(&i.raw).contains(subject)).map(|i| i.read)
+    };
+    let waiting = || store.load_ops("a1").unwrap();
+    server.data.lock().unwrap().archive_unreachable = true;
+    let seen = |path: &str, on: bool| Op::SetFlag { keys: vec![key(path)], flag: Flag::Seen, on };
+    let (first, between, last) = (seen(&old, true), seen("INBOX", true), seen(&old, false));
+    store.save_ops("a1", &[first.clone(), between, last.clone()]).unwrap();
+    pool.submit(Job::SyncAll { account: "a1".into() });
+    eventually("the account's change", || read("Own") == Some(true) && waiting().len() == 2);
+    assert_eq!(waiting(), [first, last]);
+    online(&pool);
+    server.data.lock().unwrap().archive_unreachable = false;
+    pool.submit(Job::SyncAll { account: "a1".into() });
+    eventually("the archive's changes", || waiting().is_empty());
+    assert_eq!(read("Kept for years"), Some(false));
+}
+
+/// The archive's server answers that it can't for now (its database is down) as a change is made
+/// there: the change waits, as with one out of reach, and isn't dropped as refused.
+#[test]
+fn a_change_the_archive_cant_make_for_now_waits() {
+    let (d, _) = with_archive();
+    let server = serve(d);
+    let store = mailcraft_store::Store::open(crate::data_files::scratch::scratch("ews-archive-busy")).unwrap();
+    let old = format!("{TOP}/Old");
+    let mut pool = worker(&server, &store);
+    online(&pool);
+    let key = store.load_folder("a1", &old).unwrap().messages[0].key.clone();
+    let error = |e: Option<&str>| server.data.lock().unwrap().archive_error = e.map(str::to_string);
+    error(Some("ErrorMailboxStoreUnavailable"));
+    pool.submit(Job::Apply { account: "a1".into(), op: Op::SetFlag { keys: vec![key], flag: Flag::Seen, on: false } });
+    // Said by the next answer: the change has been tried by then. The archive, searched alone and
+    // not asked, isn't said to have found nothing.
+    pool.submit(Job::SearchServer { account: "a1".into(), folders: vec![old], query: "Kept".into(), search: 1 });
+    let (mut refused, mut said) = (false, None);
+    until(&pool, "the search's end", |e| {
+        refused |= matches!(e, Event::OpFailed { .. });
+        if let Event::ServerSearched { done: true, error, .. } = e {
+            said = error.clone();
+        }
+        matches!(e, Event::ServerSearched { done: true, .. })
+    });
+    assert!(!refused && store.load_ops("a1").unwrap().len() == 1);
+    assert!(said.is_some(), "the archive wasn't searched");
+    error(None);
+    pool.submit(Job::SyncAll { account: "a1".into() });
+    eventually("the archive's change", || store.load_ops("a1").unwrap().is_empty());
+    let d = server.data.lock().unwrap();
+    assert!(d.items.iter().any(|i| String::from_utf8_lossy(&i.raw).contains("Kept for years") && !i.read));
+}
+
+/// A message of the archive the server fails on each time, the archive itself answering: its change
+/// is refused and said so, as one in the account's own mail is. Waiting for good, it held up every
+/// later change there.
+#[test]
+fn a_change_refused_with_the_archive_answering_doesnt_wait() {
+    let (d, _) = with_archive();
+    let server = serve(d);
+    let store = mailcraft_store::Store::open(crate::data_files::scratch::scratch("ews-archive-refused")).unwrap();
+    let mut pool = worker(&server, &store);
+    online(&pool);
+    let key = store.load_folder("a1", &format!("{TOP}/Old")).unwrap().messages[0].key.clone();
+    server.data.lock().unwrap().archive_item_error = Some("ErrorInternalServerError".into());
+    pool.submit(Job::Apply { account: "a1".into(), op: Op::SetFlag { keys: vec![key], flag: Flag::Seen, on: false } });
+    until(&pool, "the change refused", |e| matches!(e, Event::OpFailed { .. }));
+    assert!(store.load_ops("a1").unwrap().is_empty());
+}
+
+/// An Inbox refused isn't one that answers: what failed isn't put down to the archive alone.
+#[test]
+fn an_inbox_refused_isnt_an_answer() {
+    let server = serve(Data::default());
+    let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+    assert!(!c.answers());
+    server.data.lock().unwrap().folder("Inbox", None, Some("inbox"), "IPF.Note");
+    assert!(c.answers());
+}
+
+/// An address with a slash, which a folder's path writes another way: a folder of the account's
+/// own named as that path is still told from the archive.
+#[test]
+fn the_archive_is_named_apart_as_paths_are_written() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let own = d.folder("Online Archive - riley∕ops@contoso.example", None, None, "IPF.Note");
+    d.folder("Keep", Some(&own), None, "IPF.Note");
+    let root = d.folder("Top of Information Store", None, Some("archivemsgfolderroot"), "IPF.Note");
+    d.folder("Keep", Some(&root), None, "IPF.Note");
+    let server = serve(d);
+    let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley/ops@contoso.example").unwrap();
+    let folders = crate::ews::list_folders(&c, &mut crate::jmap::State::default(), "a1").unwrap();
+    let tops: std::collections::BTreeSet<(&str, bool)> =
+        folders.iter().filter(|f| f.path.ends_with("Keep")).map(|f| (f.path.split('/').next().unwrap(), f.mailbox.is_some())).collect();
+    let names: std::collections::BTreeSet<&str> = tops.iter().map(|(n, _)| n.split('~').next().unwrap()).collect();
+    assert!(tops.len() == 2 && names.len() == 2, "{tops:?}");
+}
+
 /// Every message kept, and downloaded ahead, is the mailbox's: the archive keeps what it does
 /// with the settings unchanged (its newest thousand, forty of them downloaded).
 #[test]

@@ -60,15 +60,19 @@ impl Worker {
         matches!(&self.conn, Some(Conn::Ews(c)) if c.archive_unread()) && self.in_archive(path)
     }
 
-    /// Work in `path` failed with `e`: whether that's the archive's trouble alone (the mailbox
-    /// itself answers), and it's left until the next listing. The account isn't said to have
-    /// failed, nor connected again, which had its mail start over each time.
+    /// Work in `path` failed with `e` (the connection lost, or refused for now): whether that's the
+    /// archive's trouble alone (the mailbox itself answers), and it's left until the next listing.
+    /// The account isn't said to have failed, nor connected again, which had its mail start over
+    /// each time.
     pub(crate) fn archive_failed(&self, path: &str, e: &NetError) -> bool {
-        if !e.is_fatal() || !self.in_archive(path) {
+        let refused = crate::ews::for_now(e);
+        if !(e.is_fatal() || refused) || !self.in_archive(path) {
             return false;
         }
         let Some(Conn::Ews(c)) = &self.conn else { return false };
-        if !c.answers() {
+        // Refused with the archive itself answering, it's that message or folder the server fails
+        // on, each time maybe: waiting for it would hold up every later change there for good.
+        if !c.answers() || (refused && c.archive_back()) {
             return false;
         }
         c.leave_archive(e);

@@ -128,15 +128,15 @@ impl Store {
         Ok(())
     }
 
-    /// The first of `waiting` can't be made for now: put after the others, which don't wait for
-    /// it, in one write.
-    pub fn op_put_last(&self, account: &str, waiting: &mut Waiting) -> Result<()> {
+    /// The changes before the one at `at` in `waiting` can't be made for now: it's put ahead of
+    /// them, which keep their order, in one write.
+    pub fn op_put_first(&self, account: &str, waiting: &mut Waiting, at: usize) -> Result<()> {
         let _held = self.hold_changes();
-        if let Some(op) = waiting.ops.front() {
+        if let Some(op) = waiting.ops.get(at) {
             let mut ops = self.load_ops(account)?;
             if let Some(i) = ops.iter().position(|o| o == op) {
                 let op = ops.remove(i);
-                ops.push(op);
+                ops.insert(0, op);
                 self.save_ops(account, &ops)?;
             }
         }

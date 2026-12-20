@@ -10,7 +10,7 @@ const ARCHIVE_TRASH: &str = "archivedeleteditems";
 
 /// What a server answers when the archive can't be read for now. Any other refusal: the account
 /// has none (one turned off isn't kept for ever).
-const FOR_NOW: [&str; 15] = [
+pub(crate) const FOR_NOW: [&str; 15] = [
     "ErrorADUnavailable",
     "ErrorArchiveMailboxServiceDiscoveryFailed",
     "ErrorConnectionFailed",
@@ -27,6 +27,12 @@ const FOR_NOW: [&str; 15] = [
     "ErrorTimeoutExpired",
     "ErrorTooManyObjectsOpened",
 ];
+
+/// Whether a refusal was for now ([`FOR_NOW`]): its code is kept in what it says
+/// ([`check_message`]).
+pub(crate) fn for_now(e: &NetError) -> bool {
+    matches!(e, NetError::No(m) if FOR_NOW.iter().any(|code| m.contains(code)))
+}
 
 impl Client {
     /// Whether the online archive couldn't be read when it was last tried: its folders stay as
@@ -62,16 +68,16 @@ impl Client {
 
     /// Whether the archive answers again; it's read from then on.
     pub(crate) fn archive_back(&self) -> bool {
-        let back = self.get_one(ARCHIVE_ROOT).is_ok_and(|doc| messages(&doc).first().is_some_and(|m| check_message(m).is_ok()));
+        let back = self.get_one(ARCHIVE_ROOT).is_ok();
         if back {
             self.archive_unread.set(false);
         }
         back
     }
 
-    /// One of Exchange's own folders asked for by its name.
+    /// One of Exchange's own folders asked for by its name: an error when it's refused too.
     fn get_one(&self, name: &str) -> Result<El> {
-        self.call(&format!(
+        self.call_one(&format!(
             "<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape></m:FolderShape>\
              <m:FolderIds><t:DistinguishedFolderId Id=\"{name}\"/></m:FolderIds></m:GetFolder>"
         ))

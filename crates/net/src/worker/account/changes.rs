@@ -353,19 +353,18 @@ impl Worker {
             if self.let_go_of() {
                 return;
             }
-            let Some(mut op) = waiting.first().cloned() else { break };
-            // One in an online archive that can't be read waits behind the others.
-            if self.waits_for_archive(&op) {
-                if waiting.iter().all(|o| self.waits_for_archive(o)) {
-                    break;
-                }
-                if let Err(e) = self.store.op_put_last(&self.acc.id, &mut waiting) {
+            // Those in an online archive that can't be read wait, in their order: the first of
+            // the others goes ahead of them.
+            let Some(next) = waiting.iter().position(|o| !self.waits_for_archive(o)) else { break };
+            if next > 0 {
+                if let Err(e) = self.store.op_put_first(&self.acc.id, &mut waiting, next) {
                     self.notice(e.to_string());
                     break;
                 }
                 retried = false;
                 continue;
             }
+            let Some(mut op) = waiting.first().cloned() else { break };
             // Named as it was before the server replaced it: made on the copy.
             for (from, to) in &self.replaced {
                 op.rekey(from, to);

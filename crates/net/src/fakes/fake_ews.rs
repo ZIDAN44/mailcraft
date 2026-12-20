@@ -182,8 +182,10 @@ pub struct Data {
     pub archive_unreachable: bool,
     /// The connection is lost for good as the archive is asked for: nothing is answered after.
     pub lost_at_archive: bool,
-    /// The error the archive's own folders are answered with.
+    /// The error a request for the archive's folders or messages is answered with.
     pub archive_error: Option<String>,
+    /// The error a request for the archive's messages alone is answered with, its folders answering.
+    pub archive_item_error: Option<String>,
     /// Fields its schema doesn't know besides those none does (`schema.rs`): a request naming
     /// one is refused whole, as one naming a field no Exchange knows is (issue #191).
     pub refused_fields: Vec<String>,
@@ -296,6 +298,7 @@ impl Default for Data {
             archive_unreachable: false,
             lost_at_archive: false,
             archive_error: None,
+            archive_item_error: None,
             refused_fields: Vec::new(),
             field_refusals: Vec::new(),
             unsettable: Vec::new(),

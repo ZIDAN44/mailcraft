@@ -692,6 +692,7 @@ use discover::autodiscover_answer;
 pub(crate) use discover::kept_url_ok;
 pub use discover::{autodiscover, autodiscover_as};
 use discover::{autodiscover_request, autodiscover_urls};
+pub(crate) use mailbox::for_now;
 pub(crate) use requests::into_messages;
 pub(crate) use requests::{GONE, INVALID_ID, NO_SUCH_ID, check_message, denied, gone, messages, no_such_id, property_refused};
 #[cfg(test)]

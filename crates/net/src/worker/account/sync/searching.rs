@@ -45,6 +45,8 @@ impl Worker {
                 break;
             }
             if self.archive_left(f) {
+                // Not searched isn't nothing found.
+                failed.get_or_insert_with(|| "the online archive can't be read for now".to_string());
                 continue;
             }
             // What a folder finds goes out as it's found.
