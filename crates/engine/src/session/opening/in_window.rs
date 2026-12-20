@@ -130,14 +130,11 @@ impl Session {
     /// one that can't be read now says so. An AI agent's isn't read for: the question it's asked
     /// about by names only what's in memory.
     pub(crate) fn kept_in_folder(&mut self, key: &MessageKey) -> Result<bool, CmdError> {
-        if self.known_summary(key).is_some() {
-            return Ok(true);
-        }
-        if self.for_agent.get() || self.folder(&key.account, &key.folder).is_none() {
-            return Ok(false);
+        if self.for_agent.get() || self.summary(key).is_some() || self.folder(&key.account, &key.folder).is_none() {
+            return Ok(self.known_summary(key).is_some());
         }
         self.folders_ready(&[(key.account.clone(), key.folder.clone())])?;
-        Ok(self.known_summary(key).is_some())
+        Ok(self.in_its_folder(key).is_some())
     }
 
     /// The message `key` as its folder keeps it here, whatever the list shows.

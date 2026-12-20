@@ -246,13 +246,14 @@ impl Session {
         self.index_of(key).and_then(|i| self.list.get(i)).or_else(|| self.unlisted_in_window(key)).map(|m| &**m)
     }
 
-    /// A message by its key, in the list or not: among the flagged mail, or in its folder as
-    /// it's kept. What an agent's question names its messages by: an agent may open another
-    /// folder first, unasked.
+    /// A message by its key, in the list or not: in its folder as it's kept, or, where that
+    /// isn't in memory, among the flagged mail (which is read again only a while after its folder
+    /// changes: a message marked unread or gone since is still there as it was, #547). What an
+    /// agent's question names its messages by: an agent may open another folder first, unasked.
     pub fn known_summary(&self, key: &MessageKey) -> Option<&Summary> {
-        self.summary(key).or_else(|| self.todo_message(key)).or_else(|| {
-            let folder = self.cache.get(&(key.account.clone(), key.folder.clone()))?;
-            opening::folder_message(folder, key).map(|m| &**m)
+        self.summary(key).or_else(|| match self.cache.get(&(key.account.clone(), key.folder.clone())) {
+            Some(folder) => opening::folder_message(folder, key).map(|m| &**m),
+            None => self.todo_message(key),
         })
     }
 
