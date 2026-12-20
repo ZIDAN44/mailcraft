@@ -12,6 +12,9 @@ use super::*;
 
 /// Times start on the half hour (local), as a meeting's do.
 const STEP: i64 = 1800;
+/// A meeting's next free time starts on the quarter: one can follow another that ends at 10:15
+/// (issue #524).
+const QUARTER: i64 = 900;
 /// How far one search looks: six weeks, what a colleague's times are asked for at most.
 const LOOK: i64 = 42 * 86_400;
 /// The lengths offered, in minutes (the command takes any from 15 minutes to a day).
@@ -35,14 +38,13 @@ impl Session {
 
     /// `t` moved to the half hour at or after it (`up`), or at or before it, in local time.
     fn on_the_half_hour(&self, t: i64, up: bool) -> i64 {
-        let past = self.clock.local(t).rem_euclid(STEP);
-        if past == 0 {
-            t
-        } else if up {
-            t + STEP - past
-        } else {
-            t - past
-        }
+        if up { self.on_the_next(STEP, t) } else { t - self.clock.local(t).rem_euclid(STEP) }
+    }
+
+    /// `t` moved to the half or quarter hour (`step`) at or after it, in local time.
+    fn on_the_next(&self, step: i64, t: i64) -> i64 {
+        let past = self.clock.local(t).rem_euclid(step);
+        if past == 0 { t } else { t + step - past }
     }
 
     /// Find the next time (or the one before, `back`) when everyone whose calendar is shown is
@@ -160,7 +162,7 @@ impl Session {
         length: i64,
         except: Option<&str>,
     ) -> Result<Option<i64>, &'static str> {
-        let lo = self.on_the_half_hour(from.max(self.clock.now), true);
+        let lo = self.on_the_next(QUARTER, from.max(self.clock.now));
         let mut hi = lo.saturating_add(LOOK);
         let mut work = self.work_spans(lo, hi);
         let mut taken: Vec<(i64, i64)> = self
@@ -188,7 +190,7 @@ impl Session {
         }
         let taken = merged(taken);
         Ok(work.iter().flat_map(|(a, b)| outside(&taken, *a, (*b).min(hi))).find_map(|(a, b)| {
-            let start = self.on_the_half_hour(a.max(lo), true);
+            let start = self.on_the_next(QUARTER, a.max(lo));
             (start + length <= b).then_some(start)
         }))
     }

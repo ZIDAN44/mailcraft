@@ -163,6 +163,10 @@ fn a_meetings_guests_times_are_asked_for_and_the_next_free_time_found() {
         .to_string();
     assert_eq!(found(&next(&mut s, None).unwrap()).0, "2026-11-02T11:00:00Z", "after Ana's and the user's own");
     assert_eq!(found(&next(&mut s, Some(&uid)).unwrap()).0, "2026-11-02T10:00:00Z", "the meeting moved: its own time free");
+    // Issue #524: one right after another that ends at a quarter past (the next half hour was
+    // the soonest).
+    event(&mut s, "Short one", "2026-11-02T11:00", "2026-11-02T11:15", "busy");
+    assert_eq!(found(&next(&mut s, None).unwrap()).0, "2026-11-02T11:15:00Z");
     // Kept fresh while the form is open: asked again once they're old.
     s.clock.now += 400;
     s.free_busy_due();

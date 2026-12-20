@@ -383,7 +383,8 @@ pub(super) fn scheduling(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm
             if ui.button(tl!("Next free time")).on_hover_text(tl!("The next time you and your guests are all free")).clicked() {
                 let emails: Vec<String> = guests.iter().map(|(_, e)| e.clone()).collect();
                 let (free, all) = crate::panes::calendar::assistant::free_count(s, &m);
-                let from = if free == all { start + 1800 } else { start };
+                // After a time that's free already: half an hour on, or its length if that's less.
+                let from = if free == all { start + (end - start).clamp(900, 1800) } else { start };
                 f.assist_note = match s.next_free_with(&account, &emails, from, (end - start).max(900), f.uid.as_deref()) {
                     Ok(Some(t)) => {
                         moved = Some(t);
