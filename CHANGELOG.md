@@ -37,6 +37,7 @@ on GitHub.
 - **Remind me of attachments I mention** also knows the German *Anlage*, as business mail says it ("in der Anlage", "siehe Anlage", "als Anlage"). "Anlage" in other phrases, where it's often a plant or an investment, doesn't count. In every language, words said together are found with a line's end between them too. (#489)
 - A meeting's window has **Edit** first on its toolbar and **Close** alone at its foot; its form has **Delete** and **Print** on the toolbar, and **Save** and **Cancel** alone at the foot (#517).
 - **To:** and **Cc:** over a message are in Semibold, apart from the names after them (#514).
+- In the message list, a message's time is at the end of its subject's line, where it stays while you point at the row: it was on the sender's line and moved down as the buttons came (#515).
 
 ### Fixed
 

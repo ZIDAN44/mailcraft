@@ -77,7 +77,7 @@ fn folder_names_stay_on_one_line() {
 }
 
 /// In Arabic the main window is mirrored: File is the rightmost tab, a folder's count is left of
-/// its name, a message's time left of its sender; in English they're the other way round.
+/// its name, a message's time left of its subject; in English they're the other way round.
 #[test]
 fn a_right_to_left_interface_is_mirrored() {
     for (lang, file, view, inbox) in [("ar", "ملف", "عرض", "علبة الوارد"), ("en", "File", "View", "Inbox")] {
@@ -97,14 +97,14 @@ fn a_right_to_left_interface_is_mirrored() {
         let count = texts.iter().filter(|d| number(&d.text) && (d.ink.center().y - name.center().y).abs() < 4.0).map(|d| d.ink).next();
         let count = count.unwrap_or_else(|| panic!("{lang}: no count by the Inbox"));
         assert_eq!(count.center().x < name.center().x, rtl, "{lang}: the count's side");
-        // The first message: its sender and its time on one line.
-        let who = at("Sam Okafor");
+        // The first message: its subject, under its sender, and its time on one line.
+        let who = at("Sam Okafor").translate(egui::vec2(0.0, 20.0));
         let time = texts
             .iter()
             .filter(|d| d.text.contains(':') && d.text.len() <= 12 && (d.ink.center().y - who.center().y).abs() < 4.0)
             .map(|d| d.ink)
             .next();
-        let time = time.unwrap_or_else(|| panic!("{lang}: no time by the sender"));
+        let time = time.unwrap_or_else(|| panic!("{lang}: no time by the subject"));
         assert_eq!(time.center().x < who.center().x, rtl, "{lang}: the time's side");
     }
     crate::i18n::set_current(crate::i18n::Lang::EN);

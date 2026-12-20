@@ -163,9 +163,9 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
   checkboxes, where there's one, shows the selection (a row's ticks its message in or out, as
   Ctrl+click; the header's selects all, half-ticked while some are), and a new column a user
   didn't ask for stays hidden until chosen, so no one's list changes unasked.
-- A row's buttons under the pointer are a pane's controls (26), on its first line at the end,
-  where its time and tags give way (the time goes to its second line); in the single-line list,
-  on its one line.
+- A row's time is at the end of its second line, the subject's, after its markers, pointed at or
+  not: nothing in a row moves under the pointer. Its buttons then are a pane's controls (26), on
+  its first line at the end, where its tags give way; in the single-line list, on its one line.
 - A long list of names folds to a line: as many as fit and "+N more", which unfolds it, and
   "Show fewer" at its end, which folds it again (a conversation, a message's To and Cc, a
   recipient box). A group of rows folds by an arrow at its heading's start, kept from one start

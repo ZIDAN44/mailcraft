@@ -122,8 +122,9 @@ fn a_message_is_snoozed_from_beside_it_to_a_time_chosen() {
 }
 
 /// Issue #431: pointed at, a row's buttons are on its first line, the sender's, a pane's control
-/// high (they were 22, under the time on the subject's line); the time moves to the subject's
-/// line, clear of them and of the subject, and comes back once the pointer leaves.
+/// high (they were 22, under the time on the subject's line). Issue #515: the time is on the
+/// subject's line, at its end, clear of them and of the subject, pointed at or not (it was on the
+/// sender's, and went down as the buttons came).
 #[test]
 fn a_rows_buttons_are_on_the_senders_line_and_the_time_under_them() {
     let (mut a, _) = app("row-buttons-line");
@@ -141,7 +142,7 @@ fn a_rows_buttons_are_on_the_senders_line_and_the_time_under_them() {
     assert_eq!(at_rest.len(), 1, "{time}: {at_rest:?}");
     let subject = drawn(&mut a, &m.subject);
     let subject = *subject.first().expect("its subject");
-    assert!(at_rest[0].center().y < subject.min.y, "at rest, the time is on the first line");
+    assert!((at_rest[0].center().y - subject.center().y).abs() < 3.0, "on the subject's line: {at_rest:?} {subject:?}");
 
     let buttons: Vec<egui::Rect> = {
         frame(&ctx, &mut a, vec![Event::PointerMoved(third.center())]);
@@ -165,8 +166,10 @@ fn a_rows_buttons_are_on_the_senders_line_and_the_time_under_them() {
     }
     assert!((time_at.center().y - subject_at.center().y).abs() < 3.0, "the time on the subject's line: {time_at:?} {subject_at:?}");
     assert!(time_at.min.x >= subject_at.max.x, "after the subject: {time_at:?} {subject_at:?}");
-    // The pointer gone, the time is back on the first line.
+    assert_eq!(time_at, at_rest[0], "where it was");
+    assert_eq!(subject_at, subject, "the subject as it was");
+    // The pointer gone, as it was.
     frame(&ctx, &mut a, vec![Event::PointerMoved(egui::pos2(5.0, 795.0))]);
     let back = drawn(&mut a, &time);
-    assert!(back.len() == 1 && back[0].center().y < subject.min.y, "{back:?}");
+    assert_eq!(back, at_rest);
 }

@@ -255,9 +255,10 @@ impl MessageRow<'_> {
         })
     }
 
-    /// The avatar, then the first line: the sender (or recipients in Sent) and the time, with
-    /// the folder of a search's result, the External tag, a warning and [Draft]. Where the
-    /// subject's line ends: the row's end. (The single-line list's are in its columns.)
+    /// The avatar, then the first line: the sender (or recipients in Sent), with the folder of a
+    /// search's result, the External tag, a warning and [Draft]; and the time at the subject's
+    /// line's end. Where the subject's line ends: before it. (The single-line list's are in its
+    /// columns.)
     fn sender(&self, ui: &mut Ui, p: &egui::Painter) -> f32 {
         let (s, t, m, r, mr, marks) = (self.s, self.t, self.m, self.r, self.mr, self.marks);
         let (x, right, line1) = (self.x, self.right, self.line1);
@@ -268,22 +269,26 @@ impl MessageRow<'_> {
             let c = mr.pos(egui::pos2(r.min.x + columns::ROW_LEAD + 17.0, r.min.y + 26.0));
             crate::photos::avatar(ui, s, c, 16.0, &who_addr.email, &who_addr.initials(), theme::avatar_color(&who_addr.email, t.dark));
         }
-        // Pointed at, the row's buttons have the first line's end, and its time and tags give way
-        // (the time goes to the subject's line, as Outlook for Mac has it: issue #431).
-        if self.buttons_up() {
-            self.who(ui, p, x, right - self.buttons_w() - 10.0);
-            return right;
-        }
-        // Sender (or recipients in Sent) and time.
+        // The time on the subject's line, pointed at or not, as Outlook has it: at its very end,
+        // the times one under another down the list (issue #515: on the sender's, it went down
+        // there as the buttons took its place, and jumped from row to row with the pointer).
         let time_g = self.time(p);
         let time_w = time_g.size().x;
-        p.galley(egui::pos2(mr.start(right - time_w, time_w), line1 + 1.0), time_g, t.dim);
-        let mut tw = time_w;
-        // In a narrow list the sender comes first: where a tag before the time would leave the name
+        p.galley(egui::pos2(mr.start(right - time_w, time_w), self.line2() + 2.0), time_g, t.dim);
+        let end = right - time_w - 6.0;
+        // Pointed at, the row's buttons have the first line's end (issue #431), and its tags give
+        // way.
+        if self.buttons_up() {
+            self.who(ui, p, x, right - self.buttons_w() - 10.0);
+            return end;
+        }
+        // What the tags take of the line's end, 10 points before each but the last.
+        let mut tw = -10.0;
+        // In a narrow list the sender comes first: where a tag would leave the name
         // (and the address beside it) no room to be read, the tag isn't drawn.
         let who_least = if marks.address { 150.0 } else { 90.0 };
         let fits = |tw: f32, w: f32| right - tw - 10.0 - w - 10.0 - x >= who_least;
-        // A list of several folders' mail: each row says where it is, before its time.
+        // A list of several folders' mail: each row says where it is.
         if let Some(name) = self.whereabouts() {
             let fg = p.layout_no_wrap(name, theme::regular(crate::sizes::CAPTION), t.faint);
             let fw = fg.size().x;
@@ -292,7 +297,7 @@ impl MessageRow<'_> {
                 tw += fw + 10.0;
             }
         }
-        // From outside the organisation: a small tag before the time.
+        // From outside the organisation: a small tag.
         if marks.external {
             let eg = p.layout_no_wrap(tl!("External").to_string(), theme::regular(crate::sizes::CAPTION), t.dim);
             let ew = eg.size().x + 10.0;
@@ -304,7 +309,7 @@ impl MessageRow<'_> {
             }
         }
         self.who(ui, p, x, right - tw - 10.0);
-        right
+        end
     }
 
     /// When it came, as the list writes it: quiet, read or not (the dot and the sender say
@@ -386,21 +391,22 @@ impl MessageRow<'_> {
         }
     }
 
-    /// The subject line's markers at its end (`right`), unless the row is pointed at (its buttons
-    /// go there): pinned, flagged, attachments, S/MIME, importance, answered, then a dot per
+    /// The subject line's markers at its end (`right`), unless the row's buttons are there
+    /// (pointed at, in a list of one line a message): pinned, flagged, attachments, S/MIME, importance, answered, then a dot per
     /// category. How wide they are. In the single-line list the flag, the clip, the importance
     /// and the categories have columns of their own ([`MessageRow::columns`]).
     fn markers(&self, p: &egui::Painter, right: f32) -> f32 {
         let (t, m, mr) = (self.t, self.m, self.mr);
         let line2 = self.line2();
         let own = !self.single;
+        let shown = !self.hovered || self.buttons_up();
         let mut icons_w = 0.0;
         let marker = |ic: Icon, color: Color32, w: &mut f32| {
             *w += 18.0;
             let ir = mr.rect(Rect::from_min_size(egui::pos2(right - *w + 3.0, line2 + 1.0), vec2(14.0, 14.0)));
             icons::paint(p, ir, ic, color);
         };
-        if !self.hovered {
+        if shown {
             if m.flags.pinned() {
                 marker(Icon::Pin, t.accent, &mut icons_w);
             }
@@ -433,13 +439,13 @@ impl MessageRow<'_> {
         }
         // Categories, before the markers: by name when asked, in at most four tenths of the line;
         // else a coloured dot each.
-        if !self.hovered && own && self.s.prefs.category_names {
+        if shown && own && self.s.prefs.category_names {
             let end = right - icons_w;
             let w = self.category_labels(p, (end - (end - self.x) * 0.4, end), line2, true);
             if w > 0.0 {
                 icons_w += w + 4.0;
             }
-        } else if !self.hovered && own {
+        } else if shown && own {
             for c in self.s.categories_of(m).into_iter().rev().take(4) {
                 icons_w += 13.0;
                 p.circle_filled(mr.pos(egui::pos2(right - icons_w + 7.0, line2 + 8.0)), 5.0, theme::category_color(c.color, t.dark));
@@ -472,14 +478,7 @@ impl MessageRow<'_> {
         let (t, m, x, right) = (self.t, self.m, self.x, self.right);
         let (line2, subject_x) = (self.line2(), self.subject_x());
         let unread = self.unread;
-        // The time, moved here from the first line while the buttons are there (issue #431).
-        let mut end_w = icons_w.max(if self.hovered && !self.buttons_up() { self.buttons_w() } else { 0.0 });
-        if self.buttons_up() {
-            let time_g = self.time(p);
-            let time_w = time_g.size().x;
-            p.galley(egui::pos2(self.mr.start(end - time_w, time_w), line2 + 2.0), time_g, t.dim);
-            end_w = end_w.max(time_w + 6.0);
-        }
+        let end_w = icons_w.max(if self.hovered && !self.buttons_up() { self.buttons_w() } else { 0.0 });
         let subj_right = end - end_w - 4.0;
         // The single-line list with its subject hidden: the sender has its room (issue #345).
         if self.single && self.span(ListColumn::Subject).is_none() {
@@ -521,7 +520,7 @@ impl MessageRow<'_> {
         // Centred on the line's words (14 points high); on the first line, clear of the subject's.
         let top = if self.buttons_up() { self.line1 - 1.0 } else { self.line2() } + 8.0 - BUTTON / 2.0;
         let mut clicked_action = false;
-        let mut bx = end - BUTTON;
+        let mut bx = if self.buttons_up() { self.right } else { end } - BUTTON;
         let pinned = m.flags.pinned();
         for action in self.buttons() {
             let (ic, tip, cmd, params) = match action {
