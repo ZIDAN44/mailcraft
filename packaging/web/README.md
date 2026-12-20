@@ -107,6 +107,10 @@ with the site's own account in it:
   addresses.
 - The account is added on the first visit and found again on later ones. When the sign-in
   ends, the account says so; reloading the page signs in again through the site.
+- A site account is whoever the site signed in's. When someone else signs in on the same
+  browser, the account the site added for the one before is removed, with everything it kept
+  in the browser. An account added by hand stays, on the site's own JMAP server too (a team's
+  mailbox, say). The browser keeps which accounts the site added in `site-accounts.json`.
 - `requireEncryption` holds as on the desktop: the profile's addresses are `https`, but
   `localhost`.
 

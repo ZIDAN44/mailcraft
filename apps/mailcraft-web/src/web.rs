@@ -138,7 +138,7 @@ pub fn start() {
                         let site = org.top.site.clone();
                         app.set_organisation(org, logo);
                         if let (Some(site), Some((_, who))) = (site, sign_in) {
-                            set_up_site_account(&mut app.session, &site, &who);
+                            crate::site::set_up(&mut app.session, &store, &site, &who);
                         }
                     }
                     // A message's own window (opened from a message's pop-out).
@@ -156,19 +156,6 @@ pub fn start() {
             }
         }
     });
-}
-
-/// The account of who signed in to the site (issue #457), added the first time: from then on it
-/// signs in through the site ([`WebBackend::sign_in_through_site`]).
-fn set_up_site_account(session: &mut Session, site: &mailcraft_engine::policy::SiteAccount, who: &crate::site::Who) {
-    let kept = session.accounts.iter().map(|a| &a.config);
-    match crate::site::preset(kept, site, who) {
-        crate::site::Preset::Kept(id) => log::info!("the site's account is {id}"),
-        crate::site::Preset::New(config) => match session.add_account(*config, None) {
-            Ok(id) => log::info!("the site's account was added as {id}"),
-            Err(e) => log::warn!("the site's account couldn't be added: {e}"),
-        },
-    }
 }
 
 /// The keys MailCraft runs commands with are its own in the page: the browser's action for them

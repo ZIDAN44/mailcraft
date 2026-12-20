@@ -46,6 +46,7 @@ on GitHub.
 
 ### Fixed
 
+- In the browser, on a site that signs people in itself, someone signing in after another person on the same browser no longer finds that person's account there, asking for their password with their mail kept: it's removed with everything it kept in the browser. Only an account the site added goes: one added by hand stays, on the site's own server too (#457).
 - In **Everything with them…**, a message from a folder other than the one shown opens too, and is marked read as any other; previously this failed with "… is not in the list" (#547).
 - An AI agent's `search_mail` reads the files' names of the messages downloaded, as the search box does: `attachment:invoice` finds a message with a file `invoice.pdf`, not one that only says "invoice", and a word that is only in a file's name is found. So are the words and files of a message attached to another. (#530)
 - Search finds the words a plain text message wraps in the middle (`format=flowed` with `delsp=yes`, as Apple Mail sends): they were kept as two. It finds the words of an HTML message sent with an empty plain text too. Both are so for the messages downloaded from now on. (#530)
