@@ -134,8 +134,9 @@ impl Worker {
                 self.said(key, raw, filled);
             }
             Err(e) => {
+                let theirs = self.archive_failed(&key.folder, &e);
                 self.sink.emit(Event::BodyFailed { key, error: e.to_string() });
-                if e.is_fatal() || matches!(e, NetError::Auth(_)) {
+                if !theirs && (e.is_fatal() || matches!(e, NetError::Auth(_))) {
                     self.failed(e);
                 }
             }

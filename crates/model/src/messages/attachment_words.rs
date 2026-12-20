@@ -39,6 +39,16 @@ const WORDS: &[&str] = &[
     "dateianhang",
     "anbei",
     "beigefügt",
+    // ("Anlage" alone is also a plant or an investment.)
+    "in der anlage",
+    "in anlage",
+    "in den anlagen",
+    "siehe anlage",
+    "siehe anlagen",
+    "s. anlage",
+    "s. anlagen",
+    "als anlage",
+    "als anlagen",
     // French
     "pièce jointe",
     "pièces jointes",
@@ -144,6 +154,7 @@ const PARTS: &[&str] = &["مرفق", "מצורפ", "מצורף", "添付", "첨�
 /// (from a `>` line, `-----Original Message-----`, the original's `From:` line or a "… wrote:"
 /// line with quoted lines under it) aren't read: "see attached" there was said of another
 /// message. A "… wrote:" line of the writer's own, with no quote under it, is read on past.
+/// Words said together may have a line's end between them ("siehe" over "Anlage").
 pub fn says_attached(text: &str) -> Option<&str> {
     use super::quoted::{quote_starts, says_wrote};
     let text = match text.char_indices().nth(TEXT_MAX) {
@@ -151,11 +162,16 @@ pub fn says_attached(text: &str) -> Option<&str> {
         None => text,
     };
     let mut lines = text.lines();
+    let mut above = "";
     while let Some(line) = lines.next() {
         let quote_under = || lines.clone().find(|l| !l.trim().is_empty()).is_some_and(|l| l.trim_start().starts_with('>'));
         if line.trim_end() == "--" || (quote_starts(line) && (!says_wrote(line) || quote_under())) {
             break;
         }
+        if let Some(w) = over_lines_end(above, line) {
+            return Some(w);
+        }
+        above = line;
         let lower = line.to_lowercase();
         if let Some((w, at)) = WORDS.iter().find_map(|w| whole_word(&lower, w).map(|at| (*w, at))) {
             return Some(as_written(line, &lower, at, w));
@@ -165,6 +181,13 @@ pub fn says_attached(text: &str) -> Option<&str> {
         }
     }
     None
+}
+
+/// The words, as listed, begun at the end of the line `above` and ended in `line`.
+fn over_lines_end(above: &str, line: &str) -> Option<&'static str> {
+    let above = above.trim_end().to_lowercase();
+    let both = format!("{above} {}", line.trim_start().to_lowercase());
+    WORDS.iter().copied().filter(|w| w.contains(' ')).find(|w| whole_word(&both, w).is_some_and(|at| at < above.len()))
 }
 
 /// Where `word` stands in `line` (a byte offset) with no letter or digit just before or after
@@ -208,6 +231,14 @@ mod tests {
     fn a_message_saying_something_is_attached() {
         assert_eq!(says_attached("Hi,\n\nPlease see the attached report.\n\nRiley"), Some("attached"));
         assert_eq!(says_attached("Die Rechnung finden Sie im Anhang."), Some("Anhang"), "as written");
+        assert_eq!(says_attached("In der Anlage erhalten Sie das Angebot."), Some("In der Anlage"));
+        assert_eq!(says_attached("Details siehe Anlage"), Some("siehe Anlage"));
+        assert_eq!(says_attached("Das Protokoll sende ich Ihnen als Anlage."), Some("als Anlage"));
+        assert_eq!(says_attached("In Anlage übersende ich Ihnen den Vertrag."), Some("In Anlage"));
+        assert_eq!(says_attached("Preise: s. Anlage 2."), Some("s. Anlage"));
+        for s in ["in den Anlagen", "siehe Anlagen", "s. Anlagen", "als Anlagen"] {
+            assert_eq!(says_attached(&format!("Mehr dazu {s}.")), Some(s));
+        }
         assert_eq!(says_attached("Je vous envoie la Pièce Jointe demain"), Some("Pièce Jointe"));
         assert_eq!(says_attached("Se den vedhæftede faktura."), Some("vedhæftede"));
         assert_eq!(says_attached("请查收附件"), Some("附件"));
@@ -222,6 +253,9 @@ mod tests {
         assert_eq!(says_attached("The garden is enclosed by a wall."), None);
         assert_eq!(says_attached("Es profesor adjunto en la universidad."), None);
         assert_eq!(says_attached("La directora adjunta llega mañana."), None);
+        assert_eq!(says_attached("Die Anlage im Keller wird morgen gewartet."), None);
+        assert_eq!(says_attached("Eine sichere Anlage für das Geld."), None);
+        assert_eq!(says_attached("Wir investieren in Anlagen und in Anlagentechnik."), None);
         assert_eq!(says_attached("Установите приложение на телефон."), None);
         assert_eq!(says_attached("Это есть в приложении банка."), None);
         assert_eq!(says_attached(""), None);
@@ -238,6 +272,19 @@ mod tests {
         assert_eq!(says_attached("My colleague wrote:\nthe attached plan is fine"), Some("attached"));
         assert_eq!(says_attached("Sure.\n\nOn Mon, Zoe wrote:\n\n> See the attached plan"), None);
         assert_eq!(says_attached("Fine.\n\n-----Original Message-----\nFrom: Zoe <zoe@example.com>\nattached"), None);
+    }
+
+    /// Words said together are found with a line's end between them too, as in text pasted with
+    /// its lines broken; not over an empty line, nor into a signature or a quoted original.
+    #[test]
+    fn words_over_a_lines_end() {
+        assert_eq!(says_attached("Details siehe\nAnlage 2."), Some("siehe anlage"), "as listed");
+        assert_eq!(says_attached("Please find \r\n  enclosed the contract."), Some("find enclosed"));
+        assert_eq!(says_attached("Was ich nicht\nsehe: siehe Anlage"), Some("siehe Anlage"), "within a line, as written");
+        assert_eq!(says_attached("Details siehe\n\nAnlage im Keller"), None);
+        assert_eq!(says_attached("Details siehe\n> Anlage"), None);
+        assert_eq!(says_attached("Details siehe\n-- \nAnlage"), None);
+        assert_eq!(says_attached("Details siehe\nAnlagentechnik"), None);
     }
 
     /// A long text, or one in many scripts, is read safely.

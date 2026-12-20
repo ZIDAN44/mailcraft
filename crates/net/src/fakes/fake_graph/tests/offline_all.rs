@@ -166,7 +166,7 @@ fn text_too_big_is_downloaded_once_too() {
     assert_eq!(downloads, 4, "each downloaded once");
 }
 
-fn notes(d: &mut Data, inbox: &str, count: u32) {
+pub(super) fn notes(d: &mut Data, inbox: &str, count: u32) {
     for n in 1..=count {
         let raw = format!("From: Sam <sam@contoso.example>\r\nSubject: Note {n}\r\nMessage-ID: <n{n}@x>\r\n\r\nHello {n}\r\n");
         d.deliver(inbox, raw.as_bytes(), false, &format!("2024-05-01T{:02}:{:02}:{:02}Z", n / 3600, n / 60 % 60, n % 60));
@@ -180,6 +180,8 @@ fn a_big_folder_is_listed_a_part_at_a_time() {
     let mut d = Data::default();
     let inbox = d.folder("Inbox", None, Some("inbox"));
     notes(&mut d, &inbox, 2500);
+    // The listing a server without delta queries gets (with them, #499, what changed is asked).
+    d.delta_refused = true;
     let server = serve(d);
     let store = crate::fake::store("graph-listed-in-parts");
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
@@ -220,6 +222,8 @@ fn a_listing_short_of_its_part_still_lists_the_rest() {
     let inbox = d.folder("Inbox", None, Some("inbox"));
     notes(&mut d, &inbox, 2500);
     d.short_first_page = 9;
+    // The listing a server without delta queries gets (with them, #499, what changed is asked).
+    d.delta_refused = true;
     let server = serve(d);
     let store = crate::fake::store("graph-listed-short");
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
@@ -241,6 +245,8 @@ fn a_part_of_a_listing_takes_out_none_it_didnt_reach() {
     let mut d = Data::default();
     let inbox = d.folder("Inbox", None, Some("inbox"));
     notes(&mut d, &inbox, 20);
+    // The listing a server without delta queries gets (with them, #499, what changed is asked).
+    d.delta_refused = true;
     let server = serve(d);
     let store = crate::fake::store("graph-part-keeps");
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
@@ -276,6 +282,8 @@ fn a_part_that_brings_nothing_new_is_the_last() {
     let inbox = d.folder("Inbox", None, Some("inbox"));
     notes(&mut d, &inbox, 2500);
     d.short_first_page = 1000;
+    // The listing a server without delta queries gets (with them, #499, what changed is asked).
+    d.delta_refused = true;
     let server = serve(d);
     let store = crate::fake::store("graph-part-nothing");
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
@@ -295,6 +303,8 @@ fn a_sync_for_the_next_downloads_lists_only_the_newest() {
     let mut d = Data::default();
     let inbox = d.folder("Inbox", None, Some("inbox"));
     notes(&mut d, &inbox, 2500);
+    // The listing a server without delta queries gets (with them, #499, what changed is asked).
+    d.delta_refused = true;
     let server = serve(d);
     let store = crate::fake::store("graph-newest-only");
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
@@ -325,6 +335,8 @@ fn more_new_mail_than_the_newest_take_lists_the_folder_again() {
     let mut d = Data::default();
     let inbox = d.folder("Inbox", None, Some("inbox"));
     notes(&mut d, &inbox, 1500);
+    // The listing a server without delta queries gets (with them, #499, what changed is asked).
+    d.delta_refused = true;
     let server = serve(d);
     let store = crate::fake::store("graph-newest-overrun");
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
@@ -354,6 +366,8 @@ fn more_new_mail_than_the_newest_take_under_one_kept_lists_the_folder_again() {
     let inbox = d.folder("Inbox", None, Some("inbox"));
     notes(&mut d, &inbox, 1500);
     d.deliver(&inbox, b"From: Sam <sam@contoso.example>\r\nSubject: Ahead\r\nMessage-ID: <ahead@x>\r\n\r\nHi\r\n", false, "2025-01-01T00:00:00Z");
+    // The listing a server without delta queries gets (with them, #499, what changed is asked).
+    d.delta_refused = true;
     let server = serve(d);
     let store = crate::fake::store("graph-newest-overrun-kept");
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
@@ -382,6 +396,8 @@ fn more_new_mail_than_a_short_newest_take_lists_the_folder_again() {
     let mut d = Data::default();
     let inbox = d.folder("Inbox", None, Some("inbox"));
     notes(&mut d, &inbox, 1500);
+    // The listing a server without delta queries gets (with them, #499, what changed is asked).
+    d.delta_refused = true;
     let server = serve(d);
     let store = crate::fake::store("graph-newest-overrun-short");
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
@@ -422,6 +438,8 @@ fn a_part_listed_counts_against_the_whole_folder() {
     let mut d = Data::default();
     let inbox = d.folder("Inbox", None, Some("inbox"));
     notes(&mut d, &inbox, 2500);
+    // The listing a server without delta queries gets (with them, #499, what changed is asked).
+    d.delta_refused = true;
     let server = serve(d);
     let store = crate::fake::store("graph-part-progress");
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
@@ -441,6 +459,8 @@ fn the_worker_lists_a_whole_folder_once_while_its_messages_come() {
     let mut d = Data::default();
     let inbox = d.folder("Inbox", None, Some("inbox"));
     notes(&mut d, &inbox, 2500);
+    // The listing a server without delta queries gets (with them, #499, what changed is asked).
+    d.delta_refused = true;
     let server = serve(d);
     let store = crate::fake::store("graph-listed-once");
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));

@@ -25,6 +25,28 @@ pub use task::*;
 /// The id of a calendar or address book that lives on this computer only.
 pub const LOCAL: &str = "local";
 
+/// The line an Exchange contact's card is given when the contact has a picture on the server that
+/// isn't in the card (too big to be read, not a picture of a kind a card keeps, or not read this
+/// time): written again, the contact keeps that picture. A picture chosen or taken away here takes
+/// it off.
+pub const PICTURE_ON_SERVER: &str = "X-MAILCRAFT-EXCHANGE-PICTURE:on-server";
+/// As [`PICTURE_ON_SERVER`], for a picture read that a card can't keep (not a picture of a kind it
+/// keeps): not read again while the contact is as it was.
+pub const PICTURE_UNREADABLE: &str = "X-MAILCRAFT-EXCHANGE-PICTURE:unreadable";
+
+/// The line an Exchange contact's card is given when its picture was taken away here: written
+/// again, the contact has none. A card with neither this nor a picture may be of a contact that
+/// has one on the server all the same (added since it was read, or read by a MailCraft that read
+/// no pictures), which is kept.
+pub const PICTURE_REMOVED: &str = "X-MAILCRAFT-EXCHANGE-PICTURE:removed";
+
+/// Whether `line` of a card is one of those notes of its picture on the server
+/// ([`PICTURE_ON_SERVER`], [`PICTURE_UNREADABLE`], [`PICTURE_REMOVED`]): MailCraft's, nothing of
+/// the contact's.
+pub fn is_picture_note(line: &str) -> bool {
+    matches!(line, PICTURE_ON_SERVER | PICTURE_UNREADABLE | PICTURE_REMOVED)
+}
+
 /// The id of an Exchange (EWS) account's own calendar.
 pub const EWS_CALENDAR: &str = "ews:calendar";
 
@@ -508,6 +530,11 @@ pub struct DavSync {
     pub synced_task_lists: Vec<String>,
     /// Deletions done (by href).
     pub deleted: Vec<String>,
+    /// Items left on the server by a change the connection was lost in (by href): the copy before
+    /// the change, or one made for it that isn't the item's; they're to be deleted at the next
+    /// sync, as those deleted here ([`Pim::deleted`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub left_behind: Vec<String>,
     /// What couldn't be stored or deleted (tried again next time).
     pub errors: Vec<String>,
     /// Events, tasks and contacts (by uid) whose change the server refused for good (a colleague's event the user's

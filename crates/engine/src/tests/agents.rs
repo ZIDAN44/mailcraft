@@ -10,6 +10,7 @@ mod changed;
 mod free;
 mod given;
 mod later;
+mod names;
 mod occurrences;
 mod params;
 mod paths;

@@ -139,7 +139,8 @@ pub struct Folder {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     /// Another mailbox's folder (an Exchange shared mailbox the account opens): that mailbox's
-    /// address. Its top folder is shown as a mailbox of its own, beside the account.
+    /// address; the account's own address for its online archive. Its top folder is shown as a
+    /// mailbox of its own, beside the account.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mailbox: Option<String>,
     /// In another mailbox, the role the folder has there: its icon and place follow it, while
@@ -184,7 +185,8 @@ impl Folder {
     }
 
     /// A folder that can't be renamed, moved or deleted: the Inbox and the other special
-    /// folders, and in a shared mailbox its top folder and its special folders too.
+    /// folders, and in another mailbox (a shared one, the online archive) its top folder and its
+    /// special folders too.
     pub fn is_fixed(&self) -> bool {
         self.role != FolderRole::Other
             || self.path.eq_ignore_ascii_case("INBOX")

@@ -152,6 +152,9 @@ pub struct Data {
     pub short_first_page: usize,
     /// A message's change (its read state, flag…) fails on the server.
     pub unchangeable: bool,
+    /// So many changes to messages are answered 412, as when the message is being changed there
+    /// too.
+    pub patch_conflicts: u32,
     /// A file's `contentId` asked of the attachments by its type's cast
     /// (`microsoft.graph.fileAttachment/contentId`) is refused as well as asked plainly.
     pub no_cast_select: bool,
@@ -174,6 +177,10 @@ pub struct Data {
     pub schedule_asks: Vec<Value>,
     /// Per-batch concurrency cap: entries past this index get a 429 with Retry-After.
     pub at_once: Option<usize>,
+    /// A `$batch` asking for this message fails whole (the server down for a moment).
+    pub batch_down: Option<String>,
+    /// Within a `$batch`, what's asked of this message is refused (403).
+    pub refused_in_batch: Option<String>,
     /// Number of upcoming top-level requests to refuse with 429.
     pub throttle: u32,
     /// The one bearer token taken, when not [`TOKEN`] (a test renews it as tokens expire).

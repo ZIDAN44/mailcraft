@@ -141,14 +141,20 @@ fn found_group(c: &Client, email: &str, why: &NetError) -> Option<FoundGroup> {
     Some(FoundGroup { address: email.to_string(), name: c.directory_name_of(email).unwrap_or_default(), members })
 }
 
-/// The account's contacts, read again: its people, and how the folder's named.
-pub(super) fn read_contacts(c: &Client, out: &mut DavSync) -> Result<BookInfo> {
+/// The account's contacts, read again: its people, with their pictures, and how the folder's
+/// named. A picture isn't read again for a contact the server hasn't changed since (its change
+/// key is the same): the one kept is put back.
+pub(super) fn read_contacts(c: &Client, cards: &[&[StoredCard]], out: &mut DavSync, budget: &photo::Budget) -> Result<BookInfo> {
     match items(c, "contacts") {
         Ok(read) => {
             read.say(out, "Contacts");
-            for it in read.items {
-                if let Some(card) = card_of(&it) {
-                    let etag = it.child("ItemId").and_then(|i| i.attr("ChangeKey")).unwrap_or("").to_string();
+            // The pictures at hand, of contacts that are as they were.
+            let known = pictures_at_hand(cards, CONTACTS, "contact:", &read.items);
+            let read = read.with_pictures(c, known, budget);
+            for it in &read.items {
+                if let Some(mut card) = card_of(it) {
+                    read.give_picture(&mut card, it);
+                    let etag = change_key(it);
                     out.cards.push(StoredCard { book: CONTACTS.into(), href: format!("contact:{}", card.uid), etag, card, dirty: false });
                 }
             }
@@ -162,10 +168,64 @@ pub(super) fn read_contacts(c: &Client, out: &mut DavSync) -> Result<BookInfo> {
     Ok(BookInfo { id: CONTACTS.into(), name: own, read_only: false, ctag: String::new() })
 }
 
+/// A contact's change key: what tells it was changed on the server.
+fn change_key(it: &El) -> String {
+    it.child("ItemId").and_then(|i| i.attr("ChangeKey")).unwrap_or("").to_string()
+}
+
+/// The pictures kept in `book`'s `cards` (their href `prefix` and the contact's id) of the contacts
+/// among `items` that the server hasn't changed since (the same change key), and those known not
+/// to be one a card keeps: not read again.
+fn pictures_at_hand(cards: &[&[StoredCard]], book: &str, prefix: &str, items: &[El]) -> photo::Pictures {
+    let mut known = photo::Pictures::default();
+    for it in items {
+        let Some(id) = it.child("ItemId").and_then(|i| i.attr("Id")) else { continue };
+        let (href, key) = (format!("{prefix}{id}"), change_key(it));
+        // Only while the server's contact has a picture (one taken off it, as one never attached,
+        // isn't shown from here).
+        if !photo::has_picture(it) {
+            continue;
+        }
+        let Some(kept) =
+            cards.iter().flat_map(|c| c.iter()).find(|k| k.book == book && k.href == href && k.etag == key && !k.dirty && !photo::unread(k))
+        else {
+            continue;
+        };
+        if let Some(data) = mailcraft_mime::vcard_photo(&kept.card.extra) {
+            known.found.insert(id.to_string(), data);
+        } else if kept.card.extra.iter().any(|l| l == photo::UNREADABLE) {
+            known.unreadable.insert(id.to_string());
+        }
+    }
+    known
+}
+
+impl Read {
+    /// The picture read for `card`'s contact (`it`) put in it; when its contact has one that
+    /// isn't in it, the card says so ([`photo::ON_SERVER`], [`photo::UNREADABLE`]).
+    pub(super) fn give_picture(&self, card: &mut Card, it: &El) {
+        if let Some(data) = self.pictures.found.get(&card.uid)
+            && let Some(kind) = photo::kind_of(data)
+        {
+            card.set_photo(Some((kind, data)));
+        } else if photo::has_picture(it) {
+            let note = if self.pictures.unreadable.contains(&card.uid) { photo::UNREADABLE } else { photo::ON_SERVER };
+            card.extra.push(note.to_string());
+        }
+    }
+}
+
 /// The organisation's shared contacts and calendars kept as public folders (on-premises
 /// Exchange): read-only, as Outlook shows them under Public Folders. A server without public
 /// folders has none. Found in the tree the folder listing before walked, when there was one.
-pub(super) fn read_public(c: &Client, out: &mut DavSync, calendars: &mut Vec<CalendarInfo>, books: &mut Vec<BookInfo>) {
+pub(super) fn read_public(
+    c: &Client,
+    pim: &Pim,
+    out: &mut DavSync,
+    calendars: &mut Vec<CalendarInfo>,
+    books: &mut Vec<BookInfo>,
+    budget: &photo::Budget,
+) {
     let list = match c.public_pim_folders() {
         Ok(list) => list,
         // A server with public folders that won't list them says why; one without has none.
@@ -184,27 +244,30 @@ pub(super) fn read_public(c: &Client, out: &mut DavSync, calendars: &mut Vec<Cal
     for (n, f) in list.into_iter().take(MAX_PUBLIC_PIM).enumerate() {
         let (id, name, class) = (f.id, f.path, f.class);
         let key = format!("public:{id}");
-        let extra = if class.starts_with("IPF.Contact") { "" } else { RECURRENCE };
-        let found = match public_items(c, &id, f.replica.as_deref(), f.total, extra) {
+        let extra = if class.starts_with("IPF.Contact") { photo::FILES } else { RECURRENCE };
+        let pictures = class.starts_with("IPF.Contact").then_some(budget);
+        let found = match public_items(c, pim, &id, f.replica.as_deref(), f.total, extra, pictures) {
             Ok(read) => {
                 read.say(out, &name);
-                read.items
+                read
             }
             Err(e) => {
                 out.errors.push(format!("{name}: {e}"));
                 continue;
             }
         };
-        if class.starts_with("IPF.Contact") {
-            for it in found {
-                if let Some(card) = card_of(&it) {
-                    out.cards.push(StoredCard { book: key.clone(), href: format!("public:{}", card.uid), etag: String::new(), card, dirty: false });
+        if pictures.is_some() {
+            for it in &found.items {
+                if let Some(mut card) = card_of(it) {
+                    found.give_picture(&mut card, it);
+                    let etag = change_key(it);
+                    out.cards.push(StoredCard { book: key.clone(), href: format!("public:{}", card.uid), etag, card, dirty: false });
                 }
             }
             books.push(BookInfo { id: key.clone(), name, read_only: true, ctag: String::new() });
             out.synced_books.push(key);
         } else {
-            out.events.extend(stored_events(found, &key, &[]).map(|e| StoredEvent { etag: String::new(), ..e }));
+            out.events.extend(stored_events(found.items, &key, &[]).map(|e| StoredEvent { etag: String::new(), ..e }));
             calendars.push(CalendarInfo {
                 id: key.clone(),
                 name,
@@ -236,12 +299,24 @@ pub(super) const RECURRENCE: &str = "<t:FieldURI FieldURI=\"calendar:Recurrence\
 /// A folder's items as read, and what the server said of those it wouldn't give.
 pub(super) struct Read {
     pub(super) items: Vec<El>,
+    /// The pictures of the contacts among them (by contact id), when they were asked for
+    /// ([`Read::with_pictures`]).
+    pub(super) pictures: photo::Pictures,
     /// How many the server refused (not those gone since they were listed), and why the first.
     refused: usize,
     why: String,
 }
 
 impl Read {
+    /// The contacts' pictures read too, those of `known` (contacts as they were, their picture at
+    /// hand) put back and not asked for again.
+    pub(super) fn with_pictures(mut self, c: &Client, known: photo::Pictures, budget: &photo::Budget) -> Read {
+        self.pictures = photo::read_pictures(c, &self.items, &known, budget);
+        self.pictures.found.extend(known.found);
+        self.pictures.unreadable.extend(known.unreadable);
+        self
+    }
+
     /// Say, with the sync's other errors, that some of `folder`'s items couldn't be read: they
     /// were left out without a word, and a calendar could come out empty that way (issue #80).
     pub(super) fn say(&self, out: &mut DavSync, folder: &str) {
@@ -256,6 +331,7 @@ impl Read {
 pub(super) fn items(c: &Client, folder: &str) -> Result<Read> {
     let extra = match folder {
         "calendar" => RECURRENCE,
+        "contacts" => photo::FILES,
         "notes" => NOTE_COLOR,
         "tasks" => TASK_FIELDS,
         _ => "",
@@ -285,7 +361,7 @@ pub(super) fn items_in(c: &Client, parent: &str, extra: &str) -> Result<Read> {
             break;
         }
     }
-    let mut read = Read { items: Vec::new(), refused: 0, why: String::new() };
+    let mut read = Read { items: Vec::new(), pictures: Default::default(), refused: 0, why: String::new() };
     for chunk in ids.chunks(BATCH) {
         let list = crate::ews::item_ids(chunk);
         let doc = c.call(&format!(
@@ -384,14 +460,29 @@ pub(super) fn with_changed_occurrences(c: &Client, items: &mut Vec<El>, extra: &
 /// mailbox, and reading it is routed there (asked for by the GUID the folder names); a server
 /// that answers without that (older ones, a single public folder mailbox) is asked plainly
 /// first.
-pub(super) fn public_items(c: &Client, id: &str, replica: Option<&str>, total: u32, extra: &str) -> Result<Read> {
+pub(super) fn public_items(
+    c: &Client,
+    pim: &Pim,
+    id: &str,
+    replica: Option<&str>,
+    total: u32,
+    extra: &str,
+    pictures: Option<&photo::Budget>,
+) -> Result<Read> {
     let folder = format!("<t:FolderId Id=\"{}\"/>", esc(id));
-    let plain = items_in(c, &folder, extra);
+    // A contacts folder's pictures are read where its items were: in the same mailbox.
+    let read = || {
+        let read = items_in(c, &folder, extra)?;
+        let Some(budget) = pictures else { return Ok(read) };
+        let known = pictures_at_hand(&[&pim.cards], &format!("public:{id}"), "public:", &read.items);
+        Ok(read.with_pictures(c, known, budget))
+    };
+    let plain = read();
     let Some(guid) = replica else { return plain };
     match plain {
         Ok(read) if !read.items.is_empty() || total == 0 => Ok(read),
         plain => match c.public_folder_mailbox(guid) {
-            Ok(mailbox) => c.routed_to(&mailbox, || items_in(c, &folder, extra)),
+            Ok(mailbox) => c.routed_to(&mailbox, read),
             Err(e) => {
                 log::info!("public folder mailbox {guid}: {e}");
                 plain

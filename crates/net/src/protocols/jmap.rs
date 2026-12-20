@@ -5,7 +5,7 @@
 use mailcraft_model::{Folder, MessageKey, Op, Summary};
 use mailcraft_store::Store;
 
-pub use mailcraft_jmap::{FOUND_MAX, Mailbox, State, VALIDITY, block_on, folders, name_special, session_url, utc_date};
+pub use mailcraft_jmap::{FOUND_MAX, Mailbox, Round, State, VALIDITY, block_on, folders, name_special, session_url, utc_date};
 
 use crate::sync::{Midway, SyncOptions, SyncReport};
 use crate::{NetError, Result, http};

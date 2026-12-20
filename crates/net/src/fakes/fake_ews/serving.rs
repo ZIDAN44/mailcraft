@@ -224,11 +224,68 @@ fn serve_connection(mut s: TcpStream, shared: &Arc<Mutex<Data>>, number: usize) 
             respond(&mut s, 200, &[], answer.as_bytes());
             continue;
         }
+        // Dropped before it's done ([`Data::dropped`]).
+        {
+            let mut d = shared.lock().unwrap();
+            if d.lost_at.as_ref() == Some(&name) {
+                d.lost_at = Some(String::new());
+            }
+            if d.lost_at.as_deref() == Some("") {
+                if let Some(n) = in_hand.take() {
+                    d.answered(n);
+                }
+                return;
+            }
+            if let Some(at) = d.dropped.iter().position(|n| *n == name) {
+                d.dropped.remove(at);
+                if let Some(n) = in_hand.take() {
+                    d.answered(n);
+                }
+                return;
+            }
+        }
+        // The archive out of reach ([`Data::archive_unreachable`]), or refusing
+        // ([`Data::archive_error`]; its distinguished folders are refused as they're looked up).
+        let (archives, refused) = {
+            let mut d = shared.lock().unwrap();
+            let body = String::from_utf8_lossy(&r.body);
+            d.archive_unreachable |= d.lost_at_archive && body.contains("archivemsgfolderroot");
+            let named = |id: &String| body.contains(&format!("\"{id}\""));
+            let ids = d.archive_ids();
+            let item = d.items.iter().filter(|i| ids.contains(&i.folder)).any(|i| named(&i.id));
+            let within = item || ids.iter().any(named);
+            let out = d.archive_unreachable && (d.lost_at_archive || body.contains("archivemsgfolderroot") || within);
+            let refused = d.archive_error.clone().filter(|_| within).or_else(|| d.archive_item_error.clone().filter(|_| item));
+            (out, refused)
+        };
+        if archives {
+            if let Some(n) = in_hand.take() {
+                shared.lock().unwrap().answered(n);
+            }
+            return;
+        }
+        if let Some(e) = refused {
+            respond(&mut s, 200, &[], envelope(&name, &[super::err(&e)]).as_bytes());
+            continue;
+        }
         let (status, answer) = if doc.find("Autodiscover").is_some_and(|a| a.find("EMailAddress").is_some()) {
             (200, autodiscover(shared, &doc))
         } else {
             operation(shared, &doc, r.routed, r.anchor)
         };
+        // Done, and its answer cut off ([`Data::cut_answers`]).
+        {
+            let mut d = shared.lock().unwrap();
+            // By its name, or its name and kind (`DeleteItem:HardDelete`).
+            let kind = doc.find("Body").and_then(|b| b.kids.first()).and_then(|o| o.attr("DeleteType")).map(|t| format!("{name}:{t}"));
+            if let Some(at) = d.cut_answers.iter().position(|n| *n == name || Some(n) == kind.as_ref()) {
+                d.cut_answers.remove(at);
+                if let Some(n) = in_hand.take() {
+                    d.answered(n);
+                }
+                return;
+            }
+        }
         let balanced = shared.lock().unwrap().balanced;
         let cookie = [("Set-Cookie", format!("{}; path=/EWS", super::watching::BACKEND))];
         let headers: &[(&str, String)] = if balanced && affine && name == "Subscribe" { &cookie } else { &[] };

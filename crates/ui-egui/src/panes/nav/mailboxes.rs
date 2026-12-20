@@ -106,7 +106,9 @@ pub(super) fn shared_header(
     let chev = m.rect(egui::Rect::from_min_size(egui::pos2(rect.min.x + 6.0, rect.center().y - 6.0), vec2(12.0, 12.0)));
     icons::paint(ui.painter(), chev, if open { Icon::ChevronDown } else { m.closed() }, t.dim);
     let ir = m.rect(egui::Rect::from_min_size(egui::pos2(rect.min.x + 20.0, rect.center().y - 7.0), vec2(14.0, 14.0)));
-    icons::paint(ui.painter(), ir, Icon::People, t.dim);
+    // The account's online archive is a mailbox of its own address (Exchange's).
+    let archive = top.mailbox.as_deref().is_some_and(|m| m.eq_ignore_ascii_case(&a.config.email));
+    icons::paint(ui.painter(), ir, if archive { Icon::Archive } else { Icon::People }, t.dim);
     let name = crate::i18n::folder(top);
     crate::widgets::named(ui, &resp, &name, true, Some(open));
     // Its unread mail, as Outlook shows a collapsed mailbox's Inbox.
@@ -125,7 +127,11 @@ pub(super) fn shared_header(
         );
     }
     let address = top.mailbox.clone().unwrap_or_default();
-    let resp = resp.on_hover_text(tf!("Shared mailbox {address}, opened by {email}", address = address, email = a.config.email));
+    let resp = if archive {
+        resp.on_hover_text(tf!("Online archive of {email}", email = a.config.email))
+    } else {
+        resp.on_hover_text(tf!("Shared mailbox {address}, opened by {email}", address = address, email = a.config.email))
+    };
     // Dropped messages or folders go into its top folder, as onto a folder.
     if dropped::<DragKeys>(&resp).is_some() {
         acts.push(dropped_mail(ui, &top.account, &top.path));
@@ -147,21 +153,30 @@ pub(super) fn shared_header(
             acts.push(Action::Dialog(Dialog::new_folder(&account, Some(&path))));
             ui.close();
         }
-        ui.separator();
-        // One added by hand is removed here; one the server opens is the server's to stop.
-        if added {
-            if ui.button(RichText::new(tl!("Remove shared mailbox")).color(t.danger)).clicked() {
-                acts.push(Action::Run("account.removeSharedMailbox", json!({"account": account, "address": address})));
-                ui.close();
-            }
-        } else {
-            ui.add_enabled(false, egui::Button::new(tl!("Opened by the server for your access to it")));
-        }
-        if ui.button(tl!("Add shared mailbox…")).clicked() {
-            acts.push(Action::Dialog(Dialog::AddSharedMailbox { account: account.clone(), address: String::new(), error: None }));
-            ui.close();
+        // The archive is the account's own: none of a shared mailbox's.
+        if !archive {
+            shared_items(ui, t, acts, added, &account, &address);
         }
         move_items(ui, sections, at, acts);
     });
     resp.clicked()
+}
+
+/// A shared mailbox's own items in its heading's menu: removed, or opened by the server, and
+/// another added.
+fn shared_items(ui: &mut Ui, t: &Tokens, acts: &mut Vec<Action>, added: bool, account: &str, address: &str) {
+    ui.separator();
+    // One added by hand is removed here; one the server opens is the server's to stop.
+    if added {
+        if ui.button(RichText::new(tl!("Remove shared mailbox")).color(t.danger)).clicked() {
+            acts.push(Action::Run("account.removeSharedMailbox", json!({"account": account, "address": address})));
+            ui.close();
+        }
+    } else {
+        ui.add_enabled(false, egui::Button::new(tl!("Opened by the server for your access to it")));
+    }
+    if ui.button(tl!("Add shared mailbox…")).clicked() {
+        acts.push(Action::Dialog(Dialog::AddSharedMailbox { account: account.to_string(), address: String::new(), error: None }));
+        ui.close();
+    }
 }

@@ -69,6 +69,12 @@ impl Session {
         }
         let deleted: HashSet<&str> = sync.deleted.iter().map(String::as_str).collect();
         p.deleted.retain(|t| !deleted.contains(t.href.as_str()));
+        // Copies a change left on the server as the connection was lost: deleted at the next sync.
+        for href in &sync.left_behind {
+            if !p.deleted.iter().any(|t| &t.href == href) {
+                p.deleted.push(mailcraft_model::pim::Tombstone { href: href.clone(), ..Default::default() });
+            }
+        }
         let told: HashSet<(&str, i64)> = sync.answered.iter().map(|(uid, at)| (uid.as_str(), *at)).collect();
         p.reminder_answers.retain(|a| !told.contains(&(a.uid.as_str(), a.occurrence)));
         // Answers the server couldn't give on its copy (Exchange's, the user's own there): mailed.
@@ -275,6 +281,8 @@ impl Session {
             }
             let listed: HashSet<String> = list.iter().map(|b| b.id.clone()).collect();
             p.cards.retain(|c| c.book == LOCAL || listed.contains(&c.book) || c.dirty);
+            // As the events: one still to be deleted on the server isn't taken in.
+            let tombstones: HashSet<&str> = p.deleted.iter().map(|t| t.href.as_str()).collect();
             for book in &sync.synced_books {
                 p.cards.retain(|c| &c.book != book || c.dirty || c.href.is_empty() || kept.contains(c.href.as_str()));
                 // As the events: what the server sent takes the place of the same contact
@@ -282,7 +290,7 @@ impl Session {
                 let changed_here: HashSet<&str> = p.cards.iter().filter(|c| c.dirty).map(|c| c.card.uid.as_str()).collect();
                 let mut taken: Vec<&StoredCard> = Vec::new();
                 let mut uids: HashSet<&str> = HashSet::new();
-                for x in sync.cards.iter().filter(|x| &x.book == book).rev() {
+                for x in sync.cards.iter().filter(|x| &x.book == book && !tombstones.contains(x.href.as_str())).rev() {
                     if !changed_here.contains(x.card.uid.as_str()) && uids.insert(x.card.uid.as_str()) {
                         taken.push(x);
                     }

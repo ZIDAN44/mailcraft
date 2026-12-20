@@ -30,7 +30,7 @@ fn picture_file(path: &std::path::Path, w: u32, h: u32, see_through: bool) {
 /// across at most, a JPEG), shown in the form's header and saved in the card, so the person's
 /// photo is shown wherever they are; Remove picture takes it away again. One with see-through
 /// parts stays a PNG; a file that isn't a picture is refused with why, the form as it was. None
-/// is offered for an Exchange account's contacts, which don't keep one.
+/// is offered for a Microsoft 365 account's contacts, which don't keep one.
 #[test]
 fn a_contacts_picture_is_chosen_shrunk_and_taken_away() {
     let dir = scratch("contact-picture");
@@ -79,10 +79,10 @@ fn a_contacts_picture_is_chosen_shrunk_and_taken_away() {
     a.session.pim_revision += 1;
     a.session.want_photos(&[]);
     assert!(a.session.photo("mira@colour.example").is_none(), "taken away");
-    // In an Exchange account's contacts, which don't keep one, none is offered.
+    // In a Microsoft 365 account's contacts, which don't keep one, none is offered.
     let account = a.session.find_person(&uid).unwrap().account.to_string();
     let p = a.session.pim_mut(&account);
-    p.carddav_home = Some("ews".into());
+    p.carddav_home = Some("graph".into());
     if let Some(c) = p.cards.iter_mut().find(|c| c.card.uid == uid) {
         c.book = "contacts".into();
     }

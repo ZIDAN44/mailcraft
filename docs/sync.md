@@ -133,8 +133,13 @@ messages with strings get stable numbers in their place, used as UIDs under UIDV
     its first sync lists its newest window through one, and the link that ends it, kept in
     `jmap.json`, says what changed since at the next. A link Graph no longer knows (410) lists
     the folder again (another 40X with a lost sync state too); a server that refuses delta
-    queries has its folders listed whole, and so does a window past 5,000 (Keep all messages),
-    what a delta query filtered by date says at most.
+    queries has its folders listed whole, and so does a window past 5,000, what a delta query
+    filtered by date says at most. Keep all messages (no window) is brought up to date the same
+    way: its first round is the whole folder, by a delta query with no date filter (#499). Its
+    newest thousand are listed first, the round's pages go into the list as they come, and one
+    that stopped on the way goes on from there at the next sync (from the start after MailCraft
+    was closed). A delta query can't say a flag's reminder (Microsoft 365 refuses its `$expand`,
+    #503): the flagged messages of a round are asked for theirs through `$batch`.
   - The Inbox is read every 2 minutes, and between the folders of a full sync that takes
     longer.
   - Calendars and contacts are mapped to MailCraft's PIM model. Microsoft To Do task lists and
@@ -143,6 +148,11 @@ messages with strings get stable numbers in their place, used as UIDs under UIDV
 - **EWS** (`crates/net/src/exchange/ews.rs`), Exchange Web Services, serves on-premises Exchange
   2010 SP2 and later.
   - It signs in with NTLMv2 (Windows sign-in) or Basic, and finds the server with Autodiscover.
+  - The account's online archive (`ews/mailbox/archive.rs`) is listed as a mailbox of the account's
+    own address. It may be on another server: when it can't be read and the mailbox itself
+    answers, its folders and cache stay as they were, changes made in it wait in
+    their order while the account's others go ahead, and it's left until the next listing.
+    Settings that keep every message aren't applied to it (`worker/account/sync/archive.rs`).
   - Calendars and contacts are in `ews_pim.rs`, read a step at a time (`ews_pim/pass.rs`): the
     mail is looked at between steps, and Send / Receive reads it then.
   - A pull subscription to the mailbox's folders (`ews/watch.rs`) says which changed. It's
