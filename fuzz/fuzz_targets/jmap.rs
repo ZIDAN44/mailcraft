@@ -45,7 +45,7 @@ fuzz_target!(|data: &[u8]| {
         let store = Store::memory();
         let mut st = State::default();
         let _ = jmap::list_folders(&c, &mut st, "a").await;
-        let opts = SyncOptions { window: 50, prefetch: 5, prefetch_max_bytes: 1 << 20 };
+        let opts = SyncOptions { window: 50, prefetch: 5, prefetch_max_bytes: 1 << 20, ..Default::default() };
         let _ = jmap::sync_folder(&c, &mut st, &store, "a", "INBOX", &opts).await;
     });
 });

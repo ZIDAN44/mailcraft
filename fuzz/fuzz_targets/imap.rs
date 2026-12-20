@@ -49,7 +49,7 @@ fuzz_target!(|data: &[u8]| {
     let _ = c.login_as("CORP\\riley", "pw", mailcraft_model::SignInMethod::Ntlm);
     let _ = c.list("a");
     let store = Store::memory();
-    let opts = SyncOptions { window: 50, prefetch: 5, prefetch_max_bytes: 1 << 20 };
+    let opts = SyncOptions { window: 50, prefetch: 5, prefetch_max_bytes: 1 << 20, ..Default::default() };
     let _ = sync::sync_folder(&mut c, &store, "a", "INBOX", &opts);
     let _ = c.select_qresync("Archive", 7, 9, "1:5");
     let _ = c.status("Sent");
