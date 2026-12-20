@@ -26,7 +26,7 @@ pub struct QuickStepForm {
     /// A category to add (empty: none).
     pub category: String,
     pub move_to: StepMove,
-    /// The folders to offer: each account's own, by path, once.
+    /// The folders to offer: each account's own, by path, once, in the order of their names.
     pub folders: Vec<String>,
     pub error: Option<String>,
 }
@@ -42,6 +42,7 @@ impl QuickStepForm {
             .collect();
         v.sort();
         v.dedup();
+        v.sort_by_cached_key(|p| folder_path_label(s, p).to_lowercase());
         v.truncate(500);
         v
     }
@@ -120,12 +121,13 @@ impl QuickStepForm {
         !self.forward_to.trim().is_empty() || !self.actions().is_empty()
     }
 
-    pub(crate) fn move_label(m: &StepMove) -> String {
+    /// What **Then move to** calls it.
+    pub(crate) fn move_label(s: &Session, m: &StepMove) -> String {
         match m {
             StepMove::Stay => tl!("Don't move").to_string(),
             // As the folder pane names it: the Archive folder, not the Archive command.
             StepMove::Role(r) => crate::i18n::tc("folder", r.label().unwrap_or("")).to_string(),
-            StepMove::Folder(p) => p.clone(),
+            StepMove::Folder(p) => folder_path_label(s, p),
         }
     }
 }

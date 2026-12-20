@@ -324,10 +324,10 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                 choices.extend(f.folders.iter().map(|p| StepMove::Folder(p.clone())));
                 let r = egui::ComboBox::from_id_salt("quick-step-move")
                     .width(220.0)
-                    .selected_text(QuickStepForm::move_label(&f.move_to))
+                    .selected_text(QuickStepForm::move_label(s, &f.move_to))
                     .show_choices(ui, |ui| {
                         for c in &choices {
-                            let label = QuickStepForm::move_label(c);
+                            let label = QuickStepForm::move_label(s, c);
                             ui.selectable_value(&mut f.move_to, c.clone(), label);
                         }
                     })

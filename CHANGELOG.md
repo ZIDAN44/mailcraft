@@ -56,6 +56,7 @@ on GitHub.
 - In everything with someone, a search for `attachment:` finds the messages with a file of that name alone (one in a forwarded message too), not those that only say the word in their text, and lists those files alone, where it listed them all; an AI agent's `everything_with` as well. (#531)
 - A meeting's window says when it is in the interface's language: its date was in English in every one.
 - A Quick Step's **Then move to**, and the list of rules, name the **Archive** folder as the folder pane does: in most languages they had the word of the **Archive** command instead.
+- A Quick Step's **Then move to** lists your own folders by their names, in order: they were there by their paths on the server (`R&AOQ-kningar` for Räkningar, `INBOX`).
 
 ## 0.46.0
 
