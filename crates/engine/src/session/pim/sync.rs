@@ -142,13 +142,18 @@ impl Session {
                 n.etag = x.etag.clone();
                 n.dirty &= n.note != x.note;
             }
+            // Deleted while it was being stored, as a task is (issue #521).
+            if !p.notes.iter().any(|n| n.note.uid == x.note.uid || n.href == x.href) {
+                still_to_delete(p, &x.href, &x.etag);
+            }
         }
         // The server's notes, by their item there; those changed here (and those never sent)
-        // stay.
+        // stay, and those deleted here since it was read don't come back.
         if let Some(server) = &sync.notes {
+            let tombstones: HashSet<&str> = p.deleted.iter().map(|t| t.href.as_str()).collect();
             p.notes.retain(|n| n.dirty || n.href.is_empty());
             let mut here: HashSet<String> = p.notes.iter().filter(|n| !n.href.is_empty()).map(|n| n.href.clone()).collect();
-            for x in server {
+            for x in server.iter().filter(|x| !tombstones.contains(x.href.as_str())) {
                 if x.href.is_empty() || here.insert(x.href.clone()) {
                     p.notes.push(x.clone());
                 }
@@ -169,12 +174,10 @@ impl Session {
             }
             // Moved to another list, or deleted, while it was being stored: the item stored is
             // deleted, with the version just stored (the one before is refused, 412); without
-            // that, it came back as a task of its own at the next read of that list.
-            if !found && !x.list.is_empty() {
-                match p.deleted.iter_mut().find(|g| g.href == x.href) {
-                    Some(g) => g.etag = x.etag.clone(),
-                    None => p.deleted.push(mailcraft_model::pim::Tombstone { href: x.href.clone(), etag: x.etag.clone(), ..Default::default() }),
-                }
+            // that, it came back as a task of its own at the next read of that list, Exchange's
+            // too (issue #521).
+            if !found && !p.tasks.iter().any(|t| !t.href.is_empty() && t.href == x.href) {
+                still_to_delete(p, &x.href, &x.etag);
             }
         }
         // CalDAV task lists (issue #201), as calendars are.
@@ -183,6 +186,9 @@ impl Session {
         }
         let mut unsent = !renamed.is_empty();
         if let Some(server) = &sync.tasks {
+            // One deleted here since this sync read the server (issue #521), its copy read before
+            // the deletion went: it came back, not done, until a later sync.
+            let tombstones: HashSet<&str> = p.deleted.iter().map(|t| t.href.as_str()).collect();
             p.tasks.retain(|t| t.dirty || t.href.is_empty());
             // Made here before the server kept them (or while it couldn't be reached): sent now.
             for t in p.tasks.iter_mut().filter(|t| t.href.is_empty() && !t.dirty) {
@@ -190,7 +196,7 @@ impl Session {
                 unsent = true;
             }
             let mut here: HashSet<String> = p.tasks.iter().filter(|t| !t.href.is_empty()).map(|t| t.href.clone()).collect();
-            for x in server {
+            for x in server.iter().filter(|x| !tombstones.contains(x.href.as_str())) {
                 if x.href.is_empty() || here.insert(x.href.clone()) {
                     p.tasks.push(x.clone());
                 }
@@ -361,6 +367,18 @@ impl Session {
     }
 }
 
+/// The item `href` a sync just stored, deleted here meanwhile: deleted on the server by the next
+/// one, with the version just stored (`etag`; the one before is refused).
+fn still_to_delete(p: &mut mailcraft_model::pim::Pim, href: &str, etag: &str) {
+    if href.is_empty() {
+        return;
+    }
+    match p.deleted.iter_mut().find(|g| g.href == href) {
+        Some(g) => g.etag = etag.to_string(),
+        None => p.deleted.push(mailcraft_model::pim::Tombstone { href: href.into(), etag: etag.into(), ..Default::default() }),
+    }
+}
+
 /// What a sync found of the CalDAV task lists (issue #201), merged as calendars' events are:
 /// the lists as the server has them; for each read in full, the server's tasks in place of
 /// what's here, unless changed here (and sent next time); a task the server refused for good
@@ -384,6 +402,7 @@ fn merge_task_lists(
         t.href.clear();
         t.etag.clear();
     }
+    let tombstones: HashSet<&str> = p.deleted.iter().map(|t| t.href.as_str()).collect();
     for list in &sync.synced_task_lists {
         // Changed here and not yet stored, though the server has it in this list (stored by a
         // sync taken in after this one began): its item there, to send the change over it.
@@ -398,7 +417,7 @@ fn merge_task_lists(
         let changed_here: HashSet<String> = p.tasks.iter().filter(|t| t.dirty && &t.list == list).map(|t| t.task.uid.clone()).collect();
         let mut taken: Vec<&mailcraft_model::pim::StoredTask> = Vec::new();
         let mut uids: HashSet<&str> = HashSet::new();
-        for x in sync.list_tasks.iter().filter(|x| &x.list == list).rev() {
+        for x in sync.list_tasks.iter().filter(|x| &x.list == list && !tombstones.contains(x.href.as_str())).rev() {
             if !changed_here.contains(&x.task.uid) && uids.insert(x.task.uid.as_str()) {
                 taken.push(x);
             }

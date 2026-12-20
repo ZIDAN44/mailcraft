@@ -379,3 +379,23 @@ fn a_message_marked_complete_stays_off_while_its_mark_is_written() {
     read_all(&mut s);
     assert!(!mail(&s.todo_items()).iter().any(|(.., k)| *k == key), "read again once written: still off");
 }
+
+/// Found with issue #521: flagged mail deleted was back on the list, from Deleted Items, once that
+/// folder had changed (read again as any folder is, though it isn't one of the list's).
+#[test]
+fn flagged_mail_deleted_leaves_the_list() {
+    let mut s = sample_session("todo-deleted");
+    read_all(&mut s);
+    let before = mail(&s.todo_items());
+    let key = before.iter().find(|(t, ..)| t == "Storyboard review on Thursday").unwrap().2.clone();
+    s.run("list.select", &json!({"key": key})).unwrap();
+    s.run("mail.delete", &json!({})).unwrap();
+    read_all(&mut s);
+    assert_eq!(mail(&s.todo_items()).iter().map(|(t, ..)| t.as_str()).collect::<Vec<_>>(), ["Shot list v2"]);
+    // As a server's answer says its Deleted Items changed.
+    let trash = s.accounts[0].folder(mailcraft_model::FolderRole::Trash).unwrap().path.clone();
+    let account = s.accounts[0].config.id.clone();
+    s.todo_folder_changed(&account, &trash);
+    read_all(&mut s);
+    assert_eq!(mail(&s.todo_items()).len(), 1);
+}

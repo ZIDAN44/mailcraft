@@ -121,10 +121,17 @@ pub struct TodoMail {
     begun: bool,
 }
 
+/// Whether the task list has `folder`'s flagged mail: not what's thrown away, junk or being
+/// written. Asked as a folder changes too: once anything was deleted, the flagged mail in Deleted
+/// Items was back on the list (found with issue #521).
+fn lists_flagged(folder: &mailcraft_model::Folder) -> bool {
+    !matches!(folder.look(), FolderRole::Trash | FolderRole::Junk | FolderRole::Drafts)
+}
+
 impl Session {
     /// A folder's mail changed: its flagged mail is read again.
     pub(crate) fn todo_folder_changed(&mut self, account: &str, folder: &str) {
-        if self.todo.begun {
+        if self.todo.begun && self.folder(account, folder).is_none_or(lists_flagged) {
             self.todo.stale.insert((account.to_string(), folder.to_string()));
         }
     }
@@ -185,7 +192,7 @@ impl Session {
         if !self.todo.begun {
             self.todo.begun = true;
             for a in &self.accounts {
-                for f in a.folders.iter().filter(|f| f.selectable && !matches!(f.look(), FolderRole::Trash | FolderRole::Junk | FolderRole::Drafts)) {
+                for f in a.folders.iter().filter(|f| f.selectable && lists_flagged(f)) {
                     self.todo.stale.insert((a.config.id.clone(), f.path.clone()));
                 }
             }
