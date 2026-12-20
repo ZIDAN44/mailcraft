@@ -713,21 +713,31 @@ fn all_together_shows_the_time_taken() {
 }
 
 /// Issue #432: an event's title shows on as many lines as it needs (four at most), in a box as
-/// tall as that takes; the rows above keep their height, never lower than it was (a row of
-/// short titles, all together's, is as it was).
+/// tall as that takes; every calendar's row is as tall as the tallest, so they line up (they were
+/// each their own titles' height), all together's as it was.
 #[test]
 fn a_rows_height_is_what_its_titles_need() {
-    let (mut a, ctx, drawn) = with_ana("schedule-tall-rows");
-    let top = |drawn: &[Drawn], name: &str| row(drawn, name).min.y;
-    let before = (top(&drawn, "All together"), top(&drawn, "Calendar"), top(&drawn, ANA));
-    assert!(before.0 < before.1 && before.1 < before.2, "{before:?}");
-    // Ana's day, a long meeting's title with it.
+    let (mut a, ctx, _) = with_ana("schedule-tall-rows");
+    let sam = "sam@studio.example";
     let account = a.session.accounts[0].config.id.clone();
+    let calendar = CalendarInfo { id: shared_calendar_id(sam), name: sam.into(), read_only: true, free_busy: true, ..Default::default() };
+    a.session.pim_mut(&account).calendars.push(calendar);
+    texts(&ctx, &mut a, vec![]);
+    let drawn = texts(&ctx, &mut a, vec![]);
+    let top = |drawn: &[Drawn], name: &str| row(drawn, name).min.y;
+    let tops = |drawn: &[Drawn]| ["All together", "Calendar", ANA, sam].map(|n| top(drawn, n));
+    let before = tops(&drawn);
+    // Another of the sample's own between its Calendar and Ana's: two rows there, one to Sam's.
+    let alike = |t: [f32; 4]| ((t[2] - t[1]) - 2.0 * (t[3] - t[2])).abs() < 0.5;
+    assert!(before[1] - before[0] < before[3] - before[2] && alike(before), "the calendars' rows as tall: {before:?}");
+    // Ana's day, a long meeting's title with it.
     let day = a.session.local_midnight(a.session.cal_days().0);
     let title = "Quarterly planning review with the whole design team";
     let busy = vec![
         Busy { start: day + 8 * 3600, end: day + 9 * 3600, show_as: ShowAs::Busy, subject: "Budget".into(), ..Default::default() },
         Busy { start: day + 10 * 3600, end: day + 12 * 3600, show_as: ShowAs::Busy, subject: title.into(), ..Default::default() },
+        // Another then, as long a title: the row two boxes tall.
+        Busy { start: day + 10 * 3600, end: day + 12 * 3600, show_as: ShowAs::Busy, subject: format!("First {title}"), ..Default::default() },
     ];
     let answers = vec![FreeBusyAnswer { email: ANA.into(), busy, error: None, work: None }];
     a.session.apply(NetEvent::FreeBusy { account, from: day - 86_400, to: day + 2 * 86_400, answers });
@@ -738,8 +748,8 @@ fn a_rows_height_is_what_its_titles_need() {
     assert!(title.starts_with(shown.text.replace('\n', " ").trim_end_matches('…')), "in whole words: {shown:?}");
     // Its box (what the title is drawn within) holds all its lines.
     assert!(shown.clip.max.y >= shown.ink.max.y && shown.clip.min.y <= shown.ink.min.y, "{shown:?}");
-    let budget = at(&drawn, "Budget");
-    assert!((shown.rect.min.y - budget.min.y).abs() < 2.0, "on Ana's row, as her Budget: {shown:?} {budget:?}");
-    let after = (top(&drawn, "All together"), top(&drawn, "Calendar"), top(&drawn, ANA));
-    assert_eq!(after, before, "the rows above as they were");
+    let after = tops(&drawn);
+    assert!(after[2] - 12.0 < shown.ink.min.y && shown.ink.max.y < after[3] + 12.0, "on Ana's row: {shown:?} {after:?}");
+    assert_eq!(after[..2], before[..2], "all together's row as it was");
+    assert!(after[2] - after[1] > before[2] - before[1] + 10.0 && alike(after), "every calendar's as tall as hers: {before:?} {after:?}");
 }

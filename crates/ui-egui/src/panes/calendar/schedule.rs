@@ -407,7 +407,8 @@ fn title_lines(ui: &Ui, w: f32, it: &AgendaItem, lines: usize) -> Vec<String> {
 
 /// Each row's height (issue #432): as tall as its events' titles need, up to [`TITLE_LINES`]
 /// lines a box, events side by side sharing it as [`row_items`] draws them; [`ROW_H`] at least,
-/// as every row was. All together's is [`ROW_H`].
+/// as every row was. The calendars' are all the tallest's, so the rows line up; all together's,
+/// which has no titles, is [`ROW_H`].
 struct Rows(Vec<f32>);
 
 impl Rows {
@@ -428,7 +429,8 @@ impl Rows {
             });
             need.fold(ROW_H, f32::max).ceil()
         });
-        Rows(heights.collect())
+        let tallest = heights.fold(ROW_H, f32::max);
+        Rows(rows.iter().map(|r| if r.is_some() { tallest } else { ROW_H }).collect())
     }
 
     /// The rows' height together.

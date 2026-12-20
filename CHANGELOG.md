@@ -38,6 +38,7 @@ on GitHub.
 - A meeting's window has **Edit** first on its toolbar and **Close** alone at its foot; its form has **Delete** and **Print** on the toolbar, and **Save** and **Cancel** alone at the foot (#517).
 - **To:** and **Cc:** over a message are in Semibold, apart from the names after them (#514).
 - In the message list, a message's time is at the end of its subject's line, where it stays while you point at the row: it was on the sender's line and moved down as the buttons came (#515).
+- In the calendar's **Schedule** view, every calendar's row is as tall as the tallest, so they line up (#432).
 
 ### Fixed
 
