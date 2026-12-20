@@ -23,6 +23,9 @@ pub(crate) struct Rows<'a> {
     pub(super) room: Room,
     /// How deep the table is ([`MAX_NESTED`]).
     pub(super) depth: usize,
+    /// The table's values rather than a page's columns ([`values_in_grid`]): its rows don't
+    /// stack.
+    pub(super) values: bool,
 }
 
 impl Body<'_> {
@@ -32,8 +35,8 @@ impl Body<'_> {
     /// bottom, as its `valign` says. Heights are those the
     /// cells' content took the frame before (egui lays out once), so a row settles a frame on.
     pub(crate) fn row(&mut self, st: &mut UiState, ui: &mut Ui, row: &[mime::layout::Cell], rows: Rows) {
-        let Rows { columns, content, width, page, room, depth } = rows;
-        let (widths, stack) = cell_widths(row, columns, content, width, room.spacing);
+        let Rows { columns, content, width, page, room, depth, values } = rows;
+        let (widths, stack) = cell_widths(row, columns, content, width, room.spacing, values);
         let heights_id = ui.next_auto_id().with("cell-heights");
         let known: Vec<f32> = ui.ctx().data(|d| d.get_temp(heights_id)).unwrap_or_default();
         // Each cell's padding: its own, else its table's.
@@ -208,9 +211,19 @@ pub(crate) fn table_width(table: &mime::layout::Table, whole: Option<Fit>, width
 /// (#389); a newsletter's grid of products, inside its page's table, still goes one under the
 /// other in a narrow pane.
 pub(crate) fn sideways(table: &mime::layout::Table, whole: Option<Fit>, width: f32, nested: bool) -> Option<f32> {
-    let grid = table.rows.len() > 1 && table.rows.iter().all(|r| r.len() > 1);
-    let shown = !nested || of_values(table);
-    whole.map(|f| f.min).filter(|least| grid && shown && *least > width + 0.5)
+    let shown = is_grid(table) && (!nested || of_values(table));
+    whole.map(|f| f.min).filter(|least| shown && *least > width + 0.5)
+}
+
+/// Rows of two cells or more, one under another.
+fn is_grid(table: &mime::layout::Table) -> bool {
+    table.rows.len() > 1 && table.rows.iter().all(|r| r.len() > 1)
+}
+
+/// Whether `table` is a grid of values: side by side they mean something, one under the other
+/// nothing.
+pub(super) fn values_in_grid(table: &mime::layout::Table) -> bool {
+    is_grid(table) && of_values(table)
 }
 
 /// Whether every cell of `table` holds words alone (or nothing): no picture, no box of its own.
@@ -243,12 +256,17 @@ const PARAGRAPH: f32 = 2.0 * MIN_COLUMN;
 /// else each as wide as its widest word or picture and what's left in proportion to how much
 /// more each would take (a short column narrow, a long one wide); equally when it isn't. All of
 /// it in proportion when they ask for more than there is.
+///
+/// A grid of `values` stacks only where a word doesn't fit its column: its words wrap, as in a
+/// browser and Outlook (#389: Word's tables, as wide as the page with no width on any cell, went
+/// one cell to a line in a pane under 140 points a column).
 pub(crate) fn cell_widths(
     row: &[mime::layout::Cell],
     columns: &[Option<ColumnAsks>],
     content: &[Option<Fit>],
     width: f32,
     spacing: f32,
+    values: bool,
 ) -> (Vec<f32>, bool) {
     use mime::layout::Width;
     // The room between the cells side by side comes out of the row's width.
@@ -391,7 +409,9 @@ pub(crate) fn cell_widths(
                 // A share is as much of the row as it can have: too little only for what it holds.
                 (Some(_), f) if share => f.is_some_and(|f| w + 0.5 < f.min),
                 (Some(a), f) => f.map_or(w + 0.5 < a, |f| w + 0.5 < f.min),
-                (None, Some(f)) if auto => w + 0.5 < f.min || (even < MIN_COLUMN && w + 0.5 < f.max && (f.max > PARAGRAPH || fixed <= 0.0)),
+                (None, Some(f)) if auto => {
+                    w + 0.5 < f.min || (!values && even < MIN_COLUMN && w + 0.5 < f.max && (f.max > PARAGRAPH || fixed <= 0.0))
+                }
                 (None, _) => true,
             }
     };

@@ -529,7 +529,15 @@ impl Body<'_> {
                                     ui.spacing_mut().item_spacing = vec2(spacing, spacing);
                                     let columns = column_widths(&table.rows);
                                     let width = (tw - 2.0 * spacing).max(1.0);
-                                    let rows = Rows { columns: &columns, content: &measures.columns, width, page, room, depth };
+                                    let rows = Rows {
+                                        columns: &columns,
+                                        content: &measures.columns,
+                                        width,
+                                        page,
+                                        room,
+                                        depth,
+                                        values: table::values_in_grid(table),
+                                    };
                                     for row in &table.rows {
                                         self.row(st, ui, row, rows);
                                     }

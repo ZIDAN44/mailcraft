@@ -14,6 +14,11 @@ fn first_row(html: &str) -> Vec<Cell> {
     t.rows.first().cloned().unwrap_or_default()
 }
 
+/// A row's widths as a page's columns get them.
+fn cell_widths(row: &[Cell], columns: &[Option<ColumnAsks>], content: &[Option<Fit>], width: f32, spacing: f32) -> (Vec<f32>, bool) {
+    super::cell_widths(row, columns, content, width, spacing, false)
+}
+
 fn close(got: &[f32], want: &[f32]) -> bool {
     got.len() == want.len() && got.iter().zip(want).all(|(g, w)| (g - w).abs() < 0.5)
 }
