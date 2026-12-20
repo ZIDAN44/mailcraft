@@ -14,12 +14,18 @@ const SIDE_BY_SIDE: f32 = 640.0;
 /// A meeting as it opens (issue #429), as Outlook opens one: its toolbar, then the title, when
 /// it is, the user's answer, the place and the notes, its guests in a column beside them (under
 /// them in a narrow window); Close, and Edit (or a double-click on the details) for the form.
+/// The notes and the guests scroll each on their own, what's over them staying (issue #516).
 /// Whether it stays open.
 pub(super) fn view(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm, acts: &mut Vec<Action>) -> bool {
     ui.set_width(crate::dialogs::form_width(ui, crate::sizes::DIALOG_L));
-    bar::bar(ui, s, t, f, acts);
+    let top = ui.cursor().top();
+    let mut edit = bar::bar(ui, s, t, f, acts);
     ui.add_space(crate::sizes::GAP_M);
-    let mut edit = false;
+    // The room to the buttons, less what was under the details the frame before (an error, the
+    // rule over the buttons).
+    let under = ui.scope_id().with("event-under-details");
+    let was_under: f32 = ui.data(|d| d.get_temp(under)).unwrap_or(0.0);
+    let bottom = crate::dialogs::body_room(ui).map_or(f32::INFINITY, |room| top + room - was_under - 1.0);
     let w = ui.available_width();
     if w >= SIDE_BY_SIDE {
         let gap = crate::sizes::GAP_L;
@@ -28,34 +34,30 @@ pub(super) fn view(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm, acts
             ui.spacing_mut().item_spacing.x = gap;
             ui.allocate_ui_with_layout(vec2(details_w, 0.0), crate::bidi::column(), |ui| {
                 ui.set_width(details_w);
-                edit = details(ui, s, t, f, acts);
+                edit |= details(ui, s, t, f, bottom, false, acts);
             });
             ui.allocate_ui_with_layout(vec2(column::COLUMN_W, 0.0), crate::bidi::column(), |ui| {
                 ui.set_width(column::COLUMN_W);
-                column::column(ui, s, t, f);
+                scrolls(ui, "event-guests", bottom, |ui| column::column(ui, s, t, f));
             });
         });
     } else {
-        edit = details(ui, s, t, f, acts);
-        ui.add_space(crate::sizes::GAP_L);
-        column::column(ui, s, t, f);
+        edit |= details(ui, s, t, f, bottom, true, acts);
     }
+    let from = ui.cursor().top();
     if let Some(e) = &f.error {
         ui.add_space(6.0);
         crate::dialogs::field_error(ui, t, e);
     }
     footer_rule(ui, t);
+    let tall = ui.cursor().top() - from;
+    if (tall - was_under).abs() > 0.5 {
+        ui.data_mut(|d| d.insert_temp(under, tall));
+        ui.ctx().request_discard("what's under a meeting's details was measured");
+    }
     let mut keep = true;
-    // Join, when it's an online meeting, is the main button (in the place's row); else Edit.
-    let kind = if f.join.is_some() { widgets::ButtonKind::Secondary } else { widgets::ButtonKind::Primary };
-    crate::dialogs::button_row(ui, |ui| {
-        keep = !widgets::secondary(ui, "Close").clicked();
-        if !f.read_only && widgets::dialog_button(ui, kind, "Edit", t, true).clicked() {
-            edit = true;
-        }
-    });
-    // Enter: the main button's, Edit, when nothing has the keys (Join's place is the main one
-    // for an online meeting).
+    crate::dialogs::button_row(ui, |ui| keep = !widgets::secondary(ui, "Close").clicked());
+    // Enter: Edit, when nothing has the keys (Join is the main button of an online meeting).
     let enter = ui.input(|i| i.key_pressed(egui::Key::Enter)) && ui.memory(|m| m.focused().is_none());
     if (edit || (enter && f.join.is_none())) && !f.read_only {
         f.reading = false;
@@ -63,10 +65,22 @@ pub(super) fn view(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm, acts
     keep
 }
 
-/// The details: the title, when it is, the answer, the place, the categories and the notes.
+/// The least of the notes, or the guests, shown before the whole page scrolls instead (a short
+/// window, a long title).
+const LEAST_SHOWN: f32 = 120.0;
+
+/// A part of the page that scrolls on its own, down to `bottom` at most.
+fn scrolls(ui: &mut Ui, id: &str, bottom: f32, add: impl FnOnce(&mut Ui)) {
+    let room = (bottom - ui.cursor().top()).max(LEAST_SHOWN);
+    egui::ScrollArea::vertical().id_salt(id).auto_shrink([false, true]).max_height(room).min_scrolled_height(room).show(ui, add);
+}
+
+/// The details: the title, when it is, the answer, the place and the categories, then the notes,
+/// which scroll under them down to `bottom`; with the guests under the notes, scrolling with them,
+/// in a window too narrow for a column (`guests_under`).
 /// Whether they were double-clicked (for the form, as Outlook's): between their words, or on
 /// one (a word's own double-click would only select it).
-fn details(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm, acts: &mut Vec<Action>) -> bool {
+fn details(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm, bottom: f32, guests_under: bool, acts: &mut Vec<Action>) -> bool {
     let id = ui.scope_id().with("event-details");
     // Where they were the frame before, under what's in them (a link, a button) which takes its
     // own clicks.
@@ -97,7 +111,7 @@ fn details(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm, acts: &mut V
             detail_row(ui, t, Icon::Sync, |ui| words(ui, RichText::new(f.repeat.label()).color(t.dim)));
         }
         if f.is_guest() && (f.needs_reply || !f.my_answer.is_empty()) {
-            detail_row(ui, t, Icon::Calendar, |ui| answer(ui, t, f, acts));
+            detail_row(ui, t, Icon::Calendar, |ui| answer(ui, s, t, f, acts));
         }
         if !f.location.trim().is_empty() || f.join.is_some() {
             detail_row(ui, t, Icon::Location, |ui| {
@@ -121,7 +135,18 @@ fn details(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm, acts: &mut V
             let r = ui.available_rect_before_wrap();
             ui.painter().hline(r.x_range(), r.top(), egui::Stroke::new(1.0, t.border));
             ui.add_space(12.0);
-            note_lines(ui, t, &f.description, acts);
+            if !guests_under {
+                scrolls(ui, "event-notes-shown", bottom, |ui| note_lines(ui, t, &f.description, acts));
+            }
+        }
+        if guests_under {
+            scrolls(ui, "event-notes-shown", bottom, |ui| {
+                if !f.description.trim().is_empty() {
+                    ui.scope(|ui| note_lines(ui, t, &f.description, acts));
+                }
+                ui.add_space(crate::sizes::GAP_L);
+                column::column(ui, s, t, f);
+            });
         }
     });
     let rect = shown.response.rect;
@@ -146,13 +171,14 @@ fn detail_row(ui: &mut Ui, t: &Tokens, icon: Icon, add: impl FnOnce(&mut Ui)) {
     ui.add_space(4.0);
 }
 
-/// The user's answer, and Change response (Respond while there's none) to give another.
-fn answer(ui: &mut Ui, t: &Tokens, f: &mut EventForm, acts: &mut Vec<Action>) {
+/// The user's answer, and Change response (Respond while there's none) to give another, or propose
+/// a new time (issue #519: offered in the invitation alone, which answering moves away).
+fn answer(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm, acts: &mut Vec<Action>) {
     ui.label(RichText::new(answer_text(if f.needs_reply { "" } else { &f.my_answer })).color(t.text));
     // A colleague's copy, in a calendar the user may only read, isn't theirs to answer in.
     let Some(uid) = f.uid.clone().filter(|_| !f.read_only) else { return };
     let r = ui.button(if f.needs_reply { tl!("Respond") } else { tl!("Change response") });
-    let mut chosen = None;
+    let (mut chosen, mut propose) = (None, false);
     crate::menus::drop_down(&r).show(|ui| {
         for (label, code) in [("Accept", "accepted"), ("Tentative", "tentative"), ("Decline", "declined")] {
             if ui.button(tl!(label)).clicked() {
@@ -160,7 +186,17 @@ fn answer(ui: &mut Ui, t: &Tokens, f: &mut EventForm, acts: &mut Vec<Action>) {
                 ui.close();
             }
         }
+        if f.can_propose {
+            ui.separator();
+            if ui.button(tl!("Propose new time")).clicked() {
+                propose = true;
+                ui.close();
+            }
+        }
     });
+    if propose && let Some(form) = ProposeForm::from_event(s, f) {
+        acts.push(Action::Dialog(crate::Dialog::Propose(Box::new(form))));
+    }
     if let Some(code) = chosen {
         let mut p = json!({"account": f.account, "uid": uid, "answer": code});
         if f.this_occurrence {

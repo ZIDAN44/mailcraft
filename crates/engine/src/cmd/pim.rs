@@ -310,14 +310,15 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 Some(u) => u.to_string(),
                 None => s.invited_to()?,
             };
-            let current = s.newest_meeting(&uid).map(|(_, e, _)| e).ok_or_else(|| CmdError::Params(format!("no meeting `{uid}`")))?;
+            let at = p::i64(v, "occurrence");
+            let (_, current, _, _) = s.proposed_meeting(&uid, at)?;
             if v.get("start").is_none() {
                 return Err(CmdError::Params("`start` is required".into()));
             }
             let proposal = event_from(s, v, current)?;
-            s.propose_time(&uid, &proposal, p::str(v, "answer"))
+            s.propose_time(&uid, at, &proposal, p::str(v, "answer"))
         })
-        .params(r#"{"start": string|number, "end"?: string|number (else as long as the meeting), "uid"?: string (a meeting in the calendar; else the open invitation's), "key"?: string (the invitation's message, the one open), "account"?: string (whose invitation or copy, when two of the user's accounts have one; else the open invitation's), "answer"?: "tentative"|"declined"}"#)
+        .params(r#"{"start": string|number, "end"?: string|number (else as long as the meeting), "uid"?: string (a meeting in the calendar; else the open invitation's), "key"?: string (the invitation's message, the one open), "account"?: string (whose invitation or copy, when two of the user's accounts have one; else the open invitation's), "answer"?: "tentative"|"declined", "occurrence"?: number (when a series' occurrence starts, as the series has it: that one alone)}"#)
         .on_open_message()
         .asks(),
         // A meeting the user is invited to, forwarded to someone else (issue #234). One that would

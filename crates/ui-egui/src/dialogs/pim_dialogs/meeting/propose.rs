@@ -1,4 +1,5 @@
-//! Propose New Time (issue #238), from a meeting invitation: the time the user would rather have,
+//! Propose New Time (issue #238), from a meeting invitation or the meeting in the calendar (issue
+//! #519): the time the user would rather have,
 //! sent to the organizer, with an answer of Tentative or Decline beside it if wanted, as
 //! Outlook's.
 
@@ -16,6 +17,8 @@ pub struct ProposeForm {
     /// The message with the invitation: it's the one a time is proposed for.
     pub message: Option<mailcraft_engine::model::MessageKey>,
     pub summary: String,
+    /// The occurrence of a series it's for, alone, as the calendar has it.
+    pub occurrence: Option<i64>,
     /// Local `YYYY-MM-DD` days, as the date boxes keep them, and the times as typed.
     pub date: String,
     pub start: String,
@@ -35,6 +38,7 @@ impl ProposeForm {
             uid: e.uid.clone(),
             message: None,
             summary: e.summary.clone(),
+            occurrence: None,
             date: local_date(e.start, s),
             start: local_time(e.start, s),
             end_date: local_date(e.end, s),
@@ -43,6 +47,18 @@ impl ProposeForm {
             hours12: s.clock.style.hours12,
             dates: s.clock.style.order,
         }
+    }
+
+    /// The form for the meeting open in its window: a series' at the occurrence it was opened at,
+    /// that one alone (a series has no one time to propose another for).
+    pub(crate) fn from_event(s: &Session, f: &EventForm) -> Option<ProposeForm> {
+        let (account, uid) = (Some(f.account.as_str()).filter(|a| !a.is_empty()), f.uid.as_deref()?);
+        let occurrence = f.occurrence.filter(|_| f.recurring || f.this_occurrence);
+        let e = match occurrence {
+            Some(at) => s.occurrence_event_in(account, uid, at)?,
+            None => s.find_event_in(account, uid)?.1.event.clone(),
+        };
+        Some(ProposeForm { occurrence, ..ProposeForm::new(s, account, &e) })
     }
 
     /// `invite.propose`'s params, when what's typed reads.
@@ -57,6 +73,9 @@ impl ProposeForm {
         }
         if let Some(a) = &self.account {
             p["account"] = json!(a);
+        }
+        if let Some(at) = self.occurrence {
+            p["occurrence"] = json!(at);
         }
         Some(p)
     }

@@ -29,10 +29,11 @@ pub struct PassedOn {
 impl Session {
     /// Propose `proposal`'s time for the meeting the user is invited to (its uid: the invitation
     /// in the open message, or `uid`'s in the calendar), and, with `answer`, answer it so too
-    /// (Outlook proposes with Tentative or Decline).
-    pub fn propose_time(&mut self, uid: &str, proposal: &CalEvent, answer: Option<&str>) -> CmdResult {
+    /// (Outlook proposes with Tentative or Decline). With `at`, a series' occurrence, for that one
+    /// alone, as the calendar has it.
+    pub fn propose_time(&mut self, uid: &str, at: Option<i64>, proposal: &CalEvent, answer: Option<&str>) -> CmdResult {
         let stat = answer.map(|a| partstat(a).ok_or_else(|| CmdError::Params(format!("`{a}`: answer tentative or declined")))).transpose()?;
-        let (account, meeting, open) = self.newest_meeting(uid).ok_or_else(|| CmdError::Params(format!("no meeting `{uid}`")))?;
+        let (account, meeting, open, at) = self.proposed_meeting(uid, at)?;
         // This account's addresses: another of the user's may organize it (issue #469).
         let mine = self.addresses_in(&account);
         let Some(organizer) = meeting.organizer.clone().filter(|o| addr::is_valid_email(&o.email) && !is_mine(&o.email, &mine)) else {
@@ -47,7 +48,13 @@ impl Session {
         // Answered first, when asked: the proposal says the answer too (the open invitation's,
         // when it's the version proposed for).
         if let Some(a) = answer {
-            if open {
+            if let Some(at) = at {
+                // In that account's copy, as below.
+                let named = self.event_account.replace(account.clone());
+                let answered = self.respond_to_occurrence(uid, at, a);
+                self.event_account = named;
+                answered?;
+            } else if open {
                 self.respond_open(a, Missing::Refuse)?;
             } else {
                 // That account's copy: another of the user's may have one too, its own to
@@ -79,7 +86,17 @@ impl Session {
         let body = MailWords::fill(&w.proposed_body, &[("who", &who), ("summary", &meeting.summary), ("when", &when)]);
         let to = vec![EmailAddress::new(organizer.name.clone(), organizer.email.clone())];
         self.send_itip(&account, Itip { from: &invited, to, method: "COUNTER", events: &[counter], subject: &subject, body: &body })?;
-        Ok(serde_json::json!({"proposed": proposal.start, "uid": uid}))
+        Ok(serde_json::json!({"proposed": proposal.start, "uid": uid, "occurrence": at}))
+    }
+
+    /// The meeting a time is proposed for: `uid`'s newest version ([`Session::newest_meeting`]),
+    /// or its occurrence `at` alone when it repeats. Whose it is, whether it's the open
+    /// invitation's, and that occurrence.
+    pub(crate) fn proposed_meeting(&self, uid: &str, at: Option<i64>) -> Result<(String, CalEvent, bool, Option<i64>), CmdError> {
+        let (account, meeting, open) = self.newest_meeting(uid).ok_or_else(|| CmdError::Params(format!("no meeting `{uid}`")))?;
+        let Some(at) = at.filter(|_| meeting.repeats()) else { return Ok((account, meeting, open, None)) };
+        let one = self.forwarded_parts(&account, &meeting, Some(at))?.into_iter().next().unwrap_or(meeting);
+        Ok((account, one, false, Some(at)))
     }
 
     /// The meeting `uid` as a proposal or a forward is made of: its newest version, the calendar's copy or
@@ -123,9 +140,11 @@ impl Session {
         let text = |k: &str| params.get(k).and_then(serde_json::Value::as_str);
         let uid = text("uid").map(str::to_string).or_else(|| self.invite().map(|i| i.event.uid))?;
         let (account, meeting, open) = self.newest_meeting_in(text("account"), &uid)?;
-        let at = params.get("occurrence").and_then(serde_json::Value::as_i64).filter(|_| meeting.repeats() && command != "invite.propose");
+        let at = params.get("occurrence").and_then(serde_json::Value::as_i64).filter(|_| meeting.repeats());
         let sent = match command {
+            // A time is proposed for an occurrence alone as it's forwarded alone.
             "invite.forward" => self.forwarded_parts(&account, &meeting, at).unwrap_or_default(),
+            "invite.propose" if at.is_some() => self.forwarded_parts(&account, &meeting, at).unwrap_or_default(),
             "invite.delegate" => self.delegated_parts(&account, &meeting, open, at),
             _ => vec![meeting.clone()],
         };

@@ -64,17 +64,19 @@ pub(super) fn in_its_window(a: &mut MailApp, size: egui::Vec2) -> Vec<Named> {
     named_in(&out.expect("drawn"))
 }
 
-/// #426: in Russian a series' five buttons are wider than a narrow window: Cancel and Save were
-/// drawn over Delete the series. They go on two lines instead, none over another, all in the
-/// window.
+/// #426: in Russian a series' buttons were wider than a narrow window: Cancel and Save were drawn
+/// over Delete the series. None is over another, all in the window; Delete and Print are on the
+/// toolbar over the title, as in the view it opens to, Cancel and Save alone at the foot (#517).
 #[test]
 fn a_forms_buttons_never_overlap_however_long_their_words() {
     for (lang, width) in [("ru", 620.0), ("ru", 1280.0), ("en", 620.0), ("de", 620.0)] {
         let (mut a, _) = meeting(&format!("buttons-{width}"), lang);
         let named = in_its_window(&mut a, egui::vec2(width, 900.0));
-        let labels = ["Print", "Delete this occurrence", "Delete the series", "Cancel", "Save"];
+        let labels = ["Delete", "Print", "Cancel", "Save"];
         let rects: Vec<egui::Rect> = labels.iter().map(|l| button(&named, l)).collect();
         crate::i18n::set_current(crate::i18n::Lang::EN);
+        assert!(rects[..2].iter().all(|r| r.bottom() < 100.0), "{lang} {width}: at the top: {rects:?}");
+        assert!(rects[2..].iter().all(|r| r.top() > 800.0), "{lang} {width}: at the foot: {rects:?}");
         for (i, r) in rects.iter().enumerate() {
             assert!(r.left() >= -0.5 && r.right() <= width + 0.5, "{lang} {width}: {} out of the window: {r:?}", labels[i]);
             for (j, o) in rects.iter().enumerate().skip(i + 1) {

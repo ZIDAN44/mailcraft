@@ -165,8 +165,12 @@ pub struct EventForm {
     /// Someone else's meeting the user is a guest of, as the engine has it
     /// (`Session::guest_in`): only what's theirs changes ([`EventForm::is_guest`]).
     pub guest: bool,
-    /// Someone else's meeting, which they let be forwarded (issue #234).
+    /// A meeting that can be forwarded: someone else's, which they let be (issue #234), or the
+    /// user's own (issue #518).
     pub can_forward: bool,
+    /// Someone else's meeting the user is a guest of, whose organizer takes proposals of a new
+    /// time (issue #519).
+    pub can_propose: bool,
     /// Someone else's meeting the user is a guest of: their place can be handed on (issue #254).
     pub can_delegate: bool,
     /// The user's own meeting with guests, whose cancellation MailCraft sends: deleting it asks
@@ -384,8 +388,12 @@ impl EventForm {
             ),
             rooms: e.attendees.iter().filter(|a| a.is_room()).map(|a| a.email.to_ascii_lowercase()).collect(),
             can_invite: !guest && e.organizer.as_ref().is_none_or(|o| mine.contains(&o.email.to_ascii_lowercase())),
-            can_forward: (guest || e.organizer.as_ref().is_some_and(|o| !mine.contains(&o.email.to_ascii_lowercase())))
-                && mailcraft_engine::forwarding_allowed(e),
+            can_forward: if guest || e.organizer.as_ref().is_some_and(|o| !mine.contains(&o.email.to_ascii_lowercase())) {
+                mailcraft_engine::forwarding_allowed(e)
+            } else {
+                e.organizer.is_some() && !e.attendees.is_empty()
+            },
+            can_propose: guest && mailcraft_engine::proposals_allowed(e),
             can_delegate: guest && e.attendees.iter().any(|a| here.contains(&a.email.to_ascii_lowercase())) && s.delegates_from(account),
             asks_cancel: !guest
                 && e.organizer.as_ref().is_none_or(|o| mine.contains(&o.email.to_ascii_lowercase()))
@@ -581,8 +589,9 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
     }
     ui.set_width(crate::dialogs::form_width(ui, crate::sizes::DIALOG_L));
     form_header(ui, t, Ok(Icon::Calendar), if f.uid.is_some() { "Event" } else { "New event" });
-    // What's needed less in a toolbar over it (issue #429): Show as, the reminder, Private.
-    ui.add_enabled_ui(!f.read_only, |ui| reading::form_bar(ui, t, f));
+    // What's needed less in a toolbar over it (issue #429): Delete, Show as, the reminder,
+    // Private, Print.
+    reading::form_bar(ui, t, f, acts);
     // An online meeting (Teams, Zoom…): Join, as Outlook has it, read-only calendar or not.
     if let Some(url) = f.join.clone() {
         if ui.add(egui::Button::new(RichText::new(tl!("Join meeting")).color(t.on_accent).strong()).fill(t.accent)).on_hover_text(&url).clicked() {
@@ -740,40 +749,10 @@ fn event_rest(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm, acts: &mu
     // An invitation may come with no title, and a guest can't give it one: theirs saves without.
     let ready = !f.summary.trim().is_empty() || f.is_guest();
     let read_only = f.read_only;
-    crate::dialogs::button_row_from(
-        ui,
-        |ui| {
-            // As the form has it, saved or not, as Outlook prints an open form (issue #329).
-            if widgets::secondary(ui, "Print").clicked() {
-                acts.push(Action::PrintItem(crate::PrintWhat::Event(f.params())));
-            }
-            if let Some(uid) = f.uid.clone().filter(|_| !f.read_only) {
-                // The user's own meeting with guests: how they're told is asked first (issue #235).
-                let asks = f.asks_cancel;
-                let mut delete = |occurrence: Option<i64>| {
-                    acts.push(if asks {
-                        Action::Dialog(crate::Dialog::CancelMeeting(CancelForm::new(&f.account, &uid, &f.summary, occurrence)))
-                    } else {
-                        Action::Submit("event.delete", json!({"account": f.account, "uid": uid, "occurrence": occurrence}))
-                    });
-                };
-                if f.this_occurrence || f.recurring {
-                    if widgets::secondary(ui, "Delete this occurrence").clicked() {
-                        delete(f.occurrence);
-                    }
-                    if !f.this_occurrence && widgets::secondary(ui, "Delete the series").clicked() {
-                        delete(None);
-                    }
-                } else if widgets::secondary(ui, "Delete").clicked() {
-                    delete(None);
-                }
-            }
-        },
-        |ui| {
-            cancel = widgets::secondary(ui, if read_only { "Close" } else { "Cancel" }).clicked();
-            saved = !read_only && widgets::primary_button(ui, "Save", t, ready).clicked();
-        },
-    );
+    crate::dialogs::button_row(ui, |ui| {
+        cancel = widgets::secondary(ui, if read_only { "Close" } else { "Cancel" }).clicked();
+        saved = !read_only && widgets::primary_button(ui, "Save", t, ready).clicked();
+    });
     if saved {
         f.error = None;
         acts.push(Action::Submit(if f.uid.is_some() { "event.update" } else { "event.create" }, f.save_params()));

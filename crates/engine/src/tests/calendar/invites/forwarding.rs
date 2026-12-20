@@ -2,7 +2,7 @@
 //! organizer's invitation goes to them, with them among its guests; the user's own copy and
 //! answer stay; an organizer who doesn't allow it isn't overruled.
 
-use mailcraft_model::ical::CalEvent;
+use mailcraft_model::ical::{Attendee, CalEvent};
 
 use super::*;
 use super::{WEEK, ZOE, deliver, invitation, parts, weekly_series};
@@ -37,15 +37,39 @@ fn a_meeting_is_forwarded_as_the_organizers_invitation() {
     s.run("invite.forward", &json!({"to": "ana@soundlab.example"})).unwrap();
     assert_eq!(sent_meeting(&s, "Fwd: Trailer").2.uid, "f3");
 
-    // Not allowed by the organizer, no one to forward to, or one's own meeting: refused.
+    // Not allowed by the organizer, or no one to forward to: refused.
     let closed = CalEvent { extra: vec!["X-MICROSOFT-DONOTFORWARDMEETING:TRUE".into()], ..invitation("f2", "Board", 0) };
     assert!(!crate::forwarding_allowed(&closed));
     deliver(&mut s, 2, ZOE, "REQUEST", &[closed], NOW);
     assert!(s.run("invite.forward", &json!({"to": "sam@studio.example"})).is_err());
     assert!(s.run("invite.forward", &json!({"uid": "f1", "to": ""})).is_err());
     assert!(s.run("invite.forward", &json!({"uid": "f1", "to": "not an address"})).is_err());
+}
+
+/// Issue #518: the user's own meeting forwarded, as Outlook lets its organizer: the invitation goes
+/// to the one it's forwarded to alone, the guests hear nothing and the list stays as it is; their
+/// answer can be recorded. An appointment has no invitation to pass on.
+#[test]
+fn ones_own_meeting_is_forwarded_to_someone_more() {
+    let mut s = sample_session("forward-own");
     let own = s.run("event.create", &json!({"summary": "Mine", "start": NOW + 86_400, "attendees": "sam@studio.example"})).unwrap();
-    assert!(s.run("invite.forward", &json!({"uid": own["uid"], "to": "ana@soundlab.example"})).is_err());
+    let uid = own["uid"].as_str().unwrap().to_string();
+    let before = s.find_event(&uid).unwrap().1.clone();
+    let sent = || s.store.as_ref().unwrap().load_folder("sample", "Sent").unwrap().messages.len();
+    let mails = sent();
+    s.run("invite.forward", &json!({"uid": uid, "to": "Ana <ana@soundlab.example>"})).unwrap();
+    assert_eq!(s.store.as_ref().unwrap().load_folder("sample", "Sent").unwrap().messages.len(), mails + 1, "one message");
+    let (method, to, e) = sent_meeting(&s, "Fwd: Mine");
+    assert_eq!((method.as_str(), to), ("REQUEST", vec!["ana@soundlab.example".to_string()]));
+    assert_eq!(e.organizer.as_ref().map(|o| o.email.as_str()), Some("riley@studio.example"));
+    assert!(e.attendees.iter().any(|a| a.email == "ana@soundlab.example" && a.partstat == "NEEDS-ACTION" && a.rsvp));
+    assert_eq!(s.find_event(&uid).unwrap().1, &before, "the meeting as it was");
+    let yes = Attendee { email: "ana@soundlab.example".into(), name: "Ana".into(), partstat: "ACCEPTED".into(), ..Default::default() };
+    deliver(&mut s, 5, ("Ana", "ana@soundlab.example"), "REPLY", &[CalEvent { attendees: vec![yes], ..e }], NOW);
+    s.run("invite.apply", &json!({})).unwrap();
+    assert!(s.find_event(&uid).unwrap().1.event.attendees.iter().any(|a| a.email == "ana@soundlab.example" && a.partstat == "ACCEPTED"));
+    let alone = s.run("event.create", &json!({"summary": "Dentist", "start": NOW + 90_000})).unwrap();
+    assert!(s.run("invite.forward", &json!({"uid": alone["uid"], "to": "ana@soundlab.example"})).is_err());
 }
 
 /// Issue #234: one occurrence of a series forwarded ("This occurrence") goes alone, at its own
@@ -109,12 +133,17 @@ fn a_meeting_another_of_ones_accounts_organizes_is_forwarded() {
     s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
     let r = s.run("invite.forward", &json!({"uid": "d1", "account": "sample", "to": "kim@studio.example"})).unwrap();
     assert_eq!(r["forwarded"], 1);
-    // The team's own copy is its own meeting: refused, before an agent's is asked about.
+    // The team's own copy is its own meeting, sent from the team's address (#518: refused before);
+    // an appointment of its own isn't, before an agent's is asked about.
     s.prefs.agents_run = true;
     let own = json!({"uid": "d1", "account": desk, "to": "kim@studio.example"});
+    assert_eq!(s.run("invite.forward", &own).unwrap()["forwarded"], 1);
+    for e in s.pim_mut(&desk).events.iter_mut() {
+        e.event.attendees.clear();
+    }
     assert!(s.run("invite.forward", &own).is_err());
     let asked = s.agent_may_run("invite.forward", &own).unwrap_err();
-    assert!(asked.contains("one's own meeting"), "{asked}");
+    assert!(asked.contains("without guests"), "{asked}");
     assert!(s.agent_may_run("invite.forward", &json!({"uid": "d1", "account": "sample", "to": "kim@studio.example"})).is_ok());
     // An outside meeting forwarded to the team: another of the user's accounts, not the person.
     deliver(&mut s, 2, ZOE, "REQUEST", &[invitation("z1", "Grade review", 0)], NOW);

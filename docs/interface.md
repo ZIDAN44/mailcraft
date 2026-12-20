@@ -83,14 +83,16 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
   (`EventForm::is_guest`, `save_params`).
 - What's mostly read opens to read: a meeting someone else organised opens to its essentials
   (title, when, the user's answer, place, notes), its guests in a column at the side (under the
-  details below `SIDE_BY_SIDE`, at the left from right to left), what's needed less
-  in a one-line toolbar (`fitted_toolbar`, ⋯ for the rest), Close and Edit at the foot; Edit or a
-  double-click on the details opens the form (`pim_dialogs/reading.rs`). What's the user's alone
+  details below `SIDE_BY_SIDE`, at the left from right to left), the notes and the guests each
+  scrolling on their own under what stays; a one-line toolbar with Edit first, then what's needed
+  less (`fitted_toolbar`, ⋯ for the rest), Close alone at the foot; Edit or a double-click on
+  the details opens the form (`pim_dialogs/reading.rs`). What's the user's alone
   there (Show as, the reminder, Private, their answer) changes at once, as a setting does.
   The user's own meeting and what can't be changed open so too; an appointment without guests
   opens to its form, which shows it all.
 - A form's choices that aren't what it's about (an event's Show as, reminder, Private) are on a
-  toolbar over it, saved with it, not rows of fields; a toolbar button showing its choice is named
+  toolbar over it, saved with it, not rows of fields, with Delete and Print where the view it
+  opens to has them: the foot is Cancel and Save alone; a toolbar button showing its choice is named
   by what it's the choice of ("Reminder: 15 minutes"). A span of time is one line: the date, both
   times and All day, the end's day joining them only when it's another.
 - A field's label is over it (`label_over`), never only a placeholder; fields fill the width they

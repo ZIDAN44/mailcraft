@@ -51,6 +51,33 @@ fn a_guest_proposes_a_new_time() {
     assert!(s.run("invite.propose", &json!({"uid": own["uid"], "start": later})).is_err());
 }
 
+/// Issue #519: a time proposed from the calendar for one occurrence of a series, already answered:
+/// that occurrence alone, from its own time, answered so alone; the series stays as it was.
+#[test]
+fn a_new_time_for_one_occurrence() {
+    let mut s = sample_session("propose-one-occurrence");
+    let series = super::weekly_series(&mut s);
+    let at = series.start + 2 * super::WEEK;
+    let answers = |s: &Session| -> Vec<(Option<i64>, String)> {
+        let mine = |e: &CalEvent| e.attendees.iter().find(|a| a.email == "riley@studio.example").map(|a| a.partstat.clone()).unwrap_or_default();
+        super::parts(s, &series.uid).iter().map(|p| (p.event.recurrence_id, mine(&p.event))).collect()
+    };
+    let before = answers(&s);
+    s.run("invite.propose", &json!({"uid": series.uid, "occurrence": at, "start": at + 3600, "answer": "tentative"})).unwrap();
+    let (method, raw) = sent_calendar(&s, "Sent", "New time proposed: Mix review");
+    assert_eq!(method, "COUNTER");
+    let sent = mailcraft_model::ical::parse(&raw, 0).events;
+    let [e] = sent.as_slice() else { panic!("{sent:?}") };
+    assert_eq!((e.recurrence_id, e.start, e.end - e.start, e.rrule.is_none()), (Some(at), at + 3600, series.end - series.start, true));
+    let mut want = before.clone();
+    want.push((Some(at), "TENTATIVE".into()));
+    assert_eq!(answers(&s), want);
+    // Its own time again, and an occurrence there isn't: nothing to propose.
+    for (one, start) in [(at, at), (at + 60, at + 3600)] {
+        assert!(s.run("invite.propose", &json!({"uid": series.uid, "occurrence": one, "start": start})).is_err());
+    }
+}
+
 /// The user's meeting a day out with Zoe and Sam invited.
 fn meeting(s: &mut Session) -> CalEvent {
     let p = json!({"summary": "Mix", "start": NOW + 86_400, "end": NOW + 90_000, "attendees": "Zoe Park <zoe@studio.example>, sam@studio.example"});

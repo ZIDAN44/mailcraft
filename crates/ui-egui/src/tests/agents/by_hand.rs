@@ -127,9 +127,11 @@ fn events_are_deleted_from_their_forms() {
     let there = |a: &MailApp, n: i64| a.session.occurrence_event(&uid, start + n * day).is_some();
     assert!(there(&a, 1) && there(&a, 2), "it repeats");
     a.ui.dialog = Dialog::open_occurrence(&a.session, None, &uid, start + day);
+    click_named(&ctx, &mut a, "Delete");
     answer(&ctx, &mut a, "Delete this occurrence");
     assert!(!there(&a, 1) && there(&a, 0) && there(&a, 2), "{:?}", a.ui.dialog);
     a.ui.dialog = Dialog::open_event_in(&a.session, None, &uid, start);
+    click_named(&ctx, &mut a, "Delete");
     answer(&ctx, &mut a, "Delete the series");
     assert!(a.session.find_event(&uid).is_none());
 

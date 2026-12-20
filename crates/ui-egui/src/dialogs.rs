@@ -26,7 +26,7 @@ mod other;
 mod person;
 pub(crate) mod pim_dialogs;
 pub(crate) use categories::colour_name;
-pub(crate) use frame::{MAIN_FIRST, button_row, button_row_from};
+pub(crate) use frame::{MAIN_FIRST, body_room, button_row, button_row_from};
 use frame::{buttons, buttons_also, close_row, danger_buttons, title_id};
 pub(crate) use frame::{dialog_frame, form_width, from_start, in_a_window, show, show_in_window};
 pub(crate) use frame::{field_error, label_over, title, title_as_is};

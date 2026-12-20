@@ -449,11 +449,11 @@ fn a_meeting_is_forwarded_from_its_card_and_its_form() {
     }
     click_in_dialog(&ctx, &mut a, "Forward");
     assert!(matches!(&a.ui.dialog, Some(Dialog::PassMeeting(f)) if f.uid == uid && f.passing == crate::pim_dialogs::Passing::Forward));
-    // One's own meeting: not offered.
+    // One's own meeting: there too (#518).
     let own = a.session.run("event.create", &json!({"summary": "Mine", "start": NOW + 86_400, "attendees": "sam@studio.example"})).unwrap();
     let own = own["uid"].as_str().unwrap().to_string();
     let f = crate::pim_dialogs::EventForm::open(&a.session, None, &own, NOW + 86_400).unwrap();
-    assert!(!f.can_forward);
+    assert!(f.can_forward);
 }
 
 /// Issue #237: Invitations in the Inbox… lists a meeting waiting there that the calendar hasn't

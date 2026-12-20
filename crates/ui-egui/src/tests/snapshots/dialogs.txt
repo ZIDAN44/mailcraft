@@ -2225,21 +2225,21 @@ SO | Wed Oct 14 11:48
 All | Unread | Flagged | Has files | To: | Zoe Park | ; | Riley Moreno
 New event
 Today
-Busy | 15 minutes | Private
+Busy | 15 minutes | Private | Print
 riley@studio.example (sample)
 Works for me. I'll book the small screening room from 2 pm and set up the projector. /  / Sam
 SO
 Inbox | 2
 Add a title
 Zoe Park
-ZP
-When | – | 2026-10-14 | 13:00 | 14:00 | All day
+ZP | When | – | 2026-10-14 | 13:00 | 14:00 | All day
 Storyboard review on Thursday
 Repeat | Never
 Junk Email | 1
 PS
 Location | Add a place
-Yesterday | Categories | Categorize
+Categories | Categorize
+Yesterday
 Ana Lima
 AL | Invite | Add guests | Invite…
 Search Folders | Sound mix, version 3
@@ -2248,7 +2248,7 @@ Last week
 Notes
 CG
 JW
-Print | Save | Cancel
+Save | Cancel
 Two weeks ago
 SO
 
@@ -3186,7 +3186,7 @@ Inbox | 2 | 7 items · 2 unread
 Sam Okafor | <sam@studio.example>
 SO | Wed Oct 14 11:48
 All | Unread | Flagged | Has files | To: | Zoe Park | ; | Riley Moreno
-Delete | Busy | None | Private | Reply | Forward
+Edit | Delete | Busy | None | Private | Reply
 Today
 Storyboard review
 riley@studio.example (sample)
@@ -3209,15 +3209,14 @@ Organizer
 ZP | Zoe Park
 Last week
 Accepted: 2
-CG
-Riley Moreno
+CG | Riley Moreno
 RM
 Required
 Sam Okafor
 SO
 Required
 JW
-Edit | Close
+Close
 Two weeks ago
 SO
 

@@ -25,6 +25,8 @@ on GitHub.
 - Swedish as an interface language (#554): **File › Options › General › Language › Svenska**, and a Swedish system picks it. The lines over the original in a Swedish reply (Från:, Skickat:, Till:, Ämne:) are read as a quote's, and Swedish words for an attachment ask first when there's none. The translation was made with the help of an AI and checked over: a native speaker's corrections are welcome.
 - **All** in **File › Options › Mail › Messages downloaded in full to read offline** downloads every message kept, to read and search with no connection; a big folder comes a thousand messages (or 200 MB) at a time, one batch after another, new mail and opened messages going first, and its messages show as they come, every hundred. **Size limit for messages downloaded ahead** (2, 5, 10 or 20 MB, or No limit) leaves larger ones until they are opened (`account.keepMail` `"offline": "all"` and `account.offlineSizeLimit`; an organisation's profile can set `keepOffline` and `keepOfflineMb` the same way). (#448)
 - **Activity** says how far a long sync has come (how many of a folder's messages are listed and downloaded, with a bar) and, under it, the folders waiting after it. (#454)
+- A meeting of your own can be forwarded, as Outlook lets you: whoever you send it to gets the invitation from you, and the meeting's guests stay as they are (#518).
+- **Propose new time** is in a meeting's window too, beside your answer, for one day of a series as well, where it was only on the invitation's message (#519).
 
 ### Changed
 
@@ -33,6 +35,7 @@ on GitHub.
 - With more than a thousand messages kept from each folder, an Exchange account's big folder shows its newest thousand in seconds and the rest follow, where nothing showed until every message's details had come (#448).
 - On a Microsoft 365 account, messages downloaded to read offline come faster: connections are reused, three messages come at once (one left free for a message you open), and they're written to the data file together. (#498)
 - **Remind me of attachments I mention** also knows the German *Anlage*, as business mail says it ("in der Anlage", "siehe Anlage", "als Anlage"). "Anlage" in other phrases, where it's often a plant or an investment, doesn't count. In every language, words said together are found with a line's end between them too. (#489)
+- A meeting's window has **Edit** first on its toolbar and **Close** alone at its foot; its form has **Delete** and **Print** on the toolbar, and **Save** and **Cancel** alone at the foot (#517).
 
 ### Fixed
 
@@ -63,6 +66,7 @@ on GitHub.
 - On an on-premises Exchange account, a change in your calendar made elsewhere shows with the next look for new mail (every two minutes, unless the account checks less often) where the server doesn't tell of it, and only what changed is read: the whole calendar was read for each change, forty seconds on a big one (#388). The first read after a start, or after one that failed, is still whole.
 - An invitation a calendar service sends (Google Calendar's, say) to an Exchange address is answered from its message, where the buttons were missing or said it was sent to someone else; one answered before Exchange has put the meeting in your calendar is answered as soon as it has, and its card says so meanwhile (#385).
 - On an on-premises Exchange account, a task marked not done again here has Outlook's own marks of a finished task taken off too, which left it struck through in Outlook (#161). One already left so needs ticking and unticking once. Not yet checked with Outlook on Windows.
+- A meeting with long notes keeps **Close**, its title and time in sight in its window: the notes scroll, and the guests beside them on their own (#516).
 
 ## 0.46.0
 

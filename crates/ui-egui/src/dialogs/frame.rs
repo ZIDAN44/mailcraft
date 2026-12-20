@@ -306,6 +306,16 @@ pub(crate) fn form_width(ui: &Ui, natural: f32) -> f32 {
     if in_a_window(ui) { ui.available_width() } else { natural }
 }
 
+/// How tall a dialog's body can be before it scrolls: for one with parts that scroll on their own.
+pub(crate) fn body_room(ui: &Ui) -> Option<f32> {
+    let id = body_room_id(ui);
+    ui.data(|d| d.get_temp(id))
+}
+
+fn body_room_id(ui: &Ui) -> egui::Id {
+    egui::Id::unique(("dialog-body-room", ui.ctx().viewport_id()))
+}
+
 /// Whether a form is drawn in a window of its own ([`show_in_window`]).
 pub(crate) fn in_a_window(ui: &Ui) -> bool {
     let id = in_window_id(ui);
@@ -349,6 +359,8 @@ fn laid_out(ui: &mut Ui, id: egui::Id, role: egui::accesskit::Role, max: f32, fi
             // Its scroll bar beside what scrolls, not over it (floating, it covered the edge of a
             // field or a framed part, as Add account's server settings).
             crate::theme::solid_scroll_bars(ui);
+            let here = body_room_id(ui);
+            ui.data_mut(|d| d.insert_temp(here, room));
             // In a window of its own, the whole of it: the form as wide as the window, its
             // buttons at the window's bottom however tall the form is.
             let scrolled = egui::ScrollArea::vertical()

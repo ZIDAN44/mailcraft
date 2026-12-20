@@ -442,3 +442,135 @@ fn when_it_is_is_in_the_interfaces_language() {
     }
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
+
+/// #516: a meeting with long notes and many guests: each scrolls on its own, the toolbar, the
+/// title and the rest of the details staying (they all scrolled as one page: at the notes' end the
+/// guests were gone); in a narrow window, the guests under the notes, with them.
+#[test]
+fn the_notes_and_the_guests_scroll_on_their_own() {
+    let (mut a, _) = zoes_meeting("scrolls");
+    let Some(mut d) = a.ui.dialog.take() else { panic!("its window") };
+    if let Dialog::Event(f) = &mut d {
+        f.description = (0..80).map(|n| format!("Agenda line {n:02}")).collect::<Vec<_>>().join("\n");
+        let one = f.attendees.first().cloned().expect("a guest");
+        f.attendees.extend((0..40).map(|n| crate::pim_dialogs::Guest {
+            name: format!("Guest {n:02}"),
+            email: format!("g{n}@studio.example"),
+            ..one.clone()
+        }));
+    }
+    for (width, beside) in [(900.0, true), (620.0, false)] {
+        let size = egui::vec2(width, 600.0);
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut draw = |events: Vec<egui::Event>| {
+            let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)), events, ..Default::default() };
+            let mut full = ctx.run_ui(input, |ui| {
+                let t = a.ui.tokens;
+                let mut acts = Vec::new();
+                egui::CentralPanel::default()
+                    .show(ui, |ui| crate::dialogs::show_in_window(ui, &mut d, &a.session, &mut a.ui.pictures, &t, &mut acts));
+            });
+            full.textures_delta.clear();
+            named_in(&full)
+        };
+        for _ in 0..5 {
+            draw(vec![]);
+        }
+        let before = draw(vec![]);
+        let top = |named: &[Named], what: &str| rect(named, what).top();
+        let mut wheel = |at: egui::Pos2| {
+            draw(vec![egui::Event::PointerMoved(at)]);
+            draw(vec![egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, -120.0),
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Wheel,
+                modifiers: Modifiers::NONE,
+            }]);
+            for _ in 0..40 {
+                draw(vec![]);
+            }
+            draw(vec![])
+        };
+        let (title, notes, guest) = ("Storyboard review", "Agenda line 03", "Guest 01");
+        let over_notes = wheel(rect(&before, notes).center());
+        assert!(top(&over_notes, notes) < top(&before, notes) - 50.0, "{width}: the notes scrolled");
+        for stays in [title, "Delete", "Change response", "Close"] {
+            assert_eq!(top(&over_notes, stays), top(&before, stays), "{width}: {stays} stays");
+        }
+        if !beside {
+            assert!(top(&over_notes, guest) < top(&before, guest) - 50.0, "{width}: the guests under them, with them");
+            continue;
+        }
+        assert_eq!(top(&over_notes, guest), top(&before, guest), "the guests stay");
+        let over_guests = wheel(rect(&before, guest).center());
+        assert!(top(&over_guests, guest) < top(&before, guest) - 50.0, "the guests scrolled");
+        assert_eq!(top(&over_guests, notes), top(&over_notes, notes), "the notes where they were");
+        assert_eq!(top(&over_guests, title), top(&before, title));
+    }
+}
+
+/// #517: Edit is the first button of a meeting's toolbar, as Outlook's (it was at the window's far
+/// corner), with Close alone at the foot.
+#[test]
+fn edit_is_first_on_the_toolbar() {
+    let (mut a, _) = own_event("edit-first", "Zoe Park <zoe@studio.example>");
+    let said = in_its_window(&mut a, egui::vec2(900.0, 700.0));
+    let at = |w: &str| rect(&said, w);
+    assert!(at("Edit").right() <= at("Delete").left(), "{:?} {:?}", at("Edit"), at("Delete"));
+    assert!((at("Edit").center().y - at("Delete").center().y).abs() < 1.0, "on its line");
+    assert!(at("Close").top() > 600.0);
+    assert_eq!(said.iter().filter(|n| n.name() == Some("Edit")).count(), 1, "once");
+}
+
+/// #518: the user's own meeting can be forwarded from its toolbar too; an appointment, with no
+/// one's invitation to pass on, isn't (it opens to its form).
+#[test]
+fn ones_own_meeting_has_forward() {
+    let (mut a, ctx) = own_event("own-forward", "Zoe Park <zoe@studio.example>");
+    click_named(&ctx, &mut a, "Forward");
+    let Some(Dialog::PassMeeting(f)) = &mut a.ui.dialog else { panic!("who to: {:?}", a.ui.dialog) };
+    assert_eq!((f.passing, f.summary.as_str()), (crate::pim_dialogs::Passing::Forward, "Grading"));
+    let (a, _) = own_event("own-appointment", "");
+    assert!(matches!(&a.ui.dialog, Some(Dialog::Event(f)) if !f.can_forward));
+}
+
+/// #519: a meeting answered already offers Propose new time under Change response (its invitation,
+/// the one place that did, is moved away as it's answered), but where its organizer takes none or
+/// it's the user's own; of a series, for the occurrence it was opened at.
+#[test]
+fn a_new_time_is_proposed_from_the_calendar() {
+    let (mut a, ctx) = zoes_meeting("propose");
+    click_named(&ctx, &mut a, "Change response");
+    for _ in 0..2 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    click_named(&ctx, &mut a, "Propose new time");
+    let start = a.session.find_event(UID).map(|(_, e)| e.event.start).expect("there");
+    let Some(Dialog::Propose(f)) = &mut a.ui.dialog else { panic!("the form: {:?}", a.ui.dialog) };
+    assert_eq!((f.uid.as_str(), f.account.as_deref(), f.occurrence), (UID, Some("sample"), None));
+    f.start = "07:15".into();
+    f.end = "08:15".into();
+    click_named(&ctx, &mut a, "Send proposal");
+    let sent = a.session.store.as_ref().and_then(|s| s.load_folder("sample", "Sent").ok()).expect("Sent");
+    assert!(sent.messages.iter().any(|m| m.subject == "New time proposed: Storyboard review"), "{:?}", a.ui.dialog);
+
+    for e in a.session.pim.values_mut().flat_map(|p| p.events.iter_mut()).filter(|e| e.event.uid == UID) {
+        e.event.rrule = Some("FREQ=WEEKLY;COUNT=4".into());
+    }
+    let at = start + 7 * 86_400;
+    let opened = |a: &MailApp| match Dialog::open_event(&a.session, UID, at) {
+        Some(Dialog::Event(f)) => f,
+        d => panic!("opened: {d:?}"),
+    };
+    let form = crate::pim_dialogs::ProposeForm::from_event(&a.session, &opened(&a)).expect("a form");
+    let day = mailcraft_engine::model::dates::day_string(a.session.clock.local_day(at));
+    assert_eq!((form.occurrence, form.date), (Some(at), day), "that occurrence's");
+    for e in a.session.pim.values_mut().flat_map(|p| p.events.iter_mut()).filter(|e| e.event.uid == UID) {
+        e.event.extra.push("X-MICROSOFT-DISALLOW-COUNTER:TRUE".into());
+    }
+    assert!(!opened(&a).can_propose, "its organizer takes none");
+    let (a, _) = own_event("own-propose", "Zoe Park <zoe@studio.example>");
+    assert!(matches!(&a.ui.dialog, Some(Dialog::Event(f)) if !f.can_propose), "the user's own is moved, not proposed for");
+}
