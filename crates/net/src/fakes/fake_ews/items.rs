@@ -244,7 +244,15 @@ impl Data {
                     .iter()
                     .filter(|u| u.name == "SetItemField")
                     .map(uri)
-                    .find(|f| self.unsettable.contains(f) || (occurrence && f == "calendar:Recurrence"));
+                    .find(|f| self.unsettable.contains(f) || (occurrence && f == "calendar:Recurrence"))
+                    // An extended property, by its tag.
+                    .or_else(|| {
+                        updates
+                            .iter()
+                            .filter_map(|u| u.kids.first()?.attr("PropertyTag"))
+                            .find(|t| self.unsettable.iter().any(|f| f == t))
+                            .map(str::to_string)
+                    });
                 if let Some(field) = refused {
                     out.push(format!(
                         "<m:R ResponseClass=\"Error\"><m:MessageText>Set action is invalid for property.</m:MessageText>\
@@ -256,11 +264,9 @@ impl Data {
                 for u in updates {
                     // An extended property (as Outlook keeps a task's being done): its value
                     // replaces the one of the same property, as Exchange keeps it.
-                    if let Some(id) = u.kids.first().filter(|k| k.name == "ExtendedFieldURI").and_then(|k| k.attr("PropertyId")) {
-                        let id = id.to_string();
-                        el.kids.retain(|k| {
-                            !(k.name == "ExtendedProperty" && k.find("ExtendedFieldURI").and_then(|f| f.attr("PropertyId")) == Some(&id))
-                        });
+                    let named = |f: &El| (f.attr("PropertyId").map(str::to_string), f.attr("PropertyTag").map(str::to_string));
+                    if let Some(id) = u.kids.first().filter(|k| k.name == "ExtendedFieldURI").map(named) {
+                        el.kids.retain(|k| !(k.name == "ExtendedProperty" && k.find("ExtendedFieldURI").map(named).as_ref() == Some(&id)));
                         if u.name == "SetItemField"
                             && let Some(new) = u.kids.iter().find(|k| k.name != "ExtendedFieldURI").and_then(|w| w.kids.first())
                         {

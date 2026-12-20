@@ -91,13 +91,39 @@ const REMINDER_SIGNAL: &str =
 /// Windows, though its own form said it wasn't started), so it's written each time, as the status.
 const TASK_COMPLETE: &str = r#"<t:ExtendedFieldURI PropertySetId="00062003-0000-0000-C000-000000000046" PropertyId="33052" PropertyType="Boolean"/>"#;
 
+/// What else says a task is done: its flag marked complete and when (PidTagFlagStatus,
+/// PidTagFlagCompleteTime), which a task oughtn't have at all (MS-OXOFLAG 2.2.1.1, 2.2.1.3), and
+/// the day it was (PidLidTaskDateCompleted). They go from one that isn't, as they do from a message
+/// marked not done (MS-OXCMAIL): with PidLidTaskComplete off alone, Outlook for Windows' To-Do List
+/// still struck it through (#161).
+const DONE_MARKS: [&str; 3] = [
+    r#"<t:ExtendedFieldURI PropertyTag="0x1090" PropertyType="Integer"/>"#,
+    r#"<t:ExtendedFieldURI PropertyTag="0x1091" PropertyType="SystemTime"/>"#,
+    r#"<t:ExtendedFieldURI PropertySetId="00062003-0000-0000-C000-000000000046" PropertyId="33039" PropertyType="SystemTime"/>"#,
+];
+
 /// What a task is read with besides its properties: those some servers leave out of all of
-/// them (Gromox: its categories and reminder), and how it repeats.
+/// them (Gromox: its categories and reminder), how it repeats, and what else marks it done.
 pub(super) const TASK_FIELDS: &str = concat!(
     "<t:FieldURI FieldURI=\"item:Categories\"/><t:FieldURI FieldURI=\"item:ReminderIsSet\"/>",
     "<t:FieldURI FieldURI=\"item:ReminderDueBy\"/><t:FieldURI FieldURI=\"task:Recurrence\"/>",
     r#"<t:ExtendedFieldURI PropertySetId="00062008-0000-0000-C000-000000000046" PropertyId="34050" PropertyType="SystemTime"/>"#,
+    r#"<t:ExtendedFieldURI PropertyTag="0x1090" PropertyType="Integer"/>"#,
+    r#"<t:ExtendedFieldURI PropertySetId="00062003-0000-0000-C000-000000000046" PropertyId="33052" PropertyType="Boolean"/>"#,
 );
+
+/// What on the server still marks a task done that isn't (#161), for the log.
+fn left_done(it: &El) -> Option<String> {
+    let value = |attr: &str, id: &str| {
+        let p = it
+            .children("ExtendedProperty")
+            .find(|p| p.find("ExtendedFieldURI").and_then(|f| f.attr(attr)).is_some_and(|v| v.eq_ignore_ascii_case(id)))?;
+        p.text_of("Value").map(str::trim)
+    };
+    let flagged = value("PropertyTag", "0x1090") == Some("1");
+    let complete = value("PropertyId", "33052") == Some("true");
+    (flagged || complete).then(|| format!("flag marked complete: {flagged}, task complete: {complete}"))
+}
 
 fn field(uri: &str) -> String {
     format!("<t:FieldURI FieldURI=\"{uri}\"/>")
@@ -178,14 +204,25 @@ pub(super) fn push_tasks(c: &Client, pim: &Pim, out: &mut DavSync) {
             Some(id) => {
                 let mut updates: String =
                     fields.iter().map(|(uri, x)| format!("<t:SetItemField>{uri}<t:Task>{x}</t:Task></t:SetItemField>")).collect();
-                for uri in unset(&s.task) {
-                    updates.push_str(&format!("<t:DeleteItemField>{uri}</t:DeleteItemField>"));
+                let delete = |uri: &str| format!("<t:DeleteItemField>{uri}</t:DeleteItemField>");
+                updates.extend(unset(&s.task).iter().map(|uri| delete(uri)));
+                let send = |marks: &str| {
+                    c.call_one(&format!(
+                        "<m:UpdateItem ConflictResolution=\"AlwaysOverwrite\"><m:ItemChanges><t:ItemChange><t:ItemId Id=\"{}\"/>\
+                         <t:Updates>{updates}{marks}</t:Updates></t:ItemChange></m:ItemChanges></m:UpdateItem>",
+                        esc(id)
+                    ))
+                };
+                // After the status, which a server may mark it by.
+                let marks: String = if s.task.is_done() { String::new() } else { DONE_MARKS.iter().map(|uri| delete(uri)).collect() };
+                match send(&marks) {
+                    // A server that keeps those marks for itself still takes the change.
+                    Err(x) if !marks.is_empty() && crate::ews::property_refused(&x) => {
+                        log::info!("a task's marks of being done aren't the server's to take off: {x}");
+                        send("")
+                    }
+                    r => r,
                 }
-                c.call_one(&format!(
-                    "<m:UpdateItem ConflictResolution=\"AlwaysOverwrite\"><m:ItemChanges><t:ItemChange><t:ItemId Id=\"{}\"/>\
-                     <t:Updates>{updates}</t:Updates></t:ItemChange></m:ItemChanges></m:UpdateItem>",
-                    esc(id)
-                ))
                 .map(|m| {
                     let (new, key) = id_and_key(m.find("ItemId"));
                     (if new.is_empty() { id.to_string() } else { new }, key)
@@ -204,7 +241,14 @@ pub(super) fn read_tasks(c: &Client, out: &mut DavSync) {
     match super::reading::items(c, "tasks") {
         Ok(read) => {
             read.say(out, "Tasks");
-            out.tasks = Some(read.items.iter().filter_map(task_of).collect());
+            let tasks: Vec<StoredTask> = read.items.iter().filter_map(task_of).collect();
+            for t in tasks.iter().filter(|t| !t.task.is_done()) {
+                let of = |it: &&El| it.child("ItemId").and_then(|i| i.attr("Id")) == t.href.strip_prefix("task:");
+                if let Some(left) = read.items.iter().find(of).and_then(left_done) {
+                    log::info!("a task that isn't done ({:?}, {}%) is still marked so on the server: {left}", t.task.status, t.task.percent);
+                }
+            }
+            out.tasks = Some(tasks);
         }
         Err(e) => log::info!("no Tasks folder: {e}"),
     }

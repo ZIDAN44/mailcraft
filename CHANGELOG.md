@@ -59,6 +59,7 @@ on GitHub.
 - A Quick Step's **Then move to** lists your own folders by their names, in order: they were there by their paths on the server (`R&AOQ-kningar` for Räkningar, `INBOX`).
 - A task or note deleted before it had reached its server, or while a sync was under way, stays deleted: the next sync could bring it back (#521).
 - A flagged message you delete no longer comes back to the **To-Do Bar** from **Deleted Items** (found for #521).
+- On an on-premises Exchange account, a task marked not done again here has Outlook's own marks of a finished task taken off too, which left it struck through in Outlook (#161). One already left so needs ticking and unticking once. Not yet checked with Outlook on Windows.
 
 ## 0.46.0
 

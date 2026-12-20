@@ -109,13 +109,25 @@ fn without_a_tasks_folder_tasks_stay_here() {
 
 /// #161: Outlook for Windows strikes a task through by PidLidTaskComplete, which Exchange sets
 /// when a task is completed and keeps when its status is set back: a task unticked here stayed
-/// ticked there. It's written with every change, as the status is: true done, false not.
+/// ticked there. It's written with every change, as the status is: true done, false not. Nor does
+/// one not done keep a flag marked complete, when it was, or the day it was done (it was still
+/// struck through in the To-Do List with them); a server that won't have them taken off still
+/// takes the rest.
 #[test]
 fn done_and_not_done_say_so_as_outlook_reads_it() {
     let outlook = "<t:Task><t:ItemClass>IPM.Task</t:ItemClass><t:Subject>Send the grading notes</t:Subject>\
-        <t:PercentComplete>0</t:PercentComplete><t:Status>NotStarted</t:Status></t:Task>";
+        <t:PercentComplete>0</t:PercentComplete><t:Status>NotStarted</t:Status>\
+        <t:ExtendedProperty><t:ExtendedFieldURI PropertyTag=\"0x1090\" PropertyType=\"Integer\"/><t:Value>1</t:Value></t:ExtendedProperty>\
+        <t:ExtendedProperty><t:ExtendedFieldURI PropertyTag=\"0x1091\" PropertyType=\"SystemTime\"/>\
+        <t:Value>2026-11-19T00:00:00Z</t:Value></t:ExtendedProperty></t:Task>";
     let (server, _) = server_with(&[("T1", outlook)]);
     let c = connect(&server);
+    let marks = || {
+        let data = server.data.lock().unwrap();
+        let task = data.pim.iter().find(|p| p.id == "T1").expect("the task");
+        let tags = task.el.children("ExtendedProperty").filter_map(|p| p.find("ExtendedFieldURI")?.attr("PropertyTag"));
+        tags.map(str::to_string).collect::<Vec<_>>()
+    };
     let complete = || {
         let data = server.data.lock().unwrap();
         let task = data.pim.iter().find(|p| p.id == "T1").expect("the task");
@@ -133,5 +145,11 @@ fn done_and_not_done_say_so_as_outlook_reads_it() {
         let sync = crate::ews_pim::sync(&c, &Pim { tasks: vec![task.clone()], ..Default::default() }, at).unwrap();
         assert!(sync.errors.is_empty(), "{:?}", sync.errors);
         assert_eq!(complete().as_deref(), Some(said), "done: {done}");
+        assert_eq!(marks().is_empty(), !done, "{:?}", marks());
     }
+    server.data.lock().unwrap().unsettable.push("0x1091".into());
+    task.task.title = "Send the last notes".into();
+    let sync = crate::ews_pim::sync(&c, &Pim { tasks: vec![task], ..Default::default() }, 1_792_000_300).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    assert_eq!(sync.tasks.unwrap()[0].task.title, "Send the last notes");
 }
