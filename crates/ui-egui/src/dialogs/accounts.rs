@@ -96,6 +96,30 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             }
             !cancel
         }
+        Dialog::RenameAccount { account, name, error } => {
+            ui.set_width(crate::sizes::DIALOG_S);
+            title(ui, t, "Rename account");
+            let email = s.account(account).map(|a| a.config.email.clone()).unwrap_or_default();
+            let about = tf!("The folder pane shows {email} by this name. Left empty, it shows the address.", email = email);
+            ui.add(egui::Label::new(RichText::new(about).color(t.dim)).wrap());
+            ui.add_space(4.0);
+            label_over(ui, t, "Account name");
+            let r = ui.add(crate::widgets::line_edit(name).hint_text(email.as_str()).desired_width(f32::INFINITY));
+            // As it opens: the name it has selected, so what's typed replaces it.
+            let mut opening = ui.memory(|m| m.focused().is_none());
+            crate::look::fields::focus_selecting_all(ui, &r, name, &mut opening);
+            // One field: Enter means OK wherever the focus is.
+            let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+            if let Some(e) = error {
+                field_error(ui, t, e);
+            }
+            let (ok, cancel) = buttons(ui, t, "Rename", true);
+            if ok || enter {
+                *error = None;
+                acts.push(Action::Submit("account.rename", json!({"account": account, "name": name.trim()})));
+            }
+            !cancel
+        }
         Dialog::MailboxClosed { account, email, error, sending } => {
             ui.set_width(crate::sizes::DIALOG_M);
             title(ui, t, if *sending { "Mail can't be sent" } else { "The mailbox won't open" });

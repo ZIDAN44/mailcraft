@@ -2912,3 +2912,10 @@ count	occurrences	tillfällen
 	Waiting: {folders}	Väntar: {folders}
 	Waiting: {folders} and {n} more	Väntar: {folders} och {n} till
 	The meeting changed before your answer could be given: answer its latest invitation	Mötet ändrades innan ditt svar kunde ges: svara på den senaste inbjudan
+	Rename account…	Byt namn på konto…
+	Rename account	Byt namn på konto
+	The folder pane shows {email} by this name. Left empty, it shows the address.	Mappanelen visar {email} med det här namnet. Lämnas det tomt visas adressen.
+	Account name	Kontonamn
+	Rename…	Byt namn…
+	The folder pane shows its address.	Mappanelen visar dess adress.
+	The folder pane shows it as {name}.	Mappanelen visar det som {name}.

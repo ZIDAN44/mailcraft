@@ -79,6 +79,12 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.move_account(&id, by.clamp(-1000, 1000))
         })
         .params(r#"{"account": string, "by": number (-1 moves it up, 1 down)}"#),
+        // Asked about, for an agent: a name is what tells accounts apart (issue #450).
+        CommandSpec::new("account.rename", "Rename account", "Folder pane › account menu", |s, v| {
+            let id = p::req_str(v, "account")?.to_string();
+            s.rename_account(&id, p::str(v, "name").unwrap_or_default())
+        })
+        .params(r#"{"account": string, "name"?: string (what the folder pane shows it by; empty or missing: its address)}"#),
         CommandSpec::new("folderPane.move", "Move mailbox", "Folder pane › mailbox menu", |s, v| {
             let key = p::req_str(v, "key")?.to_string();
             let by = p::i64(v, "by").ok_or_else(|| CmdError::Params("`by` is required: -1 (up) or 1 (down)".into()))?;
@@ -357,6 +363,7 @@ pub(super) fn new_account(s: &Session, v: &Value) -> Result<NewAccount, CmdError
     let config = AccountConfig {
         id: String::new(),
         name: p::str(v, "name").map(str::to_string).unwrap_or(guess.name.clone()),
+        account_name: String::new(),
         email: email.to_string(),
         username: p::str(v, "username").map(str::to_string).unwrap_or(guess.username.clone()),
         imap: if plain || pop.is_some() { ServerConfig::default() } else { server(v, "imap", &guess.imap)? },
@@ -723,6 +730,7 @@ pub(super) fn list_accounts(s: &mut Session, _: &Value) -> CmdResult {
             "account": a.config.id,
             "email": a.config.email,
             "name": a.config.name,
+            "accountName": a.config.account_name,
             "addresses": a.config.identities.iter().map(|i| json!({"address": i.email, "name": i.name, "replyTo": i.reply_to, "signature": i.signature})).collect::<Vec<_>>(),
             "graph": a.config.graph,
             "pop": a.config.pop.as_ref().map(|p| format!("{}:{} ({})", p.host, p.port, p.security.code())),

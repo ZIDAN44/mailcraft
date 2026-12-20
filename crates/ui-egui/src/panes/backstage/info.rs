@@ -146,6 +146,16 @@ fn account_settings(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, acts
                 acts.push(Action::Dialog(Dialog::edit_account(&a.config)));
             }
         });
+        // What the folder pane shows it by (issue #450).
+        let shown = match a.config.account_name.trim() {
+            "" => tl!("The folder pane shows its address.").to_string(),
+            named => tf!("The folder pane shows it as {name}.", name = named),
+        };
+        setting_row(ui, t, false, name(t, tl!("Account name")), Some(note(t, &shown)), |ui| {
+            if ui.button(tl!("Rename…")).clicked() {
+                acts.push(Action::Dialog(Dialog::rename_account(&a.config)));
+            }
+        });
         // Its other addresses (issue #81): the same mailbox's, to send from. Not a data file's,
         // which sends nothing.
         if !a.is_data_file() {

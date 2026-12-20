@@ -9,6 +9,7 @@ mod importing;
 mod leaving;
 mod mailbox_settings;
 mod moving;
+mod naming;
 mod trusting;
 pub(in crate::session) use archiving::ArchiveReport;
 pub(crate) use archiving::Archiving;

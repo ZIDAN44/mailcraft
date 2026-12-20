@@ -2912,3 +2912,10 @@ count	occurrences	forekomster
 	Waiting: {folders}	Venter: {folders}
 	Waiting: {folders} and {n} more	Venter: {folders} og {n} mere
 	The meeting changed before your answer could be given: answer its latest invitation	Mødet blev ændret, før dit svar kunne gives: svar på den nyeste invitation
+	Rename account…	Omdøb konto…
+	Rename account	Omdøb konto
+	The folder pane shows {email} by this name. Left empty, it shows the address.	Mapperuden viser {email} med dette navn. Står det tomt, vises adressen.
+	Account name	Kontonavn
+	Rename…	Omdøb…
+	The folder pane shows its address.	Mapperuden viser dens adresse.
+	The folder pane shows it as {name}.	Mapperuden viser den som {name}.

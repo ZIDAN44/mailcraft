@@ -2912,3 +2912,10 @@ count	occurrences	פעמים
 	Off, its events go to the default calendar of the account you're in.	כשכבוי, האירועים הולכים ללוח ברירת המחדל של החשבון שבו אתם נמצאים.
 	As many months as fit	כמה חודשים שנכנסים
 	The meeting changed before your answer could be given: answer its latest invitation	הפגישה השתנתה לפני שהתשובה שלך נמסרה: יש להשיב להזמנה האחרונה שלה
+	Rename account…	שנה שם חשבון…
+	Rename account	שינוי שם חשבון
+	The folder pane shows {email} by this name. Left empty, it shows the address.	חלונית התיקיות מציגה את {email} בשם זה. אם הוא ריק, מוצגת הכתובת.
+	Account name	שם החשבון
+	Rename…	שנה שם…
+	The folder pane shows its address.	חלונית התיקיות מציגה את הכתובת שלו.
+	The folder pane shows it as {name}.	חלונית התיקיות מציגה אותו בשם {name}.

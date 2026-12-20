@@ -75,9 +75,14 @@ impl Backstage {
     }
 }
 
-/// An account as the File page's pickers name it: its address and what kind it is.
+/// An account as the File page's pickers name it: its name, where it has one, its address and
+/// what kind it is.
 fn account_label(a: &AccountState) -> String {
-    format!("{}   ·   {}", a.config.email, tl!(kind(a)))
+    // Its name first, where it has one (issue #450), as the folder pane shows it.
+    match a.config.account_name.trim() {
+        "" => format!("{}   ·   {}", a.config.email, tl!(kind(a))),
+        named => format!("{named}   ·   {}   ·   {}", a.config.email, tl!(kind(a))),
+    }
 }
 
 /// Whose a certificate or key is, as its row names it: its first address, else its name.

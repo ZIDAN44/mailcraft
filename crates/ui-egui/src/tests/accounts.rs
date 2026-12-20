@@ -11,6 +11,7 @@ mod fields_look;
 mod forms;
 mod held_keys;
 pub(super) mod importing;
+mod naming;
 mod offers;
 mod options_look;
 mod send_receive;

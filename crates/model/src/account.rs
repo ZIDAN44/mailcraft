@@ -122,6 +122,10 @@ pub struct AccountConfig {
     pub id: String,
     /// The name shown on mail you send.
     pub name: String,
+    /// The name the folder pane and the lists show the account by (issue #450, Outlook's Account
+    /// name): "Work", say. Empty: by its address (a data file's, by its own name).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub account_name: String,
     pub email: String,
     /// Login name; usually the email address.
     pub username: String,
@@ -290,6 +294,7 @@ impl AccountConfig {
             // What shows the account, or goes into what it writes: not how it connects.
             id: _,
             name: _,
+            account_name: _,
             color: _,
             signatures: _,
             signature_new: _,

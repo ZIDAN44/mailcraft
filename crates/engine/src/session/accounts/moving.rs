@@ -136,6 +136,7 @@ pub(super) fn on_graph(c: AccountConfig) -> AccountConfig {
         id: _,
         color: _,
         name,
+        account_name,
         email,
         // Who signs in: the address, until the browser says who did.
         username: _,
@@ -181,6 +182,7 @@ pub(super) fn on_graph(c: AccountConfig) -> AccountConfig {
     } = c;
     AccountConfig {
         name,
+        account_name,
         email,
         oauth: Some("microsoft".into()),
         graph: Some(mailcraft_model::GRAPH_URL.to_string()),

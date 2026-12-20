@@ -2916,3 +2916,10 @@ count	occurrences	ripetizioni
 	Off, its events go to the default calendar of the account you're in.	Se disattivato, gli eventi vanno nel calendario predefinito dell’account aperto.
 	As many months as fit	Tutti i mesi che ci stanno
 	The meeting changed before your answer could be given: answer its latest invitation	La riunione è cambiata prima che la tua risposta potesse essere data: rispondi al suo invito più recente
+	Rename account…	Rinomina account…
+	Rename account	Rinomina account
+	The folder pane shows {email} by this name. Left empty, it shows the address.	Il riquadro delle cartelle mostra {email} con questo nome. Se lasciato vuoto, mostra l'indirizzo.
+	Account name	Nome dell'account
+	Rename…	Rinomina…
+	The folder pane shows its address.	Il riquadro delle cartelle mostra il suo indirizzo.
+	The folder pane shows it as {name}.	Il riquadro delle cartelle lo mostra come {name}.

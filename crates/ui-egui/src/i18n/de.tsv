@@ -2917,3 +2917,10 @@ count	occurrences	Terminen
 	Off, its events go to the default calendar of the account you're in.	Aus: Die Termine kommen in den Standardkalender des gerade geöffneten Kontos.
 	As many months as fit	So viele Monate wie passen
 	The meeting changed before your answer could be given: answer its latest invitation	Die Besprechung wurde geändert, bevor Ihre Antwort gegeben werden konnte: Antworten Sie auf die neueste Einladung
+	Rename account…	Konto umbenennen…
+	Rename account	Konto umbenennen
+	The folder pane shows {email} by this name. Left empty, it shows the address.	Der Ordnerbereich zeigt {email} unter diesem Namen. Bleibt er leer, wird die Adresse gezeigt.
+	Account name	Kontoname
+	Rename…	Umbenennen…
+	The folder pane shows its address.	Der Ordnerbereich zeigt seine Adresse.
+	The folder pane shows it as {name}.	Der Ordnerbereich zeigt es als {name}.

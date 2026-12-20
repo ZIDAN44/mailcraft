@@ -162,6 +162,12 @@ pub enum Dialog {
         account: String,
         email: String,
     },
+    /// What the folder pane shows an account by (issue #450): `name`, empty for its address.
+    RenameAccount {
+        account: String,
+        name: String,
+        error: Option<String>,
+    },
     /// Microsoft signed the account in but won't open its mailbox over IMAP: why, and the way out.
     MailboxClosed {
         account: String,
@@ -420,6 +426,7 @@ fn body(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::reading::Pic
         Dialog::AddAccount(..)
         | Dialog::Password { .. }
         | Dialog::RemoveAccount { .. }
+        | Dialog::RenameAccount { .. }
         | Dialog::MailboxClosed { .. }
         | Dialog::GraphCalendar { .. }
         | Dialog::EditAccount(..)

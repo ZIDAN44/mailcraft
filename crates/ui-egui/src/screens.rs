@@ -67,6 +67,8 @@ fn later(a: &MailApp) -> Vec<Dialog> {
         f.assist = true;
     }
     out.push(assistant);
+    // An account's name (issue #450).
+    out.push(Dialog::RenameAccount { account: "sample".into(), name: "Studio".into(), error: None });
     out
 }
 

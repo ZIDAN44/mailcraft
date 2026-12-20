@@ -738,12 +738,15 @@ Save attachments
 riley@studio.example
 Sample mailbox, kept on this computer only
 Print
-Other addresses
-Options | Add…
-Addresses of this same mailbox that you also send from
+Account name
+Options | Rename…
+The folder pane shows its address
 About
-Calendars shown | Choose calendars…
+Other addresses
+Add…
+Addresses of this same mailbox that you also send from
 Exit
+Calendars shown | Choose calendars…
 Signature | Signature…
 Remove account | Remove account…
 Automatic replies
@@ -751,7 +754,6 @@ Tell people you're away: each sender gets one reply while they're on, even when 
 Not available: this mailbox has no server. | Change…
 Rules
 Sort mail as it arrives, or as you send it: move it, flag it, categorize it
-No rules yet. | Manage rules
 
 ## File, Open
 Back

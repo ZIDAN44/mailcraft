@@ -2912,3 +2912,10 @@ count	occurrences	keer
 	Off, its events go to the default calendar of the account you're in.	Uit: de afspraken gaan naar de standaardagenda van het account waarin u bent.
 	As many months as fit	Zoveel maanden als passen
 	The meeting changed before your answer could be given: answer its latest invitation	De vergadering is gewijzigd voordat je antwoord kon worden gegeven: beantwoord de nieuwste uitnodiging
+	Rename account…	Account hernoemen…
+	Rename account	Account hernoemen
+	The folder pane shows {email} by this name. Left empty, it shows the address.	Het mappenvenster toont {email} met deze naam. Leeg gelaten toont het het adres.
+	Account name	Accountnaam
+	Rename…	Naam wijzigen…
+	The folder pane shows its address.	Het mappenvenster toont het adres.
+	The folder pane shows it as {name}.	Het mappenvenster toont het als {name}.

@@ -2916,3 +2916,10 @@ count	occurrences	회
 	Off, its events go to the default calendar of the account you're in.	끄면 일정은 현재 계정의 기본 일정에 추가됩니다.
 	As many months as fit	들어가는 만큼의 달
 	The meeting changed before your answer could be given: answer its latest invitation	응답을 보내기 전에 모임이 변경되었습니다. 최신 초대에 응답하세요
+	Rename account…	계정 이름 바꾸기…
+	Rename account	계정 이름 바꾸기
+	The folder pane shows {email} by this name. Left empty, it shows the address.	폴더 창에 {email}이(가) 이 이름으로 표시됩니다. 비워 두면 주소가 표시됩니다.
+	Account name	계정 이름
+	Rename…	이름 바꾸기…
+	The folder pane shows its address.	폴더 창에 주소가 표시됩니다.
+	The folder pane shows it as {name}.	폴더 창에 {name}(으)로 표시됩니다.

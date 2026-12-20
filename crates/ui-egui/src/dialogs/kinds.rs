@@ -466,6 +466,7 @@ impl Dialog {
                 f.check.refused();
             }
             Dialog::FolderName { error, .. }
+            | Dialog::RenameAccount { error, .. }
             | Dialog::MoveFolder { error, .. }
             | Dialog::DeleteFolder { error, .. }
             | Dialog::NewCategory { error, .. }
@@ -553,6 +554,10 @@ impl Dialog {
 
     pub fn new_folder(account: &str, parent: Option<&str>) -> Dialog {
         Dialog::FolderName { account: account.into(), parent: parent.map(str::to_string), rename: None, name: String::new(), error: None }
+    }
+
+    pub fn rename_account(c: &mailcraft_engine::model::AccountConfig) -> Dialog {
+        Dialog::RenameAccount { account: c.id.clone(), name: c.account_name.clone(), error: None }
     }
 
     pub fn rename_folder(f: &Folder) -> Dialog {

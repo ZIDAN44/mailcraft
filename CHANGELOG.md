@@ -27,6 +27,7 @@ on GitHub.
 - **Activity** says how far a long sync has come (how many of a folder's messages are listed and downloaded, with a bar) and, under it, the folders waiting after it. (#454)
 - A meeting of your own can be forwarded, as Outlook lets you: whoever you send it to gets the invitation from you, and the meeting's guests stay as they are (#518).
 - **Propose new time** is in a meeting's window too, beside your answer, for one day of a series as well, where it was only on the invitation's message (#519).
+- An account can have a name of its own, as Outlook's **Account name**: **Rename account…** on its menu in the folder pane, or **Rename…** beside **Account name** in **File › Info**. The folder pane, **Favorites**, **All Inboxes** and the folder pickers then show it by that name instead of its address (#450). The name on mail you send stays as it was.
 
 ### Changed
 

@@ -213,8 +213,11 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, minimize: bool, acts: &mut Vec
             let chev = m.rect(egui::Rect::from_min_size(egui::pos2(rect.min.x + 6.0, rect.center().y - 6.0), vec2(12.0, 12.0)));
             icons::paint(ui.painter(), chev, if open { Icon::ChevronDown } else { m.closed() }, t.dim);
             ui.painter().circle_filled(m.pos(egui::pos2(rect.min.x + 26.0, rect.center().y)), 4.0, theme::account_color(a.config.color));
-            let label =
-                if a.is_local() && !a.is_data_file() { tf!("{email} (sample)", email = a.config.email) } else { a.mailbox_name().to_string() };
+            // By the name given to it (issue #450), else its address.
+            let label = match a.config.account_name.trim() {
+                "" if a.is_local() && !a.is_data_file() => tf!("{email} (sample)", email = a.config.email),
+                _ => a.shown_name().to_string(),
+            };
             // Updating: a ring at the row's end, how far Send / Receive has come when it says (the
             // Activity panel has the rest), and its words for a screen reader too.
             // Shown once it has lasted, a moment after it's done, and faded in and out, as the
@@ -251,7 +254,13 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, minimize: bool, acts: &mut Vec
                 }
             }
             let g = crate::widgets::one_line(ui, &label, theme::semibold(size.heading), t.text, rect.width() - 44.0 - inset - ring);
-            let resp = if g.elided { resp.on_hover_text(&label) } else { resp };
+            // Shown by a name of its own, its address is said when it's pointed at.
+            let resp = match (g.elided, a.config.account_name.trim().is_empty()) {
+                (true, true) => resp.on_hover_text(&label),
+                (true, false) => resp.on_hover_text(format!("{label}\n{}", a.config.email)),
+                (false, false) => resp.on_hover_text(&a.config.email),
+                (false, true) => resp,
+            };
             ui.painter().galley(egui::pos2(m.start(rect.min.x + 36.0, g.size().x), rect.center().y - g.size().y / 2.0), g, t.text);
             if resp.clicked() {
                 acts.push(Action::Run("view.collapse", json!({"key": key})));
@@ -278,6 +287,10 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, minimize: bool, acts: &mut Vec
                 }
                 if !a.is_local() && ui.button(tl!("Account settings…")).clicked() {
                     acts.push(Action::Dialog(Dialog::edit_account(config)));
+                    ui.close();
+                }
+                if ui.button(tl!("Rename account…")).clicked() {
+                    acts.push(Action::Dialog(Dialog::rename_account(config)));
                     ui.close();
                 }
                 if ui.button(tl!("Signature…")).clicked() {
