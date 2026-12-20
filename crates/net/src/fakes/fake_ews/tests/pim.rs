@@ -5,6 +5,7 @@ use super::*;
 
 mod contact_photos;
 mod guests;
+mod known;
 
 #[test]
 fn calendars_and_contacts_sync_and_autodiscover_finds_the_server() {

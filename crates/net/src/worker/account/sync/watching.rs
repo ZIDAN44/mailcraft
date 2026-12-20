@@ -21,6 +21,7 @@ impl Worker {
         if inbox_due {
             folders.extend(self.inbox());
             self.looked = Some(Instant::now());
+            self.look_at_the_calendar();
         }
         for f in self.watched_changes() {
             if !folders.contains(&f) {
@@ -32,6 +33,17 @@ impl Worker {
                 break;
             }
             self.sync_one(&f);
+        }
+    }
+
+    /// Exchange: whether the calendar changed and the server didn't say so (issue #388: no word of
+    /// an appointment made in OWA for a quarter of an hour), asked with each look at the Inbox.
+    /// Not while the calendars are read, which takes in what came.
+    fn look_at_the_calendar(&mut self) {
+        let Some(Conn::Ews(c)) = &self.conn else { return };
+        if !self.in_pim && !self.pim_changed.contains(&crate::ews::PimFolder::Calendar) && self.pim_known.calendar_changed(c) {
+            log::info!("{}: the calendar changed on the server", self.acc.id);
+            self.pim_changes(&[crate::ews::PimFolder::Calendar]);
         }
     }
 
@@ -85,7 +97,10 @@ impl Worker {
 
     /// Exchange: the folders (their paths) the subscription says changed since it was last asked,
     /// those that can be read. A subscription gone (lapsed while the computer slept, the server
-    /// restarted) is made again: it says what changes from then on.
+    /// restarted) is made again: it says what changes from then on, and what changed in the
+    /// calendars and contacts between the two is read, if it had worked: one lost as soon as it's
+    /// made (a load balancer that sends each request to another server) had every folder read
+    /// each half minute.
     fn watched_changes(&mut self) -> Vec<String> {
         if !matches!(self.conn, Some(Conn::Ews(_))) {
             return Vec::new();
@@ -103,8 +118,11 @@ impl Worker {
             Ok(ids) => ids,
             Err(e) => {
                 log::info!("{}: the folders' subscription: {e}; a new one is made", self.acc.id);
-                self.ews_watch = None;
+                let worked = self.ews_watch.take().is_some_and(|w| w.answered);
                 self.watch_from_now();
+                if worked {
+                    self.pim_changes(&crate::ews::PimFolder::ALL);
+                }
                 return Vec::new();
             }
         };

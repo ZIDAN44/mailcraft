@@ -62,6 +62,9 @@ impl Worker {
             None => crate::ews_pim::Pass::new(now()).sharing_times_alone(alone.clone()),
             Some(o) => crate::ews_pim::Pass::of(now(), o),
         };
+        // Known from the last pass: what's as it was there isn't read again. A pass that fails
+        // leaves nothing known, and the next reads them whole.
+        pass = pass.knowing(std::mem::take(&mut self.pim_known));
         self.in_pim = true;
         let read = loop {
             let step = match &self.conn {
@@ -87,13 +90,17 @@ impl Worker {
             }
         };
         self.in_pim = false;
+        if read.is_ok() {
+            self.pim_known = pass.known();
+        }
         // Colleagues' calendars are read by a whole pass alone: one of the user's own folders
         // lists them as they were.
         if let (Ok(sync), None) = (&read, only) {
             self.note_times_alone(sync, &alone);
         }
         if let Some(o) = only {
-            log::info!("{}: {o:?} read in {:?}", self.acc.id, began.elapsed());
+            let (read, of) = self.pim_known.read;
+            log::info!("{}: {o:?} read in {:?} ({read} of the calendar's {of} items)", self.acc.id, began.elapsed());
         }
         self.exchange_read(read, &pim);
     }

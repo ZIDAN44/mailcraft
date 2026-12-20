@@ -106,6 +106,8 @@ pub struct Data {
     pub basic: bool,
     /// Operations asked for, in order.
     pub calls: Vec<String>,
+    /// The calendar, contacts and other such items given whole (`GetItem`), by id, in order.
+    pub got: Vec<String>,
     /// NTLM handshakes done (one per connection).
     pub handshakes: usize,
     /// A connection signed in is asked to sign in again, once, after a request answered on it:
@@ -254,6 +256,8 @@ pub struct Data {
     pub events_per_answer: Option<usize>,
     /// `GetEvents` asked.
     pub get_events_asked: usize,
+    /// Every subscription is lost as soon as it's made: each look is told it isn't found.
+    pub subscriptions_lost: bool,
     /// Listing a calendar's or address book's items takes this long (a big shared calendar).
     pub pim_slow: Option<std::time::Duration>,
     /// Listing a mail folder but the Inbox takes this long (a big mailbox's full sync).
@@ -287,6 +291,7 @@ impl Default for Data {
             work_hours: None,
             basic: false,
             calls: Vec::new(),
+            got: Vec::new(),
             handshakes: 0,
             expire_ntlm_once: false,
             ntlm_reauthentications: 0,
@@ -350,6 +355,7 @@ impl Default for Data {
             balance_turn: false,
             events_per_answer: None,
             get_events_asked: 0,
+            subscriptions_lost: false,
             pim_slow: None,
             mail_slow: None,
             others_asked: Vec::new(),

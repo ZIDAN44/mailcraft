@@ -617,8 +617,10 @@ fn item_may_change(it: &El) -> bool {
 
 mod answering;
 mod guests;
+mod known;
 mod pass;
 mod photo;
+pub use known::Known;
 #[cfg(test)]
 pub use pass::sync;
 pub use pass::{Pass, read_people};

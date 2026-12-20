@@ -154,10 +154,13 @@ messages with strings get stable numbers in their place, used as UIDs under UIDV
     their order while the account's others go ahead, and it's left until the next listing.
     Settings that keep every message aren't applied to it (`worker/account/sync/archive.rs`).
   - Calendars and contacts are in `ews_pim.rs`, read a step at a time (`ews_pim/pass.rs`): the
-    mail is looked at between steps, and Send / Receive reads it then.
+    mail is looked at between steps, and Send / Receive reads it then. A calendar read once is
+    listed with its items' change keys, and only those that changed are read again
+    (`ews_pim/known.rs`); that's kept for the run, so the first read is whole.
   - A pull subscription to the mailbox's folders (`ews/watch.rs`) says which changed. It's
     asked every 30 seconds, and the folders it names are read then, so mail an Inbox rule files
-    elsewhere doesn't wait for the full sync; the Inbox is read every 2 minutes besides. One
+    elsewhere doesn't wait for the full sync; the Inbox is read every 2 minutes besides, and
+    the user's own calendar when its size or last change isn't what it was (`Known`). One
     naming the Calendar, Contacts, Tasks or Notes folder has that folder alone read then
     (`Pass::of`), not others' calendars or the public folders. A pass under way when the
     subscription names a folder it read, or when Send / Receive is asked, reads it again before

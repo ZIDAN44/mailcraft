@@ -74,7 +74,8 @@ impl Data {
         let id = op.text_of("SubscriptionId").unwrap_or("").to_string();
         let now = self.mail_now();
         let per = self.events_per_answer.unwrap_or(usize::MAX).max(1);
-        let Some(sub) = self.subscriptions.iter_mut().find(|s| s.id == id) else { return err("ErrorSubscriptionNotFound") };
+        let lost = self.subscriptions_lost;
+        let Some(sub) = self.subscriptions.iter_mut().find(|s| s.id == id && !lost) else { return err("ErrorSubscriptionNotFound") };
         let watched = |f: &String| sub_watches(&sub.folders, f);
         let mut changed: Vec<String> = now.keys().chain(sub.seen.keys()).filter(|f| now.get(*f) != sub.seen.get(*f)).cloned().collect();
         changed.sort();

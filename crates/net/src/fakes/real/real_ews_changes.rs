@@ -337,3 +337,79 @@ fn real_ews_guests_stay_as_they_are_here() {
         std::panic::resume_unwind(e);
     }
 }
+
+/// Issue #388: a calendar read again reads only what changed there since: an appointment made or
+/// changed elsewhere, and a series whose occurrence was (the series' item is another then). What
+/// the server never told is found by what changed last.
+#[test]
+#[ignore = "needs a real Exchange server in MAILCRAFT_REAL_EWS"]
+fn real_ews_a_calendar_read_again_reads_what_changed() {
+    use crate::ews_pim::{Known, Pass};
+    let Some((url, user, password)) = server() else {
+        eprintln!("MAILCRAFT_REAL_EWS not set: skipped");
+        return;
+    };
+    let c = Client::connect(&url, &user, &password, &user).unwrap();
+    let mut pim = Pim::default();
+    let mut known = Known::default();
+    let mut read = |known: &mut Known| {
+        let mut pass = Pass::of(1_792_000_000, &[crate::ews::PimFolder::Calendar]).knowing(std::mem::take(known));
+        let sync = loop {
+            if let Some(done) = pass.step(&c, &pim).unwrap() {
+                break done;
+            }
+        };
+        *known = pass.known();
+        pim.events = sync.events;
+        let mut there: Vec<(String, i64)> = pim.events.iter().map(|e| (e.event.summary.clone(), e.event.start)).collect();
+        there.sort();
+        eprintln!("{} of {} items read", known.read.0, known.read.1);
+        (known.read.0, there)
+    };
+    let series = make_series(&c, "Series 388", "");
+    let change = |target: &str, subject: &str| {
+        c.call_all(&format!(
+            "<m:UpdateItem ConflictResolution=\"AlwaysOverwrite\" SendMeetingInvitationsOrCancellations=\"SendToNone\"><m:ItemChanges>\
+             <t:ItemChange>{target}<t:Updates><t:SetItemField><t:FieldURI FieldURI=\"item:Subject\"/><t:CalendarItem>\
+             <t:Subject>{subject}</t:Subject></t:CalendarItem></t:SetItemField></t:Updates></t:ItemChange></m:ItemChanges></m:UpdateItem>"
+        ))
+        .unwrap();
+    };
+    let occurrence = format!("<t:OccurrenceItemId RecurringMasterId=\"{}\" InstanceIndex=\"2\"/>", esc(&series));
+    let mut made = Vec::new();
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        change(&occurrence, "Series 388, the second");
+        let (whole, first) = read(&mut known);
+        assert!(whole >= 1 && first.iter().any(|(s, _)| s == "Series 388, the second"));
+        assert!(!known.calendar_changed(&c), "nothing changed since");
+        assert_eq!(read(&mut known), (0, first.clone()), "nothing changed: nothing read, all there");
+
+        let item = c
+            .call(
+                "<m:CreateItem SendMeetingInvitations=\"SendToNone\"><m:SavedItemFolderId><t:DistinguishedFolderId Id=\"calendar\"/>\
+                 </m:SavedItemFolderId><m:Items><t:CalendarItem><t:Subject>Elsewhere 388</t:Subject>\
+                 <t:Start>2026-12-10T10:00:00Z</t:Start><t:End>2026-12-10T10:30:00Z</t:End></t:CalendarItem></m:Items></m:CreateItem>",
+            )
+            .unwrap();
+        made.push(id_of(&item).expect("made"));
+        assert!(known.calendar_changed(&c), "found by what changed last");
+        let (n, there) = read(&mut known);
+        assert_eq!((n, there.len()), (1, first.len() + 1));
+
+        change(&occurrence, "Series 388, the second again");
+        assert!(known.calendar_changed(&c));
+        let (n, there) = read(&mut known);
+        assert!(there.iter().any(|(s, _)| s == "Series 388, the second again"), "{there:?}");
+        assert_eq!(n, 1, "its series");
+
+        delete(&c, &made[0]);
+        assert!(known.calendar_changed(&c), "one deleted is missed from the count");
+        assert_eq!(read(&mut known).1.len(), first.len());
+    }));
+    for id in made.iter().chain([&series]) {
+        delete(&c, id);
+    }
+    if let Err(e) = result {
+        std::panic::resume_unwind(e);
+    }
+}

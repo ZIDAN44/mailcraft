@@ -30,6 +30,9 @@ pub struct Watch {
     /// calendars and contacts' pass reads (issue #388): a change there is read then, not at the
     /// next full sync, and only that folder. Empty when the server wouldn't say.
     pub pim: Vec<(PimFolder, String)>,
+    /// It has answered once: it worked, and what it may have missed when it's lost is worth a
+    /// read.
+    pub answered: bool,
 }
 
 /// One of the mailbox's own folders the calendars and contacts' pass reads.
@@ -157,6 +160,7 @@ impl Client {
             if let Some(mark) = got.watermark {
                 w.watermark = mark;
             }
+            w.answered = true;
             if !got.more {
                 break;
             }

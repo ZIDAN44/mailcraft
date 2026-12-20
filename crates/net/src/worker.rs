@@ -572,6 +572,9 @@ struct Worker {
     /// The mailbox's own folders it said changed since their last pass began (issue #388): a pass
     /// of those is due, or the one under way reads them again.
     pim_changed: Vec<crate::ews::PimFolder>,
+    /// Exchange: its calendars as their last pass read them (issue #388), so the next reads only
+    /// what changed since.
+    pim_known: crate::ews_pim::Known,
     /// Exchange: colleagues whose calendars were found shared for their free/busy time alone, by
     /// address, and when (issue #208: asked again at every pass, a second each).
     times_alone: HashMap<String, Instant>,
@@ -742,6 +745,7 @@ impl Worker {
             watch_refused: None,
             asked: None,
             pim_changed: Vec::new(),
+            pim_known: Default::default(),
             times_alone: HashMap::new(),
             in_pim: false,
             search,

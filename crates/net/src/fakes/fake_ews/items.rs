@@ -14,13 +14,19 @@ impl Data {
             }
             // A series' changed occurrences aren't listed, as Exchange's listing (with no
             // calendar view) gives the series alone: they're read by the ids it names.
-            let items: String = self
-                .pim
-                .iter()
-                .filter(|p| p.folder == folder && p.el.text_of("CalendarItemType") != Some("Exception"))
-                .map(|p| format!("<t:Item><t:ItemId Id=\"{}\"/></t:Item>", p.id))
-                .collect();
-            return vec![ok(format!("<m:RootFolder IncludesLastItemInRange=\"true\"><t:Items>{items}</t:Items></m:RootFolder>"))];
+            let mut there: Vec<&PimItem> =
+                self.pim.iter().filter(|p| p.folder == folder && p.el.text_of("CalendarItemType") != Some("Exception")).collect();
+            let total = there.len();
+            // The last changed first, as asked what changed last: here, the last put there.
+            if op.child("SortOrder").is_some() {
+                there.reverse();
+                there.truncate(1);
+            }
+            let items: String =
+                there.iter().map(|p| format!("<t:Item><t:ItemId Id=\"{}\" ChangeKey=\"{}\"/></t:Item>", p.id, self.change_key(p))).collect();
+            return vec![ok(format!(
+                "<m:RootFolder TotalItemsInView=\"{total}\" IncludesLastItemInRange=\"true\"><t:Items>{items}</t:Items></m:RootFolder>"
+            ))];
         }
         // A folder the mailbox hasn't (a Notes folder, say): as Exchange answers.
         let Some(folder) = parent.and_then(|f| self.folder_id(f)) else {
@@ -88,9 +94,25 @@ impl Data {
         ))]
     }
 
+    /// The change key of a calendar, contacts or other such item: the one a test gave it, else one
+    /// of what it is now. A series' is of its changed occurrences too, kept in its item.
+    fn change_key(&self, p: &PimItem) -> String {
+        if let Some((_, k)) = self.change_keys.iter().find(|(i, _)| *i == p.id) {
+            return k.clone();
+        }
+        use std::hash::{Hash, Hasher};
+        let mut h = std::hash::DefaultHasher::new();
+        let uid = p.el.text_of("UID");
+        let its = |x: &&PimItem| x.id == p.id || (uid.is_some() && x.folder == p.folder && x.el.text_of("UID") == uid);
+        for x in self.pim.iter().filter(its) {
+            format!("{:?}", x.el).hash(&mut h);
+        }
+        format!("ck{:x}", h.finish())
+    }
+
     /// `GetItem`: each item asked for, a message with its MIME source when asked; a calendar or
     /// contacts item as it was made, with its own rights when asked.
-    pub(super) fn get_item(&self, op: &El) -> Vec<String> {
+    pub(super) fn get_item(&mut self, op: &El) -> Vec<String> {
         let mime = op.find("IncludeMimeContent").is_some_and(|m| m.text == "true");
         let mut out = Vec::new();
         // An occurrence named by its series and number.
@@ -101,11 +123,14 @@ impl Data {
             });
         }
         for id in ids(op.child("ItemIds")) {
+            if self.pim.iter().any(|p| p.id == id) {
+                self.got.push(id.clone());
+            }
             if self.pim.iter().any(|p| p.id == id && self.unrouted(&p.folder)) {
                 out.push(err("ErrorItemNotFound"));
                 continue;
             }
-            if let Some(PimItem { el, .. }) = self.pim.iter().find(|p| p.id == id) {
+            if let Some(p @ PimItem { el, .. }) = self.pim.iter().find(|p| p.id == id) {
                 if let Some(code) = self.refuses_item(op, &id, el) {
                     out.push(err(code));
                     continue;
@@ -115,10 +140,7 @@ impl Data {
                     0,
                     El {
                         name: "ItemId".into(),
-                        attrs: vec![
-                            ("Id".into(), id.clone()),
-                            ("ChangeKey".into(), self.change_keys.iter().find(|(i, _)| *i == id).map_or("ck".into(), |(_, k)| k.clone())),
-                        ],
+                        attrs: vec![("Id".into(), id.clone()), ("ChangeKey".into(), self.change_key(p))],
                         ..Default::default()
                     },
                 );
