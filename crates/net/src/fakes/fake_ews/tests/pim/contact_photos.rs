@@ -480,3 +480,28 @@ fn a_picture_that_loses_the_connection_doesnt_hold_up_the_contacts() {
     let third = crate::ews_pim::sync(&c, &Pim { cards: second.cards.clone(), ..Default::default() }, 1_792_000_200).unwrap();
     assert_eq!(read(&third), 31);
 }
+
+/// A server that lists a contact's files only when asked for them, and says of none that it's the
+/// picture (grommunio): it's known by the name Outlook gives it, so it's shown, and kept when the
+/// contact is changed. Another file isn't taken for it.
+#[test]
+fn a_picture_is_known_by_its_name_where_the_server_doesnt_say() {
+    let (mut d, contacts) = mailbox(Some(JPEG));
+    d.plain_attachments = true;
+    d.contact_picture("K2", JPEG);
+    for k in d.pim.iter_mut().filter(|p| p.id == "K2").flat_map(|p| p.el.kids.iter_mut()).filter(|k| k.name == "Attachments") {
+        k.kids[0].kids.iter_mut().filter(|n| n.name == "Name").for_each(|n| n.text = "Invoice.jpg".into());
+    }
+    let server = serve(d);
+    let c = client(&server);
+    let first = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+    assert_eq!((picture_of(&first, "Ana").as_deref(), picture_of(&first, "Ben")), (Some(JPEG), None));
+    let mut ana: StoredCard = first.cards.iter().find(|k| k.card.name == "Ana").cloned().unwrap();
+    ana.card.extra.clear();
+    ana.card.title = "Editor".into();
+    ana.dirty = true;
+    let sync = crate::ews_pim::sync(&c, &Pim { cards: vec![ana], ..Default::default() }, 1_792_000_100).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    let left = anas(&server, &contacts);
+    assert!(left.len() == 1 && left[0].0 != "K1" && left[0].1, "{left:?}");
+}

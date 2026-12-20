@@ -197,9 +197,17 @@ pub(super) fn server_picture(c: &Client, id: &str) -> Result<Option<Kept>> {
     Ok(Some(Kept { name, media, content: content.to_string() }))
 }
 
-/// Whether a file attached to a contact is its picture.
+/// The field a contact's attached files are asked for by: Exchange lists them with all its
+/// properties, grommunio only when asked.
+pub(super) const FILES: &str = "<t:FieldURI FieldURI=\"item:Attachments\"/>";
+
+/// Whether a file attached to a contact is its picture: as the server says, or, where it doesn't
+/// (grommunio), by the name Outlook gives it (`ContactPicture.jpg`).
 fn is_photo(f: &El) -> bool {
-    f.text_of("IsContactPhoto").is_some_and(|v| v.trim() == "true")
+    match f.text_of("IsContactPhoto") {
+        Some(v) => v.trim() == "true",
+        None => f.text_of("Name").and_then(|n| n.trim().get(..15)).is_some_and(|n| n.eq_ignore_ascii_case("ContactPicture.")),
+    }
 }
 
 /// A contact's picture attached to it, as Outlook does: the file `ContactPicture`, flagged as its

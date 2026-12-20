@@ -240,7 +240,7 @@ pub(super) fn read_public(
     for (n, f) in list.into_iter().take(MAX_PUBLIC_PIM).enumerate() {
         let (id, name, class) = (f.id, f.path, f.class);
         let key = format!("public:{id}");
-        let extra = if class.starts_with("IPF.Contact") { "" } else { RECURRENCE };
+        let extra = if class.starts_with("IPF.Contact") { photo::FILES } else { RECURRENCE };
         let pictures = class.starts_with("IPF.Contact").then_some(budget);
         let found = match public_items(c, pim, &id, f.replica.as_deref(), f.total, extra, pictures) {
             Ok(read) => {
@@ -327,6 +327,7 @@ impl Read {
 pub(super) fn items(c: &Client, folder: &str) -> Result<Read> {
     let extra = match folder {
         "calendar" => RECURRENCE,
+        "contacts" => photo::FILES,
         "notes" => NOTE_COLOR,
         "tasks" => TASK_FIELDS,
         _ => "",

@@ -164,6 +164,9 @@ pub struct Data {
     pub photos: Vec<(String, Vec<u8>)>,
     /// Files attached to contacts (their pictures, as Outlook keeps them).
     pub attachments: Vec<Attached>,
+    /// As grommunio: an item's files are listed only when asked for by that field
+    /// (`item:Attachments`), and none is said to be the contact's picture.
+    pub plain_attachments: bool,
     /// `GetAttachment` and `CreateAttachment` refused (access denied), as a server may.
     pub refuse_get_attachment: bool,
     pub refuse_create_attachment: bool,
@@ -305,6 +308,7 @@ impl Default for Data {
             room_lists: Vec::new(),
             photos: Vec::new(),
             attachments: Vec::new(),
+            plain_attachments: false,
             refuse_get_attachment: false,
             refuse_create_attachment: false,
             refuse_deletes: 0,

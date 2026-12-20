@@ -133,6 +133,13 @@ impl Data {
                     ));
                     el.kids.extend(rights.kids);
                 }
+                if self.plain_attachments {
+                    let listed = fields.iter().any(|f| f.attr("FieldURI") == Some("item:Attachments"));
+                    el.kids.retain(|k| k.name != "HasPicture" && (listed || k.name != "Attachments"));
+                    for f in el.kids.iter_mut().filter(|k| k.name == "Attachments").flat_map(|l| l.kids.iter_mut()) {
+                        f.kids.retain(|k| k.name != "IsContactPhoto");
+                    }
+                }
                 out.push(ok(format!("<m:Items>{}</m:Items>", xml(&el))));
                 continue;
             }
