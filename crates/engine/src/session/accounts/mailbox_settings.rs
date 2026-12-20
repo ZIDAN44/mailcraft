@@ -7,17 +7,17 @@ use mailcraft_model::job::{CompactMode, CompactPhase, CompactPlan, CompactReport
 use super::*;
 
 impl Session {
-    /// Delete everything in a folder for good (only Deleted Items and Junk Email).
+    /// Delete everything in a folder for good (only Deleted Items and Junk Email, the account's or
+    /// another mailbox's, as the archive's).
     pub fn empty_folder(&mut self, account: &str, folder: &str) -> CmdResult {
         let f = self.folder(account, folder).ok_or_else(|| CmdError::Params(format!("no folder `{folder}`")))?;
-        let role = f.role;
+        let role = f.look();
         self.import_holds(account)?;
         if !matches!(role, FolderRole::Trash | FolderRole::Junk) {
-            // Any other folder: everything goes to Deleted Items, as Outlook's Delete All.
+            // Any other folder: everything goes to Deleted Items, as Outlook's Delete All (in the
+            // online archive, the archive's).
             let trash = self
-                .account(account)
-                .and_then(|a| a.folder(FolderRole::Trash))
-                .map(|t| t.path.clone())
+                .role_folder_near(account, folder, FolderRole::Trash)
                 .ok_or_else(|| CmdError::Params("the account has no Deleted Items folder".into()))?;
             self.folders_ready(&[(account.to_string(), folder.to_string())])?;
             let state = self.folder_state(account, folder);

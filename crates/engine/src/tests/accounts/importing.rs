@@ -86,7 +86,7 @@ fn an_import_is_followed_from_start_to_end() {
     let status = s.run("account.importStatus", &json!({"account": id})).unwrap();
     assert_eq!((status["live"].as_bool(), status["permille"].as_u64(), status["phase"].as_str()), (Some(true), Some(300), Some("importing")));
     assert!(status["etaSeconds"].as_u64().is_some_and(|eta| eta > 0), "{status}");
-    assert_eq!(s.account(&id).unwrap().status, SyncStatus::Syncing { folder: "INBOX".into() });
+    assert_eq!(s.account(&id).unwrap().status, SyncStatus::Syncing { folder: "INBOX".into(), progress: None, waiting: Vec::new() });
 
     // Stopped: asked, then kept as it is when the import says it has stopped.
     assert!(s.run("account.stopImport", &json!({"account": id, "how": "discard"})).is_err(), "only removing throws an import away");

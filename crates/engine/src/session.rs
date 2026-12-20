@@ -79,7 +79,7 @@ pub use organize::{junk, quick_steps, search_folders, server_rules};
 pub use prefs::{
     ACCENTS, AGENTS_ALWAYS_MAX, AgreedWork, COLUMN_WIDTH, CtrlEnter, DICTIONARY_MAX, DayHours, FolderDensity, ListColumn, ListColumns, NORMAL_TEXT,
     NotesOrder, OpenGroups, Prefs, ReadInPane, ReadingPane, SenderAddresses, StartIn, TEXT_SIZE_RANGE, TEXT_SIZES, accent_code, accent_rgb,
-    dictionary_word, text_size_step,
+    dictionary_word, offline_count, offline_mb, text_size_step,
 };
 pub mod pim;
 pub use pim::invite;
@@ -165,10 +165,12 @@ pub const OUTBOX: &str = "\u{0}outbox";
 /// account's, so nothing done to it reaches a mailbox.
 pub const OPENED_FILE: &str = "\u{0}file";
 
-/// A mailbox in the folder pane: an account, or a shared mailbox one opens ([`Session::pane_sections`]).
+/// A mailbox in the folder pane: an account, a shared mailbox one opens, or its online archive
+/// ([`Session::pane_sections`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PaneSection {
-    /// The account's id, or `<account>|<address>` for a shared mailbox.
+    /// The account's id, or `<account>|<address>` for a shared mailbox (the account's own address
+    /// for its online archive).
     pub key: String,
     pub account: String,
     /// A shared mailbox: its top folder's path.

@@ -235,6 +235,30 @@ fn serve_connection(mut s: TcpStream, shared: &Arc<Mutex<Data>>, number: usize) 
                 return;
             }
         }
+        // The archive out of reach ([`Data::archive_unreachable`]), or refusing
+        // ([`Data::archive_error`]; its distinguished folders are refused as they're looked up).
+        let (archives, refused) = {
+            let mut d = shared.lock().unwrap();
+            let body = String::from_utf8_lossy(&r.body);
+            d.archive_unreachable |= d.lost_at_archive && body.contains("archivemsgfolderroot");
+            let named = |id: &String| body.contains(&format!("\"{id}\""));
+            let ids = d.archive_ids();
+            let item = d.items.iter().filter(|i| ids.contains(&i.folder)).any(|i| named(&i.id));
+            let within = item || ids.iter().any(named);
+            let out = d.archive_unreachable && (d.lost_at_archive || body.contains("archivemsgfolderroot") || within);
+            let refused = d.archive_error.clone().filter(|_| within).or_else(|| d.archive_item_error.clone().filter(|_| item));
+            (out, refused)
+        };
+        if archives {
+            if let Some(n) = in_hand.take() {
+                shared.lock().unwrap().answered(n);
+            }
+            return;
+        }
+        if let Some(e) = refused {
+            respond(&mut s, 200, &[], envelope(&name, &[super::err(&e)]).as_bytes());
+            continue;
+        }
         let (status, answer) = if doc.find("Autodiscover").is_some_and(|a| a.find("EMailAddress").is_some()) {
             (200, autodiscover(shared, &doc))
         } else {

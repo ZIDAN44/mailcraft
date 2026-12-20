@@ -3,6 +3,8 @@
 
 use super::*;
 
+mod archive;
+
 fn ops(server: &Server, name: &str) -> usize {
     server.data.lock().unwrap().calls.iter().filter(|c| *c == name).count()
 }

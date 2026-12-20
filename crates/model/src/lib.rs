@@ -44,8 +44,8 @@ pub use encoding::path;
 pub use encoding::{base64, utf7};
 pub use job::{
     Checked, CheckedAt, DRAFT_KEY_NOT_READY, DRAFT_NO_KEY, DRAFT_NOT_ENCRYPTED, DRAFT_NOT_KEPT, DRAFTS_HELD, DirectoryPerson, Event, FailureKind,
-    FollowUpDay, HeldKey, Job, KeysFor, LOCAL_CERTIFICATE, OTHER_NAMES_CERTIFICATE, Op, PgpSignature, PgpWork, Private, REMOTE_CERTIFICATE,
-    Revocation, Secret, SyncStatus, UntrustedCertificate,
+    FollowUpDay, HeldKey, Job, KeysFor, LOCAL_CERTIFICATE, OFFLINE_ALL, OFFLINE_MB, OTHER_NAMES_CERTIFICATE, Op, PgpSignature, PgpWork, Private,
+    REMOTE_CERTIFICATE, Revocation, Secret, SyncProgress, SyncStatus, UntrustedCertificate,
 };
 pub use path::file_name;
 pub use signature::Signature;

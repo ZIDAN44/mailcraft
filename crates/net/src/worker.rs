@@ -174,6 +174,10 @@ pub struct Pool {
     sink: Sink,
     rx: Receiver<(Event, Option<lives::Life>)>,
     workers: HashMap<String, Handle>,
+    /// Set as an account's next worker takes over the numbers given its messages from the one
+    /// before ([`State::until`](mailcraft_jmap::State::until)), by account; kept past a stop, as
+    /// the thread stopped may go on a while.
+    numbering: HashMap<String, Arc<AtomicBool>>,
     configs: HashMap<String, AccountConfig>,
     pub opts: SyncOptions,
     /// Where ManageSieve listens on IMAP hosts (automatic replies); tests change it.
@@ -251,6 +255,7 @@ impl Pool {
             sink: Sink { tx, wake: Arc::new(Mutex::new(None)), life: None },
             rx,
             workers: HashMap::new(),
+            numbering: HashMap::new(),
             configs: HashMap::new(),
             opts: SyncOptions::default(),
             sieve_port: crate::sieve::PORT,
@@ -334,11 +339,19 @@ impl Pool {
 
     fn start(&mut self, account: AccountConfig, password: Option<Secret>) {
         self.stop(&account.id);
+        // The worker before it, if it's still ending its sync, keeps none of the account's
+        // numbers from here on; a save of them on its way is waited for, then read below.
+        let taken_over = Arc::new(AtomicBool::new(false));
+        if let Some(before) = self.numbering.insert(account.id.clone(), taken_over.clone()) {
+            before.store(true, Ordering::Release);
+            self.store.settle();
+        }
         let (tx, rx) = mpsc::channel();
         // The password is kept in the keychain, or read from it, by the account's own thread
         // (`credentials.rs`): the keychain may ask the user first (macOS, after an update), and
         // the window keeps drawing meanwhile.
         let mut w = Worker::main_connection(account.clone(), self.shared(&account.id), password.map(|p| p.0));
+        w.jstate.until(taken_over);
         // No mail server (issue #61): its calendars and contacts are all its thread does.
         let calendars_only = account.is_calendar_only();
         if !calendars_only {
@@ -475,6 +488,8 @@ struct Worker {
     /// are, the latest last: a change queued before the window heard names the message as it was.
     replaced: Vec<(mailcraft_model::MessageKey, mailcraft_model::MessageKey)>,
     folders: Vec<Folder>,
+    /// The folders a full sync ([`Worker::sync_all`]) has still to sync after the one it's on.
+    sync_left: Vec<String>,
     queue: VecDeque<Job>,
     /// Messages whose text went first (issue #24), the whole of each still to come: downloaded
     /// when nothing else waits, so the next one opened shows its text without waiting on them.
@@ -566,6 +581,13 @@ struct Worker {
     /// Folders asked to keep more than the setting (Show more on the server, issue #4): how
     /// many of each (`windows.json` with the account).
     windows: HashMap<String, usize>,
+    /// Folders whose list is whole and which are synced again only for the next downloads ahead,
+    /// with the window their list is whole for: their next sync with that window lists only the
+    /// newest ([`SyncOptions::newest_only`]). A wider one (Show more) lists the folder again.
+    ahead_only: HashMap<String, usize>,
+    /// Folders with more to download ahead, or to list, than their last sync took: synced again
+    /// once nothing else waits ([`Worker::go_on_ahead`]).
+    more_ahead: VecDeque<String>,
     /// The server search still wanted (the pool's).
     search: Arc<AtomicU64>,
     /// The calendar server's Digest challenge, answered from the next sync's first request.
@@ -681,6 +703,9 @@ impl Worker {
             replaced: Vec::new(),
             folders,
             windows,
+            ahead_only: HashMap::new(),
+            sync_left: Vec::new(),
+            more_ahead: VecDeque::new(),
             queue: VecDeque::new(),
             rest: VecDeque::new(),
             quick: Arc::default(),
@@ -842,6 +867,10 @@ impl Worker {
             if !self.pim_changed.is_empty() && matches!(self.conn, Some(Conn::Ews(_))) {
                 let changed = std::mem::take(&mut self.pim_changed);
                 self.ews_pass(Some(&rx), Some(&changed));
+                continue;
+            }
+            if let Some(folder) = self.more_ahead.pop_front() {
+                self.go_on_ahead(&folder);
                 continue;
             }
             self.wait_for_mail(&rx);

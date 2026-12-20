@@ -41,7 +41,7 @@ impl Worker {
             }
             Job::MoreMail { folder, more, .. } => {
                 let kept = self.store.load_folder(&self.acc.id, &folder).map(|f| f.messages.len()).unwrap_or(0);
-                let now = self.windows.get(&folder).copied().unwrap_or(0).max(self.opts.window).max(kept);
+                let now = self.opts_for(&folder).window.max(kept);
                 self.windows.insert(folder.clone(), now.saturating_add(more as usize).min(1_000_000));
                 let windows = &self.windows;
                 if let Some(Err(e)) =
@@ -314,12 +314,7 @@ impl Worker {
             Vec::new()
         });
         for op in waiting {
-            let touches = match &op {
-                o if o.whole_folder().is_some() => o.whole_folder() == Some(path),
-                o if o.is_folder_op() => false,
-                o => o.keys().iter().any(|k| k.folder == path),
-            };
-            if touches
+            if touches(&op, path)
                 && self
                     .store
                     .while_kept(&self.acc.id, self.removals, || self.store.apply_op(&self.acc.id, &op))
@@ -329,6 +324,18 @@ impl Worker {
             }
         }
         any
+    }
+
+    /// The changes waiting here that touch `path` put on its list `fs` as a sync is about to save
+    /// it ([`Midway::waiting`]): what's saved and shown before the sync ends has them, as what's
+    /// saved after it does ([`Self::reapply_waiting`]). The messages they took out of it, whose
+    /// sources are to go once it's saved.
+    pub(crate) fn put_back_waiting(store: &Store, account: &str, path: &str, fs: &mut mailcraft_store::FolderState) -> Vec<MessageKey> {
+        let waiting = store.load_ops(account).unwrap_or_else(|e| {
+            log::warn!("the changes waiting couldn't be read, so none is put back over {path}: {e}");
+            Vec::new()
+        });
+        waiting.iter().filter(|op| touches(op, path)).flat_map(|op| fs.put_on(account, path, op)).collect()
     }
 
     /// Replay offline changes on the server, oldest first.
@@ -345,6 +352,17 @@ impl Worker {
         for _ in 0..100_000 {
             if self.let_go_of() {
                 return;
+            }
+            // Those in an online archive that can't be read wait, in their order, and those that
+            // build on them: the first of the others goes ahead.
+            let Some(next) = self.next_to_make(waiting.iter()) else { break };
+            if next > 0 {
+                if let Err(e) = self.store.op_put_first(&self.acc.id, &mut waiting, next) {
+                    self.notice(e.to_string());
+                    break;
+                }
+                retried = false;
+                continue;
             }
             let Some(mut op) = waiting.first().cloned() else { break };
             // Named as it was before the server replaced it: made on the copy.
@@ -418,6 +436,7 @@ impl Worker {
                         relist = more || !listed;
                     }
                 }
+                Err(e) if self.archive_refused(&op, &e) => {}
                 Err(e) if e.is_fatal() => {
                     self.failed(e);
                     return;
@@ -484,4 +503,13 @@ impl Worker {
 /// Whether a change names a folder by its path (one a listing may not know yet).
 fn op_names_folder(op: &Op) -> bool {
     op.is_folder_op() || matches!(op, Op::Move { .. } | Op::EmptyFolder { .. } | Op::MarkFolderRead { .. })
+}
+
+/// Whether a change waiting here touches the folder `path`'s list.
+fn touches(op: &Op, path: &str) -> bool {
+    match op {
+        o if o.whole_folder().is_some() => o.whole_folder() == Some(path),
+        o if o.is_folder_op() => false,
+        o => o.keys().iter().any(|k| k.folder == path),
+    }
 }
