@@ -32,6 +32,19 @@ const WORDS: &[&str] = &[
     "vedlægger",
     "se bilag",
     "se bilaget",
+    // Swedish
+    "bifogad",
+    "bifogat",
+    "bifogade",
+    "bifogar",
+    "bifogas",
+    "bifogats",
+    "bifogades",
+    "bifogning",
+    "bilaga",
+    "bilagan",
+    "bilagor",
+    "bilagorna",
     // German
     "anhang",
     "anhänge",
@@ -241,6 +254,10 @@ mod tests {
         }
         assert_eq!(says_attached("Je vous envoie la Pièce Jointe demain"), Some("Pièce Jointe"));
         assert_eq!(says_attached("Se den vedhæftede faktura."), Some("vedhæftede"));
+        assert_eq!(says_attached("Se den bifogade fakturan."), Some("bifogade"));
+        assert_eq!(says_attached("Fakturan bifogas."), Some("bifogas"));
+        assert_eq!(says_attached("Filen har bifogats."), Some("bifogats"));
+        assert_eq!(says_attached("Fakturan bifogades."), Some("bifogades"));
         assert_eq!(says_attached("请查收附件"), Some("附件"));
         assert_eq!(says_attached("ملف مرفق"), Some("مرفق"));
         assert_eq!(says_attached("Te adjunto el informe."), Some("Te adjunto"));
@@ -272,6 +289,7 @@ mod tests {
         assert_eq!(says_attached("My colleague wrote:\nthe attached plan is fine"), Some("attached"));
         assert_eq!(says_attached("Sure.\n\nOn Mon, Zoe wrote:\n\n> See the attached plan"), None);
         assert_eq!(says_attached("Fine.\n\n-----Original Message-----\nFrom: Zoe <zoe@example.com>\nattached"), None);
+        assert_eq!(says_attached("Toppen!\n\n-----Ursprungligt meddelande-----\nFilen har bifogats."), None);
     }
 
     /// Words said together are found with a line's end between them too, as in text pasted with

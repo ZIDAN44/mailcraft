@@ -130,6 +130,9 @@ fn tags_templates_and_dates() {
     assert_eq!(lang_from_tag("da").map(Lang::code), Some("da"));
     assert_eq!(lang_from_tag("da-DK").map(Lang::code), Some("da"));
     assert_eq!(lang_from_tag("da_DK.UTF-8").map(Lang::code), Some("da"));
+    assert_eq!(lang_from_tag("sv").map(Lang::code), Some("sv"));
+    assert_eq!(lang_from_tag("sv-SE").map(Lang::code), Some("sv"));
+    assert_eq!(lang_from_tag("sv_SE.UTF-8").map(Lang::code), Some("sv"));
     assert_eq!(lang_from_tag("de-AT").map(Lang::code), Some("de"));
     assert_eq!(lang_from_tag("C"), Some(Lang::EN));
     assert_eq!(lang_from_tag("xx"), None);
@@ -152,6 +155,10 @@ fn tags_templates_and_dates() {
     assert_eq!(number(25_000), "25.000", "Danish groups thousands with dots");
     assert_eq!(date("Sat 14 Nov"), "lør 14 nov");
     assert_eq!((t("Archive"), tc("folder", "Archive")), ("Arkivér", "Arkiv"), "the command, then the folder");
+    set_current(Lang::from_code("sv").unwrap_or(Lang::EN));
+    assert_eq!(number(25_000), "25\u{a0}000", "Swedish groups thousands with non-breaking spaces");
+    assert_eq!(date("Sat 14 Nov"), "lör 14 nov");
+    assert_eq!((t("Archive"), tc("folder", "Archive")), ("Arkivera", "Arkiv"), "the command, then the folder");
     set_current(Lang::EN);
     assert_eq!(date("Wed 21:51"), "Wed 21:51");
 }
@@ -269,6 +276,7 @@ fn the_language_list_reads_in_order() {
         "Português (Brasil)",
         "Română",
         "Slovenčina",
+        "Svenska",
         "Türkçe",
     ];
     assert_eq!(names.get(..latin.len()), Some(&latin[..]), "{names:?}");
