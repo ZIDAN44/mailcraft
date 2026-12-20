@@ -561,6 +561,8 @@ fn run(options: eframe::NativeOptions, started: Started) -> eframe::Result {
             // The window's font (its Semibold too); PDFs embed the static faces they always have.
             let ui_font = desktop::ui_font::ui_font();
             mailcraft_ui_egui::theme::install_fonts(&cc.egui_ctx, &ui_font);
+            // White letters on the title bar as full as dark ones (issue #512).
+            mailcraft_ui_egui::theme::draw_light_text_fuller(&cc.egui_ctx);
             let (regular, bold) = system_fonts();
             // The computer's fonts, to write in (issue #166).
             mailcraft_ui_egui::mail_fonts::install(&cc.egui_ctx, std::sync::Arc::new(desktop::fonts::CatalogFonts::start()));

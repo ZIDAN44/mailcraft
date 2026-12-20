@@ -72,6 +72,8 @@ pub fn start() {
                 canvas,
                 options,
                 Box::new(move |cc| {
+                    // White letters on the title bar as full as dark ones (issue #512).
+                    mailcraft_ui_egui::theme::draw_light_text_fuller(&cc.egui_ctx);
                     let (now, offset) = clock();
                     let store = if sample {
                         let s = Store::memory();
