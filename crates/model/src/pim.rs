@@ -379,6 +379,10 @@ pub struct Pim {
     /// be put in the calendar once it's known (issue #30); kept, so a restart doesn't lose them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub held: Vec<HeldInvite>,
+    /// Answers waiting for the server's copy of their meeting (issue #385); kept, so a restart
+    /// doesn't lose them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub awaited: Vec<AwaitedAnswer>,
     /// Invitations MailCraft itself put in the calendar on this computer as they arrived (their
     /// uids), because the account had no calendar on its server yet: they move there when it
     /// has one (issue #30).
@@ -472,6 +476,16 @@ pub struct HeldInvite {
     /// as the message may be moved by a rule meanwhile.
     pub ics: String,
     pub from: String,
+}
+
+/// The user's answer to an invitation, given before the server's copy of its meeting was read
+/// (issue #385): given on that copy once it's here.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AwaitedAnswer {
+    /// The invitation, and when it was answered (`since`).
+    pub invite: HeldInvite,
+    /// `ACCEPTED`, `TENTATIVE` or `DECLINED`.
+    pub answer: String,
 }
 
 /// What a CalDAV / CardDAV sync found, for the engine to merge into its [`Pim`].

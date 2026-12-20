@@ -14,6 +14,9 @@ use super::*;
 
 mod answers;
 mod arrival;
+mod awaited;
+#[cfg(test)]
+pub(crate) use awaited::ANSWER_AGAIN;
 mod backlog;
 mod counter;
 mod delegate;
@@ -30,6 +33,7 @@ mod words;
 #[cfg(test)]
 pub(crate) use arrival::HOLD_SECS;
 pub(crate) use arrival::drop_empty_local;
+use awaited::Missing;
 pub use backlog::WaitingInvite;
 pub use counter::{PassedOn, proposals_allowed};
 pub use fit::{Fit, InviteDay};
@@ -179,6 +183,13 @@ fn newer_than(part: &CalEvent, dealt: &[CalEvent]) -> bool {
         Some(d) => part.sequence > d.sequence,
         None => dealt.iter().map(|d| d.sequence).max().is_some_and(|s| part.sequence > s),
     }
+}
+
+/// Whether the calendar's copy of an event is what the message says: its organizer's, at its
+/// times, and of its version, unless the server tells none (`unsaid`).
+fn as_it_says(msg: &CalEvent, stored: &CalEvent, unsaid: bool) -> bool {
+    let organizer = msg.organizer.as_ref().zip(stored.organizer.as_ref()).is_some_and(|(a, b)| same_address(&a.email, &b.email));
+    organizer && (unsaid || msg.sequence == stored.sequence) && (msg.start, msg.end, msg.all_day) == (stored.start, stored.end, stored.all_day)
 }
 
 /// The same version of an event: its `SEQUENCE`, `DTSTAMP` and organizer.
@@ -435,6 +446,9 @@ impl Session {
             .iter()
             .find(|a| is_mine(&a.email, &mine))
             .map(|a| a.partstat.clone())
+            .filter(|a| !a.eq_ignore_ascii_case("NEEDS-ACTION"))
+            // Answered, and waiting for the server's copy (issue #385).
+            .or_else(|| self.awaited_answer(&r.key.account, &event).filter(|_| method == "REQUEST"))
             .unwrap_or_else(|| "NEEDS-ACTION".into());
         // The guest the answer is from: the one its sender is, in the event that's taken in.
         // (The first guest named stood in when the sender wasn't one of them: an answer that
@@ -463,13 +477,27 @@ impl Session {
     /// it, when declined) and the organizer gets the answer. An invitation to some occurrences
     /// of a series changes those occurrences only.
     pub fn respond_to_invite(&mut self, answer: &str) -> CmdResult {
+        self.respond_open(answer, Missing::Await)
+    }
+
+    /// [`Session::respond_to_invite`], the server's copy of the meeting not here (`missing`).
+    fn respond_open(&mut self, answer: &str, missing: Missing) -> CmdResult {
         let stat = partstat(answer).ok_or_else(|| CmdError::Params(format!("`{answer}`: answer accepted, tentative or declined")))?;
         let key = self.reading.as_ref().map(|r| r.key.clone()).ok_or_else(|| CmdError::Disabled("open the invitation first".into()))?;
-        let (cal, sender) = self.message_invitation(&key).ok_or_else(|| CmdError::Disabled("this message has no invitation".into()))?;
+        let none = || CmdError::Disabled("this message has no invitation".into());
+        let (ics, sender) = self.message_ics(&key, None).ok_or_else(none)?;
+        let cal = Some(self.calendar_of(&ics)).filter(|c| !c.events.is_empty()).ok_or_else(none)?;
         if cal.method.as_deref() != Some("REQUEST") {
             return Err(CmdError::Disabled("this message isn't an invitation".into()));
         }
-        if let Some(p) = self.answer_problem(&key.account, &cal, &sender) {
+        let invite = mailcraft_model::pim::HeldInvite { key, since: self.clock.now, ics, from: sender.clone() };
+        self.respond_with(invite, cal, &sender, stat, missing)
+    }
+
+    /// Answer (`stat`) the invitation `cal` from `sender`, that came in the message `invite`.
+    fn respond_with(&mut self, invite: mailcraft_model::pim::HeldInvite, cal: ICalendar, sender: &str, stat: &str, missing: Missing) -> CmdResult {
+        let key = invite.key.clone();
+        if let Some(p) = self.answer_problem(&key.account, &cal, sender) {
             return Err(CmdError::Disabled(p.reason().into()));
         }
         let account = key.account.clone();
@@ -484,13 +512,15 @@ impl Session {
         // On Exchange the answer is given on the server's copy of the meeting (issue #364): one
         // made here before that copy is read would be the meeting twice. It's read again first.
         // So too for the series, where the calendar has an occurrence of it alone.
-        let has_series = existing.iter().any(|e| e.event.recurrence_id.is_none());
-        if existing.is_empty() || !has_series && cal.events.iter().any(|e| e.uid == uid && e.recurrence_id.is_none()) {
+        if missing != Missing::Go && self.exchange_places_invites(&account) && self.copy_missing(&account, &cal, &uid) {
+            if missing == Missing::Await {
+                return self.await_copy(invite, &uid, stat);
+            }
             self.servers_copy_first(&account)?;
         }
         // Sent by someone other than the organizer (a guest passing it on, a service for the
         // organizer): what the calendar has of it stays, only the user's answer changes.
-        if let Some(kept) = self.kept_for(&account, &cal, &uid, &sender) {
+        if let Some(kept) = self.kept_for(&account, &cal, &uid, sender) {
             let whole = cal.events.iter().any(|e| e.uid == uid && e.recurrence_id.is_none());
             return self.answer_as_kept(&key, &uid, kept, whole, stat);
         }

@@ -15,9 +15,9 @@ use super::*;
 /// Most arrived messages waiting for their bodies to be looked at for an invitation.
 const MAX_ARRIVED_INVITES: usize = 200;
 /// Most invitations held per account; more are put in the calendar on this computer at once.
-const MAX_HELD: usize = 200;
+pub(super) const MAX_HELD: usize = 200;
 /// The largest invitation held (its calendar is kept as text until it's put in the calendar).
-const MAX_HELD_ICS: usize = 256 << 10;
+pub(super) const MAX_HELD_ICS: usize = 256 << 10;
 /// Most bytes of invitations held per account (they are kept in the calendar's file).
 const MAX_HELD_BYTES: usize = 2 << 20;
 /// How long an invitation waits for the account's calendars to be found before it goes to the
@@ -279,6 +279,8 @@ impl Session {
             if !self.jobs.contains(&job) {
                 self.jobs.push(job);
             }
+            // Cancelled or changed by its organizer before the answer to it was given (issue #385).
+            self.drop_awaited_for(account, &cal, sender);
             return false;
         }
         let Some(uid) = meeting_of(&cal).map(str::to_string).filter(|u| !u.trim().is_empty()) else { return false };

@@ -35,7 +35,18 @@ impl Session {
         let master = parts.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts.first())?;
         let passed_on = master.event.attendees.iter().any(|a| same_address(&a.email, sender))
             && cal.events.iter().all(|m| parts.iter().any(|s| s.event.recurrence_id == m.recurrence_id && m.sequence <= s.event.sequence));
-        (!passed_on).then_some(InviteProblem::NotFromOrganizer)
+        // The invitation to that very meeting, which a calendar service sends for its organizer
+        // (Google's, from an address of its own; issue #385): answered as the calendar has it,
+        // too. Once the meeting was there it couldn't be answered, nor was it said to be:
+        // Exchange's copy has no version (neither `SEQUENCE` nor `DTSTAMP`), and one answered, or
+        // written by another server, isn't as it was sent.
+        let unsaid = |s: &StoredEvent| {
+            let exchange = self.exchange_places_invites(came_to) && mailcraft_model::pim::is_server_calendar(&s.calendar);
+            exchange && s.event.sequence == 0 && s.event.dtstamp == 0
+        };
+        let its_own =
+            || cal.events.iter().all(|m| parts.iter().any(|s| s.event.recurrence_id == m.recurrence_id && as_it_says(m, &s.event, unsaid(s))));
+        (!passed_on && !its_own()).then_some(InviteProblem::NotFromOrganizer)
     }
 
     /// For the card of an invitation (`method`, its `event`) to the user's account `account`

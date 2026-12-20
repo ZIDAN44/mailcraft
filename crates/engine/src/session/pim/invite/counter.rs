@@ -48,7 +48,7 @@ impl Session {
         // when it's the version proposed for).
         if let Some(a) = answer {
             if open {
-                self.respond_to_invite(a)?;
+                self.respond_open(a, Missing::Refuse)?;
             } else {
                 // That account's copy: another of the user's may have one too, its own to
                 // answer (found in GHSA-j6hp-9m89-5m2c's twenty-ninth review).

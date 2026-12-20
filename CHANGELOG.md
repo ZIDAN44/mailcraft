@@ -61,6 +61,7 @@ on GitHub.
 - A flagged message you delete no longer comes back to the **To-Do Bar** from **Deleted Items** (found for #521).
 - On an on-premises Exchange account, a meeting made or changed here has its guests on the server too, so Outlook and the calendar on a phone list them: only its title, time and place went there (#522). Checked with grommunio; not yet on Microsoft's own Exchange.
 - On an on-premises Exchange account, a change in your calendar made elsewhere shows with the next look for new mail (every two minutes, unless the account checks less often) where the server doesn't tell of it, and only what changed is read: the whole calendar was read for each change, forty seconds on a big one (#388). The first read after a start, or after one that failed, is still whole.
+- An invitation a calendar service sends (Google Calendar's, say) to an Exchange address is answered from its message, where the buttons were missing or said it was sent to someone else; one answered before Exchange has put the meeting in your calendar is answered as soon as it has, and its card says so meanwhile (#385).
 - On an on-premises Exchange account, a task marked not done again here has Outlook's own marks of a finished task taken off too, which left it struck through in Outlook (#161). One already left so needs ticking and unticking once. Not yet checked with Outlook on Windows.
 
 ## 0.46.0

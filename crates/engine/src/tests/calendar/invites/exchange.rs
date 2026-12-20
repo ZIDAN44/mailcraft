@@ -141,7 +141,8 @@ fn a_meeting_declined_from_its_invitation_on_exchange() {
 /// An invitation that arrives on an Exchange account (issue #364): Exchange puts the meeting in
 /// the calendar itself as it's delivered, as Outlook finds it there, so no copy of MailCraft's is
 /// made beside it (the meeting was in the calendar twice); the calendar is read again to show the
-/// server's. Answered before that copy is here, the answer waits for it rather than making one.
+/// server's. Answered before that copy is here, the answer waits for it rather than making one
+/// (issue #385: it was refused, and lost).
 #[test]
 fn an_invitation_on_exchange_is_the_servers_to_put_in_the_calendar() {
     for graph in KINDS {
@@ -173,7 +174,9 @@ fn an_invitation_on_exchange_is_the_servers_to_put_in_the_calendar() {
         // Answered before the server's copy is read: nothing made, nothing mailed.
         s.run("folder.open", &json!({"account": id, "folder": "INBOX"})).unwrap();
         s.run("list.open", &json!({"key": key.to_id()})).unwrap();
-        assert!(s.run("invite.respond", &json!({"answer": "accepted"})).is_err(), "{graph}");
+        let said = s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+        assert_eq!(said["waiting"], true, "{graph}: {said}");
+        assert_eq!(s.invite().unwrap().answer, "ACCEPTED", "{graph}: said at once");
         assert!(kept(&s, &id, &new.uid).is_empty(), "{graph}");
         assert!(!mailed(&s.take_jobs()), "{graph}");
         // Nor handed to someone else (found in GHSA-j6hp-9m89-5m2c's thirty-fourth review; with
@@ -186,7 +189,8 @@ fn an_invitation_on_exchange_is_the_servers_to_put_in_the_calendar() {
             assert_eq!(kept(&s, &id, &new.uid).len(), there.len(), "{graph}");
             let jobs = s.take_jobs();
             assert!(!mailed(&jobs) && (graph || jobs.iter().any(|j| matches!(j, Job::SyncDav { .. }))), "{graph}: {jobs:?}");
-            assert!(s.run("invite.respond", &json!({"answer": "tentative"})).is_err(), "{graph}");
+            assert_eq!(s.run("invite.respond", &json!({"answer": "tentative"})).unwrap()["waiting"], true, "{graph}");
+            assert_eq!(s.pim[&id].awaited.len(), 1, "{graph}: the last answer alone");
             assert_eq!(kept(&s, &id, &new.uid).len(), there.len(), "{graph}");
             let jobs = s.take_jobs();
             assert!(!mailed(&jobs) && jobs.iter().any(|j| matches!(j, Job::SyncDav { .. })), "{graph}: {jobs:?}");
@@ -211,6 +215,11 @@ fn an_invitation_on_exchange_is_the_servers_to_put_in_the_calendar() {
             ..Default::default()
         };
         s.apply_dav(&id, &sync);
+        let parts = kept(&s, &id, &new.uid);
+        let [one] = &parts[..] else { panic!("{graph}: {parts:?}") };
+        assert_eq!((one.event.attendees[0].partstat.as_str(), one.dirty), ("TENTATIVE", true), "{graph}: given as it came");
+        assert!(s.pim[&id].awaited.is_empty());
+        assert!(s.take_jobs().iter().any(|j| matches!(j, Job::SyncDav { .. })), "{graph}: and sent");
         s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
         let parts = kept(&s, &id, &new.uid);
         let [one] = &parts[..] else { panic!("{graph}: {parts:?}") };
@@ -253,4 +262,164 @@ fn a_new_series_changed_occurrence_follows_the_uid_exchange_gives() {
         assert!(kept(&s, &id, "made@here.example").is_empty());
         assert!(s.take_jobs().iter().any(|j| matches!(j, Job::SyncDav { .. })), "{graph}: sent next");
     }
+}
+
+/// An account of `graph`'s kind with the invitation `event` from `from` open, its meeting not in
+/// the calendar yet: the session and the account.
+fn invited(name: &str, graph: bool, from: (&str, &str), event: &CalEvent) -> (Session, String) {
+    let (mut s, id, _) = exchange_meeting(name, graph);
+    let ics = mailcraft_model::ical::write(std::slice::from_ref(event), Some("REQUEST"), NOW);
+    let raw = calendar_mail(from, "Invitation: Colour test", "text/calendar; method=REQUEST", ics.into_bytes(), "<g1@x>");
+    let inbox = mailcraft_model::Folder {
+        account: id.clone(),
+        path: "INBOX".into(),
+        role: mailcraft_model::FolderRole::Inbox,
+        selectable: true,
+        ..Default::default()
+    };
+    s.apply(Event::Folders { account: id.clone(), folders: vec![inbox] });
+    let key = file_whole(&mut s, mailcraft_model::MessageKey { account: id.clone(), folder: "INBOX".into(), validity: 1, uid: 2 }, &raw);
+    s.run("folder.open", &json!({"account": id, "folder": "INBOX"})).unwrap();
+    s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+    s.take_jobs();
+    (s, id)
+}
+
+/// The calendar read: the server's copies `events` in it.
+fn read(s: &mut Session, id: &str, graph: bool, events: Vec<CalEvent>, checked: i64) {
+    let cal = calendar(graph);
+    let item = |(n, event)| StoredEvent { calendar: cal.clone(), href: format!("G{n}"), etag: "ck".into(), event, dirty: false };
+    let sync = DavSync {
+        calendars: Some(s.pim[id].calendars.clone()),
+        synced_calendars: vec![cal.clone()],
+        events: events.into_iter().enumerate().map(item).collect(),
+        checked,
+        ..Default::default()
+    };
+    s.apply_dav(id, &sync);
+}
+
+/// Issue #385: an invitation from Google Calendar, sent from an address of Google's for the
+/// organizer, accepted before Exchange's copy was read: the answer was lost, and with that copy
+/// here (its subject the mail's, no version of it said) the invitation "wasn't sent by the
+/// meeting's organizer" and couldn't be answered at all.
+#[test]
+fn googles_invitation_is_answered_on_exchange() {
+    const GOOGLE: (&str, &str) = ("Google Calendar", "calendar-notification@google.com");
+    for graph in KINDS {
+        let event = CalEvent { dtstamp: NOW - 60, ..invitation("g7@google.com", "Colour test", 2) };
+        let theirs = CalEvent { summary: "Invitation: Colour test".into(), dtstamp: 0, sequence: 0, ..event.clone() };
+        let (mut s, id) = invited("google", graph, GOOGLE, &event);
+        s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+        read(&mut s, &id, graph, vec![theirs.clone()], NOW);
+        let there = |s: &Session| kept(s, &id, &event.uid).iter().map(|e| (e.event.attendees[0].partstat.clone(), e.dirty)).collect::<Vec<_>>();
+        assert_eq!(there(&s), [("ACCEPTED".to_string(), true)], "{graph}");
+        // Stored there, and read back: accepted still, and another answer can be given.
+        let mut answered = theirs.clone();
+        answered.attendees[0].partstat = "ACCEPTED".into();
+        s.pim_mut(&id).events.iter_mut().for_each(|e| e.dirty = false);
+        read(&mut s, &id, graph, vec![answered], NOW);
+        let inv = s.invite().unwrap();
+        assert_eq!((inv.problem, inv.answer.as_str(), inv.in_calendar), (None, "ACCEPTED", true), "{graph}");
+        s.run("invite.respond", &json!({"answer": "tentative"})).unwrap();
+        assert_eq!(there(&s), [("TENTATIVE".to_string(), true)], "{graph}");
+        assert!(!mailed(&s.take_jobs()), "{graph}: the server tells the organizer");
+
+        // Another time, or another's meeting under its uid, isn't that invitation.
+        for other in [CalEvent { start: theirs.start + 3600, ..theirs.clone() }, CalEvent { organizer: Some(me("")), ..theirs.clone() }] {
+            let (mut s, id) = invited("google-other", graph, GOOGLE, &event);
+            s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+            read(&mut s, &id, graph, vec![other], NOW);
+            assert_eq!(s.invite().unwrap().problem, Some(InviteProblem::NotFromOrganizer), "{graph}");
+            let parts = kept(&s, &id, &event.uid);
+            assert!(parts.iter().all(|e| !e.dirty && e.event.attendees[0].partstat == "NEEDS-ACTION"), "{graph}: {parts:?}");
+            assert!(s.pim[&id].awaited.is_empty(), "{graph}: not tried again");
+        }
+    }
+}
+
+/// An answer waits for the server's copy through a restart, for ten minutes of calendars read;
+/// then Exchange isn't putting the meeting there, and it's put there and mailed as where no
+/// server does. Called off meanwhile, there's nothing to answer.
+#[test]
+fn an_answer_waits_so_long_for_the_servers_copy() {
+    let event = invitation("late@studio.example", "Grade review", 0);
+    let (mut s, id) = invited("late", false, ZOE, &event);
+    s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+    let saved = serde_json::to_string(&s.pim[&id]).unwrap();
+    let back: mailcraft_model::pim::Pim = serde_json::from_str(&saved).unwrap();
+    assert_eq!(back.awaited, s.pim[&id].awaited);
+    s.take_jobs();
+    s.clock.now += 300;
+    read(&mut s, &id, false, Vec::new(), NOW + 300);
+    assert!(kept(&s, &id, &event.uid).is_empty() && !mailed(&s.take_jobs()) && s.pim[&id].awaited.len() == 1);
+    s.clock.now += 400;
+    read(&mut s, &id, false, Vec::new(), NOW + 700);
+    let parts = kept(&s, &id, &event.uid);
+    let [one] = &parts[..] else { panic!("{parts:?}") };
+    assert_eq!(one.event.attendees[0].partstat, "ACCEPTED");
+    assert!(s.pim[&id].awaited.is_empty() && mailed(&s.take_jobs()));
+
+    let (mut s, id) = invited("late-off", false, ZOE, &event);
+    s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+    let off = CalEvent { status: "CANCELLED".into(), sequence: 1, ..event.clone() };
+    let ics = mailcraft_model::ical::write(&[off], Some("CANCEL"), NOW);
+    let raw = calendar_mail(ZOE, "Cancelled", "text/calendar; method=CANCEL", ics.into_bytes(), "<g2@x>");
+    let key = file_whole(&mut s, mailcraft_model::MessageKey { account: id.clone(), folder: "INBOX".into(), validity: 1, uid: 3 }, &raw);
+    let inbox = s.store.as_ref().unwrap().load_folder(&id, "INBOX").unwrap();
+    let arrived: Vec<_> = inbox.messages.iter().filter(|m| m.key == key).map(|m| mailcraft_model::Summary::clone(m)).collect();
+    assert_eq!((arrived.len(), s.pim[&id].awaited.len()), (1, 1));
+    s.invitations_arrived(&arrived);
+    assert!(s.pim[&id].awaited.is_empty());
+}
+
+/// A meeting message for the account, from `from`, as it arrives (`n`, the message's number).
+fn arrives(s: &mut Session, id: &str, from: (&str, &str), event: CalEvent, method: &str, n: u32) {
+    let ics = mailcraft_model::ical::write(&[event], Some(method), NOW);
+    let raw = calendar_mail(from, "Grade review", &format!("text/calendar; method={method}"), ics.into_bytes(), &format!("<m{n}@x>"));
+    let key = file_whole(s, mailcraft_model::MessageKey { account: id.into(), folder: "INBOX".into(), validity: 1, uid: n }, &raw);
+    let inbox = s.store.as_ref().unwrap().load_folder(id, "INBOX").unwrap();
+    let arrived: Vec<_> = inbox.messages.iter().filter(|m| m.key == key).map(|m| mailcraft_model::Summary::clone(m)).collect();
+    s.invitations_arrived(&arrived);
+}
+
+/// A waiting answer isn't given on the say of anything but the calendar read: what a pass sends
+/// before it reads, or a pass of contacts alone, left it to wait ten minutes and then mailed it
+/// beside Exchange's copy. Given on a copy the organizer has moved since, it isn't: as the
+/// answer is the invitation's, it put the meeting back to its old time on the server.
+#[test]
+fn a_waiting_answer_goes_on_the_calendar_read_and_not_on_a_moved_meeting() {
+    let event = invitation("moved@studio.example", "Grade review", 0);
+    let (mut s, id) = invited("moved-wait", false, ZOE, &event);
+    s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+    s.take_jobs();
+    s.clock.now += 700;
+    for sync in [DavSync { sent_only: true, checked: NOW + 700, ..Default::default() }, DavSync { checked: NOW + 700, ..Default::default() }] {
+        s.apply_dav(&id, &sync);
+        assert!(s.pim[&id].awaited.len() == 1 && !mailed(&s.take_jobs()), "{sync:?}");
+    }
+    let moved = CalEvent { start: event.start + 3600, end: event.end + 3600, dtstamp: 0, sequence: 0, ..event.clone() };
+    read(&mut s, &id, false, vec![moved.clone()], NOW + 700);
+    let parts = kept(&s, &id, &event.uid);
+    let [one] = &parts[..] else { panic!("{parts:?}") };
+    assert_eq!((one.event.start, one.dirty, one.event.attendees[0].partstat.as_str()), (moved.start, false, "NEEDS-ACTION"));
+    assert!(s.pim[&id].awaited.is_empty() && !mailed(&s.take_jobs()));
+    assert!(s.notices.iter().any(|n| n.text == crate::session::pim::invite::ANSWER_AGAIN), "{:?}", s.notices);
+}
+
+/// Only the organizer's message ends a waiting answer: a cancellation from anyone else (a guest
+/// knows the meeting's uid) left the user's answer lost without a word. The organizer's newer
+/// invitation ends it, to be answered anew.
+#[test]
+fn only_the_organizers_message_ends_a_waiting_answer() {
+    let event = invitation("forged@studio.example", "Grade review", 0);
+    let (mut s, id) = invited("forged-cancel", false, ZOE, &event);
+    s.run("invite.respond", &json!({"answer": "accepted"})).unwrap();
+    let off = CalEvent { status: "CANCELLED".into(), sequence: 1, ..event.clone() };
+    arrives(&mut s, &id, ("Sam", "sam@studio.example"), off, "CANCEL", 3);
+    assert_eq!(s.pim[&id].awaited.len(), 1, "a guest's cancellation");
+    let again = CalEvent { sequence: 1, start: event.start + 3600, end: event.end + 3600, ..event.clone() };
+    arrives(&mut s, &id, ZOE, again, "REQUEST", 4);
+    assert!(s.pim[&id].awaited.is_empty());
+    assert!(s.notices.iter().any(|n| n.text == crate::session::pim::invite::ANSWER_AGAIN), "{:?}", s.notices);
 }

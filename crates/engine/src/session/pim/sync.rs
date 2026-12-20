@@ -333,6 +333,13 @@ impl Session {
         // Invitations put on this computer meanwhile move to the server's calendar, those held
         // go in (issue #30).
         self.calendars_found(account, &answered);
+        // Answers given before the server's copy of their meeting was here (issue #385), once the
+        // calendar it goes to was read: not on what a pass sends before it reads, nor a pass
+        // that read other things.
+        let own = self.pim.get(account).and_then(|p| p.server_calendar()).map(|c| c.id.clone());
+        if !sync.sent_only && own.is_some_and(|id| sync.synced_calendars.contains(&id) || sync.unchanged_calendars.contains(&id)) {
+            self.give_awaited(account);
+        }
         // Groups opened as someone's calendar: their people's instead (issue #320).
         self.open_found_groups(account, &sync.groups);
     }

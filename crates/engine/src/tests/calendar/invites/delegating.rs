@@ -192,11 +192,19 @@ fn a_delegates_invitation_is_answered_when_the_calendar_has_it_already() {
     let copy = s.find_event("d9").unwrap().1.event.clone();
     assert_eq!((copy.summary.as_str(), copy.start), ("Grading", meeting.start), "the calendar's copy stays");
     assert_eq!(guest(&copy, "riley@studio.example").partstat, "ACCEPTED");
-    // A newer version from the guest, or the same from someone not a guest: not taken.
+    // A newer version from the guest, or one changed by someone not a guest: not taken. The same
+    // from them is answered as the calendar has it (a calendar service sends for an organizer).
     deliver(&mut s, 2, SAM, "REQUEST", &[CalEvent { sequence: 4, ..meeting.clone() }], NOW);
     assert_eq!(s.invite().unwrap().problem, Some(InviteProblem::NotFromOrganizer));
-    deliver(&mut s, 3, ("Mallory", "mallory@evil.example"), "REQUEST", std::slice::from_ref(&meeting), NOW);
+    let mallory = ("Mallory", "mallory@evil.example");
+    deliver(&mut s, 3, mallory, "REQUEST", &[CalEvent { start: meeting.start + 3600, ..meeting.clone() }], NOW);
     assert_eq!(s.invite().unwrap().problem, Some(InviteProblem::NotFromOrganizer));
+    let hers = mailcraft_model::ical::Attendee { email: mallory.1.into(), ..Default::default() };
+    deliver(&mut s, 4, mallory, "REQUEST", &[CalEvent { organizer: Some(hers), ..meeting.clone() }], NOW);
+    assert_eq!(s.invite().unwrap().problem, Some(InviteProblem::NotFromOrganizer));
+    deliver(&mut s, 5, mallory, "REQUEST", &[CalEvent { summary: "Grading, at Mallory's".into(), ..meeting.clone() }], NOW);
+    let inv = s.invite().unwrap();
+    assert_eq!((inv.problem, inv.event.summary.as_str(), inv.answer.as_str()), (None, "Grading", "ACCEPTED"), "what the calendar has");
 }
 
 /// An account with calendars only has no mail to send the delegate their invitation, and its
