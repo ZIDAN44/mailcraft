@@ -144,12 +144,12 @@ fn found_group(c: &Client, email: &str, why: &NetError) -> Option<FoundGroup> {
 /// The account's contacts, read again: its people, with their pictures, and how the folder's
 /// named. A picture isn't read again for a contact the server hasn't changed since (its change
 /// key is the same): the one kept is put back.
-pub(super) fn read_contacts(c: &Client, pim: &Pim, out: &mut DavSync, budget: &photo::Budget) -> Result<BookInfo> {
+pub(super) fn read_contacts(c: &Client, cards: &[&[StoredCard]], out: &mut DavSync, budget: &photo::Budget) -> Result<BookInfo> {
     match items(c, "contacts") {
         Ok(read) => {
             read.say(out, "Contacts");
             // The pictures at hand, of contacts that are as they were.
-            let known = pictures_at_hand(pim, CONTACTS, "contact:", &read.items);
+            let known = pictures_at_hand(cards, CONTACTS, "contact:", &read.items);
             let read = read.with_pictures(c, known, budget);
             for it in &read.items {
                 if let Some(mut card) = card_of(it) {
@@ -173,10 +173,10 @@ fn change_key(it: &El) -> String {
     it.child("ItemId").and_then(|i| i.attr("ChangeKey")).unwrap_or("").to_string()
 }
 
-/// The pictures kept in `book`'s cards (their href `prefix` and the contact's id) of the contacts
+/// The pictures kept in `book`'s `cards` (their href `prefix` and the contact's id) of the contacts
 /// among `items` that the server hasn't changed since (the same change key), and those known not
 /// to be one a card keeps: not read again.
-fn pictures_at_hand(pim: &Pim, book: &str, prefix: &str, items: &[El]) -> photo::Pictures {
+fn pictures_at_hand(cards: &[&[StoredCard]], book: &str, prefix: &str, items: &[El]) -> photo::Pictures {
     let mut known = photo::Pictures::default();
     for it in items {
         let Some(id) = it.child("ItemId").and_then(|i| i.attr("Id")) else { continue };
@@ -186,7 +186,11 @@ fn pictures_at_hand(pim: &Pim, book: &str, prefix: &str, items: &[El]) -> photo:
         if !photo::has_picture(it) {
             continue;
         }
-        let Some(kept) = pim.cards.iter().find(|k| k.book == book && k.href == href && k.etag == key && !k.dirty) else { continue };
+        let Some(kept) =
+            cards.iter().flat_map(|c| c.iter()).find(|k| k.book == book && k.href == href && k.etag == key && !k.dirty && !photo::unread(k))
+        else {
+            continue;
+        };
         if let Some(data) = mailcraft_mime::vcard_photo(&kept.card.extra) {
             known.found.insert(id.to_string(), data);
         } else if kept.card.extra.iter().any(|l| l == photo::UNREADABLE) {
@@ -470,7 +474,7 @@ pub(super) fn public_items(
     let read = || {
         let read = items_in(c, &folder, extra)?;
         let Some(budget) = pictures else { return Ok(read) };
-        let known = pictures_at_hand(pim, &format!("public:{id}"), "public:", &read.items);
+        let known = pictures_at_hand(&[&pim.cards], &format!("public:{id}"), "public:", &read.items);
         Ok(read.with_pictures(c, known, budget))
     };
     let plain = read();

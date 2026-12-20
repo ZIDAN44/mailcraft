@@ -297,7 +297,7 @@ pub(super) fn push_cards(c: &Client, pim: &Pim, out: &mut DavSync) {
             Some(Err(e)) => {
                 // The old one, untouched, keeps its picture.
                 let why = format!("{}: its picture: {e}", k.card.display());
-                take_back(c, &id, made(etag), why, out);
+                take_back(c, &id, made(etag), None, why, out);
                 continue;
             }
             None => {}
@@ -307,19 +307,22 @@ pub(super) fn push_cards(c: &Client, pim: &Pim, out: &mut DavSync) {
             Some(Err(e)) if crate::ews::gone(&e) => {}
             // Refused: the old one is there as it was.
             Some(Err(e @ (NetError::No(_) | NetError::Bad(_) | NetError::Auth(_)))) => {
-                take_back(c, &id, made(etag), format!("{}: {e}", k.card.display()), out);
+                take_back(c, &id, made(etag), None, format!("{}: {e}", k.card.display()), out);
                 continue;
             }
             // Gone or not, nobody knows (the answer was cut off, say): asked. Still there, the new
             // one is taken back, as when refused; unknown still, the new one, whole, stays, and
-            // the old one may be there beside it.
+            // the old one, that may be there beside it, is deleted at the next sync.
             Some(Err(e)) => match old.map(|old| still_there(c, old)) {
                 Some(Ok(true)) => {
-                    take_back(c, &id, made(etag), format!("{}: {e}", k.card.display()), out);
+                    take_back(c, &id, made(etag), old, format!("{}: {e}", k.card.display()), out);
                     continue;
                 }
                 Some(Ok(false)) | None => {}
-                Some(Err(_)) => out.errors.push(format!("{}: the copy before this change may still be there: {e}", k.card.display())),
+                Some(Err(_)) => {
+                    log::info!("a contact's copy before a change may still be there: {e}");
+                    out.left_behind.extend(old.map(|old| format!("contact:{old}")));
+                }
             },
         }
         out.pushed_cards.push(made(etag));
@@ -342,9 +345,10 @@ fn still_there(c: &Client, id: &str) -> Result<bool> {
 /// A contact made again (`made`, contact `id`) that couldn't take the old one's place, taken away
 /// again, and `why` said: the old one stays, and the card is sent again at the next sync. One
 /// that's still there once it couldn't be taken away stays as the card's, so no other is made at
-/// the next sync: two are on the server then, the old one beside it, and that's said too. Whether
-/// it's there unknown, the card waits as it is: at worst it's made once more.
-fn take_back(c: &Client, id: &str, made: StoredCard, why: String, out: &mut DavSync) {
+/// the next sync: two are on the server then, the old one beside it. That's said too, unless the
+/// new one is whole and the old one (`old`) can go at the next sync. Whether it's there unknown,
+/// it's deleted at the next sync, where the card, as it is still, is made once more.
+fn take_back(c: &Client, id: &str, made: StoredCard, old: Option<&str>, why: String, out: &mut DavSync) {
     out.errors.push(why);
     // Gone for good: it was only just made, and would fill Deleted Items each time it's tried.
     let gone = c.call_one(&format!(
@@ -359,10 +363,16 @@ fn take_back(c: &Client, id: &str, made: StoredCard, why: String, out: &mut DavS
     match still_there(c, id) {
         Ok(false) => {}
         Ok(true) => {
-            out.errors.push(format!("{}: a copy is there twice: {e}", made.card.display()));
+            match old {
+                Some(old) => out.left_behind.push(format!("contact:{old}")),
+                None => out.errors.push(format!("{}: a copy is there twice: {e}", made.card.display())),
+            }
             out.pushed_cards.push(made);
         }
-        Err(_) => out.errors.push(format!("{}: a copy may be there twice: {e}", made.card.display())),
+        Err(_) => {
+            log::info!("a contact's new copy may still be there: {e}");
+            out.left_behind.push(format!("contact:{id}"));
+        }
     }
 }
 

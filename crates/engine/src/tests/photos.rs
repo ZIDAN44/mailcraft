@@ -180,3 +180,35 @@ fn a_contacts_picture_is_added_changed_and_taken_away() {
     s.run("contact.update", &json!({"uid": uid, "photo": ""})).unwrap();
     assert!(lines(&s).is_empty());
 }
+
+/// A contact made again on the server as the connection was lost: the copy left there is deleted
+/// at the next sync (asked for once, however often it's told), and isn't shown beside it.
+#[test]
+fn a_contacts_copy_left_on_the_server_is_deleted_and_not_shown() {
+    let mut s = sample_session("photos-left-behind");
+    let stored = |id: &str, title: &str| {
+        let mut k = card(id, "ana@x.example", "X-KEPT:1");
+        (k.book, k.href) = ("contacts".into(), format!("contact:{id}"));
+        k.card.title = title.into();
+        k
+    };
+    let sync = mailcraft_model::pim::DavSync {
+        carddav_home: Some("ews".into()),
+        books: Some(vec![mailcraft_model::pim::BookInfo { id: "contacts".into(), name: "Contacts".into(), ..Default::default() }]),
+        synced_books: vec!["contacts".into()],
+        cards: vec![stored("old", ""), stored("new", "Editor")],
+        left_behind: vec!["contact:old".into()],
+        ..Default::default()
+    };
+    for _ in 0..2 {
+        s.apply_dav("sample", &sync);
+        let p = s.pim_mut("sample");
+        let shown: Vec<&str> = p.cards.iter().filter(|k| k.book == "contacts").map(|k| k.card.uid.as_str()).collect();
+        assert_eq!(shown, ["new"]);
+        assert_eq!(p.deleted.iter().filter(|t| t.href == "contact:old").count(), 1);
+    }
+    let done =
+        mailcraft_model::pim::DavSync { deleted: vec!["contact:old".into()], left_behind: Vec::new(), cards: vec![stored("new", "Editor")], ..sync };
+    s.apply_dav("sample", &done);
+    assert!(s.pim_mut("sample").deleted.iter().all(|t| t.href != "contact:old"));
+}

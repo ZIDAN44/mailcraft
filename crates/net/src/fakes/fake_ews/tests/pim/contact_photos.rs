@@ -505,3 +505,58 @@ fn a_picture_is_known_by_its_name_where_the_server_doesnt_say() {
     let left = anas(&server, &contacts);
     assert!(left.len() == 1 && left[0].0 != "K1" && left[0].1, "{left:?}");
 }
+
+/// The contacts read again in the same pass (Send / Receive asked, or one changed, meanwhile):
+/// the pictures the pass has read already are put back, not all downloaded again.
+#[test]
+fn contacts_read_again_in_a_pass_keep_the_pictures_it_read() {
+    let (d, _) = mailbox(Some(JPEG));
+    let server = serve(d);
+    let c = client(&server);
+    let mut pass = crate::ews_pim::Pass::new(1_792_000_000);
+    let mut asked_again = false;
+    let sync = loop {
+        if let Some(done) = pass.step(&c, &Pim::default()).unwrap() {
+            break done;
+        }
+        if !asked_again && asked(&server, "GetAttachment") == 1 {
+            asked_again = true;
+            assert!(pass.again(&[crate::ews::PimFolder::Contacts]).is_empty());
+        }
+    };
+    assert!(asked_again);
+    assert_eq!(picture_of(&sync, "Ana").as_deref(), Some(JPEG));
+    assert_eq!(asked(&server, "GetAttachment"), 1, "not downloaded again");
+}
+
+/// The connection lost for good part-way through a contact made again, with its picture: which
+/// copy is left over is kept, and deleted at the next sync, so there's one contact then. Lost as
+/// the old one was deleted, two stayed for good; lost as the picture was attached, the new one
+/// stayed beside the one made at the next sync.
+#[test]
+fn a_contact_made_again_as_the_connection_is_lost_isnt_there_twice() {
+    for lost in ["DeleteItem", "CreateAttachment"] {
+        let (d, contacts) = mailbox(Some(JPEG));
+        let server = serve(d);
+        let mut pim = Pim { cards: vec![ana_changed(&server)], ..Default::default() };
+        server.data.lock().unwrap().lost_at = Some(lost.into());
+        let mut pass = crate::ews_pim::Pass::new(1_792_000_100);
+        let c = client(&server);
+        assert!(pass.step(&c, &pim).unwrap().is_none());
+        // The rest of the pass fails: what it sent is told before.
+        let sent = pass.sent().unwrap_or_default();
+        assert!(pass.step(&c, &pim).is_err(), "{lost}: the connection is lost");
+        assert_eq!(anas(&server, &contacts).len(), 2, "{lost}");
+        // As the engine takes it in (`apply_dav`).
+        for x in &sent.pushed_cards {
+            pim.cards = vec![x.clone()];
+        }
+        pim.deleted.extend(sent.left_behind.iter().map(|h| mailcraft_model::pim::Tombstone { href: h.clone(), ..Default::default() }));
+        server.data.lock().unwrap().lost_at = None;
+        let next = crate::ews_pim::sync(&client(&server), &pim, 1_792_000_200).unwrap();
+        assert!(next.errors.is_empty(), "{lost}: {:?}", next.errors);
+        let left = anas(&server, &contacts);
+        assert!(left.len() == 1 && left[0].1, "{lost}: {left:?}");
+        assert_eq!(next.cards.iter().filter(|k| k.card.name == "Ana" && k.card.title == "Editor").count(), 1, "{lost}");
+    }
+}

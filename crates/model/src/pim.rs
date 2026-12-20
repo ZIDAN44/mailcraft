@@ -530,6 +530,11 @@ pub struct DavSync {
     pub synced_task_lists: Vec<String>,
     /// Deletions done (by href).
     pub deleted: Vec<String>,
+    /// Items left on the server by a change the connection was lost in (by href): the copy before
+    /// the change, or one made for it that isn't the item's; they're to be deleted at the next
+    /// sync, as those deleted here ([`Pim::deleted`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub left_behind: Vec<String>,
     /// What couldn't be stored or deleted (tried again next time).
     pub errors: Vec<String>,
     /// Events, tasks and contacts (by uid) whose change the server refused for good (a colleague's event the user's

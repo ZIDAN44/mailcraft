@@ -37,6 +37,11 @@ pub(super) struct Pictures {
     pub(super) unreadable: std::collections::HashSet<String>,
 }
 
+/// Whether card `k` says its contact's picture is still to be read ([`ON_SERVER`]).
+pub(super) fn unread(k: &StoredCard) -> bool {
+    k.card.extra.iter().any(|l| l == ON_SERVER)
+}
+
 /// Whether contact `it` (as `GetItem` gave it) has a picture on the server.
 pub(super) fn has_picture(it: &El) -> bool {
     it.child("Attachments").is_some_and(|files| files.children("FileAttachment").any(is_photo))
@@ -89,7 +94,10 @@ pub(super) fn read_pictures(c: &Client, items: &[El], known: &Pictures, budget: 
     let mut read = Pictures::default();
     let mut lost = false;
     for chunk in wanted.chunks(PICTURES_AT_ONCE) {
-        let ids: String = chunk.iter().map(|(_, a)| format!("<t:AttachmentId Id=\"{}\"/>", esc(a))).collect();
+        // Taken from the pass's budget once asked for: those never asked for (the connection lost)
+        // leave it to the folders read after this one.
+        budget.set(budget.get().saturating_sub(chunk.iter().map(|(_, _, size)| size).sum()));
+        let ids: String = chunk.iter().map(|(_, a, _)| format!("<t:AttachmentId Id=\"{}\"/>", esc(a))).collect();
         let doc = match c.call(&format!("<m:GetAttachment><m:AttachmentShape/><m:AttachmentIds>{ids}</m:AttachmentIds></m:GetAttachment>")) {
             Ok(doc) => doc,
             Err(e) => {
@@ -106,7 +114,7 @@ pub(super) fn read_pictures(c: &Client, items: &[El], known: &Pictures, budget: 
         };
         lost = false;
         // One answer for each, in the order asked.
-        for ((uid, _), m) in chunk.iter().zip(crate::ews::into_messages(doc)) {
+        for ((uid, ..), m) in chunk.iter().zip(crate::ews::into_messages(doc)) {
             if m.attr("ResponseClass") == Some("Error") {
                 log::info!("a contact's picture: {}", m.text_of("ResponseCode").unwrap_or("refused"));
                 continue;
@@ -129,9 +137,10 @@ pub(super) fn read_pictures(c: &Client, items: &[El], known: &Pictures, budget: 
 }
 
 /// The contacts of `items` whose picture is asked for, with its attachment: not those `known`,
-/// and as far as the pass's `budget` goes (by the sizes the server says), which they take from it.
-fn wanted(items: &[El], known: &Pictures, budget: &Budget) -> Vec<(String, String)> {
-    items
+/// and as far as the pass's `budget` goes (by the sizes the server says, given with each).
+fn wanted(items: &[El], known: &Pictures, budget: &Budget) -> Vec<(String, String, usize)> {
+    let mut left = budget.get();
+    let mut wanted: Vec<(String, String, usize)> = items
         .iter()
         .filter_map(|it| {
             let id = it.child("ItemId")?.attr("Id")?;
@@ -141,15 +150,20 @@ fn wanted(items: &[El], known: &Pictures, budget: &Budget) -> Vec<(String, Strin
             let (attachment, size) = picture_id(it)?;
             Some((id.to_string(), attachment, size))
         })
+        .collect();
+    // The smallest first: big ones whose answers are cut at each pass (a proxy's limit) would keep
+    // those after them from ever being read, as two lost in a row end the asking.
+    wanted.sort_by_key(|(_, _, size)| *size);
+    wanted
+        .into_iter()
         .take(MAX_PICTURES)
-        .take_while(|(_, _, size)| match budget.get().checked_sub(*size) {
-            Some(left) => {
-                budget.set(left);
+        .take_while(|(_, _, size)| match left.checked_sub(*size) {
+            Some(rest) => {
+                left = rest;
                 true
             }
             None => false,
         })
-        .map(|(id, attachment, _)| (id, attachment))
         .collect()
 }
 
@@ -251,20 +265,34 @@ mod tests {
         .remove(0)
     }
 
-    /// A pass's budget goes across its folders: what one took isn't there for the next; a picture
-    /// known not to be one a card keeps isn't asked for again, nor takes any of it.
+    /// As far as the pass's budget goes, the smallest first: a big one, that a proxy cuts at each
+    /// pass, doesn't keep the others from being read. One known not to be a picture a card keeps
+    /// isn't asked for again, nor takes any of it.
     #[test]
-    fn the_budget_is_the_pass_s_and_unreadable_pictures_take_none() {
-        let ids = |w: Vec<(String, String)>| w.into_iter().map(|(id, _)| id).collect::<Vec<_>>();
+    fn the_smallest_pictures_come_first_and_unreadable_ones_take_no_budget() {
+        let ids = |w: Vec<(String, String, usize)>| w.into_iter().map(|(id, ..)| id).collect::<Vec<_>>();
+        let contacts = [listed("K1", 400), listed("K2", 500), listed("K3", 100)];
         let budget = Budget::new(1000);
-        let first = [listed("K1", 400), listed("K2", 400)];
-        assert_eq!(ids(wanted(&first, &Pictures::default(), &budget)), ["K1", "K2"]);
-        let second = [listed("K3", 400), listed("K4", 100)];
-        assert!(ids(wanted(&second, &Pictures::default(), &budget)).is_empty(), "the next folder: 200 left, 400 first");
-        let budget = Budget::new(500);
+        assert_eq!(ids(wanted(&contacts, &Pictures::default(), &budget)), ["K3", "K1", "K2"]);
+        budget.set(600);
+        assert_eq!(ids(wanted(&contacts, &Pictures::default(), &budget)), ["K3", "K1"], "100 left, 500 next");
         let mut known = Pictures::default();
         known.unreadable.insert("K1".into());
-        assert_eq!(ids(wanted(&first, &known, &budget)), ["K2"], "past the one known unreadable");
-        assert_eq!(budget.get(), 100);
+        assert_eq!(ids(wanted(&contacts, &known, &budget)), ["K3", "K2"], "past the one known unreadable");
+    }
+
+    /// The connection lost: the pictures never asked for take none of the pass's budget, so the
+    /// folders read next (shared contacts) have theirs. One asked for does.
+    #[test]
+    fn pictures_never_asked_for_leave_the_budget_to_the_next_folder() {
+        use crate::fakes::fake_ews::{DOMAIN, Data, PASSWORD, USER, serve};
+        let contacts: Vec<El> = (0..64).map(|i| listed(&format!("K{i}"), 10)).collect();
+        let mut d = Data::default();
+        d.lost_at = Some("GetAttachment".into());
+        let server = serve(d);
+        let c = Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+        let budget = Budget::new(1000);
+        assert!(read_pictures(&c, &contacts, &Pictures::default(), &budget).found.is_empty());
+        assert_eq!(budget.get(), 1000 - 2 * 8 * 10, "two requests of eight, then no more");
     }
 }

@@ -178,6 +178,9 @@ pub struct Data {
     pub cut_answers: Vec<String>,
     /// Operations dropped before they're done (the connection closed instead), once each.
     pub dropped: Vec<String>,
+    /// The connection is lost from this operation on (by its name): it and every one after are
+    /// dropped before they're done.
+    pub lost_at: Option<String>,
     /// The change keys items have, besides `ck` (by id): one changed tells the client so.
     pub change_keys: Vec<(String, String)>,
     /// The `User-Agent` of each request.
@@ -314,6 +317,7 @@ impl Default for Data {
             refuse_deletes: 0,
             cut_answers: Vec::new(),
             dropped: Vec::new(),
+            lost_at: None,
             change_keys: Vec::new(),
             agents: Vec::new(),
             only_agent: None,

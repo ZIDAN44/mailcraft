@@ -227,6 +227,15 @@ fn serve_connection(mut s: TcpStream, shared: &Arc<Mutex<Data>>, number: usize) 
         // Dropped before it's done ([`Data::dropped`]).
         {
             let mut d = shared.lock().unwrap();
+            if d.lost_at.as_ref() == Some(&name) {
+                d.lost_at = Some(String::new());
+            }
+            if d.lost_at.as_deref() == Some("") {
+                if let Some(n) = in_hand.take() {
+                    d.answered(n);
+                }
+                return;
+            }
             if let Some(at) = d.dropped.iter().position(|n| *n == name) {
                 d.dropped.remove(at);
                 if let Some(n) = in_hand.take() {
