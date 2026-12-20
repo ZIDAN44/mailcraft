@@ -373,6 +373,70 @@ fn changes_waiting_for_the_archive_keep_their_order() {
     assert_eq!(read("Kept for years"), Some(false));
 }
 
+/// A message moved to the archive while it's out of reach, then its folder emptied: the emptying
+/// waits for the move, which would have nothing left to move. Another folder's change doesn't wait,
+/// and a change of messages here and there holds back a later one of the same message alone.
+#[test]
+fn a_change_doesnt_go_ahead_of_one_it_would_undo() {
+    let (mut d, _) = with_archive();
+    let inbox = d.folders.iter().find(|f| f.known.as_deref() == Some("inbox")).unwrap().id.clone();
+    let kept_in = d.folder("Kept", None, None, "IPF.Note");
+    let other = d.folder("Other", None, None, "IPF.Note");
+    d.deliver(&kept_in, &mail("Both", "k1"), false, "2026-10-19T08:00:00Z");
+    d.deliver(&other, &mail("Apart", "p1"), false, "2026-10-19T08:00:00Z");
+    let server = serve(d);
+    let store = mailcraft_store::Store::open(crate::data_files::scratch::scratch("ews-archive-after")).unwrap();
+    let old = format!("{TOP}/Old");
+    let mut pool = worker(&server, &store);
+    online(&pool);
+    let key = |path: &str| store.load_folder("a1", path).unwrap().messages[0].key.clone();
+    let of = |subject: &str| {
+        let d = server.data.lock().unwrap();
+        d.items.iter().find(|i| String::from_utf8_lossy(&i.raw).contains(subject)).map(|i| (i.folder.clone(), i.read))
+    };
+    server.data.lock().unwrap().archive_unreachable = true;
+    let seen = |keys: Vec<mailcraft_model::MessageKey>, on: bool| Op::SetFlag { keys, flag: Flag::Seen, on };
+    let ops = [
+        Op::Move { keys: vec![key("INBOX")], to: old.clone() },
+        seen(vec![key("Kept"), key(&old)], true),
+        Op::EmptyFolder { path: "INBOX".into() },
+        seen(vec![key("Kept")], false),
+        seen(vec![key("Other")], true),
+    ];
+    store.save_ops("a1", &ops).unwrap();
+    pool.submit(Job::SyncAll { account: "a1".into() });
+    eventually("the other folder's change", || of("Apart").is_some_and(|(_, read)| read));
+    online(&pool);
+    assert_eq!(store.load_ops("a1").unwrap(), ops[..4]);
+    assert_eq!(of("Own").map(|(f, _)| f), Some(inbox.clone()));
+    server.data.lock().unwrap().archive_unreachable = false;
+    pool.submit(Job::SyncAll { account: "a1".into() });
+    eventually("the changes", || store.load_ops("a1").unwrap().is_empty());
+    assert!(of("Own").is_some_and(|(f, _)| f != inbox), "moved, not deleted");
+    assert_eq!(of("Both").map(|(_, read)| read), Some(false));
+}
+
+/// More of an archive's folder asked for with the account not connected, every message kept: the
+/// archive's own newest thousand and those, not every message it has once connected.
+#[test]
+fn more_of_the_archive_asked_for_offline_isnt_all_of_it() {
+    let (d, _) = with_archive();
+    let server = serve(d);
+    let store = mailcraft_store::Store::open(crate::data_files::scratch::scratch("ews-archive-more")).unwrap();
+    let old = format!("{TOP}/Old");
+    let pool = worker(&server, &store);
+    online(&pool);
+    drop(pool);
+    let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.submit(Job::SetSync { messages: 0, offline: mailcraft_model::OFFLINE_ALL, offline_mb: 0 });
+    // Nothing answers there.
+    pool.submit(Job::Start { account: super::super::account("a1", "http://127.0.0.1:1/EWS/Exchange.asmx"), password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::MoreMail { account: "a1".into(), folder: old.clone(), more: 500 });
+    let window = || store.load_account_doc::<std::collections::BTreeMap<String, usize>>("a1", "windows.json").ok().and_then(|w| w.get(&old).copied());
+    eventually("the folder's window", || window().is_some());
+    assert_eq!(window(), Some(crate::sync::SyncOptions::default().window + 500));
+}
+
 /// The archive's server answers that it can't for now (its database is down) as a change is made
 /// there: the change waits, as with one out of reach, and isn't dropped as refused.
 #[test]

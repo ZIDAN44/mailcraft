@@ -4,7 +4,7 @@ use super::*;
 
 mod archive;
 use archive::archive_name;
-pub(crate) use archive::{FOR_NOW, for_now};
+pub(crate) use archive::{FOR_NOW, archive_top, for_now, in_archive};
 
 impl Client {
     /// The account's mail folders, with their roles and counts.
@@ -75,7 +75,7 @@ impl Client {
         let found = self.shared_mailboxes();
         *self.shared_listed.borrow_mut() = Listed::now(found.clone());
         for sm in found {
-            let taken = |n: &str| out.iter().any(|m| m.parent.is_none() && m.name.eq_ignore_ascii_case(n));
+            let taken = |n: &str| out.iter().any(|m| m.parent.is_none() && written(&m.name).eq_ignore_ascii_case(&written(n)));
             let top = if taken(&sm.name) { format!("{} ({})", sm.name, sm.address) } else { sm.name.clone() };
             match self.shared_folders(&sm, &top) {
                 Ok(f) if !f.is_empty() => {

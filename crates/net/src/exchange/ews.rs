@@ -404,11 +404,11 @@ pub(crate) fn list_folders_after(c: &Client, st: &mut State, account: &str, befo
     }
     // (Not over a folder of the account's own made since with the archive's name.)
     if c.archive_unread()
-        && let Some((top, d)) = c.archive_top(before)
+        && let Some((top, d)) = archive_top(before, &c.email)
         && !st.mailboxes.keys().any(|path| mailcraft_model::is_within(path, top, d))
     {
         // One renamed or made here, the change still to be sent, has no id under its path.
-        found.extend(before.iter().filter(|f| c.in_archive(f)).map(|f| (f.clone(), known.get(&f.path).cloned().unwrap_or_default())));
+        found.extend(before.iter().filter(|f| in_archive(f, &c.email)).map(|f| (f.clone(), known.get(&f.path).cloned().unwrap_or_default())));
         st.mailboxes.extend(known.into_iter().filter(|(path, _)| mailcraft_model::is_within(path, top, d)));
     }
     Ok(found.into_iter().map(|(f, _)| f).collect())
@@ -692,7 +692,7 @@ use discover::autodiscover_answer;
 pub(crate) use discover::kept_url_ok;
 pub use discover::{autodiscover, autodiscover_as};
 use discover::{autodiscover_request, autodiscover_urls};
-pub(crate) use mailbox::for_now;
+pub(crate) use mailbox::{archive_top, for_now, in_archive};
 pub(crate) use requests::into_messages;
 pub(crate) use requests::{GONE, INVALID_ID, NO_SUCH_ID, check_message, denied, gone, messages, no_such_id, property_refused};
 #[cfg(test)]

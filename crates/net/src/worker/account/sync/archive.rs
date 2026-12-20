@@ -14,12 +14,10 @@ impl Worker {
     }
 
     /// Whether `path` is a folder of the online archive, or would be: every one is under its top
-    /// folder.
+    /// folder. Told from the folders listed, so with the account not connected too.
     fn in_archive(&self, path: &str) -> bool {
-        match &self.conn {
-            Some(Conn::Ews(c)) => c.archive_top(&self.folders).is_some_and(|(top, d)| mailcraft_model::is_within(path, top, d)),
-            _ => false,
-        }
+        self.acc.ews.is_some()
+            && crate::ews::archive_top(&self.folders, &self.acc.email).is_some_and(|(top, d)| mailcraft_model::is_within(path, top, d))
     }
 
     /// The folder of the online archive the change `op` is made in, from or to, if any.
@@ -33,9 +31,24 @@ impl Worker {
         op.keys().iter().map(|k| k.folder.as_str()).chain(named.into_iter().flatten()).find(|p| self.in_archive(p))
     }
 
+    /// Which of the changes `waiting`, oldest first, is made next: the first that doesn't wait for
+    /// the archive, nor builds on one that does (a folder emptied once a message was moved from it
+    /// to the archive would lose that message).
+    pub(crate) fn next_to_make<'a>(&self, waiting: impl Iterator<Item = &'a Op>) -> Option<usize> {
+        let delimiter = self.folders.iter().find_map(|f| f.delimiter);
+        let mut held: Vec<&Op> = Vec::new();
+        for (i, op) in waiting.enumerate() {
+            if !self.waits_for_archive(op) && !held.iter().any(|h| builds_on(op, h, delimiter)) {
+                return Some(i);
+            }
+            held.push(op);
+        }
+        None
+    }
+
     /// Whether the change `op` waits for the archive to be read again: one made in it can't be
     /// now, and the account's other changes don't wait behind it.
-    pub(crate) fn waits_for_archive(&self, op: &Op) -> bool {
+    fn waits_for_archive(&self, op: &Op) -> bool {
         self.archive_folder_of(op).is_some_and(|p| self.archive_left(p))
     }
 
@@ -100,4 +113,36 @@ impl Worker {
         opts.window = self.windows.get(path).copied().unwrap_or(0).max(opts.window);
         opts
     }
+}
+
+/// Whether the change `later` may come out otherwise made before `earlier`: both are of a message,
+/// or one is of a folder as a whole (made, renamed, deleted, emptied, marked read) that the other
+/// takes messages from, puts them in, or is of too.
+fn builds_on(later: &Op, earlier: &Op, delimiter: Option<char>) -> bool {
+    let whole = |op: &Op| -> Vec<String> {
+        match op {
+            Op::CreateFolder { path } | Op::DeleteFolder { path } => vec![path.clone()],
+            Op::RenameFolder { from, to } => vec![from.clone(), to.clone()],
+            o => o.whole_folder().map(str::to_string).into_iter().collect(),
+        }
+    };
+    let used = |op: &Op| -> Vec<String> {
+        let mut used = whole(op);
+        used.extend(op.keys().iter().map(|k| k.folder.clone()));
+        if let Op::Move { to, .. } = op {
+            used.push(to.clone());
+        }
+        used.sort_unstable();
+        used.dedup();
+        used
+    };
+    let meet = |a: &[String], b: &[String]| {
+        let within = |x: &str, y: &str| mailcraft_model::is_within(x, y, delimiter) || mailcraft_model::is_within(y, x, delimiter);
+        a.iter().any(|x| b.iter().any(|y| within(x, y)))
+    };
+    let same_message = || {
+        let theirs: std::collections::HashSet<&MessageKey> = earlier.keys().iter().collect();
+        later.keys().iter().any(|k| theirs.contains(k))
+    };
+    same_message() || meet(&whole(later), &used(earlier)) || meet(&used(later), &whole(earlier))
 }

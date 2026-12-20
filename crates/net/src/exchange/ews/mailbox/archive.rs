@@ -34,6 +34,20 @@ pub(crate) fn for_now(e: &NetError) -> bool {
     matches!(e, NetError::No(m) if FOR_NOW.iter().any(|code| m.contains(code)))
 }
 
+/// Whether `f` is a folder of the online archive of the account at `email`: of a mailbox of the
+/// account's own address.
+pub(crate) fn in_archive(f: &Folder, email: &str) -> bool {
+    f.mailbox.as_deref().is_some_and(|m| m.eq_ignore_ascii_case(email))
+}
+
+/// The top folder in `folders` of the archive of the account at `email`, which every one of its
+/// folders is in, and the delimiter of their paths.
+pub(crate) fn archive_top<'a>(folders: &'a [Folder], email: &str) -> Option<(&'a str, Option<char>)> {
+    let f = folders.iter().find(|f| in_archive(f, email))?;
+    let top = f.delimiter.and_then(|d| f.path.split(d).next()).unwrap_or(&f.path);
+    Some((top, f.delimiter))
+}
+
 impl Client {
     /// Whether the online archive couldn't be read when it was last tried: its folders stay as
     /// they were, and aren't asked for again before the next listing.
@@ -45,19 +59,6 @@ impl Client {
     pub(crate) fn leave_archive(&self, why: &NetError) {
         log::info!("the online archive isn't read for now: {why}");
         self.archive_unread.set(true);
-    }
-
-    /// Whether `f` is a folder of the online archive: of a mailbox of the account's own address.
-    pub(crate) fn in_archive(&self, f: &Folder) -> bool {
-        f.mailbox.as_deref().is_some_and(|m| m.eq_ignore_ascii_case(&self.email))
-    }
-
-    /// The archive's top folder in `folders`, which every one of its folders is in, and the
-    /// delimiter of their paths.
-    pub(crate) fn archive_top<'a>(&self, folders: &'a [Folder]) -> Option<(&'a str, Option<char>)> {
-        let f = folders.iter().find(|f| self.in_archive(f))?;
-        let top = f.delimiter.and_then(|d| f.path.split(d).next()).unwrap_or(&f.path);
-        Some((top, f.delimiter))
     }
 
     /// Whether the account's own mailbox answers (its Inbox): what failed in the archive is then

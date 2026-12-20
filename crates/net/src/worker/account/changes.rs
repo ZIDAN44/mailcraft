@@ -353,9 +353,9 @@ impl Worker {
             if self.let_go_of() {
                 return;
             }
-            // Those in an online archive that can't be read wait, in their order: the first of
-            // the others goes ahead of them.
-            let Some(next) = waiting.iter().position(|o| !self.waits_for_archive(o)) else { break };
+            // Those in an online archive that can't be read wait, in their order, and those that
+            // build on them: the first of the others goes ahead.
+            let Some(next) = self.next_to_make(waiting.iter()) else { break };
             if next > 0 {
                 if let Err(e) = self.store.op_put_first(&self.acc.id, &mut waiting, next) {
                     self.notice(e.to_string());
