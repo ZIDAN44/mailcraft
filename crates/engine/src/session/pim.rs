@@ -454,10 +454,16 @@ impl Session {
             return Err(CmdError::Disabled("this contact is in a shared address book that can't be changed here".into()));
         }
         let p = self.pim_mut(&account);
+        let exchange = p.carddav_home.as_deref() == Some("ews");
         let Some(c) = p.cards.iter_mut().find(|c| c.card.uid == uid) else { return Err(CmdError::Params(format!("no contact `{uid}`"))) };
         let mut card = c.card.clone();
         change(&mut card);
         check_card(&card)?;
+        // An Exchange contact's picture taken away: said, or the one on the server is kept.
+        let pictured = |c: &Card| mailcraft_mime::vcard_photo(&c.extra).is_some() || c.extra.iter().any(|l| mailcraft_model::pim::is_picture_note(l));
+        if exchange && c.book != LOCAL && pictured(&c.card) && !pictured(&card) {
+            card.extra.push(mailcraft_model::pim::PICTURE_REMOVED.into());
+        }
         c.card = card;
         let remote = c.book != LOCAL;
         c.dirty |= remote;

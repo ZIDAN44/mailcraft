@@ -82,20 +82,29 @@ pub(super) fn kind_of(data: &[u8]) -> Option<&'static str> {
 /// the server has, asked for a few at a time, as far as the pass's `budget` goes (the others at
 /// the next passes). `known` holds those at hand, and those known not to be one a card keeps,
 /// unchanged since they were read: not asked for again. A picture the server won't give is left
-/// out (the contact has none here); a connection lost is an error.
-pub(super) fn read_pictures(c: &Client, items: &[El], known: &Pictures, budget: &Budget) -> Result<Pictures> {
+/// out, for a later pass; so are those asked for as the connection was lost (a proxy may cut an
+/// answer it finds too big, each time): the contacts don't go without for their pictures.
+pub(super) fn read_pictures(c: &Client, items: &[El], known: &Pictures, budget: &Budget) -> Pictures {
     let wanted = wanted(items, known, budget);
     let mut read = Pictures::default();
+    let mut lost = false;
     for chunk in wanted.chunks(PICTURES_AT_ONCE) {
         let ids: String = chunk.iter().map(|(_, a)| format!("<t:AttachmentId Id=\"{}\"/>", esc(a))).collect();
         let doc = match c.call(&format!("<m:GetAttachment><m:AttachmentShape/><m:AttachmentIds>{ids}</m:AttachmentIds></m:GetAttachment>")) {
             Ok(doc) => doc,
-            Err(e @ (NetError::Protocol(_) | NetError::No(_) | NetError::Bad(_))) => {
+            Err(e) => {
                 log::info!("contacts' pictures not read: {e}");
+                let refused = matches!(e, NetError::Protocol(_) | NetError::No(_) | NetError::Bad(_));
+                // Lost twice in a row, it's more than one answer: no more are asked for now. Nor
+                // with the sign-in refused.
+                if matches!(e, NetError::Auth(_)) || (!refused && lost) {
+                    break;
+                }
+                lost = !refused;
                 continue;
             }
-            Err(e) => return Err(e),
         };
+        lost = false;
         // One answer for each, in the order asked.
         for ((uid, _), m) in chunk.iter().zip(crate::ews::into_messages(doc)) {
             if m.attr("ResponseClass") == Some("Error") {
@@ -116,7 +125,7 @@ pub(super) fn read_pictures(c: &Client, items: &[El], known: &Pictures, budget: 
             }
         }
     }
-    Ok(read)
+    read
 }
 
 /// The contacts of `items` whose picture is asked for, with its attachment: not those `known`,

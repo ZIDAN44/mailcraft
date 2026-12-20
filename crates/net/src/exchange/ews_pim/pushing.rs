@@ -259,11 +259,11 @@ pub(super) fn push_cards(c: &Client, pim: &Pim, out: &mut DavSync) {
     for k in pim.cards.iter().filter(|k| k.dirty) {
         let old = k.href.strip_prefix("contact:");
         let picture = super::photo::card_picture(&k.card);
-        // A picture on the server the card hasn't (too big to be read here, say) is put back as it
-        // was: made again, the contact would lose it. One removed here isn't. Not read, the
-        // contact isn't changed.
+        // A picture on the server the card hasn't (too big to be read here, or not known of yet)
+        // is put back as it was: made again, the contact would lose it. One removed here isn't.
+        // Not read, the contact isn't changed.
         let kept = match old {
-            Some(old) if picture.is_none() && k.card.extra.iter().any(|l| mailcraft_model::pim::is_picture_note(l)) => {
+            Some(old) if picture.is_none() && !k.card.extra.iter().any(|l| l == mailcraft_model::pim::PICTURE_REMOVED) => {
                 match super::photo::server_picture(c, old) {
                     Ok(kept) => kept,
                     Err(e) => {

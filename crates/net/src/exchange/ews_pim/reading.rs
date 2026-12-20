@@ -150,7 +150,7 @@ pub(super) fn read_contacts(c: &Client, pim: &Pim, out: &mut DavSync, budget: &p
             read.say(out, "Contacts");
             // The pictures at hand, of contacts that are as they were.
             let known = pictures_at_hand(pim, CONTACTS, "contact:", &read.items);
-            let read = read.with_pictures(c, known, budget)?;
+            let read = read.with_pictures(c, known, budget);
             for it in &read.items {
                 if let Some(mut card) = card_of(it) {
                     read.give_picture(&mut card, it);
@@ -306,11 +306,11 @@ pub(super) struct Read {
 impl Read {
     /// The contacts' pictures read too, those of `known` (contacts as they were, their picture at
     /// hand) put back and not asked for again.
-    pub(super) fn with_pictures(mut self, c: &Client, known: photo::Pictures, budget: &photo::Budget) -> Result<Read> {
-        self.pictures = photo::read_pictures(c, &self.items, &known, budget)?;
+    pub(super) fn with_pictures(mut self, c: &Client, known: photo::Pictures, budget: &photo::Budget) -> Read {
+        self.pictures = photo::read_pictures(c, &self.items, &known, budget);
         self.pictures.found.extend(known.found);
         self.pictures.unreadable.extend(known.unreadable);
-        Ok(self)
+        self
     }
 
     /// Say, with the sync's other errors, that some of `folder`'s items couldn't be read: they
@@ -470,7 +470,7 @@ pub(super) fn public_items(
         let read = items_in(c, &folder, extra)?;
         let Some(budget) = pictures else { return Ok(read) };
         let known = pictures_at_hand(pim, &format!("public:{id}"), "public:", &read.items);
-        read.with_pictures(c, known, budget)
+        Ok(read.with_pictures(c, known, budget))
     };
     let plain = read();
     let Some(guid) = replica else { return plain };

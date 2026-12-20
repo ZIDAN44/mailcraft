@@ -186,6 +186,7 @@ fn a_picture_not_read_here_stays_on_the_server() {
     let first = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
     let mut ana: StoredCard = first.cards.iter().find(|k| k.card.name == "Ana").cloned().unwrap();
     ana.card.set_photo(None);
+    ana.card.extra.push(mailcraft_model::pim::PICTURE_REMOVED.into());
     ana.card.title = "Editor".into();
     ana.dirty = true;
     let sync = crate::ews_pim::sync(&c, &Pim { cards: vec![ana], ..Default::default() }, 1_792_000_100).unwrap();
@@ -427,4 +428,55 @@ fn an_unreadable_picture_isnt_asked_for_again() {
     server.data.lock().unwrap().change_keys.push(("K1".into(), "ck-2".into()));
     crate::ews_pim::sync(&c, &Pim { cards: second.cards.clone(), ..Default::default() }, 1_792_000_200).unwrap();
     assert_eq!(asked(&server, "GetAttachment"), 2, "changed: asked again");
+}
+
+/// A contact changed here before its picture was known of (its card from a MailCraft that read
+/// none, or the picture added on the server since): the picture is kept. It was lost on the server.
+#[test]
+fn a_picture_not_known_of_here_stays_on_the_server() {
+    let (d, contacts) = mailbox(Some(JPEG));
+    let server = serve(d);
+    let first = crate::ews_pim::sync(&client(&server), &Pim::default(), 1_792_000_000).unwrap();
+    let mut ana: StoredCard = first.cards.iter().find(|k| k.card.name == "Ana").cloned().unwrap();
+    ana.card.extra.clear();
+    ana.card.title = "Editor".into();
+    ana.dirty = true;
+    let sync = crate::ews_pim::sync(&client(&server), &Pim { cards: vec![ana], ..Default::default() }, 1_792_000_100).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    let left = anas(&server, &contacts);
+    assert!(left.len() == 1 && left[0].0 != "K1" && left[0].1, "made again, with its picture: {left:?}");
+}
+
+/// The connection lost each time a picture is asked for: the contacts come all the same, and the
+/// rest of the pass, the picture said to be on the server and read at a later pass. The whole pass
+/// failed, at each sync, so calendars, contacts, notes and tasks stayed as they were for good.
+#[test]
+fn a_picture_that_loses_the_connection_doesnt_hold_up_the_contacts() {
+    let (mut d, _) = mailbox(Some(JPEG));
+    d.folder("Tasks", None, Some("tasks"), "IPF.Task");
+    d.dropped = vec!["GetAttachment".into(); 4];
+    // Enough for a few requests, so one lost isn't the end of it.
+    let contacts = d.folders.iter().find(|f| f.name == "Contacts").unwrap().id.clone();
+    for i in 0..30 {
+        let id = format!("M{i}");
+        let c = parse(&format!("<t:Contact><t:DisplayName>More {i}</t:DisplayName></t:Contact>"));
+        d.pim.push(PimItem::new(&id, contacts.clone(), c.kids[0].clone()));
+        d.contact_picture(&id, JPEG);
+    }
+    let server = serve(d);
+    let c = client(&server);
+    let first = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+    assert_eq!(first.cards.len(), 32);
+    assert!(first.synced_books.iter().any(|b| b == crate::ews_pim::CONTACTS) && first.tasks.is_some(), "the rest of the pass too");
+    let ana = first.cards.iter().find(|k| k.card.name == "Ana").unwrap();
+    assert!(ana.card.extra.iter().any(|l| l == mailcraft_model::pim::PICTURE_ON_SERVER));
+    // Not asked on and on: two in a row lost are enough for one pass.
+    assert_eq!(server.data.lock().unwrap().dropped.len(), 2);
+    server.data.lock().unwrap().dropped.truncate(1);
+    // One lost alone: the others are read.
+    let second = crate::ews_pim::sync(&c, &Pim { cards: first.cards.clone(), ..Default::default() }, 1_792_000_100).unwrap();
+    let read = |s: &mailcraft_model::pim::DavSync| s.cards.iter().filter(|k| mailcraft_mime::vcard_photo(&k.card.extra).is_some()).count();
+    assert_eq!(read(&second), 31 - 8);
+    let third = crate::ews_pim::sync(&c, &Pim { cards: second.cards.clone(), ..Default::default() }, 1_792_000_200).unwrap();
+    assert_eq!(read(&third), 31);
 }

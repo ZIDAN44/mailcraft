@@ -34,10 +34,17 @@ pub const PICTURE_ON_SERVER: &str = "X-MAILCRAFT-EXCHANGE-PICTURE:on-server";
 /// keeps): not read again while the contact is as it was.
 pub const PICTURE_UNREADABLE: &str = "X-MAILCRAFT-EXCHANGE-PICTURE:unreadable";
 
-/// Whether `line` of a card is one of those notes of a picture on the server ([`PICTURE_ON_SERVER`],
-/// [`PICTURE_UNREADABLE`]): MailCraft's, nothing of the contact's.
+/// The line an Exchange contact's card is given when its picture was taken away here: written
+/// again, the contact has none. A card with neither this nor a picture may be of a contact that
+/// has one on the server all the same (added since it was read, or read by a MailCraft that read
+/// no pictures), which is kept.
+pub const PICTURE_REMOVED: &str = "X-MAILCRAFT-EXCHANGE-PICTURE:removed";
+
+/// Whether `line` of a card is one of those notes of its picture on the server
+/// ([`PICTURE_ON_SERVER`], [`PICTURE_UNREADABLE`], [`PICTURE_REMOVED`]): MailCraft's, nothing of
+/// the contact's.
 pub fn is_picture_note(line: &str) -> bool {
-    line == PICTURE_ON_SERVER || line == PICTURE_UNREADABLE
+    matches!(line, PICTURE_ON_SERVER | PICTURE_UNREADABLE | PICTURE_REMOVED)
 }
 
 /// The id of an Exchange (EWS) account's own calendar.

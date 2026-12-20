@@ -154,6 +154,16 @@ fn a_contacts_picture_is_added_changed_and_taken_away() {
         c.book = "ews:contacts".into();
     }
     assert!(s.keeps_contact_picture(None, Some(&uid)) && s.keeps_contact_picture(Some("sample"), None));
+    // Taken away there, the card says so (the server's is kept otherwise), through another change
+    // and a second removal too; a picture chosen again, it doesn't.
+    let removed = |s: &Session| s.find_person(&uid).unwrap().card.extra.iter().filter(|l| *l == mailcraft_model::pim::PICTURE_REMOVED).count();
+    assert_eq!(removed(&s), 0);
+    for change in [json!({"uid": uid, "photo": ""}), json!({"uid": uid, "title": "Editor"}), json!({"uid": uid, "photo": ""})] {
+        s.run("contact.update", &change).unwrap();
+        assert_eq!(removed(&s), 1, "{change}");
+    }
+    s.run("contact.update", &json!({"uid": uid, "photo": uri("png", PNG_B64)})).unwrap();
+    assert!(removed(&s) == 0 && lines(&s).len() == 1);
     // A Microsoft 365 account's contacts (sent to Graph field by field) don't: refused, rather
     // than shown until the next sync takes it away; taking one away still works.
     assert!(s.keeps_contact_picture(None, Some(&uid)) && s.keeps_contact_picture(Some("sample"), None));
