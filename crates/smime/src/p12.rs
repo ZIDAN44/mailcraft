@@ -98,8 +98,8 @@ pub(crate) fn public_of(key: &[u8]) -> Result<Vec<u8>, Error> {
     let alg = info.algorithm.oid;
     let doc = if alg == oids::RSA_ENCRYPTION {
         use pkcs8::DecodePrivateKey as _;
-        let k = rsa::RsaPrivateKey::from_pkcs8_der(key).map_err(|_| Error::Malformed("the private key can't be read"))?;
-        rsa::RsaPublicKey::from(&k).to_public_key_der()
+        let k = rsa::PrivateKey::from_pkcs8_der(key).map_err(|_| Error::Malformed("the private key can't be read"))?;
+        rsa::PublicKey::from(&k).to_public_key_der()
     } else if alg == oids::EC_PUBLIC_KEY {
         use pkcs8::DecodePrivateKey as _;
         match p256::SecretKey::from_pkcs8_der(key) {

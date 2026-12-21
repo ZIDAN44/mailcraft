@@ -207,9 +207,9 @@ fn key_description(c: &Certificate) -> String {
     spki.algorithm.oid.to_string()
 }
 
-pub(crate) fn public_rsa(spki: &spki::SubjectPublicKeyInfoOwned) -> Option<rsa::RsaPublicKey> {
+pub(crate) fn public_rsa(spki: &spki::SubjectPublicKeyInfoOwned) -> Option<rsa::PublicKey> {
     use rsa::pkcs1::DecodeRsaPublicKey as _;
-    rsa::RsaPublicKey::from_pkcs1_der(spki.subject_public_key.raw_bytes()).ok()
+    rsa::PublicKey::from_pkcs1_der(spki.subject_public_key.raw_bytes()).ok()
 }
 
 /// The digests signatures are made over.

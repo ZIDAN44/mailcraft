@@ -36,7 +36,7 @@ impl<R: rand_core::CryptoRng> PrivateKey for Software<'_, R> {
         let info = pkcs8::PrivateKeyInfoRef::from_der(self.key).map_err(|_| unreadable())?;
         let failed = |_| Error::Malformed("can't be signed");
         if info.algorithm.oid == oids::RSA_ENCRYPTION {
-            let k = rsa::RsaPrivateKey::from_pkcs8_der(self.key).map_err(|_| unreadable())?;
+            let k = rsa::PrivateKey::from_pkcs8_der(self.key).map_err(|_| unreadable())?;
             // Blinded: the time it takes says nothing about the key.
             return k.sign_with_rng(self.rng, rsa::Pkcs1v15Sign::new::<sha2::Sha256>(), digest).map_err(|_| Error::Malformed("can't be signed"));
         }
@@ -52,7 +52,7 @@ impl<R: rand_core::CryptoRng> PrivateKey for Software<'_, R> {
     }
 
     fn rsa_decrypt(&mut self, wrapped: &[u8], oaep: Option<Hash>) -> Result<Vec<u8>, Error> {
-        let k = rsa::RsaPrivateKey::from_pkcs8_der(self.key).map_err(|_| Error::Decrypt)?;
+        let k = rsa::PrivateKey::from_pkcs8_der(self.key).map_err(|_| Error::Decrypt)?;
         let rng = &mut *self.rng;
         let done = match oaep {
             None => k.decrypt_blinded(rng, rsa::Pkcs1v15Encrypt, wrapped),

@@ -243,7 +243,7 @@ pub(super) fn with_subkey_withdrawn() -> (pgp::composed::SignedPublicKey, pgp::c
     let file = make("Bo <bo@studio.example>", None, true);
     let (secret, _) = <pgp::composed::SignedSecretKey as pgp::composed::Deserializable>::from_armor_single(&file[..]).unwrap();
     let key = secret.to_public_key();
-    let mut config = pgp::packet::SignatureConfig::from_key(rng06(), &secret.primary_key, pgp::packet::SignatureType::SubkeyRevocation).unwrap();
+    let mut config = pgp::packet::SignatureConfig::from_key(&mut rng(), &secret.primary_key, pgp::packet::SignatureType::SubkeyRevocation).unwrap();
     config.hashed_subpackets = vec![
         Subpacket::regular(SubpacketData::SignatureCreationTime(pgp::types::Timestamp::now())).unwrap(),
         Subpacket::regular(SubpacketData::IssuerFingerprint(secret.primary_key.fingerprint())).unwrap(),

@@ -27,13 +27,13 @@ pub(super) fn made(version: KeyVersion) -> SignedSecretKey {
         .subkeys(vec![sub])
         .build()
         .unwrap();
-    params.generate(rng06()).unwrap()
+    params.generate(&mut rng()).unwrap()
 }
 
 /// A signature of `typ` over `secret`'s own key, made by it, with `padding` characters in what it
 /// signs.
 pub(super) fn own(secret: &SignedSecretKey, typ: SignatureType, padding: usize) -> Signature {
-    let mut config = SignatureConfig::from_key(rng06(), &secret.primary_key, typ).unwrap();
+    let mut config = SignatureConfig::from_key(&mut rng(), &secret.primary_key, typ).unwrap();
     config.hashed_subpackets = vec![
         Subpacket::regular(SubpacketData::SignatureCreationTime(Timestamp::now())).unwrap(),
         Subpacket::regular(SubpacketData::IssuerFingerprint(secret.primary_key.fingerprint())).unwrap(),
@@ -152,7 +152,7 @@ fn a_maker_named_falsely_beside_the_real_one_goes() {
     let secret = made(KeyVersion::V4);
     let key = secret.to_public_key();
     let k = &secret.primary_key;
-    let mut config = SignatureConfig::from_key(rng06(), k, SignatureType::KeyRevocation).unwrap();
+    let mut config = SignatureConfig::from_key(&mut rng(), k, SignatureType::KeyRevocation).unwrap();
     config.hashed_subpackets = vec![Subpacket::regular(SubpacketData::SignatureCreationTime(Timestamp::now())).unwrap()];
     let (other, real) = (pgp::types::KeyId::from([7; 8]), k.legacy_key_id());
     config.unhashed_subpackets =

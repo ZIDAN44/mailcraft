@@ -10,23 +10,21 @@ description = "MailCraft OpenPGP (RFC 9580, PGP/MIME RFC 3156, Autocrypt): keys 
 [lints]
 workspace = true
 
-# rPGP (MIT OR Apache-2.0). Its 0.22 is on the RustCrypto generation before the S/MIME crate's
-# (digest 0.10, rsa 0.9, p256 0.13), built beside it until rPGP moves (rpgp/rpgp#916). bzip2 is
-# left out: GnuPG compresses with ZIP and ZLIB, and MailCraft sends uncompressed.
+# rPGP (MIT OR Apache-2.0), on the S/MIME crate's RustCrypto generation (digest 0.11, rsa 0.10,
+# p256 0.14). bzip2 is left out: GnuPG compresses with ZIP and ZLIB, and MailCraft sends
+# uncompressed.
 [dependencies]
 # Its base64, shared with the other crates.
 mailcraft-model = { workspace = true }
-pgp = { version = "0.22.1", default-features = false }
+pgp = { version = "0.23.0", default-features = false }
 serde = { workspace = true }
 thiserror = { workspace = true }
-# The caller's generator (rand_core 0.10, as the S/MIME crate's), handed to rPGP as its own
-# rand_core 0.6 (`src/rng.rs`).
+# The caller's generator (rand_core 0.10, as the S/MIME crate's and rPGP's own).
 rand_core = "0.10"
-rand_core06 = { package = "rand_core", version = "0.6" }
 
 # In the browser: its clock (rPGP stamps what it signs) and `crypto.getRandomValues`.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-pgp = { version = "0.22.1", default-features = false, features = ["wasm"] }
+pgp = { version = "0.23.0", default-features = false, features = ["wasm"] }
 
 [features]
 # Keys made for other crates' tests (`testing`): one whose owner's withdrawal comes after false

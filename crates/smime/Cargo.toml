@@ -19,8 +19,9 @@ spki = { version = "0.8", features = ["alloc"] }
 x509-cert = { version = "0.3", default-features = false, features = ["pem"] }
 cms = "=0.3.0-rc.2"
 const-oid = { version = "0.10", features = ["db"] }
-# The candidate sspi 0.23 (NTLM and Kerberos, in mailcraft-net) pins exactly: 0.10.0 once it moves.
-rsa = { version = "=0.10.0-rc.18", default-features = false, features = ["std", "encoding"] }
+# PKCS #1 v1.5 (signatures and the RSA key transport most S/MIME mail is encrypted with) is a
+# feature of its own since 0.10.
+rsa = { version = "0.10.0", default-features = false, features = ["std", "encoding", "pkcs1v15"] }
 sha1 = { version = "0.11", features = ["oid"] }
 sha2 = { version = "0.11", features = ["oid"] }
 aes = "0.9"

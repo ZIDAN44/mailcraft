@@ -29,8 +29,7 @@ pub fn withdrawn_past(key: &[u8], false_ones: usize) -> Option<Vec<u8>> {
 /// A key for `uid` made now that signs with a part of its own (a subkey), as many made since
 /// GnuPG 2.3 do: its secret key (binary, no passphrase), and its public key with that part
 /// withdrawn by its owner, the key itself not.
-pub fn signing_part(uid: &str, rng: impl rand_core::CryptoRng) -> Option<(Vec<u8>, Vec<u8>)> {
-    let mut rng = crate::rng::Compat(rng);
+pub fn signing_part(uid: &str, mut rng: impl rand_core::CryptoRng) -> Option<(Vec<u8>, Vec<u8>)> {
     let signs = SubkeyParamsBuilder::default().key_type(KeyType::Ed25519Legacy).can_sign(true).build().ok()?;
     let encrypts = SubkeyParamsBuilder::default().key_type(KeyType::X25519).can_encrypt(EncryptionCaps::All).build().ok()?;
     let mut made = SecretKeyParamsBuilder::default();

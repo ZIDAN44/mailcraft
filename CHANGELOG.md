@@ -79,6 +79,10 @@ on GitHub.
 - Your own address among a meeting's guests no longer has a row of its own in the **Scheduling Assistant** saying **Asking their server…** for good: you have yours, **You** (#523).
 - In the light theme, white words on the title bar's tabs and on buttons in the app's colour are drawn as full as the dark words elsewhere: there they came out thin and grey, and Chinese characters' fine strokes looked broken (#512).
 
+### Security
+
+- Signing, decrypting and signing in with an RSA key (OpenPGP, S/MIME and Kerberos sign-in to Exchange) take the same time whatever the key, and so do OpenPGP's P-256 and P-384 keys: before, how long they took could, in principle, give part of the key away to someone able to time it at work many times over (RUSTSEC-2023-0071, RUSTSEC-2026-0387).
+
 ## 0.46.0
 
 *What testers meet with 0.45.*
