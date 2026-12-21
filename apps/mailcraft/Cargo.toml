@@ -100,7 +100,7 @@ clipboard-win = "5.4"
 # (see `src/platform/apple_events.rs`). Hooking it takes Objective-C, so `unsafe`, which we forbid, and
 # this small crate hides that behind a safe queue. WordCraft, PdfCraft, GridCraft and DeckCraft
 # depend on it too. The `=` pin is deliberate: read what changed upstream before moving it.
-fmv-macos-events = "=0.1.0"
+fmv-macos-events = "=0.2.0"
 # An app menu whose Quit (⌘Q) asks first (`platform/apple_events.rs`). objc2 and objc2-app-kit come
 # in through eframe already; muda builds the menu.
 objc2 = { version = "0.6.4", default-features = false, features = ["std"] }

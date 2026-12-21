@@ -78,8 +78,8 @@
        an Apple event that apps/mailcraft/src/platform/apple_events.rs reads.
 
        There is deliberately no CFBundleURLTypes entry for mailto. Links arrive as a different
-       Apple event that MailCraft has no safe way to receive yet, so registering the scheme would
-       start the app and drop the address. -->
+       Apple event that MailCraft doesn't act on yet, so registering the scheme would start the
+       app and drop the address. -->
   <key>CFBundleDocumentTypes</key>
   <array>
     <dict>

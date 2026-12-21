@@ -10,7 +10,8 @@
 //! plain queue we read from the egui thread.
 //!
 //! Links are out of scope here: a `mailto:` click arrives as a `GURL` event, which the crate
-//! ignores, so `packaging/macos/Info.plist.in` doesn't register the scheme at all.
+//! queues as `Event::Url` since 0.2.0, but `packaging/macos/Info.plist.in` doesn't register the
+//! scheme yet, so one only comes from a program that sends it unasked, and it is dropped.
 //!
 //! And quitting: an app menu whose Quit (⌘Q) asks first, and the quit itself through
 //! `terminate:` ([`install_menu`], [`quit`]); the menu in the window's language ([`relabel`]), with
@@ -46,6 +47,9 @@ pub fn deliver(queue: &Inbox, app: &mut mailcraft_ui_egui::MailApp, ctx: &egui::
                 continue;
             }
             Event::Open(files) => files,
+            // A link (`Event::Url`), and whatever a later version of the crate adds: its `Event`
+            // is `#[non_exhaustive]`.
+            _ => continue,
         };
         let files = files.iter().map(|file| file.to_string_lossy().into_owned()).collect();
         crate::args::Handed::from_finder(files).give(app);
