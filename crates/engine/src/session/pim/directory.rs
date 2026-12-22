@@ -2,10 +2,12 @@
 //! server as names are searched for, so someone added there is found without a restart. What
 //! the servers answer is kept briefly, to spare them a request per frame: a list of people for
 //! [`FOUND_FOR`] seconds, "no one" and failures for [`NONE_FOR`] (someone new is found soon after
-//! the directory knows them). Refresh forgets it all and reads the address books again.
+//! the directory knows them). Refresh forgets it all and reads the address books again. The
+//! user's own LDAP directories (issue #536, [`ldap`]) are asked and answer with it.
 
 use super::*;
 
+pub(in crate::session) mod ldap;
 mod rooms;
 pub use rooms::{RoomsKnown, RoomsState};
 
@@ -20,7 +22,7 @@ const MAX_KEPT: usize = 200;
 /// People's job titles and departments kept at most (issue #213).
 const DETAILS_KEPT: usize = 5_000;
 
-/// What one account's directory answered for one search.
+/// What one directory answered for one search.
 #[derive(Clone, Debug, Default)]
 pub struct Answer {
     pub people: Vec<EmailAddress>,
@@ -32,7 +34,7 @@ pub struct Answer {
 /// The directory searches asked and answered.
 #[derive(Clone, Debug, Default)]
 pub struct Directory {
-    /// (account, search in lower case) → its answer.
+    /// (account, or LDAP directory; search in lower case) → its answer.
     pub answers: HashMap<(String, String), Answer>,
     /// Bumped on every answer and refresh, for what shows the people found.
     pub rev: u64,
@@ -43,6 +45,10 @@ pub struct Directory {
     pub details: HashMap<String, (String, String)>,
     /// The rooms and equipment each account's server listed (issue #293), by account.
     pub rooms: HashMap<String, RoomsKnown>,
+    /// The latest check of an LDAP directory's settings.
+    pub(super) check: Option<ldap::LdapCheck>,
+    /// The highest number an LDAP directory was made with since the start.
+    ldap_made: u32,
 }
 
 /// A search as it's kept and sent: trimmed, lower case.
@@ -66,10 +72,31 @@ impl Session {
             .collect()
     }
 
+    /// Every directory people are looked up in: the organisation's of each account that has one,
+    /// then the user's LDAP ones.
+    pub fn directories(&self) -> Vec<String> {
+        let mut all = self.directory_accounts();
+        all.extend(self.ldap_asked());
+        all
+    }
+
     /// Ask the directories for `query` where their last answer isn't fresh; `force` asks again
     /// whatever they answered, and asks for a search under [`MIN_QUERY`] letters too.
     pub fn look_up_directory(&mut self, query: &str, force: bool) {
         self.ask_directory(query, force, force);
+    }
+
+    /// [`Session::look_up_directory`] now, of the directories an address book
+    /// ([`Session::address_book`]) asks: whom they found so far.
+    pub(crate) fn look_up_from(&mut self, source: &str, query: &str) -> Vec<EmailAddress> {
+        let asked = self.directories_of(source).unwrap_or_default();
+        self.ask_directories(asked.clone(), query, true, true);
+        self.people_in(&asked, query)
+    }
+
+    /// [`Session::look_up_directory`], of these directories alone.
+    pub(in crate::session) fn look_up_in(&mut self, directories: Vec<String>, query: &str) {
+        self.ask_directories(directories, query, false, false);
     }
 
     /// Ask `account`'s own directory about `email` (issue #245: the person themselves, for the
@@ -87,11 +114,15 @@ impl Session {
     /// Ask the directories for `query`: `short`, under [`MIN_QUERY`] letters too (a name Check
     /// Names is given, issue #211); `again`, whatever they answered last.
     pub(crate) fn ask_directory(&mut self, query: &str, short: bool, again: bool) {
+        self.ask_directories(self.directories(), query, short, again);
+    }
+
+    fn ask_directories(&mut self, directories: Vec<String>, query: &str, short: bool, again: bool) {
         let q = key(query);
         if q.is_empty() || (!short && q.chars().count() < MIN_QUERY) {
             return;
         }
-        for account in self.directory_accounts() {
+        for account in directories {
             let k = (account.clone(), q.clone());
             if self.directory_fresh(&k, again) {
                 continue;
@@ -107,7 +138,11 @@ impl Session {
             }
             let keep = self.directory.answers.remove(&k).map(|a| a.people).unwrap_or_default();
             self.directory.answers.insert(k, Answer { people: keep, error: None, at: None });
-            self.jobs.push(Job::SearchDirectory { account, query: q.clone() });
+            let query = q.clone();
+            self.jobs.push(match self.ldap_directories().iter().find(|d| d.id == account) {
+                Some(d) => Job::SearchLdap { directory: d.clone(), query },
+                None => Job::SearchDirectory { account, query },
+            });
         }
     }
 
@@ -127,19 +162,23 @@ impl Session {
     /// be first.
     pub(crate) fn directory_waits(&self, query: &str) -> bool {
         let q = key(query);
-        !q.is_empty()
-            && (self.directory_pending(query) || self.directory_accounts().into_iter().any(|a| !self.directory_fresh(&(a, q.clone()), false)))
+        !q.is_empty() && (self.directory_pending(query) || self.directories().into_iter().any(|a| !self.directory_fresh(&(a, q.clone()), false)))
     }
 
     /// Everyone the directories found for `query`, by name. While a search is being asked, the
     /// longest earlier search it starts with stands in, narrowed to it.
     pub fn directory_people(&self, query: &str) -> Vec<EmailAddress> {
+        self.people_in(&self.directories(), query)
+    }
+
+    /// [`Session::directory_people`], in these directories alone.
+    pub(in crate::session) fn people_in(&self, directories: &[String], query: &str) -> Vec<EmailAddress> {
         let q = key(query);
         if q.is_empty() {
             return Vec::new();
         }
         let mut out: Vec<EmailAddress> = Vec::new();
-        for account in self.directory_accounts() {
+        for account in directories {
             let exact = self.directory.answers.get(&(account.clone(), q.clone())).filter(|a| a.at.is_some() || !a.people.is_empty());
             let people: Vec<EmailAddress> = match exact {
                 Some(a) => a.people.clone(),
@@ -147,7 +186,7 @@ impl Session {
                     .directory
                     .answers
                     .iter()
-                    .filter(|((acc, s), a)| *acc == account && a.at.is_some() && q.starts_with(s.as_str()))
+                    .filter(|((acc, s), a)| acc == account && a.at.is_some() && q.starts_with(s.as_str()))
                     .max_by_key(|((_, s), _)| s.len())
                     .map(|(_, a)| a.people.iter().filter(|p| matches_query(p, &q)).cloned().collect())
                     .unwrap_or_default(),
@@ -168,17 +207,32 @@ impl Session {
         self.directory.answers.iter().any(|((_, s), a)| *s == q && a.at.is_none())
     }
 
-    /// Why a directory couldn't look `query` up (each account's reason), if one couldn't.
+    /// Whether an address book ([`Session::address_book`]) still waits for a directory about
+    /// `query`, and why those that couldn't answer didn't.
+    pub fn address_book_waits(&self, source: &str, query: &str) -> (bool, Vec<String>) {
+        let Some(asked) = self.directories_of(source) else { return (false, Vec::new()) };
+        let q = key(query);
+        let pending = asked.iter().any(|d| self.directory.answers.get(&(d.clone(), q.clone())).is_some_and(|a| a.at.is_none()));
+        (pending, self.errors_in(&asked, query))
+    }
+
+    /// Why a directory couldn't look `query` up (each one's reason, by its account's address or an
+    /// LDAP directory's name), if one couldn't.
     pub fn directory_errors(&self, query: &str) -> Vec<String> {
+        self.errors_in(&self.directories(), query)
+    }
+
+    fn errors_in(&self, directories: &[String], query: &str) -> Vec<String> {
         let q = key(query);
         let mut out: Vec<String> = self
             .directory
             .answers
             .iter()
             // One waiting for permission is asked for it instead ([`Session::allow_directory`]).
-            .filter(|((acc, s), a)| *s == q && a.at.is_some() && !self.directory.consent.contains(acc))
+            .filter(|((acc, s), a)| *s == q && directories.contains(acc) && a.at.is_some() && !self.directory.consent.contains(acc))
             .filter_map(|((acc, _), a)| {
-                let who = self.account(acc).map_or_else(|| acc.clone(), |x| x.config.email.clone());
+                let ldap = || self.ldap_directory(acc).map(|d| d.name.clone());
+                let who = self.account(acc).map(|x| x.config.email.clone()).or_else(ldap).unwrap_or_else(|| acc.clone());
                 a.error.as_ref().map(|e| format!("{who}: {e}"))
             })
             .collect();

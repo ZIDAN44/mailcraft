@@ -2951,3 +2951,45 @@ count	occurrences	повторений
 	Looking through the Inbox…	Просмотр папки «Входящие»…
 	Your browser opens to sign in as {email}.	Откроется браузер для входа как {email}.
 	Copy to new event	Копировать в новое событие
+	Add a directory	Добавить каталог
+	Add directory…	Добавить каталог…
+	An LDAP directory, asked as you search	Каталог LDAP, к которому обращаются при поиске
+	Asks the directory {name} at {server} for the names typed	Запрашивает введённые имена в каталоге {name} на {server}
+	Change a directory	Изменить каталог
+	Check a directory	Проверить каталог
+	Directories	Каталоги
+	Directory server: {server}	Сервер каталога: {server}
+	Directory settings	Параметры каталога
+	Directory: {name}	Каталог: {name}
+	LDAP directories, such as your organisation's, where people are looked up as you address mail	Каталоги LDAP, например вашей организации, в которых ищутся люди, когда вы указываете получателей
+	People in it are found as you address mail, beside your contacts. MailCraft only reads it.	Люди из него предлагаются, когда вы указываете получателей, рядом с вашими контактами. MailCraft только читает его.
+	Remove a directory	Удалить каталог
+	Remove directory?	Удалить каталог?
+	People in “{name}” are no longer found from MailCraft. Nothing changes in the directory itself.	MailCraft больше не найдёт людей из «{name}». В самом каталоге ничего не меняется.
+	Search base (optional)	База поиска (необязательно)
+	Search base: {base}	База поиска: {base}
+	Left empty: where the server says people are	Если пусто: там, где люди находятся по данным сервера
+	The directory asks for a user name and password	Каталог запрашивает имя пользователя и пароль
+	Directory server (LDAP)	Сервер каталога (LDAP)
+	Without encryption, others on the network can see whom you look up and change what the directory answers.	Без шифрования другие в сети могут видеть, кого вы ищете, и изменять ответы каталога.
+	The directory answered, and people were found in it.	Каталог ответил, и в нём нашлись люди.
+	The directory answered, but no one with an email address was found in it.	Каталог ответил, но никого с адресом электронной почты в нём не нашлось.
+	Searching the directory…	Поиск в каталоге…
+	Type a name to search the directory.	Введите имя для поиска в каталоге.
+	Test	Проверить
+	Shows the agent your directories: their servers, and whom each is signed in to as	Показывает агенту ваши каталоги: их серверы и имена, под которыми выполняется вход
+	Removes the directory, and forgets its password	Удаляет каталог и забывает его пароль
+	not encrypted	без шифрования
+	not searched: your organisation requires encryption	поиск не ведётся: ваша организация требует шифрования
+	The directory doesn't say where its people are: fill in the search base	Каталог не сообщает, где находятся люди: заполните базу поиска
+	give the server's name alone, such as ldap.example.org	Укажите только имя сервера, например ldap.example.org
+	type the directory's password	введите пароль каталога
+	Type the user name the directory asks for	Введите имя пользователя, которое запрашивает каталог
+	Give a port from 1 to 65535	Укажите порт от 1 до 65535
+	your organisation requires encrypted connections: choose SSL/TLS or STARTTLS	ваша организация требует шифрованных подключений: выберите SSL/TLS или STARTTLS
+	there are ten directories already, the most there can be: remove one first	уже есть десять каталогов, больше нельзя: сначала удалите один
+	its password isn't kept on this computer: type it again in File › Options › Mail	его пароль не сохранён на этом компьютере: введите его снова в разделе Файл › Параметры › Почта
+	A new password goes to {server}	Новый пароль отправляется на {server}
+	the user name is too long for its password to be kept	имя пользователя слишком длинное, чтобы сохранить его пароль
+	Remove directory…	Удалить каталог…
+	Port	Порт

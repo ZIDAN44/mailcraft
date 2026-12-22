@@ -2946,3 +2946,45 @@ count	occurrences	次
 	Looking through the Inbox…	正在查看收件匣…
 	Your browser opens to sign in as {email}.	將開啟瀏覽器，以 {email} 登入。
 	Copy to new event	複製到新活動
+	Add a directory	新增目錄
+	Add directory…	新增目錄…
+	An LDAP directory, asked as you search	搜尋時查詢的 LDAP 目錄
+	Asks the directory {name} at {server} for the names typed	向 {server} 上的目錄 {name} 查詢輸入的姓名
+	Change a directory	變更目錄
+	Check a directory	檢查目錄
+	Directories	目錄
+	Directory server: {server}	目錄伺服器: {server}
+	Directory settings	目錄設定
+	Directory: {name}	目錄: {name}
+	LDAP directories, such as your organisation's, where people are looked up as you address mail	填寫收件者時用來尋找人員的 LDAP 目錄，例如組織的目錄
+	People in it are found as you address mail, beside your contacts. MailCraft only reads it.	填寫收件者時，除了連絡人之外也會找到其中的人員。MailCraft 只會讀取該目錄。
+	Remove a directory	移除目錄
+	Remove directory?	要移除目錄嗎？
+	People in “{name}” are no longer found from MailCraft. Nothing changes in the directory itself.	MailCraft 將不再找到「{name}」中的人員。目錄本身不會有任何變更。
+	Search base (optional)	搜尋基準（選填）
+	Search base: {base}	搜尋基準: {base}
+	Left empty: where the server says people are	留空: 使用伺服器指出的人員位置
+	The directory asks for a user name and password	目錄需要使用者名稱和密碼
+	Directory server (LDAP)	目錄伺服器 (LDAP)
+	Without encryption, others on the network can see whom you look up and change what the directory answers.	未加密時，網路上的其他人可以看到你查詢了誰，並能更改目錄的回答。
+	The directory answered, and people were found in it.	目錄已回應，並在其中找到人員。
+	The directory answered, but no one with an email address was found in it.	目錄已回應，但沒有找到有電子郵件地址的人員。
+	Searching the directory…	正在搜尋目錄…
+	Type a name to search the directory.	輸入姓名以搜尋目錄。
+	Test	測試
+	Shows the agent your directories: their servers, and whom each is signed in to as	向代理程式顯示你的目錄: 其伺服器以及各自的登入身分
+	Removes the directory, and forgets its password	移除目錄並忘記其密碼
+	not encrypted	未加密
+	not searched: your organisation requires encryption	不搜尋: 你的組織要求加密
+	The directory doesn't say where its people are: fill in the search base	目錄沒有指出人員的位置: 請填寫搜尋基準
+	give the server's name alone, such as ldap.example.org	請只填寫伺服器名稱，例如 ldap.example.org
+	type the directory's password	請輸入目錄的密碼
+	Type the user name the directory asks for	請輸入目錄要求的使用者名稱
+	Give a port from 1 to 65535	請填寫 1 到 65535 之間的連接埠
+	your organisation requires encrypted connections: choose SSL/TLS or STARTTLS	您的組織要求使用加密連線：請選擇 SSL/TLS 或 STARTTLS
+	there are ten directories already, the most there can be: remove one first	已有十個目錄，達到上限：請先移除一個
+	its password isn't kept on this computer: type it again in File › Options › Mail	其密碼未儲存在此電腦上：請在 檔案 › 選項 › 郵件 中重新輸入
+	A new password goes to {server}	新密碼會傳送到 {server}
+	the user name is too long for its password to be kept	使用者名稱太長，無法儲存其密碼
+	Remove directory…	移除目錄…
+	Port	連接埠

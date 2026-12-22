@@ -2942,3 +2942,45 @@ count	occurrences	مرات
 	Looking through the Inbox…	جارٍ البحث في علبة الوارد…
 	Your browser opens to sign in as {email}.	سيُفتح متصفحك لتسجيل الدخول باسم {email}.
 	Copy to new event	نسخ إلى حدث جديد
+	Add a directory	إضافة دليل
+	Add directory…	إضافة دليل…
+	An LDAP directory, asked as you search	دليل LDAP يُسأل أثناء بحثك
+	Asks the directory {name} at {server} for the names typed	يبحث عن الأسماء المكتوبة في الدليل {name} على {server}
+	Change a directory	تغيير دليل
+	Check a directory	فحص دليل
+	Directories	الأدلة
+	Directory server: {server}	خادم الدليل: {server}
+	Directory settings	إعدادات الدليل
+	Directory: {name}	الدليل: {name}
+	LDAP directories, such as your organisation's, where people are looked up as you address mail	أدلة LDAP، مثل دليل مؤسستك، يُبحث فيها عن الأشخاص عند كتابة المستلمين
+	People in it are found as you address mail, beside your contacts. MailCraft only reads it.	يظهر الأشخاص الموجودون فيه عند كتابة المستلمين، بجانب جهات اتصالك. يقرؤه MailCraft فقط.
+	Remove a directory	إزالة دليل
+	Remove directory?	إزالة الدليل؟
+	People in “{name}” are no longer found from MailCraft. Nothing changes in the directory itself.	لن يعثر MailCraft بعد الآن على الأشخاص في ”{name}“. لا يتغير شيء في الدليل نفسه.
+	Search base (optional)	قاعدة البحث (اختياري)
+	Search base: {base}	قاعدة البحث: {base}
+	Left empty: where the server says people are	إن تُركت فارغة: حيث يقول الخادم إن الأشخاص موجودون
+	The directory asks for a user name and password	يطلب الدليل اسم مستخدم وكلمة مرور
+	Directory server (LDAP)	خادم الدليل (LDAP)
+	Without encryption, others on the network can see whom you look up and change what the directory answers.	بدون تشفير، يمكن لآخرين على الشبكة رؤية من تبحث عنه وتغيير ما يجيب به الدليل.
+	The directory answered, and people were found in it.	أجاب الدليل، وعُثر على أشخاص فيه.
+	The directory answered, but no one with an email address was found in it.	أجاب الدليل، لكن لم يُعثر فيه على أحد لديه عنوان بريد إلكتروني.
+	Searching the directory…	جارٍ البحث في الدليل…
+	Type a name to search the directory.	اكتب اسمًا للبحث في الدليل.
+	Test	اختبار
+	Shows the agent your directories: their servers, and whom each is signed in to as	يعرض للوكيل أدلتك: خوادمها واسم من يسجّل الدخول إلى كل منها
+	Removes the directory, and forgets its password	يزيل الدليل وينسى كلمة مروره
+	not encrypted	غير مشفّر
+	not searched: your organisation requires encryption	لا يُبحث فيه: مؤسستك تتطلب التشفير
+	The directory doesn't say where its people are: fill in the search base	لا يذكر الدليل مكان الأشخاص فيه: املأ قاعدة البحث
+	give the server's name alone, such as ldap.example.org	اكتب اسم الخادم وحده، مثل ldap.example.org
+	type the directory's password	اكتب كلمة مرور الدليل
+	Type the user name the directory asks for	اكتب اسم المستخدم الذي يطلبه الدليل
+	Give a port from 1 to 65535	حدّد منفذًا من 1 إلى 65535
+	your organisation requires encrypted connections: choose SSL/TLS or STARTTLS	تشترط مؤسستك اتصالات مشفّرة: اختر SSL/TLS أو STARTTLS
+	there are ten directories already, the most there can be: remove one first	توجد عشرة أدلة بالفعل، وهو الحد الأقصى: أزل واحدًا أولًا
+	its password isn't kept on this computer: type it again in File › Options › Mail	كلمة مروره غير محفوظة على هذا الكمبيوتر: اكتبها من جديد في ملف › خيارات › البريد
+	A new password goes to {server}	تذهب كلمة مرور جديدة إلى {server}
+	the user name is too long for its password to be kept	اسم المستخدم أطول من أن تُحفظ كلمة مروره
+	Remove directory…	إزالة الدليل…
+	Port	المنفذ

@@ -115,6 +115,23 @@ fn people_found_in_the_directory_count_as_known() {
     assert!(matches!(warning(&s), Some(SenderWarning::NameOfKnownPerson { known, .. }) if known == "dana.whitfield@contoso.example"));
 }
 
+/// Issue #536: so do an LDAP directory's, but not one's asked without encryption, whose answers
+/// anyone on the way can have written.
+#[test]
+fn people_in_a_directory_asked_in_clear_do_not_count_as_known() {
+    for (security, known) in [("tls", true), ("none", false)] {
+        let mut s = sample_session(&format!("known-ldap-{security}"));
+        let new = json!({"host": "ldap.contoso.example", "security": security});
+        let id = s.run("ldap.add", &new).unwrap()["directory"].as_str().unwrap().to_string();
+        s.look_up_directory("dana", true);
+        let dana =
+            mailcraft_model::DirectoryPerson { name: "Dana Whitfield".into(), email: "dana.whitfield@contoso.example".into(), ..Default::default() };
+        s.apply(Event::Directory { account: id, query: "dana".into(), people: vec![dana], error: None, consent: false });
+        deliver(&mut s, 1, ("Whitfield, Dana", "dana.whitfield.ceo@gmail.com"), "Wire", "");
+        assert_eq!(warning(&s).is_some(), known, "{security}");
+    }
+}
+
 #[test]
 fn the_list_shows_strangers_addresses() {
     let mut s = sample_session("sender-addresses");

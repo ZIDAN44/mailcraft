@@ -13,6 +13,7 @@ use crate::*;
 
 mod acted_on;
 mod changed;
+mod ldap;
 mod settings;
 mod shown;
 mod turn;
@@ -221,7 +222,7 @@ impl MailApp {
         }
         self.ui.agents.next = self.ui.agents.next.wrapping_add(1);
         let ticket = self.ui.agents.next;
-        let shown = shown_params(&params);
+        let shown = shown_params(&ldap::covered(command, &params));
         let (about, binds) = self.agent_question(command, &params);
         // Nothing being written: nothing to ask about (found in review: one written before Allow
         // was sent, never asked about).
@@ -869,6 +870,7 @@ impl MailApp {
             | "account.useProviderServers"
             | "account.signatureDefaults" => self.described_setting(command, params),
             c if c.starts_with("rules.") => return self.described_rules(command, params),
+            c if c.starts_with("ldap.") => self.described_ldap(command, params),
             c if c.starts_with("quickStep.") => self.described_quick_step(command, params),
             _ => Vec::new(),
         };

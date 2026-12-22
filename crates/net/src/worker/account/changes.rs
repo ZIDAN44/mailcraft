@@ -205,6 +205,9 @@ impl Worker {
             | Job::FindHeldKeys { .. }
             | Job::UseHeldKey { .. }
             | Job::Pgp { .. }
+            | Job::SearchLdap { .. }
+            | Job::CheckLdap { .. }
+            | Job::LdapPassword { .. }
             | Job::CheckUpdates
             | Job::StopSearch => {}
             Job::Start { .. }

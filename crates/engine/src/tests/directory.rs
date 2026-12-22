@@ -4,6 +4,8 @@
 
 use super::*;
 
+mod ldap;
+
 /// An EWS account in the sample session, with what adding it queued taken.
 fn exchange(s: &mut Session, agent: Option<&str>) -> String {
     let mut p = json!({"email": "riley@contoso.example", "password": "pw", "username": "CONTOSO\\riley", "ews": "mail.contoso.example"});

@@ -2933,3 +2933,45 @@ count	occurrences	keer
 	Looking through the Inbox…	Postvak IN wordt doorzocht…
 	Your browser opens to sign in as {email}.	Uw browser wordt geopend om u aan te melden als {email}.
 	Copy to new event	Kopiëren naar nieuwe afspraak
+	Add a directory	Een adreslijst toevoegen
+	Add directory…	Adreslijst toevoegen…
+	An LDAP directory, asked as you search	Een LDAP-adreslijst, geraadpleegd terwijl je zoekt
+	Asks the directory {name} at {server} for the names typed	Vraagt de adreslijst {name} op {server} naar de getypte namen
+	Change a directory	Een adreslijst wijzigen
+	Check a directory	Een adreslijst controleren
+	Directories	Adreslijsten
+	Directory server: {server}	Adreslijstserver: {server}
+	Directory settings	Instellingen van de adreslijst
+	Directory: {name}	Adreslijst: {name}
+	LDAP directories, such as your organisation's, where people are looked up as you address mail	LDAP-adreslijsten, zoals die van je organisatie, waarin mensen worden opgezocht als je e-mail adresseert
+	People in it are found as you address mail, beside your contacts. MailCraft only reads it.	Mensen erin worden gevonden als je e-mail adresseert, naast je contactpersonen. MailCraft leest de lijst alleen.
+	Remove a directory	Een adreslijst verwijderen
+	Remove directory?	Adreslijst verwijderen?
+	People in “{name}” are no longer found from MailCraft. Nothing changes in the directory itself.	MailCraft vindt mensen in “{name}” niet meer. In de adreslijst zelf verandert niets.
+	Search base (optional)	Zoekbasis (optioneel)
+	Search base: {base}	Zoekbasis: {base}
+	Left empty: where the server says people are	Leeg gelaten: waar de mensen volgens de server staan
+	The directory asks for a user name and password	De adreslijst vraagt om een gebruikersnaam en wachtwoord
+	Directory server (LDAP)	Adreslijstserver (LDAP)
+	Without encryption, others on the network can see whom you look up and change what the directory answers.	Zonder versleuteling kunnen anderen op het netwerk zien wie je opzoekt en de antwoorden van de adreslijst veranderen.
+	The directory answered, and people were found in it.	De adreslijst antwoordde en er zijn mensen in gevonden.
+	The directory answered, but no one with an email address was found in it.	De adreslijst antwoordde, maar er is niemand met een e-mailadres in gevonden.
+	Searching the directory…	Zoeken in de adreslijst…
+	Type a name to search the directory.	Typ een naam om in de adreslijst te zoeken.
+	Test	Testen
+	Shows the agent your directories: their servers, and whom each is signed in to as	Laat de agent je adreslijsten zien: hun servers en met welke gebruiker je je bij elk aanmeldt
+	Removes the directory, and forgets its password	Verwijdert de adreslijst en vergeet het wachtwoord
+	not encrypted	niet versleuteld
+	not searched: your organisation requires encryption	niet doorzocht: je organisatie vereist versleuteling
+	The directory doesn't say where its people are: fill in the search base	De adreslijst vermeldt niet waar de mensen staan: vul de zoekbasis in
+	give the server's name alone, such as ldap.example.org	Geef alleen de naam van de server, zoals ldap.example.org
+	type the directory's password	typ het wachtwoord van de adreslijst
+	Type the user name the directory asks for	Typ de gebruikersnaam waar de adreslijst om vraagt
+	Give a port from 1 to 65535	Geef een poort van 1 tot 65535
+	your organisation requires encrypted connections: choose SSL/TLS or STARTTLS	je organisatie vereist versleutelde verbindingen: kies SSL/TLS of STARTTLS
+	there are ten directories already, the most there can be: remove one first	er zijn al tien adreslijsten, het maximum: verwijder er eerst een
+	its password isn't kept on this computer: type it again in File › Options › Mail	het wachtwoord is niet op deze computer opgeslagen: typ het opnieuw in Bestand › Opties › Mail
+	A new password goes to {server}	Een nieuw wachtwoord gaat naar {server}
+	the user name is too long for its password to be kept	de gebruikersnaam is te lang om het wachtwoord op te slaan
+	Remove directory…	Adreslijst verwijderen…
+	Port	Poort

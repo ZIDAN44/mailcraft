@@ -212,6 +212,8 @@ pub struct Pool {
     removed: Arc<keys::Removed>,
     /// Each account as it is now, until it's removed or starts over (`lives.rs`).
     lives: HashMap<String, lives::Life>,
+    /// The user's LDAP directories being asked (`ldap.rs`).
+    ldap: ldap::Lines,
 }
 
 use changes::{DraftOrder, keep_draft};
@@ -275,6 +277,7 @@ impl Pool {
             outbox_taken: OutboxTaken::default(),
             removed: Arc::default(),
             lives: HashMap::new(),
+            ldap: ldap::Lines::default(),
         }
     }
 
@@ -421,6 +424,7 @@ mod data_files;
 mod edits;
 mod indexing;
 mod keys;
+mod ldap;
 mod lives;
 mod routing;
 

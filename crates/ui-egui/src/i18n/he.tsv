@@ -2933,3 +2933,45 @@ count	occurrences	פעמים
 	Looking through the Inbox…	מתבצע חיפוש בתיבת הדואר הנכנס…
 	Your browser opens to sign in as {email}.	הדפדפן ייפתח כדי להתחבר בתור {email}.
 	Copy to new event	העתקה לאירוע חדש
+	Add a directory	הוספת ספרייה
+	Add directory…	הוספת ספרייה…
+	An LDAP directory, asked as you search	ספריית LDAP שנשאלת בזמן החיפוש
+	Asks the directory {name} at {server} for the names typed	מחפש את השמות שהוקלדו בספרייה {name} בשרת {server}
+	Change a directory	שינוי ספרייה
+	Check a directory	בדיקת ספרייה
+	Directories	ספריות
+	Directory server: {server}	שרת הספרייה: {server}
+	Directory settings	הגדרות הספרייה
+	Directory: {name}	ספרייה: {name}
+	LDAP directories, such as your organisation's, where people are looked up as you address mail	ספריות LDAP, כמו זו של הארגון שלך, שבהן מחפשים אנשים בעת הקלדת נמענים
+	People in it are found as you address mail, beside your contacts. MailCraft only reads it.	אנשים בספרייה נמצאים בעת הקלדת נמענים, לצד אנשי הקשר שלך. MailCraft רק קורא אותה.
+	Remove a directory	הסרת ספרייה
+	Remove directory?	להסיר את הספרייה?
+	People in “{name}” are no longer found from MailCraft. Nothing changes in the directory itself.	אנשים ב-”{name}” לא יימצאו עוד ב-MailCraft. דבר אינו משתנה בספרייה עצמה.
+	Search base (optional)	בסיס החיפוש (אופציונלי)
+	Search base: {base}	בסיס החיפוש: {base}
+	Left empty: where the server says people are	אם ריק: היכן שהשרת אומר שהאנשים נמצאים
+	The directory asks for a user name and password	הספרייה דורשת שם משתמש וסיסמה
+	Directory server (LDAP)	שרת הספרייה (LDAP)
+	Without encryption, others on the network can see whom you look up and change what the directory answers.	ללא הצפנה, אחרים ברשת יכולים לראות את מי חיפשת ולשנות את תשובות הספרייה.
+	The directory answered, and people were found in it.	הספרייה השיבה, ונמצאו בה אנשים.
+	The directory answered, but no one with an email address was found in it.	הספרייה השיבה, אך לא נמצא בה איש עם כתובת דוא״ל.
+	Searching the directory…	מחפש בספרייה…
+	Type a name to search the directory.	הקלד שם כדי לחפש בספרייה.
+	Test	בדיקה
+	Shows the agent your directories: their servers, and whom each is signed in to as	מציג לסוכן את הספריות שלך: השרתים שלהן ובאיזה שם מתחברים לכל אחת
+	Removes the directory, and forgets its password	מסיר את הספרייה ושוכח את הסיסמה שלה
+	not encrypted	לא מוצפן
+	not searched: your organisation requires encryption	לא מחפשים בה: הארגון שלך דורש הצפנה
+	The directory doesn't say where its people are: fill in the search base	הספרייה אינה מציינת היכן האנשים שבה: מלא את בסיס החיפוש
+	give the server's name alone, such as ldap.example.org	ציין רק את שם השרת, למשל ldap.example.org
+	type the directory's password	הקלד את סיסמת הספרייה
+	Type the user name the directory asks for	הקלד את שם המשתמש שהספרייה מבקשת
+	Give a port from 1 to 65535	ציין יציאה בין 1 ל-65535
+	your organisation requires encrypted connections: choose SSL/TLS or STARTTLS	הארגון שלך דורש חיבורים מוצפנים: בחר SSL/TLS או STARTTLS
+	there are ten directories already, the most there can be: remove one first	כבר יש עשר ספריות, המספר המרבי: הסר אחת תחילה
+	its password isn't kept on this computer: type it again in File › Options › Mail	הסיסמה שלה אינה שמורה במחשב הזה: הקלד אותה שוב בקובץ › אפשרויות › דואר
+	A new password goes to {server}	סיסמה חדשה נשלחת אל {server}
+	the user name is too long for its password to be kept	שם המשתמש ארוך מכדי לשמור את הסיסמה שלו
+	Remove directory…	הסר ספרייה…
+	Port	יציאה

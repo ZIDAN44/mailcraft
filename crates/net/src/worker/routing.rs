@@ -43,6 +43,9 @@ impl Pool {
             Job::AllowDirectory { account } => self.allow_directory(account),
             Job::Discover { email, rules } => self.discover(email, rules),
             Job::CheckAccount { check, account, password, smtp_password } => self.check_account(check, account, password, smtp_password),
+            Job::SearchLdap { directory, query } => self.search_ldap(directory, query),
+            Job::CheckLdap { check, directory, password } => self.check_ldap(check, directory, password),
+            Job::LdapPassword { directory, password } => self.keep_ldap_password(&directory, &password),
             Job::FindProviderServers { account, email, host, names, rules } => self.find_provider_servers(account, email, host, names, rules),
             Job::ImportPst { account, path, resume } => self.import_pst(account, path, resume),
             Job::RereadDataFile { account, path } => self.reread_data_file(account, path),
@@ -336,6 +339,7 @@ impl Pool {
     fn work_offline(&mut self, on: bool) {
         self.offline = on;
         if on {
+            self.ldap.close();
             let ids: Vec<String> = self.workers.keys().cloned().collect();
             for id in ids {
                 self.stop(&id);

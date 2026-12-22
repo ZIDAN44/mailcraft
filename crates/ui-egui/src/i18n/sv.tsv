@@ -2933,3 +2933,45 @@ count	occurrences	tillfällen
 	Looking through the Inbox…	Söker igenom inkorgen…
 	Your browser opens to sign in as {email}.	Webbläsaren öppnas för att logga in som {email}.
 	Copy to new event	Kopiera till ny händelse
+	Add a directory	Lägg till en katalog
+	Add directory…	Lägg till katalog…
+	An LDAP directory, asked as you search	En LDAP-katalog som tillfrågas medan du söker
+	Asks the directory {name} at {server} for the names typed	Frågar katalogen {name} på {server} efter de inskrivna namnen
+	Change a directory	Ändra en katalog
+	Check a directory	Kontrollera en katalog
+	Directories	Kataloger
+	Directory server: {server}	Katalogserver: {server}
+	Directory settings	Kataloginställningar
+	Directory: {name}	Katalog: {name}
+	LDAP directories, such as your organisation's, where people are looked up as you address mail	LDAP-kataloger, till exempel din organisations, där personer slås upp när du adresserar e-post
+	People in it are found as you address mail, beside your contacts. MailCraft only reads it.	Personer i den hittas när du adresserar e-post, bredvid dina kontakter. MailCraft läser den bara.
+	Remove a directory	Ta bort en katalog
+	Remove directory?	Ta bort katalogen?
+	People in “{name}” are no longer found from MailCraft. Nothing changes in the directory itself.	MailCraft hittar inte längre personer i ”{name}”. Inget ändras i själva katalogen.
+	Search base (optional)	Sökbas (valfritt)
+	Search base: {base}	Sökbas: {base}
+	Left empty: where the server says people are	Om den är tom: där servern säger att personerna finns
+	The directory asks for a user name and password	Katalogen kräver ett användarnamn och lösenord
+	Directory server (LDAP)	Katalogserver (LDAP)
+	Without encryption, others on the network can see whom you look up and change what the directory answers.	Utan kryptering kan andra på nätverket se vem du slår upp och ändra vad katalogen svarar.
+	The directory answered, and people were found in it.	Katalogen svarade och personer hittades i den.
+	The directory answered, but no one with an email address was found in it.	Katalogen svarade, men ingen med en e-postadress hittades i den.
+	Searching the directory…	Söker i katalogen…
+	Type a name to search the directory.	Skriv ett namn för att söka i katalogen.
+	Test	Testa
+	Shows the agent your directories: their servers, and whom each is signed in to as	Visar agenten dina kataloger: deras servrar och vem du loggar in på var och en som
+	Removes the directory, and forgets its password	Tar bort katalogen och glömmer dess lösenord
+	not encrypted	inte krypterad
+	not searched: your organisation requires encryption	genomsöks inte: din organisation kräver kryptering
+	The directory doesn't say where its people are: fill in the search base	Katalogen säger inte var dess personer finns: fyll i sökbasen
+	give the server's name alone, such as ldap.example.org	Ange bara serverns namn, till exempel ldap.example.org
+	type the directory's password	skriv katalogens lösenord
+	Type the user name the directory asks for	Skriv användarnamnet som katalogen frågar efter
+	Give a port from 1 to 65535	Ange en port från 1 till 65535
+	your organisation requires encrypted connections: choose SSL/TLS or STARTTLS	din organisation kräver krypterade anslutningar: välj SSL/TLS eller STARTTLS
+	there are ten directories already, the most there can be: remove one first	det finns redan tio kataloger, det högsta antalet: ta bort en först
+	its password isn't kept on this computer: type it again in File › Options › Mail	lösenordet är inte sparat på den här datorn: skriv det igen i Arkiv › Inställningar › E-post
+	A new password goes to {server}	Ett nytt lösenord skickas till {server}
+	the user name is too long for its password to be kept	användarnamnet är för långt för att lösenordet ska kunna sparas
+	Remove directory…	Ta bort katalog…
+	Port	Port

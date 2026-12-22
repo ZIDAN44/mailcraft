@@ -87,6 +87,18 @@ pub(super) fn whole(text: &str) -> String {
     cut(text, usize::MAX)
 }
 
+/// A server, whole as a URL is (found in the thirteenth review: a server's name, cut at 200
+/// characters, hid where the password went past what was shown), and how it's encrypted.
+pub(super) fn server_whole(srv: &mailcraft_engine::model::ServerConfig) -> String {
+    use mailcraft_engine::model::Security;
+    let server = format!("{}:{}", whole(srv.host.trim()), srv.port);
+    match srv.security {
+        Security::None => tf!("{server}, not encrypted", server = server),
+        Security::Tls => format!("{server}, SSL/TLS"),
+        Security::StartTls => format!("{server}, STARTTLS"),
+    }
+}
+
 /// A person as the question shows them: their address whole, its hidden characters marked, after
 /// their name cut short past [`NAME_SHOWN`] characters; what isn't an address, as [`shown`].
 pub(super) fn person(text: &str) -> String {
@@ -203,21 +215,12 @@ impl MailApp {
     /// As [`MailApp::described_check`], of `config` where it's given in place of what the params
     /// make (`account.useProviderServers`'s servers).
     pub(super) fn described_config(&self, config: Option<mailcraft_engine::model::AccountConfig>, params: &Value, check: bool) -> Vec<String> {
-        use mailcraft_engine::model::{IncomingServer, Security, ServerConfig};
+        use mailcraft_engine::model::IncomingServer;
         let s = &self.session;
         let Some(c) = config.or_else(|| s.account_to_check(params)) else { return Vec::new() };
         let kept = params.get("account").and_then(Value::as_str).and_then(|id| s.account(id)).map(|a| a.config.clone());
         // Each how it's encrypted (found in review: a change of it alone said nothing).
-        let at = |srv: &ServerConfig| {
-            // Whole, as a URL is (found in the thirteenth review: a server's name, cut at 200
-            // characters, hid where the password went past what was shown).
-            let server = format!("{}:{}", whole(srv.host.trim()), srv.port);
-            match srv.security {
-                Security::None => tf!("{server}, not encrypted", server = server),
-                Security::Tls => format!("{server}, SSL/TLS"),
-                Security::StartTls => format!("{server}, STARTTLS"),
-            }
-        };
+        let at = server_whole;
         // The one the check signs in to, as it chooses it (found in the thirteenth review: this
         // chose JMAP first and the check POP, on a POP account given a JMAP address).
         let incoming = |a: &mailcraft_engine::model::AccountConfig| match a.incoming_server() {

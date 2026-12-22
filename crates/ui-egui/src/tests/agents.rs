@@ -10,6 +10,7 @@ mod binding;
 mod by_hand;
 mod changed;
 mod changes;
+mod directories;
 mod later;
 mod numbers;
 pub(super) mod opened_on;

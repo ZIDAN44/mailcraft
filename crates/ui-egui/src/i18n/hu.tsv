@@ -2938,3 +2938,45 @@ count	occurrences	előfordulás
 	Looking through the Inbox…	Keresés a beérkezett üzenetek között…
 	Your browser opens to sign in as {email}.	Megnyílik a böngésző a bejelentkezéshez a következőként: {email}.
 	Copy to new event	Másolás új eseménybe
+	Add a directory	Címtár hozzáadása
+	Add directory…	Címtár hozzáadása…
+	An LDAP directory, asked as you search	LDAP-címtár, keresés közben lekérdezve
+	Asks the directory {name} at {server} for the names typed	A beírt neveket lekérdezi a(z) {name} címtárból itt: {server}
+	Change a directory	Címtár módosítása
+	Check a directory	Címtár ellenőrzése
+	Directories	Címtárak
+	Directory server: {server}	Címtárkiszolgáló: {server}
+	Directory settings	Címtár beállításai
+	Directory: {name}	Címtár: {name}
+	LDAP directories, such as your organisation's, where people are looked up as you address mail	LDAP-címtárak, például a szervezetedé, amelyekben a címzettek megadásakor személyeket keres
+	People in it are found as you address mail, beside your contacts. MailCraft only reads it.	A benne lévő személyek a címzettek megadásakor a névjegyeid mellett jelennek meg. A MailCraft csak olvassa.
+	Remove a directory	Címtár eltávolítása
+	Remove directory?	Eltávolítod a címtárat?
+	People in “{name}” are no longer found from MailCraft. Nothing changes in the directory itself.	A MailCraft többé nem találja meg a(z) „{name}” címtárban lévő személyeket. Magában a címtárban semmi sem változik.
+	Search base (optional)	Keresési alap (nem kötelező)
+	Search base: {base}	Keresési alap: {base}
+	Left empty: where the server says people are	Üresen hagyva: ahol a kiszolgáló szerint a személyek vannak
+	The directory asks for a user name and password	A címtár felhasználónevet és jelszót kér
+	Directory server (LDAP)	Címtárkiszolgáló (LDAP)
+	Without encryption, others on the network can see whom you look up and change what the directory answers.	Titkosítás nélkül mások a hálózaton láthatják, kit keresel, és módosíthatják a címtár válaszait.
+	The directory answered, and people were found in it.	A címtár válaszolt, és személyeket is talált benne.
+	The directory answered, but no one with an email address was found in it.	A címtár válaszolt, de nem található benne senki, akinek van e-mail-címe.
+	Searching the directory…	Keresés a címtárban…
+	Type a name to search the directory.	Írj be egy nevet a címtárban való kereséshez.
+	Test	Tesztelés
+	Shows the agent your directories: their servers, and whom each is signed in to as	Megmutatja az ügynöknek a címtáraidat: a kiszolgálóikat, és hogy melyikbe milyen néven jelentkezel be
+	Removes the directory, and forgets its password	Eltávolítja a címtárat, és elfelejti a jelszavát
+	not encrypted	nem titkosított
+	not searched: your organisation requires encryption	nem keres benne: a szervezeted titkosítást követel meg
+	The directory doesn't say where its people are: fill in the search base	A címtár nem adja meg, hol vannak a személyek: töltsd ki a keresési alapot
+	give the server's name alone, such as ldap.example.org	Csak a kiszolgáló nevét add meg, például ldap.example.org
+	type the directory's password	írd be a címtár jelszavát
+	Type the user name the directory asks for	Írd be a címtár által kért felhasználónevet
+	Give a port from 1 to 65535	Adj meg egy portot 1 és 65535 között
+	your organisation requires encrypted connections: choose SSL/TLS or STARTTLS	a szervezeted titkosított kapcsolatot követel meg: válaszd az SSL/TLS vagy a STARTTLS lehetőséget
+	there are ten directories already, the most there can be: remove one first	már tíz címtár van, több nem lehet: előbb távolíts el egyet
+	its password isn't kept on this computer: type it again in File › Options › Mail	a jelszava nincs elmentve ezen a számítógépen: írd be újra itt: Fájl › Beállítások › Levelezés
+	A new password goes to {server}	Egy új jelszó ide megy: {server}
+	the user name is too long for its password to be kept	a felhasználónév túl hosszú ahhoz, hogy a jelszava menthető legyen
+	Remove directory…	Címtár eltávolítása…
+	Port	Port

@@ -206,6 +206,7 @@ impl Session {
                 }
             }
             Event::ProviderServers { account, host, imap, pop, smtp } => self.found_provider_servers(account, host, imap, pop, smtp),
+            Event::LdapChecked { check, result, found } => self.ldap_checked(check, result, found),
             Event::AccountChecked { check, incoming, outgoing } => self.account_checked(check, incoming, outgoing),
             Event::Discovered { email, config, source } => {
                 self.discovered.insert(email.trim().to_ascii_lowercase(), Some((config.map(|c| *c), source)));

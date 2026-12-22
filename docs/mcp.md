@@ -185,8 +185,9 @@ server; each message **Send now** sends from the Outbox; and that a message woul
 encrypted. A message an agent sends to
 a lookalike address, or showing many people each other's addresses, isn't sent: it stays open
 for you to send, as yours is held for a look first (an agent can't give `compose.send`'s `checked`).
-Checking names asks every organisation's directory you have an account of, so it's asked about in an
-agent's own message too, saying whose directories; those of accounts kept from agents aren't asked.
+Checking names asks every organisation's directory you have an account of, and every LDAP directory
+you've added, so it's asked about in an agent's own message too, saying which directories; those of
+accounts kept from agents aren't asked.
 An agent picks only a name Check Names offered, and not unasked while an account is kept from them.
 The junk lists, which act on every account's mail, aren't
 changed by agents while an account is kept from them.

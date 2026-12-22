@@ -2937,3 +2937,45 @@ count	occurrences	ripetizioni
 	Looking through the Inbox…	Ricerca nella Posta in arrivo…
 	Your browser opens to sign in as {email}.	Si apre il browser per accedere come {email}.
 	Copy to new event	Copia in un nuovo evento
+	Add a directory	Aggiungi una directory
+	Add directory…	Aggiungi directory…
+	An LDAP directory, asked as you search	Una directory LDAP, interrogata mentre cerchi
+	Asks the directory {name} at {server} for the names typed	Cerca i nomi digitati nella directory {name} su {server}
+	Change a directory	Modifica una directory
+	Check a directory	Verifica una directory
+	Directories	Directory
+	Directory server: {server}	Server della directory: {server}
+	Directory settings	Impostazioni della directory
+	Directory: {name}	Directory: {name}
+	LDAP directories, such as your organisation's, where people are looked up as you address mail	Directory LDAP, come quella della tua organizzazione, in cui si cercano le persone quando scrivi i destinatari
+	People in it are found as you address mail, beside your contacts. MailCraft only reads it.	Le sue persone compaiono quando scrivi i destinatari, accanto ai tuoi contatti. MailCraft la legge soltanto.
+	Remove a directory	Rimuovi una directory
+	Remove directory?	Rimuovere la directory?
+	People in “{name}” are no longer found from MailCraft. Nothing changes in the directory itself.	MailCraft non troverà più le persone di “{name}”. Nella directory stessa non cambia nulla.
+	Search base (optional)	Base di ricerca (facoltativa)
+	Search base: {base}	Base di ricerca: {base}
+	Left empty: where the server says people are	Se vuota: dove il server indica che sono le persone
+	The directory asks for a user name and password	La directory chiede nome utente e password
+	Directory server (LDAP)	Server della directory (LDAP)
+	Without encryption, others on the network can see whom you look up and change what the directory answers.	Senza crittografia, altri sulla rete possono vedere chi cerchi e modificare le risposte della directory.
+	The directory answered, and people were found in it.	La directory ha risposto e vi sono state trovate persone.
+	The directory answered, but no one with an email address was found in it.	La directory ha risposto, ma non vi è stato trovato nessuno con un indirizzo e-mail.
+	Searching the directory…	Ricerca nella directory…
+	Type a name to search the directory.	Digita un nome per cercare nella directory.
+	Test	Prova
+	Shows the agent your directories: their servers, and whom each is signed in to as	Mostra all'agente le tue directory: i loro server e con quale utente si accede a ciascuna
+	Removes the directory, and forgets its password	Rimuove la directory e ne dimentica la password
+	not encrypted	non crittografato
+	not searched: your organisation requires encryption	non interrogata: la tua organizzazione richiede la crittografia
+	The directory doesn't say where its people are: fill in the search base	La directory non indica dove sono le sue persone: compila la base di ricerca
+	give the server's name alone, such as ldap.example.org	Indica solo il nome del server, ad esempio ldap.example.org
+	type the directory's password	digita la password della directory
+	Type the user name the directory asks for	Digita il nome utente richiesto dalla directory
+	Give a port from 1 to 65535	Indica una porta da 1 a 65535
+	your organisation requires encrypted connections: choose SSL/TLS or STARTTLS	la tua organizzazione richiede connessioni crittografate: scegli SSL/TLS o STARTTLS
+	there are ten directories already, the most there can be: remove one first	ci sono già dieci directory, il massimo: rimuovine prima una
+	its password isn't kept on this computer: type it again in File › Options › Mail	la sua password non è salvata su questo computer: digitala di nuovo in File › Opzioni › Posta
+	A new password goes to {server}	Una nuova password va a {server}
+	the user name is too long for its password to be kept	il nome utente è troppo lungo per salvarne la password
+	Remove directory…	Rimuovi directory…
+	Port	Porta

@@ -2943,3 +2943,45 @@ count	occurrences	次
 	Looking through the Inbox…	正在查看收件箱…
 	Your browser opens to sign in as {email}.	将打开浏览器，以 {email} 登录。
 	Copy to new event	复制到新事件
+	Add a directory	添加目录
+	Add directory…	添加目录…
+	An LDAP directory, asked as you search	搜索时查询的 LDAP 目录
+	Asks the directory {name} at {server} for the names typed	向 {server} 上的目录 {name} 查询键入的姓名
+	Change a directory	更改目录
+	Check a directory	检查目录
+	Directories	目录
+	Directory server: {server}	目录服务器: {server}
+	Directory settings	目录设置
+	Directory: {name}	目录: {name}
+	LDAP directories, such as your organisation's, where people are looked up as you address mail	填写收件人时用来查找人员的 LDAP 目录，例如组织的目录
+	People in it are found as you address mail, beside your contacts. MailCraft only reads it.	填写收件人时，除联系人外还会找到其中的人员。MailCraft 只读取该目录。
+	Remove a directory	移除目录
+	Remove directory?	移除目录？
+	People in “{name}” are no longer found from MailCraft. Nothing changes in the directory itself.	MailCraft 将不再找到“{name}”中的人员。目录本身不会有任何改动。
+	Search base (optional)	搜索基准（可选）
+	Search base: {base}	搜索基准: {base}
+	Left empty: where the server says people are	留空: 使用服务器给出的人员位置
+	The directory asks for a user name and password	目录需要用户名和密码
+	Directory server (LDAP)	目录服务器 (LDAP)
+	Without encryption, others on the network can see whom you look up and change what the directory answers.	不加密时，网络上的其他人可以看到你查找了谁，并能更改目录的回答。
+	The directory answered, and people were found in it.	目录已响应，并在其中找到了人员。
+	The directory answered, but no one with an email address was found in it.	目录已响应，但没有找到有电子邮件地址的人员。
+	Searching the directory…	正在搜索目录…
+	Type a name to search the directory.	输入姓名以搜索目录。
+	Test	测试
+	Shows the agent your directories: their servers, and whom each is signed in to as	向代理显示你的目录: 其服务器以及各自的登录身份
+	Removes the directory, and forgets its password	移除目录并忘记其密码
+	not encrypted	未加密
+	not searched: your organisation requires encryption	不搜索: 你的组织要求加密
+	The directory doesn't say where its people are: fill in the search base	目录没有说明人员的位置: 请填写搜索基准
+	give the server's name alone, such as ldap.example.org	请只填写服务器名称，例如 ldap.example.org
+	type the directory's password	请输入目录的密码
+	Type the user name the directory asks for	请输入目录要求的用户名
+	Give a port from 1 to 65535	请填写 1 到 65535 之间的端口
+	your organisation requires encrypted connections: choose SSL/TLS or STARTTLS	你的组织要求使用加密连接：请选择 SSL/TLS 或 STARTTLS
+	there are ten directories already, the most there can be: remove one first	已有十个目录，达到上限：请先移除一个
+	its password isn't kept on this computer: type it again in File › Options › Mail	其密码未保存在此计算机上：请在 文件 › 选项 › 邮件 中重新输入
+	A new password goes to {server}	新密码会发送到 {server}
+	the user name is too long for its password to be kept	用户名太长，无法保存其密码
+	Remove directory…	移除目录…
+	Port	端口

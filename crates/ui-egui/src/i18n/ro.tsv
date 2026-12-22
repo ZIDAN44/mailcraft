@@ -2937,3 +2937,45 @@ count	occurrences	apariții
 	Looking through the Inbox…	Se caută în Inbox…
 	Your browser opens to sign in as {email}.	Se deschide browserul pentru conectare ca {email}.
 	Copy to new event	Copiază într-un eveniment nou
+	Add a directory	Adaugă un director
+	Add directory…	Adaugă director…
+	An LDAP directory, asked as you search	Un director LDAP, interogat pe măsură ce cauți
+	Asks the directory {name} at {server} for the names typed	Caută numele tastate în directorul {name} de pe {server}
+	Change a directory	Modifică un director
+	Check a directory	Verifică un director
+	Directories	Directoare
+	Directory server: {server}	Serverul directorului: {server}
+	Directory settings	Setările directorului
+	Directory: {name}	Director: {name}
+	LDAP directories, such as your organisation's, where people are looked up as you address mail	Directoare LDAP, cum este cel al organizației tale, în care se caută persoane când scrii destinatarii
+	People in it are found as you address mail, beside your contacts. MailCraft only reads it.	Persoanele din el apar când scrii destinatarii, alături de contactele tale. MailCraft doar îl citește.
+	Remove a directory	Elimină un director
+	Remove directory?	Elimini directorul?
+	People in “{name}” are no longer found from MailCraft. Nothing changes in the directory itself.	MailCraft nu mai găsește persoanele din „{name}”. În directorul propriu-zis nu se schimbă nimic.
+	Search base (optional)	Baza de căutare (opțional)
+	Search base: {base}	Baza de căutare: {base}
+	Left empty: where the server says people are	Lăsată goală: unde spune serverul că sunt persoanele
+	The directory asks for a user name and password	Directorul cere un nume de utilizator și o parolă
+	Directory server (LDAP)	Serverul directorului (LDAP)
+	Without encryption, others on the network can see whom you look up and change what the directory answers.	Fără criptare, alții din rețea pot vedea pe cine cauți și pot schimba ce răspunde directorul.
+	The directory answered, and people were found in it.	Directorul a răspuns și au fost găsite persoane în el.
+	The directory answered, but no one with an email address was found in it.	Directorul a răspuns, dar nu a fost găsit nimeni cu adresă de e-mail.
+	Searching the directory…	Se caută în director…
+	Type a name to search the directory.	Scrie un nume pentru a căuta în director.
+	Test	Testează
+	Shows the agent your directories: their servers, and whom each is signed in to as	Îi arată agentului directoarele tale: serverele lor și cu ce utilizator te conectezi la fiecare
+	Removes the directory, and forgets its password	Elimină directorul și îi uită parola
+	not encrypted	necriptat
+	not searched: your organisation requires encryption	nu se caută în el: organizația ta cere criptare
+	The directory doesn't say where its people are: fill in the search base	Directorul nu spune unde îi sunt persoanele: completează baza de căutare
+	give the server's name alone, such as ldap.example.org	Scrie doar numele serverului, de exemplu ldap.example.org
+	type the directory's password	scrie parola directorului
+	Type the user name the directory asks for	Scrie numele de utilizator cerut de director
+	Give a port from 1 to 65535	Indică un port de la 1 la 65535
+	your organisation requires encrypted connections: choose SSL/TLS or STARTTLS	organizația ta cere conexiuni criptate: alege SSL/TLS sau STARTTLS
+	there are ten directories already, the most there can be: remove one first	există deja zece directoare, numărul maxim: elimină mai întâi unul
+	its password isn't kept on this computer: type it again in File › Options › Mail	parola lui nu este păstrată pe acest computer: scrie-o din nou în Fișier › Opțiuni › Mail
+	A new password goes to {server}	O parolă nouă merge la {server}
+	the user name is too long for its password to be kept	numele de utilizator este prea lung ca parola lui să poată fi păstrată
+	Remove directory…	Elimină directorul…
+	Port	Port

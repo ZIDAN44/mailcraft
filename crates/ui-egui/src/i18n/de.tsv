@@ -2938,3 +2938,45 @@ count	occurrences	Terminen
 	Looking through the Inbox…	Der Posteingang wird durchsucht…
 	Your browser opens to sign in as {email}.	Ihr Browser wird geöffnet, um Sie als {email} anzumelden.
 	Copy to new event	In neuen Termin kopieren
+	Add a directory	Verzeichnis hinzufügen
+	Add directory…	Verzeichnis hinzufügen…
+	An LDAP directory, asked as you search	Ein LDAP-Verzeichnis, beim Suchen abgefragt
+	Asks the directory {name} at {server} for the names typed	Fragt das Verzeichnis {name} auf {server} nach den eingegebenen Namen
+	Change a directory	Verzeichnis ändern
+	Check a directory	Verzeichnis prüfen
+	Directories	Verzeichnisse
+	Directory server: {server}	Verzeichnisserver: {server}
+	Directory settings	Verzeichniseinstellungen
+	Directory: {name}	Verzeichnis: {name}
+	LDAP directories, such as your organisation's, where people are looked up as you address mail	LDAP-Verzeichnisse, etwa das Ihrer Organisation, in denen Personen beim Adressieren gesucht werden
+	People in it are found as you address mail, beside your contacts. MailCraft only reads it.	Personen darin werden beim Adressieren neben Ihren Kontakten gefunden. MailCraft liest das Verzeichnis nur.
+	Remove a directory	Verzeichnis entfernen
+	Remove directory?	Verzeichnis entfernen?
+	People in “{name}” are no longer found from MailCraft. Nothing changes in the directory itself.	Personen in „{name}“ werden von MailCraft nicht mehr gefunden. Am Verzeichnis selbst ändert sich nichts.
+	Search base (optional)	Suchbasis (optional)
+	Search base: {base}	Suchbasis: {base}
+	Left empty: where the server says people are	Leer gelassen: wo der Server die Personen angibt
+	The directory asks for a user name and password	Das Verzeichnis verlangt einen Benutzernamen und ein Kennwort
+	Directory server (LDAP)	Verzeichnisserver (LDAP)
+	Without encryption, others on the network can see whom you look up and change what the directory answers.	Ohne Verschlüsselung können andere im Netzwerk sehen, wen Sie suchen, und die Antworten des Verzeichnisses ändern.
+	The directory answered, and people were found in it.	Das Verzeichnis hat geantwortet, und es wurden Personen darin gefunden.
+	The directory answered, but no one with an email address was found in it.	Das Verzeichnis hat geantwortet, aber niemand mit einer E-Mail-Adresse wurde darin gefunden.
+	Searching the directory…	Verzeichnis wird durchsucht…
+	Type a name to search the directory.	Geben Sie einen Namen ein, um das Verzeichnis zu durchsuchen.
+	Test	Testen
+	Shows the agent your directories: their servers, and whom each is signed in to as	Zeigt dem Agenten Ihre Verzeichnisse: ihre Server und als wer Sie sich jeweils anmelden
+	Removes the directory, and forgets its password	Entfernt das Verzeichnis und vergisst sein Kennwort
+	not encrypted	unverschlüsselt
+	not searched: your organisation requires encryption	nicht durchsucht: Ihre Organisation verlangt Verschlüsselung
+	The directory doesn't say where its people are: fill in the search base	Das Verzeichnis gibt nicht an, wo seine Personen sind: Füllen Sie die Suchbasis aus
+	give the server's name alone, such as ldap.example.org	Geben Sie nur den Namen des Servers an, etwa ldap.example.org
+	type the directory's password	geben Sie das Kennwort des Verzeichnisses ein
+	Type the user name the directory asks for	Geben Sie den Benutzernamen ein, den das Verzeichnis verlangt
+	Give a port from 1 to 65535	Geben Sie einen Port von 1 bis 65535 an
+	your organisation requires encrypted connections: choose SSL/TLS or STARTTLS	Ihre Organisation verlangt verschlüsselte Verbindungen: Wählen Sie SSL/TLS oder STARTTLS
+	there are ten directories already, the most there can be: remove one first	es gibt schon zehn Verzeichnisse, mehr sind nicht möglich: Entfernen Sie zuerst eines
+	its password isn't kept on this computer: type it again in File › Options › Mail	das Kennwort ist auf diesem Computer nicht gespeichert: Geben Sie es unter Datei › Optionen › E-Mail erneut ein
+	A new password goes to {server}	Ein neues Kennwort geht an {server}
+	the user name is too long for its password to be kept	der Benutzername ist zu lang, um sein Kennwort zu speichern
+	Remove directory…	Verzeichnis entfernen…
+	Port	Port

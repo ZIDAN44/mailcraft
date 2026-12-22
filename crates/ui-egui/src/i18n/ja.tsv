@@ -2934,3 +2934,45 @@ count	occurrences	回
 	Looking through the Inbox…	受信トレイを調べています…
 	Your browser opens to sign in as {email}.	ブラウザーが開き、{email} としてサインインします。
 	Copy to new event	新しい予定にコピー
+	Add a directory	ディレクトリを追加
+	Add directory…	ディレクトリを追加…
+	An LDAP directory, asked as you search	検索時に問い合わせる LDAP ディレクトリ
+	Asks the directory {name} at {server} for the names typed	入力された名前を {server} のディレクトリ {name} に問い合わせます
+	Change a directory	ディレクトリを変更
+	Check a directory	ディレクトリを確認
+	Directories	ディレクトリ
+	Directory server: {server}	ディレクトリ サーバー: {server}
+	Directory settings	ディレクトリの設定
+	Directory: {name}	ディレクトリ: {name}
+	LDAP directories, such as your organisation's, where people are looked up as you address mail	宛先の入力時に人を検索する、組織などの LDAP ディレクトリ
+	People in it are found as you address mail, beside your contacts. MailCraft only reads it.	宛先を入力すると、連絡先と並んでこのディレクトリの人が見つかります。MailCraft は読み取るだけです。
+	Remove a directory	ディレクトリを削除
+	Remove directory?	ディレクトリを削除しますか?
+	People in “{name}” are no longer found from MailCraft. Nothing changes in the directory itself.	「{name}」の人は MailCraft で見つからなくなります。ディレクトリ自体は何も変わりません。
+	Search base (optional)	検索ベース (省略可)
+	Search base: {base}	検索ベース: {base}
+	Left empty: where the server says people are	空の場合: サーバーが示す人の場所
+	The directory asks for a user name and password	ディレクトリにユーザー名とパスワードが必要
+	Directory server (LDAP)	ディレクトリ サーバー (LDAP)
+	Without encryption, others on the network can see whom you look up and change what the directory answers.	暗号化しないと、ネットワーク上の他の人が検索した相手を見たり、ディレクトリの応答を変えたりできます。
+	The directory answered, and people were found in it.	ディレクトリが応答し、人が見つかりました。
+	The directory answered, but no one with an email address was found in it.	ディレクトリは応答しましたが、メール アドレスのある人は見つかりませんでした。
+	Searching the directory…	ディレクトリを検索しています…
+	Type a name to search the directory.	名前を入力するとディレクトリを検索します。
+	Test	テスト
+	Shows the agent your directories: their servers, and whom each is signed in to as	エージェントにディレクトリを見せます: そのサーバーと、それぞれにサインインするユーザー
+	Removes the directory, and forgets its password	ディレクトリを削除し、そのパスワードを破棄します
+	not encrypted	暗号化なし
+	not searched: your organisation requires encryption	検索されません: 組織が暗号化を必須にしています
+	The directory doesn't say where its people are: fill in the search base	ディレクトリが人の場所を示していません: 検索ベースを入力してください
+	give the server's name alone, such as ldap.example.org	サーバー名だけを入力してください (例: ldap.example.org)
+	type the directory's password	ディレクトリのパスワードを入力してください
+	Type the user name the directory asks for	ディレクトリが求めるユーザー名を入力してください
+	Give a port from 1 to 65535	1 から 65535 までのポートを指定してください
+	your organisation requires encrypted connections: choose SSL/TLS or STARTTLS	組織が暗号化された接続を必須としています。SSL/TLS または STARTTLS を選択してください
+	there are ten directories already, the most there can be: remove one first	ディレクトリはすでに上限の 10 個あります。先に 1 つ削除してください
+	its password isn't kept on this computer: type it again in File › Options › Mail	パスワードがこのコンピューターに保存されていません。ファイル › オプション › メール で入力し直してください
+	A new password goes to {server}	新しいパスワードが {server} に送られます
+	the user name is too long for its password to be kept	ユーザー名が長すぎるため、パスワードを保存できません
+	Remove directory…	ディレクトリを削除…
+	Port	ポート

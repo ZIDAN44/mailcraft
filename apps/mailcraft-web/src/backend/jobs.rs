@@ -82,6 +82,12 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         Job::SearchDirectory { query, .. } => {
             emit(sh, Event::Directory { account: id.to_string(), query, people: Vec::new(), error: Some(NO_DIRECTORY.into()), consent: false })
         }
+        // Nor can a page connect to an LDAP one (issue #536): the engine asks none here.
+        Job::SearchLdap { directory, query } => {
+            emit(sh, Event::Directory { account: directory.id, query, people: Vec::new(), error: Some(NO_DIRECTORY.into()), consent: false })
+        }
+        Job::CheckLdap { check, .. } => emit(sh, Event::LdapChecked { check, result: mailcraft_engine::model::Checked::Skipped, found: false }),
+        Job::LdapPassword { .. } => {}
         Job::AllowDirectory { account } => emit(sh, Event::DirectoryAllowed { account: account.id, error: Some(NO_DIRECTORY.into()) }),
         // People's photos are asked of on-premises Exchange (issue #223): the browser's accounts are JMAP.
         Job::FetchPhoto { email, .. } => emit(sh, Event::Photo { account: id.to_string(), email, photo: None, error: None }),

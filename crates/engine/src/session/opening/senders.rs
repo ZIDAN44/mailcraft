@@ -122,8 +122,9 @@ impl Session {
                 }
             }
         }
-        // The organisation's directory, as far as it has been asked.
-        for answer in self.directory.answers.values() {
+        // The organisation's directory and the user's own, as far as they've been asked; not one
+        // asked without encryption, whose answers someone on the way can write.
+        for answer in self.directory.answers.iter().filter(|((d, _), _)| !self.directory_in_clear(d)).map(|(_, a)| a) {
             for p in &answer.people {
                 people.add(p);
             }

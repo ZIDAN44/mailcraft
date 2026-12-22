@@ -160,6 +160,14 @@ pub enum Event {
         incoming: Checked,
         outgoing: Checked,
     },
+    /// How an LDAP directory checked ([`Job::CheckLdap`] with this `check`). `found`: a search of
+    /// it finds people; one that went through and finds none is likely searched in the wrong
+    /// place, or shows them only once signed in.
+    LdapChecked {
+        check: u64,
+        result: Checked,
+        found: bool,
+    },
     /// Show this page in the browser (an OAuth sign-in page).
     OpenUrl {
         url: String,

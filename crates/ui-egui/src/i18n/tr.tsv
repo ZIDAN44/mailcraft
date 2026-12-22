@@ -2938,3 +2938,45 @@ count	occurrences	kez
 	Looking through the Inbox…	Gelen Kutusu taranıyor…
 	Your browser opens to sign in as {email}.	{email} olarak oturum açmak için tarayıcınız açılır.
 	Copy to new event	Yeni etkinliğe kopyala
+	Add a directory	Dizin ekle
+	Add directory…	Dizin ekle…
+	An LDAP directory, asked as you search	Siz ararken sorgulanan bir LDAP dizini
+	Asks the directory {name} at {server} for the names typed	Yazılan adları {server} üzerindeki {name} dizininde arar
+	Change a directory	Dizini değiştir
+	Check a directory	Dizini denetle
+	Directories	Dizinler
+	Directory server: {server}	Dizin sunucusu: {server}
+	Directory settings	Dizin ayarları
+	Directory: {name}	Dizin: {name}
+	LDAP directories, such as your organisation's, where people are looked up as you address mail	Kuruluşunuzunki gibi, postayı adreslerken kişilerin arandığı LDAP dizinleri
+	People in it are found as you address mail, beside your contacts. MailCraft only reads it.	İçindeki kişiler, postayı adreslerken kişilerinizin yanında bulunur. MailCraft onu yalnızca okur.
+	Remove a directory	Dizini kaldır
+	Remove directory?	Dizin kaldırılsın mı?
+	People in “{name}” are no longer found from MailCraft. Nothing changes in the directory itself.	“{name}” içindeki kişiler artık MailCraft'ta bulunmaz. Dizinin kendisinde hiçbir şey değişmez.
+	Search base (optional)	Arama tabanı (isteğe bağlı)
+	Search base: {base}	Arama tabanı: {base}
+	Left empty: where the server says people are	Boş bırakılırsa: sunucunun kişilerin bulunduğunu söylediği yer
+	The directory asks for a user name and password	Dizin bir kullanıcı adı ve parola istiyor
+	Directory server (LDAP)	Dizin sunucusu (LDAP)
+	Without encryption, others on the network can see whom you look up and change what the directory answers.	Şifreleme olmadan ağdaki başkaları kimi aradığınızı görebilir ve dizinin yanıtlarını değiştirebilir.
+	The directory answered, and people were found in it.	Dizin yanıt verdi ve içinde kişiler bulundu.
+	The directory answered, but no one with an email address was found in it.	Dizin yanıt verdi, ancak içinde e-posta adresi olan kimse bulunamadı.
+	Searching the directory…	Dizinde aranıyor…
+	Type a name to search the directory.	Dizinde aramak için bir ad yazın.
+	Test	Sına
+	Shows the agent your directories: their servers, and whom each is signed in to as	Aracıya dizinlerinizi gösterir: sunucularını ve her birinde kim olarak oturum açıldığını
+	Removes the directory, and forgets its password	Dizini kaldırır ve parolasını unutur
+	not encrypted	şifrelenmemiş
+	not searched: your organisation requires encryption	aranmıyor: kuruluşunuz şifreleme gerektiriyor
+	The directory doesn't say where its people are: fill in the search base	Dizin, kişilerinin nerede olduğunu söylemiyor: arama tabanını doldurun
+	give the server's name alone, such as ldap.example.org	Yalnızca sunucunun adını yazın, örneğin ldap.example.org
+	type the directory's password	dizinin parolasını yazın
+	Type the user name the directory asks for	Dizinin istediği kullanıcı adını yazın
+	Give a port from 1 to 65535	1 ile 65535 arasında bir bağlantı noktası girin
+	your organisation requires encrypted connections: choose SSL/TLS or STARTTLS	kuruluşunuz şifreli bağlantı gerektiriyor: SSL/TLS veya STARTTLS seçin
+	there are ten directories already, the most there can be: remove one first	zaten on dizin var, daha fazlası olamaz: önce birini kaldırın
+	its password isn't kept on this computer: type it again in File › Options › Mail	parolası bu bilgisayarda kayıtlı değil: Dosya › Seçenekler › Posta bölümünde yeniden yazın
+	A new password goes to {server}	Yeni bir parola şuraya gider: {server}
+	the user name is too long for its password to be kept	kullanıcı adı, parolasının kaydedilemeyeceği kadar uzun
+	Remove directory…	Dizini kaldır…
+	Port	Bağlantı noktası

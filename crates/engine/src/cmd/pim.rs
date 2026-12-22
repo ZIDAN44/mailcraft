@@ -6,6 +6,7 @@ use crate::session::pim::{Edge, MAX_SECONDS};
 
 mod card;
 mod event;
+pub(super) mod ldap;
 mod replaced;
 mod told;
 pub(super) use card::card_from;
@@ -410,19 +411,27 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!(list.iter().map(|a| json!({"name": a.name, "email": a.email})).collect::<Vec<_>>()))
         })
         .key("Mod+Shift+B")
-        .params(r#"{"query"?: string, "source"?: "all" | "people" | "book:<account>:<book id>" (default: the one it opens with)}"#),
+        .params(r#"{"query"?: string, "source"?: "all" | "people" | "directory" | "directory:<id>" (an LDAP one) | "book:<account>:<book id>" (default: the one it opens with)}"#),
         CommandSpec::new("contact.searchDirectory", "Search the directory", "Message › Names › Address book", |s, v| {
             let q = p::req_str(v, "query")?;
-            s.look_up_directory(q, true);
-            let people = s.directory_people(q);
+            let source = p::str(v, "source").map_or("all", str::trim);
+            if !s.has_address_book(source) {
+                return Err(CmdError::Params(format!("no address book `{source}`")));
+            }
+            let people = s.look_up_from(source, q);
+            let (pending, errors) = s.address_book_waits(source, q);
             Ok(json!({
                 "people": people.iter().map(|a| json!({"name": a.name, "email": a.email})).collect::<Vec<_>>(),
-                "pending": s.directory_pending(q),
-                "errors": s.directory_errors(q),
+                "pending": pending,
+                "errors": errors,
             }))
         })
-        .when(|s| s.directory_accounts().is_empty().then_some("the organisation directory is searched through an Exchange account"))
-        .params(r#"{"query": string}"#),
+        .when(|s| {
+            s.directories()
+                .is_empty()
+                .then_some("there's no directory to search: an Exchange account has its organisation's, and others are added in File › Options › Mail")
+        })
+        .params(r#"{"query": string, "source"?: "all" | "directory" (the organisation's) | "directory:<id>" (an LDAP one) (default: "all")}"#),
         CommandSpec::new("contact.allowDirectory", "Allow searching the directory", "Message › Names › Address book", |s, v| {
             s.allow_directory(p::str(v, "account"))
         })
@@ -430,18 +439,18 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .asks(),
         CommandSpec::new("contact.refreshDirectory", "Refresh address books", "Message › Names › Address book", |s, _| s.refresh_directory())
             .when(|s| {
-                (!s.accounts.iter().any(|a| a.config.ews.is_some() || a.config.graph.is_some()))
-                    .then_some("address books are refreshed from an Exchange account")
+                (s.directories().is_empty() && !s.accounts.iter().any(|a| a.config.ews.is_some() || a.config.graph.is_some()))
+                    .then_some("address books are refreshed from an Exchange account or a directory")
             }),
         CommandSpec::new("contact.defaultBook", "Address book to open with", "Message › Names › Address book", |s, v| {
             let source = p::req_str(v, "source")?.trim().to_string();
-            if source != "all" && source != "people" && !s.address_books().iter().any(|(b, _, _)| *b == source) {
+            if !s.has_address_book(&source) {
                 return Err(CmdError::Params(format!("no address book `{source}`")));
             }
             s.prefs.address_book = source;
             Ok(json!({"source": s.prefs.address_book}))
         }).setting("address_book")
-        .params(r#"{"source": "all" | "people" | "book:<account>:<book id>"}"#),
+        .params(r#"{"source": "all" | "people" | "directory" | "directory:<id>" (an LDAP one) | "book:<account>:<book id>"}"#),
         CommandSpec::new("contact.create", "New contact", "People › New contact", |s, v| {
             picture_kept(s, p::str(v, "account"), None, v)?;
             let c = card_from(v, mailcraft_model::vcard::Card::default())?;

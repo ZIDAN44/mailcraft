@@ -474,14 +474,16 @@ impl Session {
 
     /// The address book, as Outlook's Select Names dialog lists it: `people` for the people
     /// saved in Contacts, `directory` for the organisation's directory (Exchange's Global
-    /// Address List, asked of the server: issue #9), anything else for everyone known (Contacts,
+    /// Address List, asked of the server: issue #9), `directory:<id>` for an LDAP one (issue
+    /// #536), anything else for everyone known (Contacts,
     /// everyone mail was exchanged with, and the directory's matches). Filtered by `query`
     /// (name or address), sorted by name.
     pub fn address_book(&mut self, source: &str, query: &str) -> Vec<EmailAddress> {
         const MAX: usize = 2000;
-        if source == "directory" {
-            self.look_up_directory(query, false);
-            return self.directory_people(query);
+        let directories = self.directories_of(source);
+        if let Some(asked) = directories.filter(|_| source.starts_with("directory")) {
+            self.look_up_in(asked.clone(), query);
+            return self.people_in(&asked, query);
         }
         let book = source.strip_prefix("book:").and_then(|b| b.split_once(':'));
         if source == "people" || book.is_some() {

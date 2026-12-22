@@ -2952,3 +2952,45 @@ count	occurrences	opakovaní
 	Looking through the Inbox…	Prehľadáva sa doručená pošta…
 	Your browser opens to sign in as {email}.	Otvorí sa prehliadač na prihlásenie ako {email}.
 	Copy to new event	Kopírovať do novej udalosti
+	Add a directory	Pridať adresár
+	Add directory…	Pridať adresár…
+	An LDAP directory, asked as you search	Adresár LDAP, dopytovaný počas hľadania
+	Asks the directory {name} at {server} for the names typed	Vyhľadá zadané mená v adresári {name} na serveri {server}
+	Change a directory	Zmeniť adresár
+	Check a directory	Skontrolovať adresár
+	Directories	Adresáre
+	Directory server: {server}	Server adresára: {server}
+	Directory settings	Nastavenia adresára
+	Directory: {name}	Adresár: {name}
+	LDAP directories, such as your organisation's, where people are looked up as you address mail	Adresáre LDAP, napríklad adresár vašej organizácie, v ktorých sa hľadajú ľudia pri adresovaní pošty
+	People in it are found as you address mail, beside your contacts. MailCraft only reads it.	Ľudia v ňom sa ponúkajú pri adresovaní pošty vedľa vašich kontaktov. MailCraft ho iba číta.
+	Remove a directory	Odstrániť adresár
+	Remove directory?	Odstrániť adresár?
+	People in “{name}” are no longer found from MailCraft. Nothing changes in the directory itself.	MailCraft už nenájde ľudí z adresára „{name}“. V samotnom adresári sa nič nezmení.
+	Search base (optional)	Základ hľadania (voliteľné)
+	Search base: {base}	Základ hľadania: {base}
+	Left empty: where the server says people are	Ak je prázdne: tam, kde sú ľudia podľa servera
+	The directory asks for a user name and password	Adresár vyžaduje používateľské meno a heslo
+	Directory server (LDAP)	Server adresára (LDAP)
+	Without encryption, others on the network can see whom you look up and change what the directory answers.	Bez šifrovania môžu iní v sieti vidieť, koho hľadáte, a zmeniť odpovede adresára.
+	The directory answered, and people were found in it.	Adresár odpovedal a našli sa v ňom ľudia.
+	The directory answered, but no one with an email address was found in it.	Adresár odpovedal, ale nenašiel sa v ňom nikto s e-mailovou adresou.
+	Searching the directory…	Prehľadáva sa adresár…
+	Type a name to search the directory.	Zadajte meno a prehľadajte adresár.
+	Test	Otestovať
+	Shows the agent your directories: their servers, and whom each is signed in to as	Ukáže agentovi vaše adresáre: ich servery a mená, pod ktorými sa do nich prihlasujete
+	Removes the directory, and forgets its password	Odstráni adresár a zabudne jeho heslo
+	not encrypted	nešifrované
+	not searched: your organisation requires encryption	neprehľadáva sa: vaša organizácia vyžaduje šifrovanie
+	The directory doesn't say where its people are: fill in the search base	Adresár neuvádza, kde sú jeho ľudia: vyplňte základ hľadania
+	give the server's name alone, such as ldap.example.org	Zadajte iba názov servera, napríklad ldap.example.org
+	type the directory's password	zadajte heslo adresára
+	Type the user name the directory asks for	Zadajte používateľské meno, ktoré adresár vyžaduje
+	Give a port from 1 to 65535	Zadajte port od 1 do 65535
+	your organisation requires encrypted connections: choose SSL/TLS or STARTTLS	vaša organizácia vyžaduje šifrované pripojenia: vyberte SSL/TLS alebo STARTTLS
+	there are ten directories already, the most there can be: remove one first	adresárov je už desať, viac ich byť nemôže: najprv jeden odstráňte
+	its password isn't kept on this computer: type it again in File › Options › Mail	jeho heslo nie je uložené v tomto počítači: zadajte ho znova v Súbor › Možnosti › Pošta
+	A new password goes to {server}	Nové heslo ide na {server}
+	the user name is too long for its password to be kept	používateľské meno je príliš dlhé na to, aby sa dalo uložiť jeho heslo
+	Remove directory…	Odstrániť adresár…
+	Port	Port

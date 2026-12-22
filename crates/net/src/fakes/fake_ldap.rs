@@ -49,6 +49,8 @@ pub enum Wrong {
     Floods,
     /// Hangs up instead of answering a search.
     HangsUp,
+    /// Says a search for "slow" took longer than it allows.
+    TooLong,
     /// Slips something in after agreeing to STARTTLS, before TLS.
     Injects,
 }
@@ -247,6 +249,7 @@ fn talk(s: &mut (impl Read + Write), encrypted: bool, state: &Mutex<State>) -> b
                     match wrong {
                         Wrong::Silent => continue,
                         Wrong::HangsUp => return false,
+                        Wrong::TooLong if words(filter).contains("slow") => answer(id, result(0x65, 3, "")),
                         Wrong::Trickles => {
                             let long = entry(&person(&"n".repeat(2_000), "x", "n@studio.example"));
                             for b in answer(id, long) {
@@ -265,7 +268,7 @@ fn talk(s: &mut (impl Read + Write), encrypted: bool, state: &Mutex<State>) -> b
                             }
                             continue;
                         }
-                        Wrong::Nothing | Wrong::Injects => found(id, &base, most, filter, signed_in, &state.lock().unwrap()),
+                        Wrong::Nothing | Wrong::Injects | Wrong::TooLong => found(id, &base, most, filter, signed_in, &state.lock().unwrap()),
                     }
                 }
             }

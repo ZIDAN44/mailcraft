@@ -2938,3 +2938,45 @@ count	occurrences	repeticiones
 	Looking through the Inbox…	Buscando en la Bandeja de entrada…
 	Your browser opens to sign in as {email}.	Se abrirá el navegador para iniciar sesión como {email}.
 	Copy to new event	Copiar en un evento nuevo
+	Add a directory	Agregar un directorio
+	Add directory…	Agregar directorio…
+	An LDAP directory, asked as you search	Un directorio LDAP, consultado mientras buscas
+	Asks the directory {name} at {server} for the names typed	Consulta los nombres escritos en el directorio {name} de {server}
+	Change a directory	Cambiar un directorio
+	Check a directory	Comprobar un directorio
+	Directories	Directorios
+	Directory server: {server}	Servidor de directorio: {server}
+	Directory settings	Configuración del directorio
+	Directory: {name}	Directorio: {name}
+	LDAP directories, such as your organisation's, where people are looked up as you address mail	Directorios LDAP, como el de tu organización, donde se buscan personas al escribir destinatarios
+	People in it are found as you address mail, beside your contacts. MailCraft only reads it.	Sus personas aparecen al escribir destinatarios, junto a tus contactos. MailCraft solo lo lee.
+	Remove a directory	Quitar un directorio
+	Remove directory?	¿Quitar el directorio?
+	People in “{name}” are no longer found from MailCraft. Nothing changes in the directory itself.	MailCraft ya no encontrará a las personas de «{name}». En el propio directorio no cambia nada.
+	Search base (optional)	Base de búsqueda (opcional)
+	Search base: {base}	Base de búsqueda: {base}
+	Left empty: where the server says people are	Vacío: donde el servidor indique que están las personas
+	The directory asks for a user name and password	El directorio pide un nombre de usuario y una contraseña
+	Directory server (LDAP)	Servidor de directorio (LDAP)
+	Without encryption, others on the network can see whom you look up and change what the directory answers.	Sin cifrado, otras personas en la red pueden ver a quién buscas y cambiar lo que responde el directorio.
+	The directory answered, and people were found in it.	El directorio respondió y se encontraron personas en él.
+	The directory answered, but no one with an email address was found in it.	El directorio respondió, pero no se encontró a nadie con dirección de correo.
+	Searching the directory…	Buscando en el directorio…
+	Type a name to search the directory.	Escribe un nombre para buscar en el directorio.
+	Test	Probar
+	Shows the agent your directories: their servers, and whom each is signed in to as	Muestra al agente tus directorios: sus servidores y con qué usuario se inicia sesión en cada uno
+	Removes the directory, and forgets its password	Quita el directorio y olvida su contraseña
+	not encrypted	sin cifrar
+	not searched: your organisation requires encryption	no se consulta: tu organización exige cifrado
+	The directory doesn't say where its people are: fill in the search base	El directorio no indica dónde están sus personas: rellena la base de búsqueda
+	give the server's name alone, such as ldap.example.org	Indica solo el nombre del servidor, por ejemplo ldap.example.org
+	type the directory's password	escribe la contraseña del directorio
+	Type the user name the directory asks for	Escribe el nombre de usuario que pide el directorio
+	Give a port from 1 to 65535	Indica un puerto del 1 al 65535
+	your organisation requires encrypted connections: choose SSL/TLS or STARTTLS	tu organización exige conexiones cifradas: elige SSL/TLS o STARTTLS
+	there are ten directories already, the most there can be: remove one first	ya hay diez directorios, el máximo: quita uno primero
+	its password isn't kept on this computer: type it again in File › Options › Mail	su contraseña no está guardada en este equipo: escríbela de nuevo en Archivo › Opciones › Correo
+	A new password goes to {server}	Una contraseña nueva va a {server}
+	the user name is too long for its password to be kept	el nombre de usuario es demasiado largo para guardar su contraseña
+	Remove directory…	Quitar directorio…
+	Port	Puerto

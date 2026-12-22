@@ -2937,3 +2937,45 @@ count	occurrences	회
 	Looking through the Inbox…	받은 편지함을 살펴보는 중…
 	Your browser opens to sign in as {email}.	브라우저가 열리면 {email}(으)로 로그인하세요.
 	Copy to new event	새 일정으로 복사
+	Add a directory	디렉터리 추가
+	Add directory…	디렉터리 추가…
+	An LDAP directory, asked as you search	검색할 때 조회하는 LDAP 디렉터리
+	Asks the directory {name} at {server} for the names typed	입력한 이름을 {server}의 디렉터리 {name}에 조회합니다
+	Change a directory	디렉터리 변경
+	Check a directory	디렉터리 확인
+	Directories	디렉터리
+	Directory server: {server}	디렉터리 서버: {server}
+	Directory settings	디렉터리 설정
+	Directory: {name}	디렉터리: {name}
+	LDAP directories, such as your organisation's, where people are looked up as you address mail	받는 사람을 입력할 때 사람을 찾는 LDAP 디렉터리(예: 조직의 디렉터리)
+	People in it are found as you address mail, beside your contacts. MailCraft only reads it.	받는 사람을 입력하면 연락처와 함께 이 디렉터리의 사람이 표시됩니다. MailCraft는 읽기만 합니다.
+	Remove a directory	디렉터리 제거
+	Remove directory?	디렉터리를 제거할까요?
+	People in “{name}” are no longer found from MailCraft. Nothing changes in the directory itself.	MailCraft에서 “{name}”의 사람을 더 이상 찾지 않습니다. 디렉터리 자체는 바뀌지 않습니다.
+	Search base (optional)	검색 기준(선택 사항)
+	Search base: {base}	검색 기준: {base}
+	Left empty: where the server says people are	비워 두면: 서버가 알려 주는 사람의 위치
+	The directory asks for a user name and password	디렉터리에 사용자 이름과 암호가 필요함
+	Directory server (LDAP)	디렉터리 서버(LDAP)
+	Without encryption, others on the network can see whom you look up and change what the directory answers.	암호화하지 않으면 네트워크의 다른 사람이 누구를 찾는지 보고 디렉터리의 응답을 바꿀 수 있습니다.
+	The directory answered, and people were found in it.	디렉터리가 응답했고 사람을 찾았습니다.
+	The directory answered, but no one with an email address was found in it.	디렉터리가 응답했지만 이메일 주소가 있는 사람을 찾지 못했습니다.
+	Searching the directory…	디렉터리를 검색하는 중…
+	Type a name to search the directory.	이름을 입력하면 디렉터리를 검색합니다.
+	Test	테스트
+	Shows the agent your directories: their servers, and whom each is signed in to as	에이전트에게 디렉터리를 보여 줍니다: 서버와 각각에 로그인하는 사용자
+	Removes the directory, and forgets its password	디렉터리를 제거하고 암호를 지웁니다
+	not encrypted	암호화 안 됨
+	not searched: your organisation requires encryption	검색 안 함: 조직에서 암호화를 요구합니다
+	The directory doesn't say where its people are: fill in the search base	디렉터리가 사람의 위치를 알려 주지 않습니다: 검색 기준을 입력하세요
+	give the server's name alone, such as ldap.example.org	서버 이름만 입력하세요(예: ldap.example.org)
+	type the directory's password	디렉터리의 암호를 입력하세요
+	Type the user name the directory asks for	디렉터리에서 요구하는 사용자 이름을 입력하세요
+	Give a port from 1 to 65535	1에서 65535 사이의 포트를 입력하세요
+	your organisation requires encrypted connections: choose SSL/TLS or STARTTLS	조직에서 암호화된 연결을 요구합니다. SSL/TLS 또는 STARTTLS를 선택하세요
+	there are ten directories already, the most there can be: remove one first	디렉터리가 이미 최대 개수인 10개입니다. 먼저 하나를 제거하세요
+	its password isn't kept on this computer: type it again in File › Options › Mail	암호가 이 컴퓨터에 저장되어 있지 않습니다. 파일 › 옵션 › 메일에서 다시 입력하세요
+	A new password goes to {server}	새 암호가 {server}(으)로 전송됩니다
+	the user name is too long for its password to be kept	사용자 이름이 너무 길어 암호를 저장할 수 없습니다
+	Remove directory…	디렉터리 제거…
+	Port	포트

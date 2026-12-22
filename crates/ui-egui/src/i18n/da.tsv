@@ -2933,3 +2933,45 @@ count	occurrences	forekomster
 	Looking through the Inbox…	Gennemser indbakken…
 	Your browser opens to sign in as {email}.	Din browser åbner, så du kan logge ind som {email}.
 	Copy to new event	Kopiér til ny begivenhed
+	Add a directory	Tilføj et adressekartotek
+	Add directory…	Tilføj adressekartotek…
+	An LDAP directory, asked as you search	Et LDAP-adressekartotek, der spørges, mens du søger
+	Asks the directory {name} at {server} for the names typed	Spørger adressekartoteket {name} på {server} om de indtastede navne
+	Change a directory	Ret et adressekartotek
+	Check a directory	Kontrollér et adressekartotek
+	Directories	Adressekartoteker
+	Directory server: {server}	Adressekartotekets server: {server}
+	Directory settings	Indstillinger for adressekartotek
+	Directory: {name}	Adressekartotek: {name}
+	LDAP directories, such as your organisation's, where people are looked up as you address mail	LDAP-adressekartoteker, f.eks. din organisations, hvor personer slås op, når du adresserer mail
+	People in it are found as you address mail, beside your contacts. MailCraft only reads it.	Personer i det findes, når du adresserer mail, ved siden af dine kontakter. MailCraft læser det kun.
+	Remove a directory	Fjern et adressekartotek
+	Remove directory?	Fjern adressekartoteket?
+	People in “{name}” are no longer found from MailCraft. Nothing changes in the directory itself.	MailCraft finder ikke længere personer i “{name}”. Intet ændres i selve adressekartoteket.
+	Search base (optional)	Søgebase (valgfri)
+	Search base: {base}	Søgebase: {base}
+	Left empty: where the server says people are	Hvis tom: der, hvor serveren siger, at personerne er
+	The directory asks for a user name and password	Adressekartoteket beder om et brugernavn og en adgangskode
+	Directory server (LDAP)	Adressekartotekets server (LDAP)
+	Without encryption, others on the network can see whom you look up and change what the directory answers.	Uden kryptering kan andre på netværket se, hvem du slår op, og ændre adressekartotekets svar.
+	The directory answered, and people were found in it.	Adressekartoteket svarede, og der blev fundet personer i det.
+	The directory answered, but no one with an email address was found in it.	Adressekartoteket svarede, men der blev ikke fundet nogen med en mailadresse.
+	Searching the directory…	Søger i adressekartoteket…
+	Type a name to search the directory.	Skriv et navn for at søge i adressekartoteket.
+	Test	Test
+	Shows the agent your directories: their servers, and whom each is signed in to as	Viser agenten dine adressekartoteker: deres servere, og hvem du logger på hvert som
+	Removes the directory, and forgets its password	Fjerner adressekartoteket og glemmer dets adgangskode
+	not encrypted	ikke krypteret
+	not searched: your organisation requires encryption	søges ikke: din organisation kræver kryptering
+	The directory doesn't say where its people are: fill in the search base	Adressekartoteket siger ikke, hvor dets personer er: udfyld søgebasen
+	give the server's name alone, such as ldap.example.org	Angiv kun serverens navn, f.eks. ldap.example.org
+	type the directory's password	skriv adressekartotekets adgangskode
+	Type the user name the directory asks for	Skriv det brugernavn, adressekartoteket beder om
+	Give a port from 1 to 65535	Angiv en port fra 1 til 65535
+	your organisation requires encrypted connections: choose SSL/TLS or STARTTLS	din organisation kræver krypterede forbindelser: vælg SSL/TLS eller STARTTLS
+	there are ten directories already, the most there can be: remove one first	der er allerede ti adressekartoteker, det højeste antal: fjern et først
+	its password isn't kept on this computer: type it again in File › Options › Mail	adgangskoden er ikke gemt på denne computer: skriv den igen i Filer › Indstillinger › Mail
+	A new password goes to {server}	En ny adgangskode sendes til {server}
+	the user name is too long for its password to be kept	brugernavnet er for langt til, at adgangskoden kan gemmes
+	Remove directory…	Fjern adressekartotek…
+	Port	Port

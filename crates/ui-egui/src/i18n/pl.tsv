@@ -2951,3 +2951,45 @@ count	occurrences	wystąpieniach
 	Looking through the Inbox…	Przeszukiwanie skrzynki odbiorczej…
 	Your browser opens to sign in as {email}.	Otworzy się przeglądarka, aby zalogować się jako {email}.
 	Copy to new event	Kopiuj do nowego wydarzenia
+	Add a directory	Dodaj katalog
+	Add directory…	Dodaj katalog…
+	An LDAP directory, asked as you search	Katalog LDAP, odpytywany podczas wyszukiwania
+	Asks the directory {name} at {server} for the names typed	Szuka wpisanych nazwisk w katalogu {name} na serwerze {server}
+	Change a directory	Zmień katalog
+	Check a directory	Sprawdź katalog
+	Directories	Katalogi
+	Directory server: {server}	Serwer katalogu: {server}
+	Directory settings	Ustawienia katalogu
+	Directory: {name}	Katalog: {name}
+	LDAP directories, such as your organisation's, where people are looked up as you address mail	Katalogi LDAP, na przykład katalog Twojej organizacji, w których wyszukiwane są osoby przy adresowaniu poczty
+	People in it are found as you address mail, beside your contacts. MailCraft only reads it.	Osoby z niego są podpowiadane przy adresowaniu poczty, obok Twoich kontaktów. MailCraft tylko go odczytuje.
+	Remove a directory	Usuń katalog
+	Remove directory?	Usunąć katalog?
+	People in “{name}” are no longer found from MailCraft. Nothing changes in the directory itself.	MailCraft nie znajdzie już osób z katalogu „{name}”. W samym katalogu nic się nie zmienia.
+	Search base (optional)	Baza wyszukiwania (opcjonalnie)
+	Search base: {base}	Baza wyszukiwania: {base}
+	Left empty: where the server says people are	Puste: tam, gdzie według serwera są osoby
+	The directory asks for a user name and password	Katalog wymaga nazwy użytkownika i hasła
+	Directory server (LDAP)	Serwer katalogu (LDAP)
+	Without encryption, others on the network can see whom you look up and change what the directory answers.	Bez szyfrowania inni w sieci mogą zobaczyć, kogo szukasz, i zmienić odpowiedzi katalogu.
+	The directory answered, and people were found in it.	Katalog odpowiedział i znaleziono w nim osoby.
+	The directory answered, but no one with an email address was found in it.	Katalog odpowiedział, ale nie znaleziono w nim nikogo z adresem e-mail.
+	Searching the directory…	Przeszukiwanie katalogu…
+	Type a name to search the directory.	Wpisz nazwę, aby przeszukać katalog.
+	Test	Testuj
+	Shows the agent your directories: their servers, and whom each is signed in to as	Pokazuje agentowi Twoje katalogi: ich serwery i nazwy użytkowników, którymi się do nich logujesz
+	Removes the directory, and forgets its password	Usuwa katalog i zapomina jego hasło
+	not encrypted	nieszyfrowane
+	not searched: your organisation requires encryption	nieprzeszukiwany: Twoja organizacja wymaga szyfrowania
+	The directory doesn't say where its people are: fill in the search base	Katalog nie podaje, gdzie są jego osoby: wypełnij bazę wyszukiwania
+	give the server's name alone, such as ldap.example.org	Podaj samą nazwę serwera, na przykład ldap.example.org
+	type the directory's password	wpisz hasło katalogu
+	Type the user name the directory asks for	Wpisz nazwę użytkownika, o którą prosi katalog
+	Give a port from 1 to 65535	Podaj port od 1 do 65535
+	your organisation requires encrypted connections: choose SSL/TLS or STARTTLS	Twoja organizacja wymaga połączeń szyfrowanych: wybierz SSL/TLS lub STARTTLS
+	there are ten directories already, the most there can be: remove one first	jest już dziesięć katalogów, czyli maksimum: najpierw usuń jeden
+	its password isn't kept on this computer: type it again in File › Options › Mail	jego hasło nie jest zapisane na tym komputerze: wpisz je ponownie w Plik › Opcje › Poczta
+	A new password goes to {server}	Nowe hasło trafia do {server}
+	the user name is too long for its password to be kept	nazwa użytkownika jest za długa, aby zapisać jej hasło
+	Remove directory…	Usuń katalog…
+	Port	Port

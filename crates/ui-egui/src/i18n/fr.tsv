@@ -2938,3 +2938,45 @@ count	occurrences	occurrences
 	Looking through the Inbox…	Recherche dans la boîte de réception…
 	Your browser opens to sign in as {email}.	Votre navigateur s'ouvre pour la connexion de : {email}.
 	Copy to new event	Copier dans un nouvel événement
+	Add a directory	Ajouter un annuaire
+	Add directory…	Ajouter un annuaire…
+	An LDAP directory, asked as you search	Un annuaire LDAP, interrogé pendant la recherche
+	Asks the directory {name} at {server} for the names typed	Cherche les noms saisis dans l'annuaire {name} sur {server}
+	Change a directory	Modifier un annuaire
+	Check a directory	Vérifier un annuaire
+	Directories	Annuaires
+	Directory server: {server}	Serveur d'annuaire : {server}
+	Directory settings	Paramètres de l'annuaire
+	Directory: {name}	Annuaire : {name}
+	LDAP directories, such as your organisation's, where people are looked up as you address mail	Des annuaires LDAP, comme celui de votre organisation, où les personnes sont cherchées quand vous adressez un message
+	People in it are found as you address mail, beside your contacts. MailCraft only reads it.	Les personnes qui s'y trouvent sont proposées quand vous adressez un message, à côté de vos contacts. MailCraft ne fait que le lire.
+	Remove a directory	Retirer un annuaire
+	Remove directory?	Retirer l'annuaire ?
+	People in “{name}” are no longer found from MailCraft. Nothing changes in the directory itself.	Les personnes de l'annuaire « {name} » ne sont plus trouvées par MailCraft. Rien ne change dans l'annuaire lui-même.
+	Search base (optional)	Base de recherche (facultatif)
+	Search base: {base}	Base de recherche : {base}
+	Left empty: where the server says people are	Laissé vide : là où le serveur situe les personnes
+	The directory asks for a user name and password	L'annuaire demande un nom d'utilisateur et un mot de passe
+	Directory server (LDAP)	Serveur d'annuaire (LDAP)
+	Without encryption, others on the network can see whom you look up and change what the directory answers.	Sans chiffrement, d'autres sur le réseau peuvent voir qui vous cherchez et modifier les réponses de l'annuaire.
+	The directory answered, and people were found in it.	L'annuaire a répondu, et des personnes y ont été trouvées.
+	The directory answered, but no one with an email address was found in it.	L'annuaire a répondu, mais personne ayant une adresse e-mail n'y a été trouvé.
+	Searching the directory…	Recherche dans l'annuaire…
+	Type a name to search the directory.	Tapez un nom pour chercher dans l'annuaire.
+	Test	Tester
+	Shows the agent your directories: their servers, and whom each is signed in to as	Montre vos annuaires à l'agent : leurs serveurs et le nom utilisé pour se connecter à chacun
+	Removes the directory, and forgets its password	Retire l'annuaire et oublie son mot de passe
+	not encrypted	non chiffré
+	not searched: your organisation requires encryption	non consulté : votre organisation exige le chiffrement
+	The directory doesn't say where its people are: fill in the search base	L'annuaire n'indique pas où se trouvent ses personnes : remplissez la base de recherche
+	give the server's name alone, such as ldap.example.org	Indiquez seulement le nom du serveur, par exemple ldap.example.org
+	type the directory's password	saisissez le mot de passe de l'annuaire
+	Type the user name the directory asks for	Saisissez le nom d'utilisateur demandé par l'annuaire
+	Give a port from 1 to 65535	Indiquez un port de 1 à 65535
+	your organisation requires encrypted connections: choose SSL/TLS or STARTTLS	votre organisation exige des connexions chiffrées : choisissez SSL/TLS ou STARTTLS
+	there are ten directories already, the most there can be: remove one first	il y a déjà dix annuaires, le maximum : retirez-en un d'abord
+	its password isn't kept on this computer: type it again in File › Options › Mail	son mot de passe n'est pas enregistré sur cet ordinateur : saisissez-le à nouveau dans Fichier › Options › Courrier
+	A new password goes to {server}	Un nouveau mot de passe part vers {server}
+	the user name is too long for its password to be kept	le nom d'utilisateur est trop long pour que son mot de passe soit enregistré
+	Remove directory…	Retirer l'annuaire…
+	Port	Port

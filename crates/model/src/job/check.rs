@@ -40,6 +40,8 @@ pub enum CheckedAt {
     Password,
     /// A certificate no authority vouches for, which the user hasn't trusted.
     Certificate,
+    /// There's nothing where an LDAP directory is searched.
+    SearchBase,
     /// Anything else, said in its words.
     #[default]
     Other,
@@ -52,10 +54,10 @@ impl Checked {
     }
 
     /// A failure that may not be the settings at all (no network, the server down for now):
-    /// the account can be added anyway, to connect when it can. Never a refused password or an
-    /// untrusted certificate, which only the user can answer.
+    /// the account can be added anyway, to connect when it can. Never a refused password, an
+    /// untrusted certificate or a search base that isn't there, which only the user can answer.
     pub fn may_be_passing(&self) -> bool {
-        matches!(self, Checked::Failed { at, .. } if !matches!(at, CheckedAt::Password | CheckedAt::Certificate))
+        matches!(self, Checked::Failed { at, .. } if !matches!(at, CheckedAt::Password | CheckedAt::Certificate | CheckedAt::SearchBase))
     }
 }
 

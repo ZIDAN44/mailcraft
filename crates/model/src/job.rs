@@ -7,7 +7,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{AccountConfig, Flags, Folder, Identity, MessageKey, ServerConfig, Summary};
+use crate::{AccountConfig, Flags, Folder, Identity, LdapDirectory, MessageKey, ServerConfig, Summary};
 
 mod check;
 mod compact;
@@ -212,6 +212,16 @@ pub enum Job {
     /// Look people up in the account's organisation directory (Exchange's Global Address List,
     /// issue #9), asked of the server each time; answered by [`Event::Directory`].
     SearchDirectory { account: String, query: String },
+    /// Look people up in an LDAP directory of the user's (issue #536), on a connection of its own;
+    /// answered by [`Event::Directory`] with the directory's id as its account.
+    SearchLdap { directory: LdapDirectory, query: String },
+    /// Check an LDAP directory before it's added or changed: connected to, signed in to and
+    /// searched once. `password` is what was typed; `None` takes the one kept for it. Answered by
+    /// [`Event::LdapChecked`] with the same `check`.
+    CheckLdap { check: u64, directory: LdapDirectory, password: Option<Secret> },
+    /// Keep the password an LDAP directory is signed in to with in the keychain; an empty one
+    /// forgets it.
+    LdapPassword { directory: LdapDirectory, password: Secret },
     /// Ask the account's server for the photo the organisation has for someone (issue #223,
     /// Exchange's `GetUserPhoto`); answered by [`Event::Photo`].
     FetchPhoto { account: String, email: String },
@@ -473,6 +483,10 @@ impl Job {
             | Job::FindProviderServers { .. }
             // Not an account's yet (or not as it is): checked on a thread of its own.
             | Job::CheckAccount { .. }
+            // No account's: the user's own directories.
+            | Job::SearchLdap { .. }
+            | Job::CheckLdap { .. }
+            | Job::LdapPassword { .. }
             | Job::WorkOffline { .. }
             | Job::SetSync { .. }
             | Job::CheckUpdates
