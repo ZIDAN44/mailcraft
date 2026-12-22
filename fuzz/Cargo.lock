@@ -1986,6 +1986,7 @@ dependencies = [
  "mail-parser",
  "mailcraft-model",
  "memchr",
+ "quick-xml 0.43.0",
  "serde",
 ]
 

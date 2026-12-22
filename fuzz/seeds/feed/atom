@@ -1,0 +1,16 @@
+0<a:feed xmlns:a="http://www.w3.org/2005/Atom" xml:base="https://blog.example/posts/">
+<a:title type="html">Notes &amp;amp; &lt;b&gt;queries&lt;/b&gt;</a:title>
+<a:link rel="self" href="feed.atom"/><a:link href="/"/>
+<a:entry>
+  <a:title>Is 1 &lt; 2 &amp; <!-- no -->3?</a:title>
+  <a:id>tag:blog.example,2003:1</a:id>
+  <a:link rel="enclosure" href="talk.ogg"/><a:link rel="alternate" type="text/html" href="one"/>
+  <a:published>2003-06-10T04:00:00Z</a:published><a:updated>2004-06-10T04:00:00Z</a:updated>
+  <a:author><a:name>Dee</a:name><a:email>dee@blog.example</a:email></a:author><a:author><a:name>Eli</a:name></a:author>
+  <a:source><a:title>Another feed</a:title><a:id>other</a:id></a:source>
+  <a:summary>Not this</a:summary>
+  <a:content type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml"><p class="x">One &lt;tag&gt;<br/><a href="two">two</a></p></div></a:content>
+</a:entry>
+<a:entry><a:title type="xhtml"><div>An <em>odd</em> one</div></a:title><a:id>2</a:id><a:updated>2003-06-09T04:00:00Z</a:updated><a:summary>Line one
+line &lt;two></a:summary></a:entry>
+</a:feed>

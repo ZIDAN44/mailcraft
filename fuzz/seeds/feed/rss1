@@ -1,0 +1,10 @@
+0<?xml version="1.0"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:sy="http://purl.org/rss/1.0/modules/syndication/">
+<channel rdf:about="https://garden.example/rss"><title>Garden notes</title><link>https://garden.example/</link>
+<sy:updatePeriod>daily</sy:updatePeriod><sy:updateFrequency>4</sy:updateFrequency>
+<items><rdf:Seq><rdf:li resource="https://garden.example/1"/></rdf:Seq></items></channel>
+<image rdf:about="x"><title>Not this</title></image>
+<item rdf:about="https://garden.example/1"><title>Beans</title><link>https://garden.example/1</link><description>Sow now.</description>
+<dc:date>2003-06-10T04:00:00+00:00</dc:date><dc:creator>Cleo</dc:creator></item>
+<item rdf:about="https://garden.example/2"><title>Peas</title><link>https://garden.example/2</link></item>
+</rdf:RDF>

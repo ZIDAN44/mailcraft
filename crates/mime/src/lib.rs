@@ -15,6 +15,7 @@
 mod clipboard;
 pub use clipboard::windows_clipboard_html;
 mod css;
+pub mod feed;
 mod header;
 pub use header::{field_span, header_end, header_field, header_fields, report_type, without_line_end, written_message_id};
 pub mod layout;

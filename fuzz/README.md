@@ -67,6 +67,7 @@ The fuzzer keeps what it finds in `corpus/` and `artifacts/`. Git ignores both f
 | `ical` | iCalendar, written and read back; WebDAV `multistatus` replies |
 | `vcard` | vCard, written and read back |
 | `backup` | A backup file of what the browser keeps: read, written and read back |
+| `feed` | A news feed (RSS, Atom), and its items as messages |
 | `http` | HTTP answers, whole and streamed; `Content-Range`; release data and `SHA256SUMS.txt` |
 | `imap` | A whole IMAP session, including a folder sync |
 | `smtp` | A whole SMTP submission: replies of one line or several, in any character set, each sign-in, the message sent |

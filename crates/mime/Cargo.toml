@@ -19,6 +19,8 @@ mail-builder = { workspace = true }
 html2text = { workspace = true }
 # HTML layout (tables and columns): its tokenizer (html2text uses the same version).
 html5ever = "0.40"
+# News feeds (RSS and Atom), read as events: no tree, no entities expanded, wasm too.
+quick-xml = "0.43"
 serde = { workspace = true }
 # Office attachments (zip archives) for the reading pane's preview: pure Rust, wasm too.
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }

@@ -1,0 +1,29 @@
+0<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="look.xsl"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:c="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<channel>
+  <title>The Harbour &amp; Quay</title>
+  <link>https://harbour.example/</link>
+  <atom:link href="https://harbour.example/feed" rel="self" type="application/rss+xml"/>
+  <description>News of the harbour</description>
+  <ttl>120</ttl>
+  <image><title>Logo</title><url>https://harbour.example/logo.png</url><link>https://logo.example/</link></image>
+  <item>
+    <title>Ferry back on Monday</title>
+    <link>https://harbour.example/ferry?from=feed&amp;n=1</link>
+    <description>The short of it</description>
+    <c:encoded><![CDATA[<p>The <b>ferry</b> runs again. <a href="/times">Times</a> <img src="boat.png" alt="A boat"></p>]]></c:encoded>
+    <author>desk@harbour.example (Ada Quill)</author>
+    <guid isPermaLink="false">ferry-1</guid>
+    <pubDate>Tue, 10 Jun 2003 04:00:00 GMT</pubDate>
+    <enclosure url="https://harbour.example/ferry.mp3" length="1" type="audio/mpeg"/>
+  </item>
+  <item>
+    <title><![CDATA[Fog &amp; gulls: <i>a photo essay</i>]]></title>
+    <description>Pictures &lt;a href="https://harbour.example/fog"&gt;here&lt;/a&gt;</description>
+    <dc:creator>Ben Oar</dc:creator>
+    <guid>https://harbour.example/fog</guid>
+    <pubDate>Wed, 11 Jun 2003 04:00:00 GMT</pubDate>
+  </item>
+</channel>
+</rss>
