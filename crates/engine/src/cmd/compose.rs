@@ -302,7 +302,7 @@ pub(super) fn compose_update(s: &mut Session, v: &Value) -> CmdResult {
 /// Largest attachment accepted (most servers refuse messages over 25–35 MB).
 pub(super) const ATTACH_MAX: usize = 25 << 20;
 /// [`ATTACH_MAX`] in MB, as the messages say it.
-const ATTACH_MAX_MB: usize = ATTACH_MAX >> 20;
+pub const ATTACH_MAX_MB: usize = ATTACH_MAX >> 20;
 
 /// Most files kept handed over at once ([`Session::hand`]): each command takes its own.
 const HANDED_KEPT: usize = 4;

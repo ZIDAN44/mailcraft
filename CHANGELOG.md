@@ -94,6 +94,7 @@ on GitHub.
 - Settings that were damaged are said to be reset, and the damaged file is kept beside them (`ui.json.bad`); settings that can't be read are left as they are; and it's said when changes to them can't be saved. All three happened without a word.
 - On Windows with monitors at different scales, a window opens again on the monitor it was left on, and one closed maximized is restored where it was: it came up past the edge or on the wrong one.
 - Files dropped on the Flatpak's window from a place it can't read (another drive) are said to be out of its reach, with what to do instead: nothing happened.
+- In the browser, a file too large to attach is said to be so before it's read; a very large one ended the page.
 
 ### Security
 

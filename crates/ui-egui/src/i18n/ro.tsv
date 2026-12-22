@@ -2928,3 +2928,4 @@ count	occurrences	apariții
 	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	Setările tale nu au putut fi citite, așa că se folosesc cele implicite, iar modificările lor nu vor fi salvate: {error}
 	Changes to your settings can't be saved: {error}	Modificările setărilor tale nu pot fi salvate: {error}
 	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	MailCraft ca Flatpak nu poate deschide {file} din locul în care se află. Folosește în schimb Atașează fișier într-un mesaj.
+	{file} is larger than {n} MB, the most that can be opened here	{file} depășește {n} MB, maximul care poate fi deschis aici

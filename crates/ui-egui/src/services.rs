@@ -147,6 +147,25 @@ pub enum Picked {
     Certificate(String),
     /// The picture of the contact being edited (issue #307).
     ContactPicture,
+    /// Nothing: the file was larger than this many MB, the most for what it was picked for
+    /// ([`Picked::most_mb`]), and wasn't read.
+    TooLarge(u32),
+}
+
+impl Picked {
+    /// The most MB a file picked for this may have, asked before it's read: the browser read a
+    /// file of gigabytes whole, and its page ended, before it was found too large to attach.
+    pub fn most_mb(&self) -> u32 {
+        match self {
+            Picked::Backup => 1024,
+            _ => mailcraft_engine::cmd::ATTACH_MAX_MB as u32,
+        }
+    }
+
+    /// Whether a file of `bytes` may be read for this.
+    pub fn takes(&self, bytes: f64) -> bool {
+        bytes <= f64::from(self.most_mb()) * 1024.0 * 1024.0
+    }
 }
 
 /// What becomes of the window when it's closed and MailCraft is kept running.
@@ -464,5 +483,19 @@ impl Services for NullServices {
     }
     fn open_path(&mut self, _: &std::path::Path) -> Result<(), String> {
         Err("not available".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Picked;
+
+    /// A file too large to attach is known by its size, before the browser reads it; a backup may
+    /// be larger.
+    #[test]
+    fn a_picked_file_is_known_to_be_too_large_by_its_size() {
+        let mb = |n: f64| n * 1024.0 * 1024.0;
+        assert!(Picked::Attach.takes(mb(25.0)) && !Picked::Attach.takes(mb(25.0) + 1.0));
+        assert!(Picked::Backup.takes(mb(900.0)) && !Picked::Backup.takes(mb(3000.0)));
     }
 }

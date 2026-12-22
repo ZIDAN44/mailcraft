@@ -2933,3 +2933,4 @@ count	occurrences	مرات
 	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	تعذّرت قراءة إعداداتك، لذا تُستخدم الإعدادات الافتراضية ولن تُحفظ التغييرات عليها: {error}
 	Changes to your settings can't be saved: {error}	يتعذّر حفظ التغييرات على إعداداتك: {error}
 	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	لا يمكن لحزمة Flatpak من MailCraft فتح {file} من مكانه. استخدم «إرفاق ملف» في رسالة بدلاً من ذلك.
+	{file} is larger than {n} MB, the most that can be opened here	حجم {file} أكبر من {n} ميغابايت، وهو أقصى ما يمكن فتحه هنا

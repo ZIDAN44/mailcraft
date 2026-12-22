@@ -465,11 +465,15 @@ impl Services for WebServices {
                 rfd::AsyncFileDialog::new().add_filter("Pictures", &["png", "jpg", "jpeg", "gif", "webp", "bmp"])
             }
             Picked::Certificate(_) => rfd::AsyncFileDialog::new().add_filter("Certificate with its key", &["p12", "pfx"]),
-            Picked::Attach => rfd::AsyncFileDialog::new(),
+            Picked::Attach | Picked::TooLarge(_) => rfd::AsyncFileDialog::new(),
         };
         wasm_bindgen_futures::spawn_local(async move {
             let Some(files) = dialog.pick_files().await else { return };
             for f in files {
+                if !purpose.takes(f.inner().size()) {
+                    picked.borrow_mut().push((Picked::TooLarge(purpose.most_mb()), f.file_name(), Vec::new()));
+                    continue;
+                }
                 let bytes = f.read().await;
                 picked.borrow_mut().push((purpose.clone(), f.file_name(), bytes));
             }

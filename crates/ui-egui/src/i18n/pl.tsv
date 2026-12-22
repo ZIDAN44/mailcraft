@@ -2942,3 +2942,4 @@ count	occurrences	wystąpieniach
 	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	Nie udało się odczytać twoich ustawień, więc działają domyślne, a ich zmiany nie zostaną zapisane: {error}
 	Changes to your settings can't be saved: {error}	Nie można zapisać zmian w twoich ustawieniach: {error}
 	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	MailCraft jako Flatpak nie może otworzyć {file} z tego miejsca. Użyj zamiast tego polecenia Załącz plik w wiadomości.
+	{file} is larger than {n} MB, the most that can be opened here	Plik {file} ma ponad {n} MB, a większych nie można tu otworzyć

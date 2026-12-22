@@ -2929,3 +2929,4 @@ count	occurrences	Terminen
 	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	Ihre Einstellungen konnten nicht gelesen werden. Es gelten die Standardeinstellungen, und Änderungen daran werden nicht gespeichert: {error}
 	Changes to your settings can't be saved: {error}	Änderungen an Ihren Einstellungen können nicht gespeichert werden: {error}
 	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	Als Flatpak kann MailCraft {file} an diesem Ort nicht öffnen. Verwenden Sie stattdessen „Datei anhängen“ in einer Nachricht.
+	{file} is larger than {n} MB, the most that can be opened here	{file} ist größer als {n} MB, mehr lässt sich hier nicht öffnen

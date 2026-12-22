@@ -452,6 +452,9 @@ impl MailApp {
                     let r = self.session.run("compose.insertPicture", &params);
                     self.place_picture(r);
                 }
+                Picked::TooLarge(most) => {
+                    self.session.notice(tf!("{file} is larger than {n} MB, the most that can be opened here", file = name, n = most), true)
+                }
                 Picked::ContactPicture => self.contact_picture_picked(&name, &data),
                 Picked::Attach => {
                     let handed = self.session.hand(data);

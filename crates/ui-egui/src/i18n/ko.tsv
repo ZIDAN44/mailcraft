@@ -2928,3 +2928,4 @@ count	occurrences	회
 	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	설정을 읽을 수 없어 기본 설정을 사용하며, 변경 내용은 저장되지 않습니다: {error}
 	Changes to your settings can't be saved: {error}	설정 변경 내용을 저장할 수 없습니다: {error}
 	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	MailCraft Flatpak은 현재 위치의 {file}을(를) 열 수 없습니다. 대신 메시지에서 파일 첨부를 사용하세요.
+	{file} is larger than {n} MB, the most that can be opened here	{file}이(가) 여기서 열 수 있는 최대 크기인 {n}MB보다 큽니다

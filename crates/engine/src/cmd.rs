@@ -102,7 +102,7 @@ fn set_module(s: &mut Session, module: crate::Module) -> CmdResult {
 mod accounts;
 pub(crate) mod asking;
 mod compose;
-pub use compose::insert_picture_at;
+pub use compose::{ATTACH_MAX_MB, insert_picture_at};
 mod data_files;
 mod files;
 pub(crate) use files::message_preview;

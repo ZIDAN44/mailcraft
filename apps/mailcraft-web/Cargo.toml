@@ -37,13 +37,13 @@ eframe = { workspace = true, features = ["default_fonts", "wgpu", "accesskit", "
 rand_core = "0.10"
 getrandom = { version = "0.4", features = ["sys_rng", "wasm_js"] }
 # The browser's file picker (attach, insert pictures, certificates).
-rfd = "0.18"
+rfd = { version = "0.18", features = ["file-handle-inner"] }
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
 web-sys = { version = "0.3", features = [
     "Window", "Document", "Element", "HtmlElement", "HtmlCanvasElement", "HtmlAnchorElement", "Location",
-    "Blob", "BlobPropertyBag", "Url",
+    "Blob", "BlobPropertyBag", "File", "Url",
     "Headers", "Request", "RequestInit", "RequestMode", "RequestCredentials", "RequestCache", "Response",
     "ReadableStream", "ReadableStreamDefaultReader", "AbortController", "AbortSignal",
     "IdbFactory", "IdbOpenDbRequest", "IdbRequest", "IdbDatabase", "IdbTransaction", "IdbTransactionMode", "IdbObjectStore",
