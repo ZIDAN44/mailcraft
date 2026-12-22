@@ -166,7 +166,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             if let Some(e) = error {
                 field_error(ui, t, e);
             }
-            let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+            let enter = super::frame::enter_pressed(ui);
             let ready = !name.trim().is_empty() && !bad && taken.is_none();
             let (ok, cancel) = buttons(ui, t, if editing.is_some() { "Save" } else { "Create" }, ready);
             if (ok || enter) && ready {

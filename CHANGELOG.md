@@ -88,6 +88,7 @@ on GitHub.
 - On Linux, a program MailCraft opens (the browser, a document's own) no longer gets the settings MailCraft gives itself when it starts again on the software renderer, which made that program slow too.
 - On Windows, showing a folder with a comma in its name opens that folder; Explorer opened another.
 - On Linux, the file dialogs list files whose ending is in capitals (a camera's `DSC_0001.JPG`).
+- Holding Enter answers one question, not the ones after it too: a message could go out past the warning that came after "Send without a subject?".
 
 ### Security
 

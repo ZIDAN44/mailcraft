@@ -284,3 +284,35 @@ fn a_send_key_with_another_modifier_sends_nothing() {
     press(&mut a, Modifiers::ALT);
     assert!(a.session.compose.is_none(), "Alt+S sends");
 }
+
+/// An Enter held on "Send without a subject?" answers that question alone, not the warning that
+/// comes after it: the keys a held one repeats sent the message past "nothing is attached". Let
+/// go and pressed again, it answers.
+#[test]
+fn a_held_enter_answers_one_question() {
+    let (mut a, _) = app("held-enter");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({"to": "ann@example.org", "subject": "", "body": "The report is attached."}));
+    let id = a.session.compose.as_ref().map(|c| c.id).unwrap();
+    a.act(crate::Action::Dialog(Dialog::EmptySubject));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let waits = |a: &MailApp| a.session.all_composes().any(|c| c.id == id && !c.sending);
+    for _ in 0..12 {
+        frame(&ctx, &mut a, vec![key(Key::Enter, Modifiers::NONE)]);
+    }
+    assert!(matches!(a.ui.dialog, Some(Dialog::SendCheck(_))) && waits(&a), "the warning waits for its own answer");
+    let up = Event::Key { key: Key::Enter, physical_key: None, pressed: false, repeat: false, modifiers: Modifiers::NONE };
+    frame(&ctx, &mut a, vec![up]);
+    // The Ctrl+Enter that sends isn't an answer either.
+    frame(&ctx, &mut a, vec![key(Key::Enter, Modifiers::COMMAND)]);
+    assert!(waits(&a), "Ctrl+Enter answered the warning");
+    let up = Event::Key { key: Key::Enter, physical_key: None, pressed: false, repeat: false, modifiers: Modifiers::NONE };
+    frame(&ctx, &mut a, vec![up]);
+    frame(&ctx, &mut a, vec![key(Key::Enter, Modifiers::NONE)]);
+    frame(&ctx, &mut a, vec![]);
+    assert!(!waits(&a), "pressed again, it sends");
+}

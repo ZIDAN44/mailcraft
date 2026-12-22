@@ -109,7 +109,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             let mut opening = ui.memory(|m| m.focused().is_none());
             crate::look::fields::focus_selecting_all(ui, &r, name, &mut opening);
             // One field: Enter means OK wherever the focus is.
-            let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+            let enter = super::frame::enter_pressed(ui);
             if let Some(e) = error {
                 field_error(ui, t, e);
             }

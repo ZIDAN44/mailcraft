@@ -63,7 +63,7 @@ fn alert_body(ui: &mut Ui, t: &Tokens, alert: &ComposeAlert, blocked: Option<Sen
     ui.add_space(10.0);
     ui.with_layout(crate::bidi::row_from_end(egui::Align::Center), |ui| {
         // Enter is OK; not the Ctrl+Enter that tried to send and brought it up.
-        let ok = ui.button(tl!("OK")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter) && !i.modifiers.command);
+        let ok = ui.button(tl!("OK")).clicked() || crate::dialogs::enter_pressed(ui);
         // Not sent for want of an account (still): one can be added from here.
         let add = matches!(alert, ComposeAlert::Blocked(b) if *b != SendBlock::NoOutgoingServer && blocked == Some(*b))
             && ui.button(tl!("Add an account")).clicked();

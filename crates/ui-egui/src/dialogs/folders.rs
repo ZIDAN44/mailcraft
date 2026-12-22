@@ -95,7 +95,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             }
             let (ok, cancel) = buttons(ui, t, if copy { "Copy" } else { "Move" }, chosen.is_some());
             // Enter: the folder picked, or the one the search left.
-            let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+            let enter = super::frame::enter_pressed(ui);
             let only = (folders.len() == 1).then(|| folders.first().map(|f| (f.account.clone(), f.path.clone()))).flatten();
             let go = now.or_else(|| chosen.clone().filter(|_| ok || enter)).or_else(|| only.filter(|_| enter));
             if let Some((to, path)) = go {
@@ -127,7 +127,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             let mut opening = ui.memory(|m| m.focused().is_none());
             crate::look::fields::focus_selecting_all(ui, &r, name, &mut opening);
             // One field: Enter means OK wherever the focus is.
-            let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+            let enter = super::frame::enter_pressed(ui);
             if let Some(e) = error {
                 field_error(ui, t, e);
             }
@@ -182,7 +182,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                 field_error(ui, t, e);
             }
             let (ok, cancel) = buttons(ui, t, "Move", chosen.is_some());
-            let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+            let enter = super::frame::enter_pressed(ui);
             if let Some(parent) = chosen.clone().filter(|_| ok || now || enter) {
                 *error = None;
                 acts.push(Action::Submit("folder.move", json!({"account": account, "folder": folder, "parent": parent})));

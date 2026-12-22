@@ -210,11 +210,21 @@ pub(super) fn buttons_also(ui: &mut Ui, t: &Tokens, ok: &str, ok_enabled: bool, 
         res.1 = also.is_some_and(|also| widgets::secondary_button(ui, also, t, true).clicked());
         res.0 = widgets::dialog_button(ui, widgets::ButtonKind::Primary, ok, t, ok_enabled).clicked();
     });
-    let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
-    if enter && ok_enabled && ui.memory(|m| m.focused().is_none()) {
+    if enter_pressed(ui) && ok_enabled && ui.memory(|m| m.focused().is_none()) {
         res.0 = true;
     }
     res
+}
+
+/// Whether Enter was pressed in this frame, for a dialog's main button: not the Enter still held
+/// from the question before (it answered the next one too, so a message went out past the warning
+/// that came after "Send without a subject?"), nor the Ctrl+Enter that brought the dialog up.
+pub(crate) fn enter_pressed(ui: &Ui) -> bool {
+    ui.input(|i| {
+        i.events.iter().any(|e| {
+            matches!(e, egui::Event::Key { key: egui::Key::Enter, pressed: true, repeat: false, modifiers, .. } if !modifiers.command && !modifiers.alt)
+        })
+    })
 }
 
 fn pair(ui: &mut Ui, t: &Tokens, kind: widgets::ButtonKind, ok: &str, ok_enabled: bool) -> (bool, bool) {
@@ -231,8 +241,7 @@ fn pair_named(ui: &mut Ui, t: &Tokens, kind: widgets::ButtonKind, ok: &str, othe
         res.0 = widgets::dialog_button(ui, kind, ok, t, ok_enabled).clicked();
     });
     // Enter: the main button of a question (nothing in it has the keys), never one that deletes.
-    let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
-    if enter && ok_enabled && kind == widgets::ButtonKind::Primary && ui.memory(|m| m.focused().is_none()) {
+    if enter_pressed(ui) && ok_enabled && kind == widgets::ButtonKind::Primary && ui.memory(|m| m.focused().is_none()) {
         res.0 = true;
     }
     res

@@ -116,7 +116,7 @@ pub(crate) fn link_dialog(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Comp
             }
             ui.add_space(12.0);
             let url = f.url();
-            let enter = ui.input(|i| i.key_pressed(Key::Enter));
+            let enter = crate::dialogs::enter_pressed(ui);
             // Remove link at the row's start, OK and Cancel at its end in the system's order, as a
             // dialog's (mirrored in Arabic and Hebrew).
             let remove = |ui: &mut Ui| {

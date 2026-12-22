@@ -58,7 +58,7 @@ pub(super) fn view(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm, acts
     let mut keep = true;
     crate::dialogs::button_row(ui, |ui| keep = !widgets::secondary(ui, "Close").clicked());
     // Enter: Edit, when nothing has the keys (Join is the main button of an online meeting).
-    let enter = ui.input(|i| i.key_pressed(egui::Key::Enter)) && ui.memory(|m| m.focused().is_none());
+    let enter = crate::dialogs::enter_pressed(ui) && ui.memory(|m| m.focused().is_none());
     if (edit || (enter && f.join.is_none())) && !f.read_only {
         f.reading = false;
     }
