@@ -71,24 +71,7 @@ pub(crate) fn ask(at: SocketAddr, host: &str) -> Option<Choice> {
     sock.set_read_timeout(Some(PATIENCE)).ok()?;
     sock.set_write_timeout(Some(PATIENCE)).ok()?;
     sock.write_all(&hello(host)).ok()?;
-    answer(&mut Until { sock, end: Instant::now() + PATIENCE })
-}
-
-/// A server's bytes until `end`: each read has only the time that's left.
-struct Until {
-    sock: TcpStream,
-    end: Instant,
-}
-
-impl Read for Until {
-    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        let left = self.end.saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            return Err(std::io::ErrorKind::TimedOut.into());
-        }
-        self.sock.set_read_timeout(Some(left))?;
-        self.sock.read(buf)
-    }
+    answer(&mut super::Until { s: sock, end: Instant::now() + PATIENCE })
 }
 
 /// The ClientHello (RFC 5246 §7.4.1.2), in a record: TLS 1.2 at most, every suite of

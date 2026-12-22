@@ -4,7 +4,7 @@ use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rustls::pki_types::ServerName;
 use rustls::{ClientConfig, ClientConnection, StreamOwned};
@@ -224,6 +224,55 @@ pub fn tls(sock: TcpStream, host: &str) -> Result<Stream> {
     handshake(sock, host, None)
 }
 
+/// TLS over a connection that's over by its end ([`Until`]), however slowly the server answers.
+/// The end is under the TLS, not over it: one read of a TLS connection waits for a whole record,
+/// and a server sending it a byte now and then held that read, or the handshake, for good.
+pub(crate) fn tls_until(sock: Until<TcpStream>, host: &str) -> Result<StreamOwned<ClientConnection, Until<TcpStream>>> {
+    secure_until(sock, host, tls_config()?)
+}
+
+/// [`tls_until`], `config` checking the server's certificates.
+pub(crate) fn secure_until(sock: Until<TcpStream>, host: &str, config: Arc<ClientConfig>) -> Result<StreamOwned<ClientConnection, Until<TcpStream>>> {
+    let mut s = tls_begun(sock, host, config)?;
+    while s.conn.is_handshaking() {
+        // (With no address, it isn't asked again with older kinds of encryption: that takes longer.)
+        s.conn.complete_io(&mut s.sock).map_err(|e| NetError::Tls(handshake_failed(host, &e, None)))?;
+    }
+    Ok(s)
+}
+
+/// A connection read and written until `end`.
+pub(crate) struct Until<S> {
+    pub(crate) s: S,
+    pub(crate) end: Instant,
+}
+
+impl<S> Until<S> {
+    fn left(&self) -> io::Result<Duration> {
+        let left = self.end.saturating_duration_since(Instant::now());
+        if left.is_zero() { Err(io::Error::new(io::ErrorKind::TimedOut, "the server took too long to answer")) } else { Ok(left) }
+    }
+}
+
+impl<S: Read + Timeouts> Read for Until<S> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let left = self.left()?;
+        self.s.set_read_timeout(Some(left.min(IO_TIMEOUT)))?;
+        // One that waited out its last read has run out of time, whatever the system calls it.
+        self.s.read(buf).map_err(|e| self.left().err().unwrap_or(e))
+    }
+}
+
+impl<S: Write> Write for Until<S> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.left()?;
+        self.s.write(buf)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.s.flush()
+    }
+}
+
 /// Whether a connection is to this computer itself (a loopback address, whatever name led there).
 pub(crate) fn on_this_computer(ip: std::net::IpAddr) -> bool {
     ip.to_canonical().is_loopback()
@@ -270,10 +319,8 @@ pub(crate) fn tls_checked(sock: TcpStream, host: &str, usual: Arc<trust::Distrus
 /// The handshake itself, `config` checking the server's certificates; `local`, the account's
 /// own check, says which certificate it refused, for the user to be asked.
 fn secure(sock: TcpStream, host: &str, config: Arc<ClientConfig>, local: Option<Arc<trust::Own>>) -> Result<Stream> {
-    let name = ServerName::try_from(host.to_string()).map_err(|e| NetError::Tls(format!("{host}: {e}")))?;
     let peer = sock.peer_addr().ok();
-    let conn = ClientConnection::new(config, name).map_err(|e| NetError::Tls(e.to_string()))?;
-    let mut s = StreamOwned::new(conn, sock);
+    let mut s = tls_begun(sock, host, config)?;
     // Finish the handshake now so certificate problems surface as TLS errors, not later I/O.
     while s.conn.is_handshaking() {
         if let Err(e) = s.conn.complete_io(&mut s.sock) {
@@ -284,6 +331,13 @@ fn secure(sock: TcpStream, host: &str, config: Arc<ClientConfig>, local: Option<
         }
     }
     Ok(Stream::Tls(Box::new(s)))
+}
+
+/// A TLS connection to `host` whose handshake is still to come.
+fn tls_begun<S: Read + Write>(sock: S, host: &str, config: Arc<ClientConfig>) -> Result<StreamOwned<ClientConnection, S>> {
+    let name = ServerName::try_from(host.to_string()).map_err(|e| NetError::Tls(format!("{host}: {e}")))?;
+    let conn = ClientConnection::new(config, name).map_err(|e| NetError::Tls(e.to_string()))?;
+    Ok(StreamOwned::new(conn, sock))
 }
 
 /// What a handshake that failed says. A server that hangs up on MailCraft's hello, or answers

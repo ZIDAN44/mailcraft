@@ -7,6 +7,8 @@
 //! header and body sizes are capped and every number is checked.
 
 use std::io::{Read, Write};
+use std::net::TcpStream;
+use std::time::{Duration, Instant};
 
 use crate::stream::{self, Stream};
 use crate::{NetError, Result};
@@ -259,6 +261,23 @@ fn send_to(req: &Request, public_only: bool) -> Result<Response> {
     follow(req, |req, url| exchange(&mut connect(url, public_only)?, req, url))
 }
 
+/// [`send`] for an address the user gave whose answers are someone else's: a redirect to another
+/// server leads to the internet only, as [`send_public`] (an address on their own network is
+/// theirs to give, not a feed's). Once a server is reached, its answer is over within `limit` of
+/// the start, its handshake included, however slowly it sends it. With the answer, the address it
+/// came from in the end.
+pub fn send_within(req: &Request, limit: Duration) -> Result<(Response, String)> {
+    let end = Instant::now() + limit;
+    let first = Url::parse(&req.url)?.host;
+    let mut from = String::new();
+    let resp = follow(req, |req, url| {
+        from = format!("{}{}", url.origin(), url.path);
+        let mut sock = stream::Until { s: tcp_to(url, url.host != first)?, end };
+        if url.https { exchange(&mut stream::tls_until(sock, &url.host)?, req, url) } else { exchange(&mut sock, req, url) }
+    })?;
+    Ok((resp, from))
+}
+
 pub fn get(url: &str, max: usize) -> Result<Response> {
     send(&Request::get(url, max))
 }
@@ -266,8 +285,12 @@ pub fn get(url: &str, max: usize) -> Result<Response> {
 /// A connection to `url`'s server: to the internet only when `public_only`
 /// ([`stream::tcp_public`]), and through TLS for `https`.
 fn connect(url: &Url, public_only: bool) -> Result<Stream> {
-    let sock = if public_only { stream::tcp_public(&url.host, url.port)? } else { stream::tcp(&url.host, url.port)? };
+    let sock = tcp_to(url, public_only)?;
     if url.https { stream::tls(sock, &url.host) } else { Ok(Stream::Plain(sock)) }
+}
+
+fn tcp_to(url: &Url, public_only: bool) -> Result<TcpStream> {
+    if public_only { stream::tcp_public(&url.host, url.port) } else { stream::tcp(&url.host, url.port) }
 }
 
 /// Write the request and read the response on an open connection.
