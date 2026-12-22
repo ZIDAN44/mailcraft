@@ -98,13 +98,21 @@ check_archs() {
   return 0
 }
 
-# Developer ID, hardened runtime, secure timestamp and team of the signature on $1 (named $2).
+# Hardened runtime, and all of check_signer, of the signature on $1 (named $2).
 check_identity() {
   local details
   details="$(codesign -d --verbose=2 "$1" 2>&1)"
   printf '%s\n' "$details" | grep -E '^(Identifier|Format|CodeDirectory|Authority|Timestamp|TeamIdentifier)[= ]' || true
   printf '%s\n' "$details" | grep -Eq '^CodeDirectory .*flags=0x[0-9a-f]+\([^)]*runtime' \
     || fail "$2 is not signed with the hardened runtime"
+  check_signer "$1" "$2"
+}
+
+# Developer ID, secure timestamp and team of the signature on $1 (named $2): all a disk image has,
+# the hardened runtime being a program's.
+check_signer() {
+  local details
+  details="$(codesign -d --verbose=2 "$1" 2>&1)"
   printf '%s\n' "$details" | grep -q '^Authority=Developer ID Application:' \
     || fail "$2 is not signed with a Developer ID Application identity"
   printf '%s\n' "$details" | grep -q '^Timestamp=' \
@@ -138,6 +146,7 @@ if [[ "$STRICT" = 1 ]]; then
   validate_staple "$DMG" || fail "no notarization ticket stapled to the DMG"
   assess --assess --type open --context context:primary-signature -vv "$DMG" \
     || fail "Gatekeeper rejects the DMG"
+  check_signer "$DMG" "the DMG"
 fi
 
 # ---- the app inside ----------------------------------------------------------------------------
@@ -192,12 +201,13 @@ else
   printf '%s\n' "$gk"
   fail "Gatekeeper rejects mailcraft-cli (not notarized?)"
 fi
-"$CLI" --version
 
 if [[ "$FAILED" != 0 ]]; then
   echo "error: macOS artifacts failed verification" >&2
   exit 1
 fi
+# Run only once it's known to be ours.
+"$CLI" --version
 
 if [[ "$STRICT" = 1 ]]; then
   result="signed (Developer ID, hardened runtime), notarized; DMG and app stapled"
