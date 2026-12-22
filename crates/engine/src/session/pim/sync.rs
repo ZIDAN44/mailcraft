@@ -150,10 +150,10 @@ impl Session {
         // The server's notes, by their item there; those changed here (and those never sent)
         // stay, and those deleted here since it was read don't come back.
         if let Some(server) = &sync.notes {
-            let tombstones: HashSet<&str> = p.deleted.iter().map(|t| t.href.as_str()).collect();
+            let tombstones = still_going(p);
             p.notes.retain(|n| n.dirty || n.href.is_empty());
             let mut here: HashSet<String> = p.notes.iter().filter(|n| !n.href.is_empty()).map(|n| n.href.clone()).collect();
-            for x in server.iter().filter(|x| !tombstones.contains(x.href.as_str())) {
+            for x in server.iter().filter(|x| !tombstones.contains(&item(&x.href))) {
                 if x.href.is_empty() || here.insert(x.href.clone()) {
                     p.notes.push(x.clone());
                 }
@@ -188,7 +188,7 @@ impl Session {
         if let Some(server) = &sync.tasks {
             // One deleted here since this sync read the server (issue #521), its copy read before
             // the deletion went: it came back, not done, until a later sync.
-            let tombstones: HashSet<&str> = p.deleted.iter().map(|t| t.href.as_str()).collect();
+            let tombstones = still_going(p);
             p.tasks.retain(|t| t.dirty || t.href.is_empty());
             // Made here before the server kept them (or while it couldn't be reached): sent now.
             for t in p.tasks.iter_mut().filter(|t| t.href.is_empty() && !t.dirty) {
@@ -196,7 +196,7 @@ impl Session {
                 unsent = true;
             }
             let mut here: HashSet<String> = p.tasks.iter().filter(|t| !t.href.is_empty()).map(|t| t.href.clone()).collect();
-            for x in server.iter().filter(|x| !tombstones.contains(x.href.as_str())) {
+            for x in server.iter().filter(|x| !tombstones.contains(&item(&x.href))) {
                 if x.href.is_empty() || here.insert(x.href.clone()) {
                     p.tasks.push(x.clone());
                 }
@@ -246,7 +246,7 @@ impl Session {
             // Deleted here since this sync read the server (issue #317): its copy, read before
             // the deletion went, isn't taken in; the deletion goes with the next sync. It came
             // back until a later one.
-            let tombstones: HashSet<String> = p.deleted.iter().map(|t| t.href.clone()).collect();
+            let tombstones = still_going(p);
             let mut order: Vec<&String> = sync.synced_calendars.iter().collect();
             order.sort_by_key(|c| foreign(c));
             for cal in order {
@@ -260,7 +260,7 @@ impl Session {
                 // same part (the last it sent of one, if it sent one twice).
                 let mut taken: Vec<&StoredEvent> = Vec::new();
                 let mut parts: HashSet<(String, Option<i64>)> = HashSet::new();
-                for x in events.iter().filter(|x| &x.calendar == cal && !tombstones.contains(&x.href)).rev() {
+                for x in events.iter().filter(|x| &x.calendar == cal && !tombstones.contains(&item(&x.href))).rev() {
                     if foreign(&x.calendar) && own.contains(&part(x)) {
                         continue;
                     }
@@ -288,7 +288,7 @@ impl Session {
             let listed: HashSet<String> = list.iter().map(|b| b.id.clone()).collect();
             p.cards.retain(|c| c.book == LOCAL || listed.contains(&c.book) || c.dirty);
             // As the events: one still to be deleted on the server isn't taken in.
-            let tombstones: HashSet<&str> = p.deleted.iter().map(|t| t.href.as_str()).collect();
+            let tombstones = still_going(p);
             for book in &sync.synced_books {
                 p.cards.retain(|c| &c.book != book || c.dirty || c.href.is_empty() || kept.contains(c.href.as_str()));
                 // As the events: what the server sent takes the place of the same contact
@@ -296,7 +296,7 @@ impl Session {
                 let changed_here: HashSet<&str> = p.cards.iter().filter(|c| c.dirty).map(|c| c.card.uid.as_str()).collect();
                 let mut taken: Vec<&StoredCard> = Vec::new();
                 let mut uids: HashSet<&str> = HashSet::new();
-                for x in sync.cards.iter().filter(|x| &x.book == book && !tombstones.contains(x.href.as_str())).rev() {
+                for x in sync.cards.iter().filter(|x| &x.book == book && !tombstones.contains(&item(&x.href))).rev() {
                     if !changed_here.contains(x.card.uid.as_str()) && uids.insert(x.card.uid.as_str()) {
                         taken.push(x);
                     }
@@ -372,6 +372,18 @@ impl Session {
         // Groups opened as someone's calendar: their people's instead (issue #320).
         self.open_found_groups(account, &sync.groups);
     }
+}
+
+/// The item at `href`, however its address is written: MailCraft stores an event at
+/// `…/id@mailcraft.ics`, and a server may list it as `…/id%40mailcraft.ics` (Radicale). Its parts,
+/// so an encoded slash isn't one between folders.
+fn item(href: &str) -> Vec<Vec<u8>> {
+    href.split('/').map(mailcraft_model::mailto::percent_decode_bytes).collect()
+}
+
+/// The items deleted here and still to go from the server ([`item`]).
+fn still_going(p: &Pim) -> HashSet<Vec<Vec<u8>>> {
+    p.deleted.iter().map(|t| item(&t.href)).collect()
 }
 
 /// The item `href` a sync just stored, deleted here meanwhile: deleted on the server by the next

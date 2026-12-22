@@ -129,6 +129,22 @@ fn an_event_deleted_while_being_stored_stays_deleted() {
     assert_eq!(gone, [(format!("{CAL}new.ics").as_str(), "1")]);
 }
 
+/// As above, where the server writes the item's address its own way (Radicale lists the
+/// `id@mailcraft.ics` MailCraft stored as `id%40mailcraft.ics`): the event came back until the
+/// next sync.
+#[test]
+fn an_event_deleted_while_being_stored_is_known_by_its_encoded_address() {
+    let (mut s, id) = with_calendar("deleted-while-stored-encoded", Vec::new());
+    let made = s.run("event.create", &json!({"summary": "Quick chat", "start": "2026-10-20T10:00", "account": id})).unwrap();
+    let uid = made["uid"].as_str().unwrap().to_string();
+    let mut stored = s.pim[&id].events.iter().find(|e| e.event.uid == uid).unwrap().clone();
+    s.run("event.delete", &json!({"uid": uid})).unwrap();
+    (stored.href, stored.etag, stored.dirty) = (format!("{CAL}new@mailcraft.ics"), "1".into(), false);
+    let listed = StoredEvent { href: format!("{CAL}new%40mailcraft.ics"), ..stored.clone() };
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(pass(vec![stored], vec![listed])) });
+    assert!(s.pim[&id].events.iter().all(|e| e.event.uid != uid), "back");
+}
+
 /// Issue #317: an event moved here, then deleted while the sync storing the move still runs: the
 /// server's copy read in that sync came back until a later one deleted it. It stays deleted, and
 /// the deletion goes with the version just stored.
