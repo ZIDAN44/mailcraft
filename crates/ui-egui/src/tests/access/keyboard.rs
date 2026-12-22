@@ -372,3 +372,31 @@ fn f6_round(todo_bar: bool) {
         assert!(role == Role::TreeItem && label.starts_with("Inbox"), "Ctrl+F1 kept the keyboard on the folder: {role:?} {label:?}");
     }
 }
+
+/// Tab in a dialog taller than the window brings the control it reaches into view (it went to one
+/// below the fold, where Space changed it unseen); the buttons under the form stay where they are.
+#[test]
+fn tab_brings_a_dialogs_control_into_view() {
+    let (mut a, _) = app("dialog-tab-in-view");
+    a.session.prefs.animations = false;
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1000.0, 420.0);
+    sized_frame(&ctx, &mut a, size, vec![]);
+    a.ui.dialog = Some(Dialog::add_account_with("ann@studio.example", true));
+    for _ in 0..4 {
+        sized_frame(&ctx, &mut a, size, vec![]);
+    }
+    let tab = |pressed| Event::Key { key: Key::Tab, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE };
+    let mut reached = std::collections::HashSet::new();
+    for n in 0..40 {
+        sized_frame(&ctx, &mut a, size, vec![tab(true)]);
+        sized_frame(&ctx, &mut a, size, vec![tab(false)]);
+        for _ in 0..3 {
+            sized_frame(&ctx, &mut a, size, vec![]);
+        }
+        let Some(r) = ctx.memory(|m| m.focused()).and_then(|id| ctx.read_response(id)) else { continue };
+        reached.insert(r.id);
+        assert!(r.interact_rect.height() >= r.rect.height() - 1.0, "Tab {n}: {:?} in view, of {:?}", r.interact_rect, r.rect);
+    }
+    assert!(reached.len() > 6, "the form's fields were gone through: {}", reached.len());
+}

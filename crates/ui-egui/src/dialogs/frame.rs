@@ -372,12 +372,15 @@ fn laid_out(ui: &mut Ui, id: egui::Id, role: egui::accesskit::Role, max: f32, fi
             ui.data_mut(|d| d.insert_temp(here, room));
             // In a window of its own, the whole of it: the form as wide as the window, its
             // buttons at the window's bottom however tall the form is.
-            let scrolled = egui::ScrollArea::vertical()
-                .id_salt("dialog-body")
-                .auto_shrink([!fill, !fill])
-                .max_height(room)
-                .min_scrolled_height(room)
-                .show(ui, |ui| from_start(ui, id, body));
+            let scrolled =
+                egui::ScrollArea::vertical().id_salt("dialog-body").auto_shrink([!fill, !fill]).max_height(room).min_scrolled_height(room).show(
+                    ui,
+                    |ui| {
+                        let out = from_start(ui, id, body);
+                        follow_focus(ui, id, foot_was);
+                        out
+                    },
+                );
             // Its buttons' place, taken by its row: laid out again when it moves (as it opens,
             // or grows), so they're never drawn a frame out of place.
             let taken = ui.data(|data| data.get_temp::<Footer>(footer_id())).is_some_and(|f| f.taken);
@@ -406,6 +409,30 @@ fn laid_out(ui: &mut Ui, id: egui::Id, role: egui::accesskit::Role, max: f32, fi
         .inner;
     ui.data_mut(|data| data.remove::<Footer>(footer_id()));
     shown
+}
+
+/// The part of a dialog that scrolls, moved to the control the keyboard went to when it's out of
+/// sight: Tab reached a check box below the fold of a short window, and Space changed it unseen.
+/// The buttons under it (`foot`) are always in sight. A click's focus is under the pointer already.
+fn follow_focus(ui: &Ui, id: egui::Id, foot: Option<Rect>) {
+    let last = id.with("focus-followed");
+    let focused = ui.memory(|m| m.focused());
+    if ui.data(|d| d.get_temp::<Option<egui::Id>>(last)).flatten() == focused {
+        return;
+    }
+    ui.data_mut(|d| d.insert_temp(last, focused));
+    if ui.input(|i| i.pointer.any_down() || i.pointer.any_released()) {
+        return;
+    }
+    let Some(r) = focused.and_then(|f| ui.ctx().read_response(f)).filter(|r| r.layer_id == ui.layer_id()) else { return };
+    // Out of sight, its part in view is nothing, wherever it is; a button under the form is whole.
+    let seen = r.interact_rect;
+    if seen.is_positive() && foot.is_some_and(|f| f.expand(3.0).contains_rect(seen)) {
+        return;
+    }
+    if !seen.is_positive() || seen.height() < r.rect.height() - 1.0 {
+        ui.scroll_to_rect(r.rect.expand(8.0), None);
+    }
 }
 
 /// A dialog's body from where the interface's text starts: its title, labels and rows from the
