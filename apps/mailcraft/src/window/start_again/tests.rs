@@ -45,3 +45,17 @@ fn the_starts_left_are_read_back() {
     assert_eq!(tries_left("200"), WAYLAND_TRIES);
     assert_eq!(tries_left("x"), 0);
 }
+
+/// What MailCraft set for its own new start isn't passed on to the programs it opens; a software
+/// renderer the user chose for everything is.
+#[cfg(all(unix, not(target_os = "macos")))]
+#[test]
+fn programs_opened_dont_get_the_software_renderer() {
+    let removed = |software: bool| {
+        let mut cmd = std::process::Command::new("true");
+        without(&mut cmd, software);
+        cmd.get_envs().filter(|(_, v)| v.is_none()).map(|(k, _)| k.to_string_lossy().into_owned()).collect::<Vec<_>>()
+    };
+    assert_eq!(removed(true), ["LIBGL_ALWAYS_SOFTWARE", SOFTWARE_ENV, WAYLAND_TRIES_ENV]);
+    assert_eq!(removed(false), [WAYLAND_TRIES_ENV]);
+}

@@ -265,6 +265,8 @@ impl Services for Desktop {
             c.arg(file);
             c
         };
+        #[cfg(all(unix, not(target_os = "macos")))]
+        start_again::without_ours(&mut cmd);
         cmd.spawn().map(|_| ()).map_err(|e| e.to_string())
     }
     fn cjk_font(&mut self, lang: &str) -> Option<(Vec<u8>, u32)> {
@@ -536,6 +538,25 @@ pub(crate) fn shell_open(target: &std::ffi::OsStr) -> Result<(), String> {
             .spawn()
             .map(drop)
             .map_err(|e| e.to_string())
+    }
+    // Started again on the software renderer, MailCraft's own settings for that aren't the opened
+    // program's (`that_detached` passes the environment on as it is).
+    #[cfg(all(unix, not(target_os = "macos")))]
+    if start_again::has_ours() {
+        let mut why = "nothing here opens it".to_string();
+        for mut cmd in open::commands(target) {
+            start_again::without_ours(&mut cmd);
+            cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+            match cmd.spawn() {
+                Ok(mut child) => {
+                    // Waited for where it holds nothing up, so it isn't left a zombie.
+                    off_thread(std::thread::Builder::new().name("opened".into()), "opening", move || drop(child.wait()));
+                    return Ok(());
+                }
+                Err(e) => why = e.to_string(),
+            }
+        }
+        return Err(why);
     }
     #[cfg(not(windows))]
     {

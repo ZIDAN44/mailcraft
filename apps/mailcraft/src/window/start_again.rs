@@ -116,6 +116,35 @@ pub fn or_why(e: &eframe::Error) -> String {
     if failed == Failed::Graphics && std::env::var_os(SOFTWARE_ENV).is_some() { format!("{why} (on Mesa's software renderer too)") } else { why }
 }
 
+/// Takes what a start again set for MailCraft alone out of the environment of `cmd`, a program it
+/// starts: a browser or a picture viewer opened from it drew on the processor too, and so did
+/// MailCraft itself once an update had restarted it. `LIBGL_ALWAYS_SOFTWARE` of the user's own
+/// stays.
+#[cfg(all(unix, not(target_os = "macos")))]
+pub fn without_ours(cmd: &mut std::process::Command) {
+    without(cmd, ours());
+}
+
+/// Whether this start has something set for it alone ([`without_ours`]).
+#[cfg(all(unix, not(target_os = "macos")))]
+pub fn has_ours() -> bool {
+    ours() || std::env::var_os(WAYLAND_TRIES_ENV).is_some()
+}
+
+/// Whether this start was made on Mesa's software renderer by the one before.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn ours() -> bool {
+    std::env::var_os(SOFTWARE_ENV).is_some()
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn without(cmd: &mut std::process::Command, software: bool) {
+    cmd.env_remove(WAYLAND_TRIES_ENV);
+    if software {
+        cmd.env_remove(SOFTWARE_ENV).env_remove("LIBGL_ALWAYS_SOFTWARE");
+    }
+}
+
 /// Starts MailCraft again as `again` says, in this process's place; back only when it couldn't.
 #[cfg(all(unix, not(target_os = "macos")))]
 fn start(again: &Again) -> std::io::Error {

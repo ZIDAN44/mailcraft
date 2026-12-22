@@ -208,6 +208,9 @@ pub(super) fn unix_script(pid: u32, step: &str, then: Option<&str>, log: &Path, 
 fn spawn(mut cmd: std::process::Command) -> Result<(), String> {
     // The new version reports itself as it is: the trying-out settings were for this run.
     cmd.env_remove("MAILCRAFT_UPDATE_PRETEND_VERSION").env_remove("MAILCRAFT_UPDATE_FIRST_CHECK");
+    // Nor what this start set for itself alone: the new version finds its own graphics.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    crate::start_again::without_ours(&mut cmd);
     cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
     cmd.spawn().map(|_| ()).map_err(|e| format!("couldn't start the installer ({e})"))
 }
