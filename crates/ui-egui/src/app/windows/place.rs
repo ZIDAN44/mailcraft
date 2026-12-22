@@ -25,6 +25,10 @@ pub struct WindowPlace {
     /// unplugged) is brought back on screen ([`WindowPlace::rescue`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub monitor: Option<[f32; 2]>,
+    /// The pixels in one of those points, on the monitor it was on, for a window that opened on
+    /// another ([`WindowPlace::misplaced`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale: Option<f32>,
 }
 
 /// Room a window leaves on each side of its monitor for the taskbar, the Dock or a desktop panel,
@@ -63,6 +67,20 @@ pub fn set_monitors(ctx: &egui::Context, monitors: Option<Monitors>) {
 /// What [`set_monitors`] said last.
 fn monitors(ctx: &egui::Context) -> Option<std::sync::Arc<Monitors>> {
     ctx.data(|d| d.get_temp::<Option<std::sync::Arc<Monitors>>>(monitors_id())).flatten()
+}
+
+/// The farthest left or up a window is put back, monitors being on those sides of the main one
+/// too: short of where Windows keeps a minimized window (-32,000 pixels, so -8,000 points at
+/// 200 % with the text at 200 %). One where no monitor is comes back ([`WindowPlace::rescue`]).
+const FARTHEST: f32 = -7_000.0;
+
+/// Whether most of `was` and most of `now` are on one monitor.
+fn on_same(was: egui::Rect, now: egui::Rect, monitors: &Monitors) -> bool {
+    let most = |r: egui::Rect| {
+        let area = |m: &egui::Rect| Some(m.intersect(r)).filter(|b| b.is_positive()).map_or(0.0, |b| b.area());
+        monitors.all.iter().max_by(|a, b| area(a).total_cmp(&area(b)))
+    };
+    most(was) == most(now)
 }
 
 /// How much of a window's top edge must be on one monitor for the pointer to drag it back.
@@ -150,9 +168,11 @@ impl WindowPlace {
             return;
         }
         let monitor = monitor_of(&v).map(|m| [m.x, m.y]);
+        let scale = v.native_pixels_per_point.filter(|s| s.is_finite() && *s > 0.0);
         match (v.outer_rect, v.inner_rect) {
             (Some(outer), Some(inner)) => {
-                let here = WindowPlace { x: outer.min.x, y: outer.min.y, w: inner.width(), h: inner.height(), monitor, ..WindowPlace::default() };
+                let here =
+                    WindowPlace { x: outer.min.x, y: outer.min.y, w: inner.width(), h: inner.height(), monitor, scale, ..WindowPlace::default() };
                 *place = Some(here.scaled(zoom));
             }
             _ if size.is_finite() && size.x > 0.0 && size.y > 0.0 => {
@@ -193,6 +213,38 @@ impl WindowPlace {
         let area = primary.unwrap_or_else(|| egui::Rect::from_min_size(egui::Pos2::ZERO, now));
         let free = area.size() - egui::vec2(self.w, self.h);
         Some(area.min + (free / 2.0).max(egui::Vec2::ZERO))
+    }
+
+    /// Where to move a window that opened somewhere else than it was, on Windows with monitors at
+    /// different scales: Windows places windows in pixels, and winit makes them from points with
+    /// the scale of the monitor it starts on, so a window left on the other monitor opened past
+    /// its edge or on the wrong one (FigCraft and DesignCraft found). None when it's there, or
+    /// when no monitor is any more ([`WindowPlace::rescue`]). In the points of text size `zoom`,
+    /// as the place is.
+    pub fn misplaced(self, info: &egui::ViewportInfo, monitors: Option<&Monitors>, zoom: f32) -> Option<egui::Pos2> {
+        let saved = self.scale.filter(|s| s.is_finite() && *s > 0.0)? * zoom_or_own(zoom);
+        let was = egui::Rect::from_min_size(egui::pos2(self.x, self.y) * saved, egui::vec2(self.w, self.h) * saved);
+        let ppp = pixels_per_point(info, zoom);
+        let outer = info.outer_rect.filter(|r| r.is_finite())?;
+        let now = egui::Rect::from_min_max(outer.min * ppp, outer.max * ppp);
+        let there = if self.maximized { on_same(was, now, monitors?) } else { (now.min - was.min).length() <= 2.0 };
+        (!there && reachable(was, &monitors?.all)).then(|| (was.min.to_vec2() / ppp).to_pos2())
+    }
+
+    /// Where to move a window that opened maximized, now it's restored for the first time, if its
+    /// normal place was made with another monitor's scale (Windows, as [`WindowPlace::misplaced`]):
+    /// left at -1,050 pixels on a monitor at 100 %, it was restored at -1,575, half of it past the
+    /// edge, the main monitor being at 150 %. Known by both its sides being out by one factor, so
+    /// a window restored by dragging its title bar stays where it was dragged.
+    pub fn mis_scaled(self, info: &egui::ViewportInfo, monitors: Option<&Monitors>, zoom: f32) -> Option<egui::Pos2> {
+        let saved = self.scale.filter(|s| s.is_finite() && *s > 0.0)? * zoom_or_own(zoom);
+        let ppp = pixels_per_point(info, zoom);
+        let now = info.outer_rect.filter(|r| r.is_finite())?.min.to_vec2() * ppp;
+        let place = egui::vec2(self.x, self.y);
+        let factor = now.length() / place.length().max(1.0);
+        let by_a_factor = (now - place * factor).length() <= 2.0 && (now - place * saved).length() > 2.0;
+        let was = egui::Rect::from_min_size((place * saved).to_pos2(), egui::vec2(self.w, self.h) * saved);
+        (by_a_factor && reachable(was, &monitors?.all)).then(|| (was.min.to_vec2() / ppp).to_pos2())
     }
 
     /// Once the monitor is known, a smaller size and a centred position for a window that doesn't
@@ -281,7 +333,7 @@ impl WindowPlace {
         let fine = |v: f32| v.is_finite();
         (fine(self.x) && fine(self.y) && self.w >= 200.0 && self.h >= 150.0 && self.w < 20_000.0 && self.h < 20_000.0)
             .then_some(self)
-            .filter(|p| p.x > -2_000.0 && p.y > -200.0 && p.x < 20_000.0 && p.y < 20_000.0)
+            .filter(|p| p.x > FARTHEST && p.y > FARTHEST && p.x < 20_000.0 && p.y < 20_000.0)
     }
 
     /// This place, kept in the monitor's own points, in the points of text size `zoom` (egui's
@@ -300,6 +352,7 @@ impl WindowPlace {
             maximized: self.maximized,
             full_screen: self.full_screen,
             monitor: self.monitor.map(|[w, h]| [w * by, h * by]),
+            scale: self.scale,
         }
     }
 
@@ -334,8 +387,37 @@ pub fn after_open(ui: &Ui, place: Option<WindowPlace>) {
     let pending = pending.unwrap_or_else(|| Some(place.unwrap_or_default()));
     let info = ui.input(|i| i.viewport().clone());
     let known = monitor_of(&info).is_some();
+    // Opened maximized: looked at once more as it's first restored.
+    let unrestored = egui::Id::unique(("opened-maximized", ctx.viewport_id()));
+    if cfg!(windows)
+        && info.maximized == Some(false)
+        && let Some(p) = ctx.data_mut(|d| d.remove_temp::<WindowPlace>(unrestored))
+        && let Some(pos) = p.mis_scaled(&info, monitors(ctx).as_deref(), zoom)
+    {
+        ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
+    }
     let pending = match pending {
         Some(p) if known => {
+            // Before anything is measured against the monitor it's on: put on its own one first,
+            // a few frames at most, as it changes scale on the way.
+            let moves = egui::Id::unique(("moved-back", ctx.viewport_id()));
+            let moved = ctx.data(|d| d.get_temp::<u8>(moves)).unwrap_or(0);
+            if cfg!(windows)
+                && moved < 3
+                && let Some(pos) = p.misplaced(&info, monitors(ctx).as_deref(), zoom)
+            {
+                ctx.data_mut(|d| {
+                    d.insert_temp(moves, moved + 1);
+                    d.insert_temp(id, Some(p));
+                });
+                ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
+                ctx.request_repaint();
+                return;
+            }
+            ctx.data_mut(|d| d.remove_temp::<u8>(moves));
+            if cfg!(windows) && p.maximized && info.maximized == Some(true) {
+                ctx.data_mut(|d| d.insert_temp(unrestored, p));
+            }
             let restored = place.is_some();
             // Maximized as it opened, and not now: an X11 window manager (KWin under XWayland,
             // issue #310) passes over maximizing a window that isn't shown yet, which is how it
