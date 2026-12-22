@@ -554,3 +554,20 @@ fn a_guest_typed_is_a_chip_at_enter_and_tab() {
     }
     assert_eq!(guests_of(&mut a).as_str(), "ann@field.example; lee@field.example; ");
 }
+
+/// What's wrong with a box's addresses is said right under the box, from where its first chip is.
+#[test]
+fn a_wrong_address_is_said_under_its_box() {
+    let (mut a, ctx) = writing_to("under-box", "nobody here");
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let drawn = drawn_text(&ctx, &mut a, SIZE);
+    let left = |what: &str| drawn.iter().find(|d| d.text == what).unwrap_or_else(|| panic!("{what}")).rect.left();
+    assert!(
+        (left("Not an email address: nobody here") - left("nobody here")).abs() < 1.0,
+        "{} and {}",
+        left("Not an email address: nobody here"),
+        left("nobody here")
+    );
+}

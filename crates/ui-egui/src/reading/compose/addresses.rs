@@ -87,7 +87,7 @@ pub(super) fn address_rows(
     }
     if let Some(r) = f.reach.as_ref().filter(|r| !matches!(r, mailcraft_engine::Reach::NotSetUp | mailcraft_engine::Reach::NoOne)) {
         ui.horizontal(|ui| {
-            ui.add_space(past_send(ui) + label_w(ui));
+            ui.add_space(past_send(ui) + under_box(ui));
             security::encryption_line(ui, &t, r, c.encrypt);
         });
     }
@@ -376,7 +376,7 @@ fn address_check(ui: &mut Ui, t: &Tokens, value: &str, check_addresses: bool) {
         && let Err(bad) = addr::parse_list(value)
     {
         ui.horizontal(|ui| {
-            ui.add_space(label_w(ui));
+            ui.add_space(under_box(ui));
             ui.label(RichText::new(tf!("Not an email address: {address}", address = bad)).color(t.danger).small());
         });
     }

@@ -8,7 +8,7 @@ use super::*;
 /// attachment read opens.
 pub(super) fn attachment_chips(ui: &mut Ui, t: &Tokens, keep_photo_location: bool, c: &mailcraft_engine::Compose, acts: &mut Vec<Action>) {
     ui.horizontal(|ui| {
-        ui.add_space(past_send(ui) + label_w(ui));
+        ui.add_space(past_send(ui) + under_box(ui));
         let mut remove = None;
         crate::bidi::vertical(ui, |ui| {
             // Wrapped into rows, scrolling past two, as Outlook's are.
