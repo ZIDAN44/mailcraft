@@ -2925,3 +2925,6 @@ count	occurrences	Terminen
 	The folder pane shows its address.	Der Ordnerbereich zeigt seine Adresse.
 	The folder pane shows it as {name}.	Der Ordnerbereich zeigt es als {name}.
 	Help from your mail service	Hilfe von Ihrem E-Mail-Anbieter
+	Your settings were damaged and have been reset. The damaged file is kept as {file}	Ihre Einstellungen waren beschädigt und wurden zurückgesetzt. Die beschädigte Datei bleibt als {file} erhalten
+	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	Ihre Einstellungen konnten nicht gelesen werden. Es gelten die Standardeinstellungen, und Änderungen daran werden nicht gespeichert: {error}
+	Changes to your settings can't be saved: {error}	Änderungen an Ihren Einstellungen können nicht gespeichert werden: {error}

@@ -2925,3 +2925,6 @@ count	occurrences	előfordulás
 	The folder pane shows its address.	A mappapanel a címét mutatja.
 	The folder pane shows it as {name}.	A mappapanel így mutatja: {name}.
 	Help from your mail service	Súgó a levelezőszolgáltatótól
+	Your settings were damaged and have been reset. The damaged file is kept as {file}	A beállításaid megsérültek, ezért alaphelyzetbe kerültek. A sérült fájl {file} néven megmaradt
+	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	A beállításaid nem olvashatók, ezért az alapértelmezettek érvényesek, és a módosításaik nem lesznek mentve: {error}
+	Changes to your settings can't be saved: {error}	A beállításaid módosításai nem menthetők: {error}

@@ -38,7 +38,7 @@ pub use ribbon::RibbonTab;
 pub(crate) use ribbon::{customize_menu, junk_menu, toolbar_icon};
 pub(crate) use search_box::{SearchDrop, SearchTimes, scope_label};
 pub(crate) use state::use_editor;
-pub use state::{PaneSizes, UiState};
+pub use state::{PaneSizes, SettingsTrouble, UiState};
 #[cfg(not(target_arch = "wasm32"))]
 pub use windows::SharedApp;
 #[cfg(test)]

@@ -2939,3 +2939,6 @@ count	occurrences	opakovaní
 	The folder pane shows its address.	Tabla priečinkov zobrazuje jeho adresu.
 	The folder pane shows it as {name}.	Tabla priečinkov ho zobrazuje ako {name}.
 	Help from your mail service	Pomoc od vašej e-mailovej služby
+	Your settings were damaged and have been reset. The damaged file is kept as {file}	Vaše nastavenia boli poškodené a obnovili sa predvolené. Poškodený súbor zostal uložený ako {file}
+	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	Vaše nastavenia sa nepodarilo prečítať, preto platia predvolené a ich zmeny sa neuložia: {error}
+	Changes to your settings can't be saved: {error}	Zmeny vašich nastavení sa nedajú uložiť: {error}

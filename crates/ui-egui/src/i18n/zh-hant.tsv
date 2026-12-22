@@ -2933,3 +2933,6 @@ count	occurrences	次
 	The folder pane shows its address.	資料夾窗格顯示其地址。
 	The folder pane shows it as {name}.	資料夾窗格將其顯示為 {name}。
 	Help from your mail service	郵件服務提供的說明
+	Your settings were damaged and have been reset. The damaged file is kept as {file}	你的設定已損壞，現已重設。損壞的檔案保留為 {file}
+	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	無法讀取你的設定，因此使用預設設定，對它們的變更不會儲存：{error}
+	Changes to your settings can't be saved: {error}	無法儲存對你的設定的變更：{error}

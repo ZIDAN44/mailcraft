@@ -2925,3 +2925,6 @@ count	occurrences	kez
 	The folder pane shows its address.	Klasör bölmesi adresini gösterir.
 	The folder pane shows it as {name}.	Klasör bölmesi onu {name} olarak gösterir.
 	Help from your mail service	E-posta hizmetinizden yardım
+	Your settings were damaged and have been reset. The damaged file is kept as {file}	Ayarlarınız bozulmuştu ve sıfırlandı. Bozuk dosya {file} adıyla saklanıyor
+	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	Ayarlarınız okunamadı, bu yüzden varsayılan ayarlar kullanılıyor ve bunlarda yapılan değişiklikler kaydedilmeyecek: {error}
+	Changes to your settings can't be saved: {error}	Ayarlarınızdaki değişiklikler kaydedilemiyor: {error}

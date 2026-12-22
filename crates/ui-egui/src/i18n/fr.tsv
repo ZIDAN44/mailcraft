@@ -2925,3 +2925,6 @@ count	occurrences	occurrences
 	The folder pane shows its address.	Le volet Dossiers affiche son adresse.
 	The folder pane shows it as {name}.	Le volet Dossiers l'affiche sous le nom {name}.
 	Help from your mail service	Aide de votre service de messagerie
+	Your settings were damaged and have been reset. The damaged file is kept as {file}	Vos paramètres étaient endommagés et ont été réinitialisés. Le fichier endommagé est conservé sous le nom {file}
+	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	Vos paramètres n'ont pas pu être lus : ceux par défaut sont utilisés et leurs modifications ne seront pas enregistrées. {error}
+	Changes to your settings can't be saved: {error}	Les modifications de vos paramètres ne peuvent pas être enregistrées : {error}

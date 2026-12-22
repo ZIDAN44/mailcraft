@@ -2930,3 +2930,6 @@ count	occurrences	次
 	The folder pane shows its address.	文件夹窗格显示其地址。
 	The folder pane shows it as {name}.	文件夹窗格将其显示为 {name}。
 	Help from your mail service	邮件服务提供的帮助
+	Your settings were damaged and have been reset. The damaged file is kept as {file}	你的设置已损坏，现已重置。损坏的文件保留为 {file}
+	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	无法读取你的设置，因此使用默认设置，对它们的更改不会保存：{error}
+	Changes to your settings can't be saved: {error}	无法保存对你的设置的更改：{error}

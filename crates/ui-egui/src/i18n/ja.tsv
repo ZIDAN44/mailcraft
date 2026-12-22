@@ -2921,3 +2921,6 @@ count	occurrences	回
 	The folder pane shows its address.	フォルダー ウィンドウにはアドレスが表示されます。
 	The folder pane shows it as {name}.	フォルダー ウィンドウでは {name} と表示されます。
 	Help from your mail service	メール サービスのヘルプ
+	Your settings were damaged and have been reset. The damaged file is kept as {file}	設定が破損していたため、リセットしました。破損したファイルは {file} として残してあります
+	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	設定を読み取れなかったため、既定の設定を使います。変更は保存されません: {error}
+	Changes to your settings can't be saved: {error}	設定の変更を保存できません: {error}

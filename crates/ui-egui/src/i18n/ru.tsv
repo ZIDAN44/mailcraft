@@ -2938,3 +2938,6 @@ count	occurrences	повторений
 	The folder pane shows its address.	Область папок показывает её адрес.
 	The folder pane shows it as {name}.	Область папок показывает её как {name}.
 	Help from your mail service	Справка от вашей почтовой службы
+	Your settings were damaged and have been reset. The damaged file is kept as {file}	Ваши настройки были повреждены и сброшены. Повреждённый файл сохранён как {file}
+	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	Не удалось прочитать ваши настройки, поэтому действуют настройки по умолчанию, а изменения в них не будут сохранены: {error}
+	Changes to your settings can't be saved: {error}	Не удаётся сохранить изменения ваших настроек: {error}

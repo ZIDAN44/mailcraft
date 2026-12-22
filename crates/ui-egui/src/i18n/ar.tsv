@@ -2929,3 +2929,6 @@ count	occurrences	مرات
 	The folder pane shows its address.	يعرض جزء المجلدات عنوانه.
 	The folder pane shows it as {name}.	يعرضه جزء المجلدات باسم {name}.
 	Help from your mail service	مساعدة من خدمة البريد لديك
+	Your settings were damaged and have been reset. The damaged file is kept as {file}	كانت إعداداتك تالفة وأُعيد ضبطها. الملف التالف محفوظ باسم {file}
+	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	تعذّرت قراءة إعداداتك، لذا تُستخدم الإعدادات الافتراضية ولن تُحفظ التغييرات عليها: {error}
+	Changes to your settings can't be saved: {error}	يتعذّر حفظ التغييرات على إعداداتك: {error}

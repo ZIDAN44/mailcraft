@@ -2924,3 +2924,6 @@ count	occurrences	회
 	The folder pane shows its address.	폴더 창에 주소가 표시됩니다.
 	The folder pane shows it as {name}.	폴더 창에 {name}(으)로 표시됩니다.
 	Help from your mail service	메일 서비스의 도움말
+	Your settings were damaged and have been reset. The damaged file is kept as {file}	설정이 손상되어 초기화했습니다. 손상된 파일은 {file}(으)로 보관됩니다
+	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	설정을 읽을 수 없어 기본 설정을 사용하며, 변경 내용은 저장되지 않습니다: {error}
+	Changes to your settings can't be saved: {error}	설정 변경 내용을 저장할 수 없습니다: {error}

@@ -2920,3 +2920,6 @@ count	occurrences	keer
 	The folder pane shows its address.	Het mappenvenster toont het adres.
 	The folder pane shows it as {name}.	Het mappenvenster toont het als {name}.
 	Help from your mail service	Hulp van je e-maildienst
+	Your settings were damaged and have been reset. The damaged file is kept as {file}	Je instellingen waren beschadigd en zijn teruggezet. Het beschadigde bestand is bewaard als {file}
+	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	Je instellingen konden niet worden gelezen, dus gelden de standaardinstellingen en worden wijzigingen niet opgeslagen: {error}
+	Changes to your settings can't be saved: {error}	Wijzigingen in je instellingen kunnen niet worden opgeslagen: {error}

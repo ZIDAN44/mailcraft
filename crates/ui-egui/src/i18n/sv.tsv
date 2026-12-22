@@ -2920,3 +2920,6 @@ count	occurrences	tillfällen
 	The folder pane shows its address.	Mappanelen visar dess adress.
 	The folder pane shows it as {name}.	Mappanelen visar det som {name}.
 	Help from your mail service	Hjälp från din e-posttjänst
+	Your settings were damaged and have been reset. The damaged file is kept as {file}	Dina inställningar var skadade och har återställts. Den skadade filen finns kvar som {file}
+	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	Det gick inte att läsa dina inställningar, så standardinställningarna används och ändringar i dem sparas inte: {error}
+	Changes to your settings can't be saved: {error}	Ändringar i dina inställningar kan inte sparas: {error}

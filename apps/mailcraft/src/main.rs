@@ -133,7 +133,10 @@ impl App {
 
     /// Write the settings when they've changed: a reminder dismissed or a sender blocked isn't
     /// lost if MailCraft is ended without closing (a crash, a power cut, a forced quit).
-    fn keep_state(&mut self, app: &MailApp, ctx: Option<&egui::Context>, force: bool) {
+    fn keep_state(&mut self, app: &mut MailApp, ctx: Option<&egui::Context>, force: bool) {
+        if let Some(error) = self.settings.as_ref().and_then(desktop::state_writer::StateWriter::trouble) {
+            app.settings_trouble(mailcraft_ui_egui::SettingsTrouble::NotSaved { error });
+        }
         let since = self.looked.elapsed();
         if !force && since < KEEP_STATE_EVERY {
             // Something may have changed in this frame: look again when it's time, even if
@@ -388,13 +391,17 @@ fn main() -> eframe::Result {
         let made = made.clone();
         desktop::boot::open(store, launch.root.clone(), moved, move |store| desktop::start::session(store, made))
     };
-    let state_path = launch.state_path();
+    let mut state_path = launch.state_path();
     // Test builds update themselves (`self_update.rs`); not the sample mailbox's run, unless it's
     // trying the updater out.
     let updater = launch.root.clone().filter(|_| !launch.sample || self_update::trying_out()).and_then(|r| self_update::Updater::start(r, build_sha));
 
     // The settings, read once: the window opens with them, and MailCraft once it's in it.
-    let saved_ui = state_path.as_ref().and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
+    let (saved_ui, settings_trouble) = state_path.as_deref().map(desktop::state_writer::read).unwrap_or_default();
+    // Settings that are there but can't be read aren't written over with MailCraft's own.
+    if matches!(settings_trouble, Some(mailcraft_ui_egui::SettingsTrouble::NotRead { .. })) {
+        state_path = None;
+    }
     let theme = launch::theme_asked(&launch.args);
     // Linux and the BSDs: whether the window opens on X11 (`display.rs`), chosen once (a stale
     // `DISPLAY` is logged as it's chosen).
@@ -406,7 +413,7 @@ fn main() -> eframe::Result {
         state_path,
         instance,
         updater,
-        looks: Looks { saved_ui, theme, x11 },
+        looks: Looks { saved_ui, settings_trouble, theme, x11 },
         organisation: (organisation, org_logo),
     };
     // A window that can't open says why, rather than the app leaving without a word (or
@@ -512,6 +519,8 @@ struct Opening {
 struct Looks {
     /// The settings (`ui.json`) as they were read for the window.
     saved_ui: Option<serde_json::Value>,
+    /// What went wrong reading them, to be said.
+    settings_trouble: Option<mailcraft_ui_egui::SettingsTrouble>,
     /// `--light` (false) or `--dark` (true), over the settings.
     theme: Option<bool>,
     /// The window is on X11 (`display.rs`; Linux and the BSDs).
@@ -541,7 +550,7 @@ fn run(options: eframe::NativeOptions, started: Started) -> eframe::Result {
         state_path,
         instance,
         updater,
-        looks: Looks { saved_ui, theme, x11 },
+        looks: Looks { saved_ui, settings_trouble, theme, x11 },
         organisation: (organisation, org_logo),
     } = started;
     let put_away = launch.starts_away(saved_ui.as_ref());
@@ -662,6 +671,9 @@ fn run(options: eframe::NativeOptions, started: Started) -> eframe::Result {
                 if let Some(v) = &saved_ui {
                     app.restore_state(v);
                 }
+                if let Some(trouble) = settings_trouble {
+                    app.settings_trouble(trouble);
+                }
                 if theme.is_some() {
                     app.ui.dark = theme;
                 }
@@ -672,9 +684,14 @@ fn run(options: eframe::NativeOptions, started: Started) -> eframe::Result {
                 // From here the open message's body is read and parsed on a thread of its own (the
                 // commands above answered at once, as they do in the CLI).
                 app.defer_bodies();
+                let settings = state_path.map(desktop::state_writer::StateWriter::new);
+                if let Some(w) = &settings {
+                    let ctx = ctx.clone();
+                    w.on_trouble(move || mailcraft_ui_egui::wake(&ctx));
+                }
                 App {
                     app: app.shared(),
-                    settings: state_path.map(desktop::state_writer::StateWriter::new),
+                    settings,
                     lost,
                     gpu,
                     frames: 0,

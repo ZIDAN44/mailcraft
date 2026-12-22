@@ -2924,3 +2924,6 @@ count	occurrences	apariții
 	The folder pane shows its address.	Panoul de foldere afișează adresa lui.
 	The folder pane shows it as {name}.	Panoul de foldere îl afișează ca {name}.
 	Help from your mail service	Ajutor de la serviciul tău de e-mail
+	Your settings were damaged and have been reset. The damaged file is kept as {file}	Setările tale erau deteriorate și au fost resetate. Fișierul deteriorat este păstrat ca {file}
+	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	Setările tale nu au putut fi citite, așa că se folosesc cele implicite, iar modificările lor nu vor fi salvate: {error}
+	Changes to your settings can't be saved: {error}	Modificările setărilor tale nu pot fi salvate: {error}

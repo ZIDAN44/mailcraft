@@ -2920,3 +2920,6 @@ count	occurrences	forekomster
 	The folder pane shows its address.	Mapperuden viser dens adresse.
 	The folder pane shows it as {name}.	Mapperuden viser den som {name}.
 	Help from your mail service	Hjælp fra din e-mailtjeneste
+	Your settings were damaged and have been reset. The damaged file is kept as {file}	Dine indstillinger var beskadiget og er blevet nulstillet. Den beskadigede fil er gemt som {file}
+	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	Dine indstillinger kunne ikke læses, så standardindstillingerne bruges, og ændringer i dem bliver ikke gemt: {error}
+	Changes to your settings can't be saved: {error}	Ændringer i dine indstillinger kan ikke gemmes: {error}

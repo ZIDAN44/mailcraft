@@ -2938,3 +2938,6 @@ count	occurrences	wystąpieniach
 	The folder pane shows its address.	Okienko folderów pokazuje jego adres.
 	The folder pane shows it as {name}.	Okienko folderów pokazuje je jako {name}.
 	Help from your mail service	Pomoc od dostawcy poczty
+	Your settings were damaged and have been reset. The damaged file is kept as {file}	Twoje ustawienia były uszkodzone i zostały zresetowane. Uszkodzony plik zachowano jako {file}
+	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	Nie udało się odczytać twoich ustawień, więc działają domyślne, a ich zmiany nie zostaną zapisane: {error}
+	Changes to your settings can't be saved: {error}	Nie można zapisać zmian w twoich ustawieniach: {error}

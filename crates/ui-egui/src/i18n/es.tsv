@@ -2925,3 +2925,6 @@ count	occurrences	repeticiones
 	The folder pane shows its address.	El panel de carpetas muestra su dirección.
 	The folder pane shows it as {name}.	El panel de carpetas la muestra como {name}.
 	Help from your mail service	Ayuda de tu servicio de correo
+	Your settings were damaged and have been reset. The damaged file is kept as {file}	Tu configuración estaba dañada y se ha restablecido. El archivo dañado se conserva como {file}
+	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	No se pudo leer tu configuración, así que se usa la predeterminada y los cambios no se guardarán: {error}
+	Changes to your settings can't be saved: {error}	No se pueden guardar los cambios en tu configuración: {error}

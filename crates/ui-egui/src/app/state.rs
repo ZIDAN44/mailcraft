@@ -2,6 +2,7 @@
 //! and what of it is kept between runs.
 
 mod kept;
+pub use kept::SettingsTrouble;
 mod organisation;
 
 use crate::*;

@@ -91,6 +91,7 @@ on GitHub.
 - Holding Enter answers one question, not the ones after it too: a message could go out past the warning that came after "Send without a subject?".
 - Tab in a dialog taller than its window scrolls to the control it reaches, which could be out of sight.
 - A long notice in the corner wraps, where its start could be cut off at the window's other side.
+- Settings that were damaged are said to be reset, and the damaged file is kept beside them (`ui.json.bad`); settings that can't be read are left as they are; and it's said when changes to them can't be saved. All three happened without a word.
 
 ### Security
 
