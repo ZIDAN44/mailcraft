@@ -1,10 +1,34 @@
 use super::*;
 
+/// An app that copied and hangs holds a paste up once, not once for each kind of content asked
+/// for, nor again at the next Ctrl+V; once it has answered, the clipboard is read again.
+#[test]
+fn a_stuck_app_holds_a_paste_up_once() {
+    static WAITING: AtomicUsize = AtomicUsize::new(0);
+    let wait = Duration::from_millis(200);
+    let (answer, stuck) = std::sync::mpsc::channel::<()>();
+    let from = Instant::now();
+    assert_eq!(within(wait, &WAITING, move || stuck.recv().ok().map(|()| 1)), None);
+    for _ in 0..20 {
+        assert_eq!(within(wait, &WAITING, || Some(2)), None, "turned away while one is unanswered");
+    }
+    assert!(from.elapsed() < wait * 5, "{:?}", from.elapsed());
+    answer.send(()).unwrap();
+    while WAITING.load(Ordering::Acquire) > 0 {
+        assert!(from.elapsed() < Duration::from_secs(60), "never over");
+        std::thread::yield_now();
+    }
+    assert_eq!(within(Duration::from_secs(60), &WAITING, || Some(3)), Some(3));
+    assert_eq!(within(Duration::from_secs(60), &WAITING, || None::<u8>), None);
+    assert_eq!(within(Duration::from_secs(60), &WAITING, || Some(4)), Some(4), "one with nothing to give is answered too");
+}
+
 /// A screenshot copied with xclip (a picture alone, too large to come in one piece) is pasted
 /// into a message, files and text asked for first only where offered: asked for anyway, xclip
 /// answered with the picture, arboard turned it down half sent, and the picture's own read got
 /// nothing. Needs an X display (`DISPLAY`) and xclip:
 /// `cargo test -p mailcraft xclip -- --ignored` (in WSL, on a Linux desktop).
+#[cfg(all(unix, not(target_os = "macos")))]
 #[test]
 #[ignore = "needs an X display and xclip"]
 fn a_screenshot_copied_with_xclip_is_pasted() {

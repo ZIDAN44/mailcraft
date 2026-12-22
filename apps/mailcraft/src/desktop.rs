@@ -415,7 +415,7 @@ impl Services for Desktop {
         files
     }
     fn clipboard_picture(&mut self) -> Option<Vec<u8>> {
-        let img = read_clipboard(|c| c.get_image().ok())?;
+        let img = read_clipboard(arboard::Clipboard::get_image)?;
         let (w, h) = (u32::try_from(img.width).ok()?, u32::try_from(img.height).ok()?);
         let rgba = image::RgbaImage::from_raw(w, h, img.bytes.into_owned())?;
         let mut png = Vec::new();
