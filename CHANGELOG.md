@@ -86,6 +86,7 @@ on GitHub.
 - On a Mac, MailCraft keeps its own icon in the Dock while it runs, as the system draws it, where a flat picture without the usual margin replaced it.
 - On Linux, a program MailCraft opens (the browser, a document's own) no longer gets the settings MailCraft gives itself when it starts again on the software renderer, which made that program slow too.
 - On Windows, showing a folder with a comma in its name opens that folder; Explorer opened another.
+- On Linux, the file dialogs list files whose ending is in capitals (a camera's `DSC_0001.JPG`).
 
 ### Security
 

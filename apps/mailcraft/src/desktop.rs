@@ -348,7 +348,7 @@ impl Services for Desktop {
     fn pick_certificate(&mut self) -> Option<PathBuf> {
         let file = Self::modal(|| {
             self.dialog(&words("Import certificate"))
-                .add_filter(words("Certificate with its key"), &["p12", "pfx"])
+                .add_filter(words("Certificate with its key"), &endings(&["p12", "pfx"]))
                 .add_filter(words("All files"), &["*"])
                 .pick_file()
         });
@@ -357,7 +357,7 @@ impl Services for Desktop {
     fn pick_server_certificate(&mut self) -> Option<PathBuf> {
         let file = Self::modal(|| {
             self.dialog(&words("Trust a certificate file"))
-                .add_filter(words("Certificate"), &["pem", "crt", "cer", "der"])
+                .add_filter(words("Certificate"), &endings(&["pem", "crt", "cer", "der"]))
                 .add_filter(words("All files"), &["*"])
                 .pick_file()
         });
@@ -366,7 +366,7 @@ impl Services for Desktop {
     fn pick_pgp_key(&mut self) -> Option<PathBuf> {
         let file = Self::modal(|| {
             self.dialog(&words("Import OpenPGP key"))
-                .add_filter(words("OpenPGP key"), &["asc", "gpg", "key", "pgp"])
+                .add_filter(words("OpenPGP key"), &endings(&["asc", "gpg", "key", "pgp"]))
                 .add_filter(words("All files"), &["*"])
                 .pick_file()
         });
@@ -374,14 +374,17 @@ impl Services for Desktop {
     }
     fn pick_rules_file(&mut self) -> Option<PathBuf> {
         let file = Self::modal(|| {
-            self.dialog(&words("Import rules")).add_filter(words("MailCraft rules"), &["json"]).add_filter(words("All files"), &["*"]).pick_file()
+            self.dialog(&words("Import rules"))
+                .add_filter(words("MailCraft rules"), &endings(&["json"]))
+                .add_filter(words("All files"), &["*"])
+                .pick_file()
         });
         self.used(file, false)
     }
     fn pick_categories_file(&mut self) -> Option<PathBuf> {
         let file = Self::modal(|| {
             self.dialog(&words("Import categories"))
-                .add_filter(words("MailCraft categories"), &["json"])
+                .add_filter(words("MailCraft categories"), &endings(&["json"]))
                 .add_filter(words("All files"), &["*"])
                 .pick_file()
         });
@@ -395,22 +398,25 @@ impl Services for Desktop {
         }
         Self::modal(|| {
             d.set_title(words("Open data file"))
-                .add_filter(words("Data files"), &["pst", "ost", "mailcraft"])
-                .add_filter(words("Outlook data files"), &["pst", "ost"])
-                .add_filter(words("MailCraft data files"), &["mailcraft"])
+                .add_filter(words("Data files"), &endings(&["pst", "ost", "mailcraft"]))
+                .add_filter(words("Outlook data files"), &endings(&["pst", "ost"]))
+                .add_filter(words("MailCraft data files"), &endings(&["mailcraft"]))
                 .pick_file()
         })
     }
     fn pick_mail_file(&mut self) -> Option<PathBuf> {
         let file = Self::modal(|| {
-            self.dialog(&words("Open mail file")).add_filter(words("Mail files"), &["eml", "msg"]).add_filter(words("All files"), &["*"]).pick_file()
+            self.dialog(&words("Open mail file"))
+                .add_filter(words("Mail files"), &endings(&["eml", "msg"]))
+                .add_filter(words("All files"), &["*"])
+                .pick_file()
         });
         self.used(file.as_ref(), false);
         file
     }
     fn pick_pictures(&mut self) -> Vec<PathBuf> {
         let files = Self::modal(|| {
-            self.dialog(&words("Insert pictures")).add_filter(words("Pictures"), &["png", "jpg", "jpeg", "gif", "webp", "bmp"]).pick_files()
+            self.dialog(&words("Insert pictures")).add_filter(words("Pictures"), &endings(&["png", "jpg", "jpeg", "gif", "webp", "bmp"])).pick_files()
         })
         .unwrap_or_default();
         self.used(files.first(), false);
@@ -579,6 +585,18 @@ fn explorer(target: &std::ffi::OsStr) -> std::process::Command {
     cmd
 }
 
+/// The endings of a kind of file as a file dialog is asked for them: on Linux and the BSDs, where
+/// the dialogs match them letter for letter, in capitals too (a camera's `DSC_0001.JPG` wasn't
+/// listed, with no "All files" to find it by).
+fn endings(of: &[&str]) -> Vec<String> {
+    endings_for(of, cfg!(all(unix, not(target_os = "macos"))))
+}
+
+fn endings_for(of: &[&str], by_letter: bool) -> Vec<String> {
+    let capitals = of.iter().filter(|_| by_letter).map(|e| e.to_ascii_uppercase()).filter(|e| !of.contains(&e.as_str()));
+    of.iter().map(|e| e.to_string()).chain(capitals).collect()
+}
+
 /// Most bytes a picture taken from Office's clipboard folder may have.
 const OFFICE_PICTURE_MAX: u64 = 1 << 20;
 
@@ -626,6 +644,14 @@ mod tests {
         let line = |folder: &str| format!("{:?}", explorer(std::ffi::OsStr::new(folder)));
         assert!(line(r"D:\Mail,old").ends_with(r#" "D:\Mail,old""#), "{}", line(r"D:\Mail,old"));
         assert!(!line(r"D:\Mail").contains("\"\""), "{}", line(r"D:\Mail"));
+    }
+
+    /// Linux's file dialogs match a file's ending letter for letter: capitals are asked for too.
+    #[test]
+    fn file_dialogs_list_endings_in_capitals() {
+        assert_eq!(endings_for(&["png", "jpg"], true), ["png", "jpg", "PNG", "JPG"]);
+        assert_eq!(endings_for(&["*"], true), ["*"]);
+        assert_eq!(endings_for(&["png"], false), ["png"]);
     }
 
     /// Chinese on macOS 26, which has no `PingFang.ttc`, comes in another Chinese font, never in a
