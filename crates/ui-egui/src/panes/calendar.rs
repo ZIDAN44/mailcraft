@@ -642,6 +642,7 @@ fn month(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], d0: i64, ac
                 ui.painter().text(num_pos, Align2::CENTER_CENTER, dd.to_string(), theme::regular(crate::sizes::CAPTION), ink);
             }
             let bg = ui.interact(r, ui.scope_id().with(("month-day", d)), Sense::click());
+            widgets::named(ui, &bg, &spoken_empty(s, d, None), true, None);
             let todays: Vec<&AgendaItem> =
                 items.iter().filter(|it| day_of(it.start, s) <= d && day_of(it.end.max(it.start + 1) - 1, s) >= d).collect();
             let fit = ((rh - 26.0) / pitch).floor().max(0.0) as usize;
@@ -683,8 +684,8 @@ fn month(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], d0: i64, ac
                     acts.push(goto(d));
                 }
             }
-            if bg.double_clicked() {
-                acts.push(Action::Dialog(Dialog::new_event(s, Some(s.local_midnight(d) + 9 * 3600))));
+            if bg.double_clicked() || pressed_without_pointer(&bg) {
+                acts.push(Action::Dialog(Dialog::new_event(s, Some(at_nine(s, d).0))));
             }
         }
     }

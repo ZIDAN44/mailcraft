@@ -100,10 +100,15 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 
 - **Impact:** A message's text is read as one text, by line, word and letter, but not what it's
   made of: a heading, a list's items, a table's cells and a link are read as lines of text, with
-  nothing saying what they are, and a screen reader can't go from heading to heading.
+  nothing saying what they are, and a screen reader can't go from heading to heading. Beside
+  the calendar, a calendar's tick is read as "Shown: click to hide it", without saying which
+  calendar or that it's a tick box; and in an event's form, its title, dates and times are among
+  the boxes read by what's in them alone.
 - **Workaround:** Tab goes to each link in a message, read as a link.
 - **Cause:** A message's text is drawn in runs laid out from it, which don't keep its headings,
-  lists and tables as such; a screen reader needs them told, as WordCraft tells its page's.
+  lists and tables as such; a screen reader needs them told, as WordCraft tells its page's. The
+  calendars' ticks are drawn without saying what they are, and those boxes aren't tied to the
+  words by them.
 
 ### 8. Archiving: what isn't done yet
 

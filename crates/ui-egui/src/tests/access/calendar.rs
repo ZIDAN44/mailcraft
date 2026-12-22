@@ -115,3 +115,100 @@ fn the_small_months_name_their_days() {
     assert!(find("Wednesday, 3 March 2027").selected, "the day shown");
     assert!(!find("Thursday, 4 March 2027").selected);
 }
+
+/// The views with their own way of drawing, by their code.
+const VIEWS: [&str; 4] = ["day", "week", "month", "schedule"];
+
+/// The node of the button named `name`, as a frame tells it.
+fn button_id(ctx: &egui::Context, a: &mut MailApp, name: &str) -> egui::accesskit::NodeId {
+    let out = sized_frame(ctx, a, SIZE, vec![]);
+    let nodes = out.platform_output.accesskit_update.expect("AccessKit is on").nodes;
+    let names: Vec<&str> = nodes.iter().filter(|(_, n)| n.role() == Role::Button).filter_map(|(_, n)| n.label()).collect();
+    let found = nodes.iter().find(|(_, n)| n.role() == Role::Button && n.label() == Some(name)).map(|(id, _)| *id);
+    found.unwrap_or_else(|| panic!("no {name:?} in {names:?}"))
+}
+
+/// The button named `name` pressed by a screen reader, which has no pointer: the event form it
+/// opens, closed again.
+fn pressed(ctx: &egui::Context, a: &mut MailApp, name: &str) -> Box<crate::pim_dialogs::EventForm> {
+    let target_node = button_id(ctx, a, name);
+    let press = egui::accesskit::ActionRequest { action: Action::Click, target_node, target_tree: egui::accesskit::TreeId::ROOT, data: None };
+    sized_frame(ctx, a, SIZE, vec![Event::AccessKitActionRequest(press)]);
+    let Some(Dialog::Event(f)) = a.ui.dialog.take() else { panic!("{name}: no event form opened") };
+    f
+}
+
+/// Another calendar of the user's beside the first.
+fn with_edits(ctx: &egui::Context, a: &mut MailApp) {
+    let account = a.session.accounts[0].config.id.clone();
+    let edits = mailcraft_engine::model::pim::CalendarInfo { id: "edits".into(), name: "Edits".into(), ..Default::default() };
+    a.session.pim_mut(&account).calendars.push(edits);
+    for _ in 0..3 {
+        sized_frame(ctx, a, SIZE, vec![]);
+    }
+}
+
+/// Nothing among the calendar's days is read as nameless: not its empty times and days, nor the edges of an
+/// event, which are the pointer's alone to drag.
+#[test]
+fn nothing_among_the_days_is_nameless() {
+    for view in VIEWS {
+        let (mut a, ctx, _) = calendar(&format!("access-calendar-nameless-{view}"), view);
+        with_edits(&ctx, &mut a);
+        let out = sized_frame(&ctx, &mut a, SIZE, vec![]);
+        let nameless = nameless_in(&out, |r| r.min.x > 300.0);
+        assert!(nameless.is_empty(), "{view}: {} nameless:\n{}", nameless.len(), nameless.join("\n"));
+    }
+}
+
+/// A day's empty time, and a day of the month, is a button that makes an event that day: pressed
+/// with no pointer to say when, at nine for an hour, as a double click in the month makes one.
+#[test]
+fn a_days_empty_time_makes_an_event_that_day() {
+    for view in ["day", "week", "month"] {
+        let (mut a, ctx, _) = calendar(&format!("access-calendar-new-{view}"), view);
+        let f = pressed(&ctx, &mut a, "New event, Wed 2027-03-03");
+        assert_eq!((f.date.as_str(), f.start.as_str(), f.end.as_str()), ("2027-03-03", "09:00", "10:00"), "{view}");
+        assert!(f.uid.is_none(), "{view}: a new one");
+    }
+}
+
+/// Calendars side by side, and the Schedule's rows, say whose empty time it is, and the event made
+/// there goes in that calendar.
+#[test]
+fn empty_time_says_whose_calendar_it_is_in() {
+    for view in ["day", "schedule"] {
+        let (mut a, ctx, _) = calendar(&format!("access-calendar-whose-{view}"), view);
+        a.run("calendar.sideBySide", json!({"on": true}));
+        with_edits(&ctx, &mut a);
+        let f = pressed(&ctx, &mut a, "New event, Wed 2027-03-03, Edits");
+        assert_eq!((f.date.as_str(), f.start.as_str(), f.end.as_str()), ("2027-03-03", "09:00", "10:00"), "{view}");
+        assert_eq!(f.calendars.get(f.calendar).map(|c| c.1.as_str()), Some("edits"), "{view}");
+        if view == "schedule" {
+            let f = pressed(&ctx, &mut a, "New event, Wed 2027-03-03, All together");
+            assert_eq!(f.date, "2027-03-03");
+        }
+    }
+}
+
+/// One click of the pointer on a day of the month still opens nothing; two make an event.
+#[test]
+fn a_click_on_a_day_of_the_month_opens_nothing() {
+    let (mut a, ctx, _) = calendar("access-calendar-month-click", "month");
+    let id = button_id(&ctx, &mut a, "New event, Wed 2027-03-03");
+    let out = sized_frame(&ctx, &mut a, SIZE, vec![]);
+    let nodes = out.platform_output.accesskit_update.expect("AccessKit is on").nodes;
+    let b = nodes.iter().find(|(n, _)| *n == id).and_then(|(_, n)| n.bounds()).expect("its place");
+    // Its bottom, clear of its events.
+    let at = egui::pos2(((b.x0 + b.x1) / 2.0) as f32, b.y1 as f32 - 6.0);
+    let press = |pressed| Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    let click = |a: &mut MailApp| {
+        for events in [vec![Event::PointerMoved(at)], vec![press(true)], vec![press(false)]] {
+            sized_frame(&ctx, a, SIZE, events);
+        }
+    };
+    click(&mut a);
+    assert!(a.ui.dialog.is_none(), "one click");
+    click(&mut a);
+    assert!(matches!(&a.ui.dialog, Some(Dialog::Event(f)) if f.date == "2027-03-03" && f.start == "09:00"), "two");
+}

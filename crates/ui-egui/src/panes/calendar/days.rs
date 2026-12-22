@@ -112,6 +112,17 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
     });
 }
 
+/// A calendar's name over its pane, side by side: two accounts' "Calendar" say which is whose.
+fn pane_label(s: &Session, cols: &Columns, (account, id, name): (&str, &str, &str)) -> String {
+    let label = calendar_name(id, name);
+    if cols.cals.iter().filter(|(_, _, n, _)| n == name).count() > 1
+        && let Some(a) = s.account(account)
+    {
+        return format!("{label} · {}", a.config.email);
+    }
+    label
+}
+
 /// The calendars' headings, side by side: the name on its colour, × to hide it.
 fn calendar_headings(s: &Session, t: &Tokens, ui: &mut Ui, cols: &Columns, width: f32, acts: &mut Vec<Action>) {
     let (names, _) = ui.allocate_exact_size(vec2(width, 24.0), Sense::hover());
@@ -119,13 +130,7 @@ fn calendar_headings(s: &Session, t: &Tokens, ui: &mut Ui, cols: &Columns, width
     for (j, (account, id, name, c)) in cols.cals.iter().enumerate() {
         let r = Rect::from_min_size(pos2(names.min.x + cols.pane_x(j), names.min.y), vec2(cols.pane, 24.0)).shrink2(vec2(0.0, 1.0));
         ui.painter().rect_filled(m.rect(r), 3.0, color(*c, t).gamma_multiply(if t.dark { 0.45 } else { 0.3 }));
-        let mut label = calendar_name(id, name);
-        // Two accounts' "Calendar": which is whose.
-        if cols.cals.iter().filter(|(_, _, n, _)| n == name).count() > 1
-            && let Some(email) = s.account(account).map(|a| a.config.email.clone())
-        {
-            label = format!("{label} · {email}");
-        }
+        let label = pane_label(s, cols, (account, id, name));
         ui.painter().with_clip_rect(m.rect(r.shrink2(vec2(6.0, 0.0)).with_max_x(r.max.x - 24.0))).text(
             m.pos(pos2(r.min.x + 8.0, r.center().y)),
             m.align(Align2::LEFT_CENTER),
@@ -299,9 +304,11 @@ fn new_event_slots(s: &Session, t: &Tokens, ui: &mut Ui, cols: &Columns, grid: R
     let (k, cw) = (cols.k, cols.cw);
     let m = crate::bidi::Mirror::new(grid);
     for j in 0..k {
+        let whose = cols.cals.get(j).filter(|_| k > 1).map(|(account, id, name, _)| pane_label(s, cols, (account, id, name)));
         for i in 0..cols.n {
             let col = m.rect(Rect::from_min_size(pos2(grid.min.x + cols.day_x(i, j), grid.min.y), vec2(cw, grid.height())));
             let r = ui.interact(col, ui.scope_id().with(("hours", cols.day(i), j)), Sense::click_and_drag());
+            crate::widgets::named(ui, &r, &spoken_empty(s, cols.day(i), whose.as_deref()), true, None);
             let half_at = |y: f32| ((y - grid.min.y) / (HOUR / 2.0)).floor().clamp(0.0, 47.0);
             let cal = cols.cals.get(j).filter(|_| k > 1);
             let day0 = s.local_midnight(cols.day(i));
@@ -331,11 +338,14 @@ fn new_event_slots(s: &Session, t: &Tokens, ui: &mut Ui, cols: &Columns, grid: R
             }
             // Clicked: the half hour lit up, as long as a drag over it alone (issue #381; the
             // form's own length, an hour, was more than what the light showed).
-            if r.clicked()
+            if r.clicked_by(egui::PointerButton::Primary)
                 && let Some(p) = r.interact_pointer_pos()
             {
                 let at = day0 + half_at(p.y) as i64 * 1800;
                 acts.push(new_event_between(s, at, at + 1800, cal));
+            } else if pressed_without_pointer(&r) {
+                let (from, to) = at_nine(s, cols.day(i));
+                acts.push(new_event_between(s, from, to, cal));
             }
         }
     }

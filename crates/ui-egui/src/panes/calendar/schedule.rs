@@ -88,7 +88,7 @@ pub(super) fn schedule(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[Agen
                 hour_lines(s, &t, ui, &day, &heights);
                 for (k, row) in rows.iter().enumerate() {
                     let r = heights.rect(grid, k);
-                    choose_time(s, &t, ui, &day, r, row, &cals, acts);
+                    choose_time(s, &t, ui, &day, r, (row, &spoken_empty(s, d0, Some(&row_label(s, &rows, row)))), &cals, acts);
                     match row {
                         None => together(&t, ui, &day, r, &items),
                         Some((account, id, ..)) => {
@@ -161,6 +161,18 @@ impl Day {
     }
 }
 
+/// A row's name: all together's, or its calendar's (whose, when two share a name).
+fn row_label(s: &Session, rows: &[Row], row: &Row) -> String {
+    let Some((account, id, name, _)) = row else { return tl!("All together").to_string() };
+    let label = calendar_name(id, name);
+    if rows.iter().flatten().filter(|(_, _, n, _)| n == name).count() > 1
+        && let Some(a) = s.account(account)
+    {
+        return format!("{label} · {}", s.account_heading(&a.config.id));
+    }
+    label
+}
+
 /// The rows' names: all together, then each calendar in its colour (whose, when two share a
 /// name).
 fn row_names(s: &Session, t: &Tokens, ui: &mut Ui, names: Rect, rows: &[Row], heights: &Rows) {
@@ -168,16 +180,8 @@ fn row_names(s: &Session, t: &Tokens, ui: &mut Ui, names: Rect, rows: &[Row], he
         let r = heights.rect(names, k);
         ui.painter().line_segment([r.left_bottom(), r.right_bottom()], egui::Stroke::new(1.0, t.border));
         let (label, c) = match row {
-            None => (tl!("All together").to_string(), t.dim),
-            Some((account, id, name, c)) => {
-                let mut label = calendar_name(id, name);
-                if rows.iter().flatten().filter(|(_, _, n, _)| n == name).count() > 1
-                    && let Some(a) = s.account(account)
-                {
-                    label = format!("{label} · {}", s.account_heading(&a.config.id));
-                }
-                (label, color(*c, t))
-            }
+            None => (row_label(s, rows, row), t.dim),
+            Some((.., c)) => (row_label(s, rows, row), color(*c, t)),
         };
         // Its colour at the row's start, the name after it: from the right, right to left. By a
         // tall row's top, as its events' titles start (issue #432).
@@ -231,11 +235,16 @@ fn hour_lines(s: &Session, t: &Tokens, ui: &mut Ui, day: &Day, heights: &Rows) {
 }
 
 /// A row's empty time: the half hour under the pointer lights up; clicked, or dragged across,
-/// it's the time of a new meeting (or event).
+/// it's the time of a new meeting (or event). `name` is what a screen reader is told of it.
 #[expect(clippy::too_many_arguments, reason = "the row, its place and the calendars a meeting invites, each its own")]
-fn choose_time(s: &Session, t: &Tokens, ui: &mut Ui, day: &Day, r: Rect, row: &Row, cals: &[Cal], acts: &mut Vec<Action>) {
+fn choose_time(s: &Session, t: &Tokens, ui: &mut Ui, day: &Day, r: Rect, (row, name): (&Row, &str), cals: &[Cal], acts: &mut Vec<Action>) {
     let id = ui.scope_id().with(("schedule-row", row.as_ref().map(|(a, c, ..)| (a.clone(), c.clone()))));
     let resp = ui.interact(r, id, Sense::click_and_drag());
+    crate::widgets::named(ui, &resp, name, true, None);
+    if pressed_without_pointer(&resp) {
+        acts.push(new_meeting(s, at_nine(s, s.clock.local_day(day.day0)), row, cals));
+        return;
+    }
     let slot = |a: i64, b: i64| day.span(day.day0 + a * 1800, day.day0 + (b + 1) * 1800, r.y_range(), 0.0);
     // Where a drag began, kept while it lasts: the pointer's own record of it is gone by the
     // frame it's let go in.

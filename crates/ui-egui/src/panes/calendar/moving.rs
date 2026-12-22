@@ -165,7 +165,9 @@ pub(super) fn edges(ui: &mut Ui, t: &Tokens, it: &AgendaItem, r: Rect, e: &Edges
             (_, true) => r.with_min_x(r.max.x - grip),
         };
         let id = ui.scope_id().with(("edge", &it.account, &it.calendar, &it.uid, it.start, edge));
-        let resp = ui.interact(handle, id, Sense::click_and_drag()).on_hover_cursor(cursor);
+        // The pointer's alone: no stop for Tab, and nothing told to a screen reader, which has the
+        // event itself, its times to change in its window.
+        let resp = ui.interact(handle, id, Sense::click_and_drag() - Sense::FOCUSABLE).on_hover_cursor(cursor);
         clicked |= resp.clicked();
         let Some(drag) = dragged(ui, &resp, handle, Grip::Moves) else { continue };
         ui.ctx().set_cursor_icon(cursor);

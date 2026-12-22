@@ -61,6 +61,25 @@ pub(super) fn spoken(s: &Session, it: &AgendaItem) -> String {
     said.join(", ")
 }
 
+/// What a screen reader is told of a day's empty time: `New event, Wed Dec 9`, and in whose
+/// calendar where there are several (`whose`).
+pub(super) fn spoken_empty(s: &Session, day: i64, whose: Option<&str>) -> String {
+    let date = crate::i18n::date(&dates::day_short(day, &s.clock));
+    [Some(tl!("New event")), Some(date.as_str()), whose].into_iter().flatten().collect::<Vec<_>>().join(", ")
+}
+
+/// Whether empty time was pressed with no pointer to say when (by a screen reader, or Enter on
+/// it): the event is then made at [`at_nine`].
+pub(super) fn pressed_without_pointer(resp: &egui::Response) -> bool {
+    resp.clicked() && !resp.clicked_by(egui::PointerButton::Primary)
+}
+
+/// Nine o'clock on `day`, for an hour: a new event's time where only its day is chosen.
+pub(super) fn at_nine(s: &Session, day: i64) -> (i64, i64) {
+    let nine = s.local_midnight(day) + 9 * 3600;
+    (nine, nine + 3600)
+}
+
 /// Out of office's colour, the same in light and dark (as its meaning is).
 pub(crate) const AWAY: Color32 = Color32::from_rgb(0x88, 0x4C, 0xC7);
 
