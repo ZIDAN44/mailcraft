@@ -187,8 +187,9 @@ fn pool_without_password_asks_for_one() {
     let seen = until(&p, "the password asked for", |e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { .. }, .. }));
     assert!(seen.iter().all(|e| matches!(e, Event::Status { .. })), "{seen:?}");
     assert!(p.poll().is_empty());
+    // Its state asks for it: nothing more is said (issue #549).
     p.submit(Job::SyncAll { account: "a1".into() });
-    assert!(matches!(p.poll().as_slice(), [Event::Notice { .. }]));
+    assert!(p.poll().is_empty());
     let key = MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: 1, uid: 1 };
     p.submit(Job::FetchBody { key: key.clone() });
     assert!(matches!(p.poll().as_slice(), [Event::BodyFailed { .. }]));

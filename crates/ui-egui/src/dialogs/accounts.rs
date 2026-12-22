@@ -22,12 +22,14 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
     match d {
         Dialog::AddAccount(f) if f.calendar_only => super::dav::add_calendar_only(ui, f, t, acts),
         Dialog::AddAccount(f) => add_account(ui, f, s, t, acts),
-        Dialog::Password { account, email, user, password, remember } => {
+        Dialog::Password { account, email, user, password, remember, browser } => {
             ui.set_width(crate::sizes::DIALOG_S);
             title(ui, t, "Sign in again");
             // An account that signs in with a user name of its own says so: asked for "the
             // password for" its address, it read as signing in with the address (issue #88).
-            let about = if user.is_empty() {
+            let about = if *browser {
+                tf!("Your browser opens to sign in as {email}.", email = email)
+            } else if user.is_empty() {
                 tf!("Enter the password for {email}.", email = email)
             } else {
                 tf!("Enter the password for {email}, which signs in as {user}.", email = email, user = user)
@@ -38,14 +40,19 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                 google_app_password(ui, t, acts, refused);
             }
             ui.add_space(8.0);
-            label_over(ui, t, "Password");
-            let r = widgets::password_field(ui, password, "");
-            // Before the focus request below, which would hide the Enter that ended input.
-            let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            // The one thing to type: ready for it.
-            if ui.memory(|m| m.focused().is_none()) {
-                r.request_focus();
-            }
+            let enter = if *browser {
+                super::frame::enter_pressed(ui)
+            } else {
+                label_over(ui, t, "Password");
+                let r = widgets::password_field(ui, password, "");
+                // Before the focus request below, which would hide the Enter that ended input.
+                let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                // The one thing to type: ready for it.
+                if ui.memory(|m| m.focused().is_none()) {
+                    r.request_focus();
+                }
+                enter
+            };
             // A portable copy holds it in memory unless asked to keep it here (issue #260).
             if s.portable {
                 ui.add_space(6.0);
@@ -56,13 +63,17 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                     ui.add(egui::Label::new(RichText::new(about).color(t.faint).small()).wrap());
                 }
             }
-            let (ok, cancel) = buttons(ui, t, "Sign in", !password.is_empty());
-            if (ok || enter) && !password.is_empty() {
-                let mut v = json!({"account": account, "password": password});
+            let ready = *browser || !password.is_empty();
+            let (ok, cancel) = buttons(ui, t, "Sign in", ready);
+            if (ok || enter) && ready {
+                let mut v = json!({"account": account});
                 if s.portable {
                     v["remember"] = json!(*remember);
                 }
-                acts.push(Action::Run("account.setPassword", v));
+                if !*browser {
+                    v["password"] = json!(password);
+                }
+                acts.push(Action::Run(if *browser { "account.signIn" } else { "account.setPassword" }, v));
                 return false;
             }
             !cancel

@@ -232,6 +232,10 @@ impl Pool {
             Job::FindRooms { account } if !running => {
                 self.sink.emit(Event::Rooms { account, rooms: Vec::new(), error: Some(OFFLINE.into()) });
             }
+            // Its state asks for the sign-in: "not connected" beside it, as its Inbox opened at
+            // each start, said nothing more (issue #549).
+            Job::SyncAll { .. } | Job::SyncFolder { .. } | Job::FlushOutbox { .. } | Job::MoreMail { .. }
+                if !running && self.unsigned.contains(job.account()) => {}
             job => return Some(job),
         }
         None

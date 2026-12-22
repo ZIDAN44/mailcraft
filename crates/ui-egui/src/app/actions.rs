@@ -770,7 +770,20 @@ impl MailApp {
         if config.oauth.is_some()
             || mailcraft_engine::model::microsoft_password_account(&config) && self.session.oauth_available.iter().any(|p| p == "microsoft")
         {
-            self.run("account.signIn", json!({"account": id}));
+            // A portable copy asks first whether to keep the sign-in here: it asked for it anew
+            // at each start (issue #549).
+            if self.session.portable {
+                self.ui.dialog = Some(Dialog::Password {
+                    account: id.to_string(),
+                    email: config.email.clone(),
+                    user: String::new(),
+                    password: String::new(),
+                    remember: self.session.remembered.contains(id),
+                    browser: true,
+                });
+            } else {
+                self.run("account.signIn", json!({"account": id}));
+            }
         } else {
             self.ui.dialog = Some(Dialog::password(&config, self.session.remembered.contains(id)));
         }

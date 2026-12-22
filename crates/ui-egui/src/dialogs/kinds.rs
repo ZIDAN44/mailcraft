@@ -454,7 +454,7 @@ impl Dialog {
         } else {
             a.username.trim().to_string()
         };
-        Dialog::Password { account: a.id.clone(), email: a.email.clone(), user, password: String::new(), remember }
+        Dialog::Password { account: a.id.clone(), email: a.email.clone(), user, password: String::new(), remember, browser: false }
     }
 
     /// Show a refused submit's error on the dialog's own error line. False when it has none

@@ -99,3 +99,22 @@ fn a_portable_copy_keeps_a_password_on_this_computer_when_asked() {
     assert!(matches!(s.take_jobs().as_slice(), [Job::Start { .. }]));
     assert!(s.remembered.is_empty());
 }
+
+/// Issue #549: a portable copy keeps a browser's sign-in on this computer when asked, as it does
+/// a password: chosen ahead of the sign-in.
+#[test]
+fn a_portable_copy_keeps_a_browser_sign_in_when_asked() {
+    let mut s = sample_session("remember-browser");
+    s.portable = true;
+    s.oauth_available = vec!["microsoft".into()];
+    let id = s.run("account.add", &json!({"email": "zoe@outlook.com", "oauth": "microsoft"})).unwrap()["account"].as_str().unwrap().to_string();
+    s.take_jobs();
+    s.run("account.signIn", &json!({"account": id, "remember": true})).unwrap();
+    assert!(matches!(s.take_jobs().as_slice(), [Job::Remember { on: true, .. }, Job::SignIn { .. }]));
+    assert!(s.remembered.contains(&id));
+    s.run("account.signIn", &json!({"account": id})).unwrap();
+    assert!(matches!(s.take_jobs().as_slice(), [Job::SignIn { .. }]), "not said: as it was");
+    s.portable = false;
+    s.run("account.signIn", &json!({"account": id, "remember": false})).unwrap();
+    assert!(matches!(s.take_jobs().as_slice(), [Job::SignIn { .. }]), "installed: nothing to choose");
+}

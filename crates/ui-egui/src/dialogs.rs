@@ -73,6 +73,8 @@ pub enum Dialog {
         password: String,
         /// A portable copy's box: keep it in this computer's keychain (issue #260).
         remember: bool,
+        /// It signs in in the browser: no password to type (issue #549).
+        browser: bool,
     },
     /// Deleting for good, asked first: `count` messages, those selected as it opened (`keys`,
     /// their conversations with them where those are shown), or (`one`) a row's own Delete

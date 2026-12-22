@@ -102,20 +102,25 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("account.signIn", "Sign in with the browser", "File › Accounts", |s, v| {
             let id = p::req_str(v, "account")?;
             let config = s.config_of(id)?;
+            let before = s.jobs.len();
             if config.oauth.is_none() {
                 // A Microsoft account signing in with a password (refused there) switches over.
                 if mailcraft_model::microsoft_password_account(&config) {
                     if !s.oauth_available.iter().any(|p| p == "microsoft") {
                         return Err(CmdError::Params("signing in with Microsoft isn't set up in this copy of MailCraft".into()));
                     }
-                    return s.use_microsoft_sign_in(id);
+                    let done = s.use_microsoft_sign_in(id)?;
+                    let config = s.config_of(id)?;
+                    remember(s, v, config, before);
+                    return Ok(done);
                 }
                 return Err(CmdError::Params("this account signs in with a password".into()));
             }
-            s.push_job(mailcraft_model::Job::SignIn { account: config });
+            s.push_job(mailcraft_model::Job::SignIn { account: config.clone() });
+            remember(s, v, config, before);
             Ok(json!({"signingIn": id}))
         })
-        .params(r#"{"account": string} (a Microsoft account that signs in with a password switches to Sign in with Microsoft, keeping its mail)"#)
+        .params(r#"{"account": string, "remember"?: bool (a portable copy's, as account.setPassword's)} (a Microsoft account that signs in with a password switches to Sign in with Microsoft, keeping its mail)"#)
         .asks(),
         CommandSpec::new("account.useGraph", "Connect through Microsoft Graph", "File › Accounts", |s, v| {
             let id = p::req_str(v, "account")?.to_string();
@@ -536,8 +541,15 @@ pub(super) fn set_password(s: &mut Session, v: &Value) -> CmdResult {
     let config = s.config_of(id)?;
     let before = s.jobs.len();
     let done = s.update_account(config.clone(), Some(pw.to_string()))?;
-    // A portable copy keeps passwords in memory unless asked to keep one on this computer
-    // (issue #260); an installed copy keeps every one in the keychain, with nothing to choose.
+    remember(s, v, config, before);
+    Ok(done)
+}
+
+/// A portable copy keeps sign-ins in memory unless asked to keep one on this computer (issue
+/// #260; a browser's too, #549); an installed copy keeps every one in the keychain, with nothing
+/// to choose. Asked ahead of the jobs queued from `before` on, which bring the sign-in: it's kept
+/// where this says.
+fn remember(s: &mut Session, v: &Value, config: mailcraft_model::AccountConfig, before: usize) {
     if let Some(on) = p::bool(v, "remember")
         && s.portable
     {
@@ -546,10 +558,8 @@ pub(super) fn set_password(s: &mut Session, v: &Value) -> CmdResult {
         } else {
             s.remembered.remove(&config.id);
         }
-        // Ahead of the start with the password, which keeps it where this says.
         s.jobs.insert(before.min(s.jobs.len()), mailcraft_model::Job::Remember { account: config, on });
     }
-    Ok(done)
 }
 
 pub(super) fn update_account(s: &mut Session, v: &Value) -> CmdResult {

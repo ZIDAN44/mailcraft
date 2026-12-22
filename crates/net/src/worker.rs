@@ -6,7 +6,7 @@
 //! take the app down: a broken connection is retried with exponential back-off, a refused
 //! password stops retrying until the user enters a new one.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::sync::{Arc, Mutex};
@@ -186,6 +186,9 @@ pub struct Pool {
     fetcher: Option<Sender<String>>,
     /// Working offline: no account connects until it's turned off.
     offline: bool,
+    /// The accounts with no sign-in kept ([`Pool::forget_unstarted`]), till each starts again:
+    /// their state asks for it.
+    unsigned: HashSet<String>,
     /// The server search still wanted ([`Job::SearchServer`]'s `search`; 0: none), shared with
     /// every worker so a search running stops when it's no longer wanted.
     search: Arc<AtomicU64>,
@@ -261,6 +264,7 @@ impl Pool {
             sieve_port: crate::sieve::PORT,
             fetcher: None,
             offline: false,
+            unsigned: HashSet::new(),
             search: Arc::new(AtomicU64::new(0)),
             indexer: indexing::Indexer::default(),
             imports: imports::Imports::default(),
@@ -319,6 +323,7 @@ impl Pool {
         for id in unstarted {
             self.stop(&id);
             self.configs.remove(&id);
+            self.unsigned.insert(id);
         }
     }
 
@@ -339,6 +344,7 @@ impl Pool {
 
     fn start(&mut self, account: AccountConfig, password: Option<Secret>) {
         self.stop(&account.id);
+        self.unsigned.remove(&account.id);
         // The worker before it, if it's still ending its sync, keeps none of the account's
         // numbers from here on; a save of them on its way is waited for, then read below.
         let taken_over = Arc::new(AtomicBool::new(false));

@@ -69,6 +69,15 @@ fn later(a: &MailApp) -> Vec<Dialog> {
     out.push(assistant);
     // An account's name (issue #450).
     out.push(Dialog::RenameAccount { account: "sample".into(), name: "Studio".into(), error: None });
+    // A portable copy's sign-in in the browser (issue #549).
+    out.push(Dialog::Password {
+        account: "sample".into(),
+        email: "riley@studio.example".into(),
+        user: String::new(),
+        password: String::new(),
+        remember: false,
+        browser: true,
+    });
     out
 }
 
@@ -290,7 +299,14 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
         Some(Dialog::add_account_with("zoe@hotmail.com", true)),
         Some(Dialog::Signature(Box::new(crate::dialogs::SignatureForm::new(&a.session, "sample", false)))),
         Some(Dialog::Signature(Box::new(crate::dialogs::SignatureForm::new(&a.session, "sample", true)))),
-        Some(Dialog::Password { account: "sample".into(), email: "x".into(), user: "riley".into(), password: String::new(), remember: false }),
+        Some(Dialog::Password {
+            account: "sample".into(),
+            email: "x".into(),
+            user: "riley".into(),
+            password: String::new(),
+            remember: false,
+            browser: false,
+        }),
         Some(Dialog::Certificate { account: "sample".into(), path: "riley.p12".into(), data: None, password: String::new() }),
         Some(Dialog::Certificate { account: "sample".into(), path: String::new(), data: None, password: String::new() }),
         Some(Dialog::Backup(Default::default())),
