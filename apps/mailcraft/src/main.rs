@@ -33,7 +33,7 @@ use platform::{appearance, secrets, text_size};
 use startup::{args, logfile, portable, single_instance};
 #[cfg(all(unix, not(target_os = "macos")))]
 use window::start_again;
-use window::{ClipboardKeys, app_icon, clipboard_files, clipboard_html, drag_out, read_clipboard};
+use window::{ClipboardKeys, clipboard_files, clipboard_html, drag_out, read_clipboard};
 use window::{display, graphics};
 
 mod desktop;

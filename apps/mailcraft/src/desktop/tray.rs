@@ -84,7 +84,7 @@ type Words = (String, String, String, u32);
 /// MailCraft's icon, with the badge for `unread` (none: as it is), as RGBA, and its size.
 #[cfg(not(target_os = "macos"))]
 fn picture(unread: u32) -> (Vec<u8>, u32, u32) {
-    let app = crate::app_icon();
+    let app = crate::window::app_icon();
     let rgba = if app.width == app.height { badge::badged(&app.rgba, app.width, unread) } else { app.rgba };
     (rgba, app.width, app.height)
 }

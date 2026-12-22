@@ -83,6 +83,7 @@ on GitHub.
 - In the browser, MailCraft starts in the browser's language, where it always started in English.
 - When MailCraft has to stop with its window in use (the desktop's display server went away, say), it says so, where it said its window couldn't open and to update the graphics driver; and on Linux it no longer starts itself again then.
 - Pasting while the program that copied doesn't answer holds MailCraft up for a moment once, not at every paste: three pastes from one that hung held the window for 13 seconds on Linux, and now for 3. On Windows too, a paste no longer waits until it answers.
+- On a Mac, MailCraft keeps its own icon in the Dock while it runs, as the system draws it, where a flat picture without the usual margin replaced it.
 
 ### Security
 
