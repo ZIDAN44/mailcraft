@@ -4,6 +4,7 @@ use egui::accesskit::{Action, Node, Role};
 
 use super::*;
 
+mod calendar;
 mod keyboard;
 mod said;
 

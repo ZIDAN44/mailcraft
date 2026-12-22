@@ -349,6 +349,7 @@ fn mini_month(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>
             let d = week_start + i;
             let r = mr.rect(Rect::from_min_size(row0 + vec2(week_number_w + w * i as f32, 0.0), vec2(w, MINI_ROW_H)));
             let resp = ui.interact(r, ui.scope_id().with(("small-month-day", month, d)), Sense::click());
+            widgets::named(ui, &resp, &long_date(d), true, Some(picked(d)));
             let (_, dm, dd) = civil_from_days(d);
             if d == now {
                 ui.painter().circle_filled(r.center(), 12.0, t.accent);
@@ -465,12 +466,13 @@ fn open(s: &Session, item: &AgendaItem) -> Option<Action> {
 
 /// An event's (or a task's) box: clicked, it opens; with a `grip`, it's dragged to another time or
 /// day (issue #192).
-fn chip(ui: &mut Ui, t: &Tokens, rect: Rect, item: &AgendaItem, text: &str, grip: moving::Grip) -> egui::Response {
+fn chip(s: &Session, ui: &mut Ui, t: &Tokens, rect: Rect, item: &AgendaItem, text: &str, grip: moving::Grip) -> egui::Response {
     // The same meeting can be in two calendars (two accounts', or an account's and a shared
     // mailbox's) at the same time: told apart by whose it is, or the click went to neither and
     // started a new event behind them.
     let sense = if grip != moving::Grip::None { Sense::click_and_drag() } else { Sense::click() };
     let resp = ui.interact(rect, ui.scope_id().with(("chip", &item.account, &item.calendar, &item.uid, item.start)), sense);
+    widgets::named(ui, &resp, &spoken(s, item), true, None);
     // A category's colour, as Outlook draws a categorized appointment; else its calendar's.
     let c = item.category.map_or_else(|| color(item.color, t), |i| theme::category_color(i, t.dark));
     let tentative = item.needs_reply || item.status == "TENTATIVE" || matches!(item.show_as, ShowAs::Tentative | ShowAs::Free);
@@ -648,7 +650,7 @@ fn month(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], d0: i64, ac
                 let cr = mr.rect(Rect::from_min_size(at.min + vec2(3.0, 24.0 + pitch * k as f32), vec2(cw - 6.0, chip_h)));
                 let text = if it.all_day { title_of(it) } else { format!("{} {}", hm(it.start, s), title_of(it)) };
                 let grip = moving::grip(s, it);
-                let resp = chip(ui, t, cr, it, &text, grip);
+                let resp = chip(s, ui, t, cr, it, &text, grip);
                 if resp.clicked()
                     && let Some(a) = open(s, it)
                 {

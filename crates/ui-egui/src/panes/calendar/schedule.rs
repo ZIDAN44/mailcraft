@@ -333,7 +333,7 @@ fn row_items(s: &Session, t: &Tokens, ui: &mut Ui, day: &Day, r: Rect, items: &[
         // end then (issue #318), as in the other views; not all day (it moves by days), nor a
         // colleague's time taken; one in a calendar that can't be changed is copied alone.
         let grip = if it.all_day { moving::Grip::None } else { moving::grip(s, it) };
-        let resp = chip(ui, t, cr, it, &shown_title(ui, cr, it), grip);
+        let resp = chip(s, ui, t, cr, it, &shown_title(ui, cr, it), grip);
         let when = if it.all_day { tl!("All day").to_string() } else { format!("{} – {}", hm(it.start, s), hm(it.end, s)) };
         let tip = if it.location.is_empty() { format!("{}\n{when}", title_of(it)) } else { format!("{}\n{when} · {}", title_of(it), it.location) };
         let resp = resp.on_hover_text(tip);

@@ -216,7 +216,7 @@ fn all_day_strip(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], col
             vec2(cols.cw * (b - a + 1) as f32 - 4.0, 18.0),
         );
         let grip = moving::grip(s, it);
-        let resp = chip(ui, t, m.rect(r), it, &title_of(it), grip);
+        let resp = chip(s, ui, t, m.rect(r), it, &title_of(it), grip);
         if resp.clicked()
             && let Some(act) = open(s, it)
         {
@@ -378,7 +378,7 @@ fn timed_events(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], cols
                 text.push_str(&it.location);
             }
             let grip = moving::grip(s, it);
-            let resp = chip(ui, t, r, it, &text, grip);
+            let resp = chip(s, ui, t, r, it, &text, grip);
             // Its top and bottom edges dragged (issue #318), where they're its start and end (not
             // where the day cuts it): when it starts, or ends.
             let ends = moving::Edges {
