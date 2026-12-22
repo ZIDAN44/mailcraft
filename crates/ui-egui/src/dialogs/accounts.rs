@@ -11,6 +11,7 @@ mod checking;
 pub(super) mod dav;
 mod editing;
 mod forms;
+pub(super) mod ldap;
 pub(super) mod trust;
 
 use adding::add_account;
@@ -211,9 +212,9 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
 }
 
 /// A field's name, small and strong above it.
-fn field_label(ui: &mut Ui, s: &str) {
+fn field_label(ui: &mut Ui, s: &str) -> egui::Id {
     let t = Tokens::of(ui);
-    label_over(ui, &t, s);
+    label_over(ui, &t, s)
 }
 
 /// A part of a dialog that opens and closes (`open`), its name after a chevron; closed, `note`
@@ -266,6 +267,7 @@ enum Server {
     Imap,
     Pop,
     Smtp,
+    Ldap,
 }
 
 impl Server {
@@ -275,6 +277,7 @@ impl Server {
             Server::Imap => ("Incoming mail (IMAP)", "imap.example.com", "993", "imapsec"),
             Server::Pop => ("Incoming mail (POP)", "pop.example.com", "995", "popsec"),
             Server::Smtp => ("Outgoing mail (SMTP)", "smtp.example.com", "465", "smtpsec"),
+            Server::Ldap => ("Directory server (LDAP)", "ldap.example.org", "636", "sec"),
         }
     }
 }
@@ -289,12 +292,13 @@ fn server_row(ui: &mut Ui, w: f32, server: Server, id: &str, host: &mut String, 
     // it do (it ended 22 to 64 points short).
     let gap = ui.spacing().item_spacing.x;
     let host_w = (w - PORT_W - SECURITY_W - 2.0 * gap).max(140.0);
-    field_label(ui, name);
+    let label = field_label(ui, name);
     let mut edited = false;
     ui.horizontal(|ui| {
-        edited |= ui.add_sized([host_w, crate::sizes::CONTROL_H], crate::widgets::line_edit(host).hint_text(host_hint)).changed();
+        edited |= ui.add_sized([host_w, crate::sizes::CONTROL_H], crate::widgets::line_edit(host).hint_text(host_hint)).labelled_by(label).changed();
         edited |= ui
             .add_sized([PORT_W, crate::sizes::CONTROL_H], crate::widgets::line_edit(port).hint_text(port_hint).align(egui::Align2::CENTER_CENTER))
+            .accessible_name(tl!("Port"))
             .changed();
         security_combo(ui, &format!("{id}{security_id}"), security, plain);
     });

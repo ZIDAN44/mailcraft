@@ -162,14 +162,19 @@ pub(crate) fn under(ui: &mut Ui, t: &Tokens, said: &Said, field: Field) {
         .scope(|ui| {
             crate::dialogs::field_error(ui, t, e);
             if said.anyway && said.first() == Some(field) {
-                ui.add_space(2.0);
-                let note = tl!("A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.");
-                ui.add(egui::Label::new(RichText::new(note).color(t.dim).small()).wrap());
+                why_anyway(ui, t);
             }
         })
         .response
         .rect;
     shown_at(ui, r);
+}
+
+/// Under a failure that may not be the settings': why they may be kept anyway.
+pub(crate) fn why_anyway(ui: &mut Ui, t: &Tokens) {
+    ui.add_space(2.0);
+    let note = tl!("A server didn't answer as expected. Check the settings, or go on anyway: MailCraft keeps trying to connect.");
+    ui.add(egui::Label::new(RichText::new(note).color(t.dim).small()).wrap());
 }
 
 /// What was chosen about a certificate the check was refused for.

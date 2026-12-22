@@ -7,6 +7,7 @@ mod automatic_replies;
 mod certificates;
 mod checking;
 pub(super) mod compacting;
+mod directories;
 mod fields_look;
 mod forms;
 mod held_keys;

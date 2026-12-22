@@ -811,10 +811,12 @@ impl MailApp {
             if f.source.is_empty() {
                 f.books = self.session.address_books();
                 f.default_source = self.session.prefs.address_book.clone();
-                let known = f.default_source == "people" || f.books.iter().any(|(b, _, _)| *b == f.default_source);
+                let known = self.session.has_address_book(&f.default_source);
                 f.source = if known { f.default_source.clone() } else { "all".into() };
             }
-            f.directory = !self.session.directory_accounts().is_empty();
+            f.organisation = !self.session.directory_accounts().is_empty();
+            f.ldap = self.session.ldap_books();
+            f.directory = f.organisation || !f.ldap.is_empty();
             // The person selected stays selected when answers come in and the list moves.
             let picked = f.selected.and_then(|i| f.list.get(i)).map(|a| a.email.clone());
             f.list = self.session.address_book(&f.source, &f.query);
@@ -824,10 +826,8 @@ impl MailApp {
                 .map(|a| self.session.directory_details(&a.email).map(|(t, d)| (t.to_string(), d.to_string())).unwrap_or_default())
                 .collect();
             f.selected = picked.and_then(|e| f.list.iter().position(|a| a.email.eq_ignore_ascii_case(&e)));
-            let asks = f.directory && (f.source == "all" || f.source == "directory");
-            f.searching = asks && self.session.directory_pending(&f.query);
-            f.directory_errors = if asks { self.session.directory_errors(&f.query) } else { Vec::new() };
-            f.consent = asks && !self.session.directory.consent.is_empty();
+            (f.searching, f.directory_errors) = self.session.address_book_waits(&f.source, &f.query);
+            f.consent = matches!(f.source.as_str(), "all" | "directory") && !self.session.directory.consent.is_empty();
             f.directory_rev = self.session.directory.rev;
             f.stale = false;
         }

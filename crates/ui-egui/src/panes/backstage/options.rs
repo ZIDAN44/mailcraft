@@ -7,6 +7,7 @@ const APP_RGB: [u8; 3] = [theme::APP_COLOR.r(), theme::APP_COLOR.g(), theme::APP
 
 mod agents;
 mod calendar;
+mod directories;
 mod general;
 mod inbox;
 mod mail;
@@ -54,6 +55,7 @@ fn cards(section: Section) -> &'static [Card] {
             |s, st, ui, acts| mail::checking(s, &st.tokens, ui, acts),
             |s, st, ui, acts| mail::receipts(s, &st.tokens, ui, acts),
             |s, st, ui, acts| mail::kept(s, &st.tokens, ui, acts),
+            |s, st, ui, acts| directories::directories(s, &st.tokens, ui, acts),
         ],
         Section::Calendar => {
             &[|s, st, ui, acts| calendar::calendar(s, &st.tokens, ui, acts), |s, st, ui, acts| super::meetings::meetings(s, st, ui, acts)]

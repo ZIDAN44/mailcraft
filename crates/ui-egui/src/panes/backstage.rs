@@ -54,7 +54,7 @@ pub struct Backstage {
     export: Option<String>,
     /// The part of Options shown, and a search over all of it.
     pub section: options::Section,
-    find: String,
+    pub(crate) find: String,
     /// Info's Security part opened (S/MIME and OpenPGP, closed until it's wanted).
     security_open: bool,
 }

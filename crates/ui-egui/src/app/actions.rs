@@ -618,10 +618,17 @@ impl MailApp {
                 if self.session.open_search_folder_name().is_some() {
                     self.ui.search_text.clear();
                 }
-                // A check of an account's settings leaves its window open for the answer.
+                // A directory's window waits for the check it asked for, and no other.
+                if id == "ldap.check"
+                    && let Some(Dialog::Directory(f)) = &mut self.ui.dialog
+                {
+                    f.checking(v.get("check").and_then(Value::as_u64));
+                }
+                // A check of an account's settings, or a directory's, leaves its window open for
+                // the answer.
                 if item {
                     self.ui.item = None;
-                } else if id != "account.check" {
+                } else if !matches!(id, "account.check" | "ldap.check") {
                     self.ui.dialog = None;
                 }
                 // A rule saved to be run now: run, now that it is.

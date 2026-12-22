@@ -3393,3 +3393,110 @@ JW
 Two weeks ago
 SO
 
+## 100 Directory
+Home | Send / Receive | View
+New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
+Favorites | Inbox | Re: Storyboard review on Thursday
+Inbox | 2 | 7 items · 2 unread
+Sam Okafor | <sam@studio.example>
+SO | Wed Oct 14 11:48
+All | Unread | Flagged | Has files | To: | Zoe Park | ; | Riley Moreno
+Today
+riley@studio.example (sample)
+Works for me. I'll book the small screening room from 2 pm and set up the projector. /  / Sam
+SO
+Inbox | 2 | Add a directory
+People in it are found as you address mail, beside your contacts. MailCraft only reads it.
+Zoe Park
+ZP
+Storyboard review on Thursday
+Directory server (LDAP)
+ldap.example.org | 636 | SSL/TLS
+Junk Email | 1
+PS
+Search base (optional)
+ou=people,dc=example,dc=org
+Yesterday
+Left empty: where the server says people are
+Ana Lima
+AL
+Search Folders | Sound mix, version 3 | The directory asks for a user name and password
+Name (optional)
+Last week
+CG
+Test | Save | Cancel
+JW
+Two weeks ago
+SO
+
+## 101 Directory
+Home | Send / Receive | View
+New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
+Favorites | Inbox | Re: Storyboard review on Thursday
+Inbox | 2 | 7 items · 2 unread
+Sam Okafor | <sam@studio.example>
+SO | Wed Oct 14 11:48
+Directory settings
+All | Unread | Flagged | Has files | To: | Zoe Park | ; | Riley Moreno
+People in it are found as you address mail, beside your contacts. MailCraft only reads it.
+Today
+riley@studio.example (sample)
+Directory server (LDAP) | Works for me. I'll book the small screening room from 2 pm and set up the projector. /  / Sam
+SO
+Inbox | 2
+ldap.studio.example | 389 | None (unsafe)
+Zoe Park | Search base (optional)
+ZP
+Storyboard review on Thursday
+ou=people,dc=studio,dc=example
+Left empty: where the server says people are
+Junk Email | 1
+PS
+The directory asks for a user name and password
+User name
+Yesterday | uid=riley,ou=people,dc=studio,dc=example
+Ana Lima
+AL | Password
+Search Folders | Sound mix, version 3
+Last week | Type the directory's password
+Without encryption your password travels in the clear. Use only for local test servers.
+CG
+Name (optional)
+Studio Lantern
+JW
+Give the server's name alone, such as ldap.example.org
+Test | Save | Cancel
+Two weeks ago
+SO
+
+## 102 RemoveDirectory
+Home | Send / Receive | View
+New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
+Favorites | Inbox | Re: Storyboard review on Thursday
+Inbox | 2 | 7 items · 2 unread
+Sam Okafor | <sam@studio.example>
+SO | Wed Oct 14 11:48
+All | Unread | Flagged | Has files | To: | Zoe Park | ; | Riley Moreno
+Today
+riley@studio.example (sample)
+Works for me. I'll book the small screening room from 2 pm and set up the projector. /  / Sam
+SO
+Inbox | 2
+Zoe Park
+ZP
+Storyboard review on Thursday
+Junk Email | 1
+PS
+Remove directory?
+People in “Studio Lantern” are no longer found from MailCraft. Nothing changes in the directory itself.
+Yesterday
+Remove | Cancel
+Ana Lima
+AL
+Search Folders | Sound mix, version 3
+Last week
+CG
+JW
+Two weeks ago
+SO
+

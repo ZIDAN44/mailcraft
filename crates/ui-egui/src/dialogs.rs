@@ -37,7 +37,7 @@ pub(crate) use writing::has_web_pictures;
 mod writing;
 
 pub use accounts::*;
-use accounts::{addresses, dav, trust};
+use accounts::{addresses, dav, ldap, trust};
 pub use addresses::AddressForm;
 pub use archiving::{ArchiveForm, AutoArchiveForm, FolderArchiveForm, FolderMode};
 pub use backup::RestoreForm;
@@ -47,6 +47,7 @@ pub use folders::FolderCount;
 pub(crate) use folders::IDS_MADE;
 pub(crate) use folders::key_ids;
 pub(crate) use importing::skip_line;
+pub use ldap::LdapForm;
 pub use mailbox::*;
 pub use organize::*;
 pub(crate) use person::PEOPLE_OFFERED;
@@ -396,6 +397,13 @@ pub enum Dialog {
     Toolbar(Box<ToolbarForm>),
     /// Every key and what it does (issue #414).
     Keys(Box<KeyList>),
+    /// An LDAP directory people are looked up in, added or changed (issue #536).
+    Directory(Box<LdapForm>),
+    /// Remove one of them?
+    RemoveDirectory {
+        id: String,
+        name: String,
+    },
 }
 
 /// Whether deleting `f` deletes it for good (it's in Deleted Items, or its account has none),
@@ -439,6 +447,8 @@ fn body(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::reading::Pic
         Dialog::TrustCertificate { .. } => trust::draw(ui, d, s, t, acts),
         Dialog::Signature(..) | Dialog::Vacation(..) => mailbox::draw(ui, d, s, t, acts),
         Dialog::Dav(f) => dav::draw(ui, f, t, acts),
+        Dialog::Directory(f) => ldap::draw(ui, f, s, t, acts),
+        Dialog::RemoveDirectory { id, name } => ldap::remove(ui, id, name, t, acts),
         Dialog::Address(f) => addresses::draw(ui, f, s, t, acts),
         Dialog::Backup(..) | Dialog::Restore(..) => backup::draw(ui, d, t, acts),
         Dialog::Archive(..) | Dialog::AutoArchive(..) | Dialog::AutoArchiveDue => archiving::draw(ui, d, s, t, acts),

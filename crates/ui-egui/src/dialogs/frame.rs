@@ -6,17 +6,22 @@ use super::*;
 /// A field's label, over it: one style for every dialog's fields (there were five: grey words
 /// ending in a colon, small bold, small grey, the body's size, and a hint inside the box alone,
 /// gone once something was typed).
-pub(crate) fn label_over(ui: &mut Ui, t: &Tokens, text: &str) {
-    ui.label(RichText::new(tl!(text)).size(crate::sizes::BODY).color(t.text));
+/// Its id, for what it names (`labelled_by`).
+pub(crate) fn label_over(ui: &mut Ui, t: &Tokens, text: &str) -> egui::Id {
+    ui.label(RichText::new(tl!(text)).size(crate::sizes::BODY).color(t.text)).id
 }
 
 /// What's wrong, under what it's about: translated where it's known, as a sentence ("no access"
 /// and "already open" were shown as the mail engine said them), in the danger colour, wrapped.
 pub(crate) fn field_error(ui: &mut Ui, t: &Tokens, e: &str) {
+    ui.add(egui::Label::new(RichText::new(sentence(e)).color(t.danger).small()).wrap());
+}
+
+/// An error in the user's language, begun as a sentence.
+pub(crate) fn sentence(e: &str) -> String {
     let said = crate::i18n::error(e);
     let mut chars = said.chars();
-    let sentence: String = chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default();
-    ui.add(egui::Label::new(RichText::new(sentence).color(t.danger).small()).wrap());
+    chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
 }
 
 /// A dialog's title: a subtitle of the type ramp, with room under it.

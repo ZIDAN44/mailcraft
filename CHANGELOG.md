@@ -33,6 +33,7 @@ on GitHub.
 - An event can be copied to a new one, as in Outlook: drag it with **Ctrl** held, or **⋯ › Copy to new event** in its window. The copy opens where you let go, with everything filled in, and nothing is stored or sent until you save it. Your own meeting's guests are kept and asked anew; a copy of someone else's meeting invites no one. In a box of guests or recipients, **Ctrl+A**, **Ctrl+C** and **Ctrl+X** take them all, to paste in another (#539).
 - On Windows, MailCraft's taskbar button counts the new mail that came since you last used it, while new mail is announced (#542).
 - A folder can show how many messages it has in all, instead of how many are unread, as Outlook's folders can: right-click it, **Properties…** (#527).
+- People in an **LDAP directory**, such as an organisation's, are found as you address mail, in **Select Names** and by **Check Names**, beside your contacts: **File › Options › Mail › Directories › Add directory…**, with its server, encryption, search base and sign-in (none, or a user name and password), and **Test** to try them. MailCraft only reads it (#536).
 
 ### Changed
 

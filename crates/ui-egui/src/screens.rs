@@ -78,6 +78,22 @@ fn later(a: &MailApp) -> Vec<Dialog> {
         remember: false,
         browser: true,
     });
+    // An LDAP directory (issue #536): a new one, one signed in to that was refused, and removed.
+    out.push(Dialog::Directory(Box::new(crate::dialogs::LdapForm::of(None))));
+    let mut directory = crate::dialogs::LdapForm::of(Some(&mailcraft_engine::model::LdapDirectory {
+        id: "ldap-1".into(),
+        name: "Studio Lantern".into(),
+        server: mailcraft_engine::model::ServerConfig {
+            host: "ldap.studio.example".into(),
+            port: 389,
+            security: mailcraft_engine::model::Security::None,
+        },
+        base: "ou=people,dc=studio,dc=example".into(),
+        user: "uid=riley,ou=people,dc=studio,dc=example".into(),
+    }));
+    directory.error = Some("give the server's name alone, such as ldap.example.org".into());
+    out.push(Dialog::Directory(Box::new(directory)));
+    out.push(Dialog::RemoveDirectory { id: "ldap-1".into(), name: "Studio Lantern".into() });
     out
 }
 

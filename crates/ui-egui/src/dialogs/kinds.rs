@@ -487,6 +487,7 @@ impl Dialog {
             Dialog::AutoArchive(f) => f.error = Some(e),
             Dialog::Dav(f) => f.error = Some(e),
             Dialog::Address(f) => f.error = Some(e),
+            Dialog::Directory(f) => f.refused(e),
             Dialog::SelectNames(f) if f.purpose != NamesFor::Message => f.error = Some(e),
             Dialog::OpenSharedCalendar { error, .. }
             | Dialog::SubscribeCalendar { error, .. }
