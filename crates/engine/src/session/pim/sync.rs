@@ -43,6 +43,14 @@ impl Session {
             }
             None => sync,
         };
+        let accepted;
+        let sync = match self.with_accepted(account, sync) {
+            Some(a) => {
+                accepted = a;
+                &accepted
+            }
+            None => sync,
+        };
         // The answers given here to invitations put on this computer, before the server's copy
         // of the same meeting (CalDAV scheduling) takes their place (issue #30).
         let answered = self.answered_here(account);

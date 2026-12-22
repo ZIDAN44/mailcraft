@@ -127,7 +127,7 @@ pub(crate) fn event_from(s: &Session, v: &Value, mut e: mailcraft_model::ical::C
     if let Some(x) = p::str(v, "showAs") {
         let show = mailcraft_model::ical::ShowAs::from_code(x)
             .ok_or_else(|| CmdError::Params(format!("`{x}` is not free, workingElsewhere, tentative, busy or oof")))?;
-        mailcraft_model::ical::set_show_as(&mut e, show);
+        mailcraft_model::ical::choose_show_as(&mut e, show);
     }
     match repeat_param(v)? {
         // No repeat: none of a file's added dates either.

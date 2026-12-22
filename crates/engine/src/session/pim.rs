@@ -130,6 +130,7 @@ impl Session {
                 }
             };
             p.ensure_defaults();
+            self.show_accepted(&a.config.id, &mut p);
             self.pim.insert(a.config.id.clone(), p);
         }
         if !unread.is_empty() {

@@ -227,3 +227,77 @@ fn sogos_invitation_is_answered_though_its_copy_was_stamped_later() {
     assert!(s.run("event.respond", &json!({"uid": "m4", "answer": "accepted"})).is_err());
     assert!(!super::invite_placing::account_parts(&s, &id, "m4")[0].dirty);
 }
+
+/// A weekly meeting Exchange invited bob to, as the server keeps it: marked tentative as it came,
+/// `intended` what its organizer meant it to show as once accepted.
+fn from_exchange(partstat: &str, intended: &str, etag: &str) -> StoredEvent {
+    let mut m = meeting("weekly", OWN, partstat);
+    m.etag = etag.into();
+    m.event.extra = vec!["TRANSP:OPAQUE".into(), "X-MICROSOFT-CDO-BUSYSTATUS:TENTATIVE".into()];
+    if !intended.is_empty() {
+        m.event.extra.push(format!("X-MICROSOFT-CDO-INTENDEDSTATUS:{intended}"));
+    }
+    m
+}
+
+/// Issue #541: a meeting accepted in another program shows as its organizer meant it to (busy),
+/// not tentative for good, the server's copy left as it is; answered tentatively it stays
+/// tentative, and so does one the user sets so by hand.
+#[test]
+fn a_meeting_accepted_elsewhere_shows_as_busy() {
+    let dir = temp("sogo-accepted");
+    let mut s = Session::open(Some(dir), mailcraft_model::dates::Clock::new(NOW, 0));
+    let id = s.run("account.add", &json!({"email": "riley@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let show = |s: &Session| s.find_event("weekly").map(|(_, e)| (ical::show_as(&e.event), e.dirty)).unwrap();
+    for (partstat, intended, want) in [
+        ("NEEDS-ACTION", "BUSY", ical::ShowAs::Tentative),
+        ("TENTATIVE", "BUSY", ical::ShowAs::Tentative),
+        ("ACCEPTED", "BUSY", ical::ShowAs::Busy),
+        ("ACCEPTED", "OOF", ical::ShowAs::OutOfOffice),
+        // Meant to show as tentative, accepted or not.
+        ("ACCEPTED", "TENTATIVE", ical::ShowAs::Tentative),
+    ] {
+        sogo_synced(&mut s, &id, &[OWN], vec![from_exchange(partstat, intended, partstat)]);
+        assert_eq!(show(&s), (want, false), "{partstat}, meant as {intended}");
+    }
+    // Set by hand: it stays, once the server has it too.
+    sogo_synced(&mut s, &id, &[OWN], vec![from_exchange("ACCEPTED", "BUSY", "5")]);
+    s.run("event.update", &json!({"uid": "weekly", "showAs": "tentative"})).unwrap();
+    let mut sent = s.find_event("weekly").map(|(_, e)| e.clone()).unwrap();
+    assert!(sent.dirty);
+    sent.dirty = false;
+    s.pim_mut(&id).events.clear();
+    sogo_synced(&mut s, &id, &[OWN], vec![sent]);
+    assert_eq!(show(&s).0, ical::ShowAs::Tentative, "the user's own choice");
+
+    // With nothing said of how it's meant: busy as the answer changes there, but one already
+    // accepted and tentative as it's first seen is left.
+    s.pim_mut(&id).events.clear();
+    sogo_synced(&mut s, &id, &[OWN], vec![from_exchange("ACCEPTED", "", "1")]);
+    assert_eq!(show(&s).0, ical::ShowAs::Tentative);
+    s.pim_mut(&id).events.clear();
+    sogo_synced(&mut s, &id, &[OWN], vec![from_exchange("NEEDS-ACTION", "", "1")]);
+    sogo_synced(&mut s, &id, &[OWN], vec![from_exchange("ACCEPTED", "", "2")]);
+    assert_eq!(show(&s).0, ical::ShowAs::Busy);
+    // Changed there again (another guest's answer written in it): still busy.
+    for etag in ["3", "4"] {
+        sogo_synced(&mut s, &id, &[OWN], vec![from_exchange("ACCEPTED", "", etag)]);
+        assert_eq!(show(&s).0, ical::ShowAs::Busy, "{etag}");
+    }
+}
+
+/// Issue #541: one synced before this version is put right as MailCraft starts, as the server
+/// doesn't send it again until it changes.
+#[test]
+fn a_meeting_accepted_elsewhere_before_shows_as_busy_at_start() {
+    let dir = temp("sogo-accepted-start");
+    let open = || Session::open(Some(dir.clone()), mailcraft_model::dates::Clock::new(NOW, 0));
+    let mut s = open();
+    let id = s.run("account.add", &json!({"email": "riley@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    s.pim_mut(&id).events.push(from_exchange("ACCEPTED", "BUSY", "1"));
+    s.save_pim(&id);
+    drop(s);
+    let s = open();
+    let (_, e) = s.find_event("weekly").unwrap();
+    assert_eq!((ical::show_as(&e.event), e.dirty), (ical::ShowAs::Busy, false));
+}

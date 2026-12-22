@@ -98,6 +98,7 @@ on GitHub.
 - Files dropped on the Flatpak's window from a place it can't read (another drive) are said to be out of its reach, with what to do instead: nothing happened.
 - In the browser, a file too large to attach is said to be so before it's read; a very large one ended the page.
 - A typed address in **To**, **Cc**, **Bcc** and an event's guests becomes a recipient with **Enter**, **Tab**, or on leaving the box, where only `;`, `,` and **Ctrl+K** did it (#540).
+- A meeting accepted in another program (a phone, the server's web calendar) shows as its organizer meant it to, **Busy** for most, where it went on showing as **Tentative** (#541).
 - Clicking a new mail notification shows the message when MailCraft is at the calendar, people or tasks too, and with the reading pane off it opens in a window of its own, where nothing seemed to happen (#273).
 - **Not an email address** under a recipient box, and a message's attachments and encryption line, start where the box does; and **Marked as read** in **File › Options › Mail** has no stray speck under it.
 

@@ -284,6 +284,11 @@ pub fn intended_show_as(e: &CalEvent) -> Option<ShowAs> {
 
 const INTENDED_STATUS: &str = "X-MICROSOFT-CDO-INTENDEDSTATUS";
 
+/// Say what an event's organizer meant it to show as, once accepted.
+pub fn intend_show_as(e: &mut CalEvent, s: ShowAs) {
+    replace(e, &[INTENDED_STATUS], vec![format!("{INTENDED_STATUS}:{}", s.busy_status())]);
+}
+
 /// The user answered an invitation (`ACCEPTED`, `TENTATIVE`…): its time shows as that answer
 /// says, as Outlook's does. Accepted, it's what the organizer meant (else busy, when it was only
 /// tentative); tentatively accepted, tentative (unless it takes no time: free stays free). Other
@@ -302,6 +307,27 @@ pub fn show_as_answered(e: &mut CalEvent, partstat: &str) {
         _ => now,
     };
     set_show_as(e, to);
+}
+
+/// Have an event show as the user chose. Tentative chosen for a meeting the user accepted stays
+/// so: what its organizer meant it to show as goes, which would count again
+/// ([`show_as_accepted`]).
+pub fn choose_show_as(e: &mut CalEvent, s: ShowAs) {
+    if s == ShowAs::Tentative && show_as(e) != s {
+        replace(e, &[INTENDED_STATUS], Vec::new());
+    }
+    set_show_as(e, s);
+}
+
+/// A meeting the user accepted in another program (issue #541): most leave Exchange's mark that
+/// the invitation is tentative as it came, and it showed so for good. It shows as its organizer
+/// meant it to. Whether that changed anything.
+pub fn show_as_accepted(e: &mut CalEvent) -> bool {
+    if show_as(e) != ShowAs::Tentative || intended_show_as(e).is_none_or(|s| s == ShowAs::Tentative) {
+        return false;
+    }
+    show_as_answered(e, "ACCEPTED");
+    true
 }
 
 /// Exchange's Personal (a sensitivity iCalendar has no word for): kept as `CLASS:X-PERSONAL`,
