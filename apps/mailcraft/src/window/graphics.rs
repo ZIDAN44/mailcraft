@@ -257,6 +257,15 @@ pub fn device_limits(required: wgpu::Limits, supported: &wgpu::Limits) -> wgpu::
     limits
 }
 
+/// The device MailCraft asks for: with what the adapter has ([`device_limits`]), and its memory
+/// taken in small blocks. wgpu's own choice sets 128 MB of the card's memory and 64 MB of the
+/// computer's aside at a time, for games; mail draws with a few.
+fn device(mut asked: wgpu::DeviceDescriptor<'static>, supported: &wgpu::Limits) -> wgpu::DeviceDescriptor<'static> {
+    asked.required_limits = device_limits(asked.required_limits, supported);
+    asked.memory_hints = wgpu::MemoryHints::MemoryUsage;
+    asked
+}
+
 /// Every platform: the device's limits from the adapter; with `intel_mac`, no indirect-call
 /// validation (`WGPU_VALIDATION_INDIRECT_CALL=1` turns it back on); with `desktop_gpu`, no power
 /// preference, so wgpu takes the GPU the desktop runs on (`WGPU_POWER_PREF` still chooses).
@@ -271,9 +280,7 @@ fn common_setup(options: &mut eframe::NativeOptions, intel_mac: bool, desktop_gp
             let i = adapter.get_info();
             log::info!("graphics: drawing with {:?} on {:?} ({:?}), driver {} {}", i.backend, i.name, i.device_type, i.driver, i.driver_info);
         }
-        let mut d = asked(adapter);
-        d.required_limits = device_limits(d.required_limits, &adapter.limits());
-        d
+        device(asked(adapter), &adapter.limits())
     });
     if intel_mac {
         setup.instance_descriptor.flags = setup.instance_descriptor.flags.difference(wgpu::InstanceFlags::VALIDATION_INDIRECT_CALL).with_env();

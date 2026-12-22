@@ -43,6 +43,7 @@ on GitHub.
 - In the calendar's **Schedule** view, every calendar's row is as tall as the tallest, so they line up (#432).
 - **Next free time** in a meeting's form finds times on the quarter hour, so a meeting can follow one that ends at 10:15: it looked on the hour and half hour alone (#524).
 - The **Scheduling Assistant** fills the meeting's window, as its tab in Outlook: the title, time, place and guests over it, and as many days side by side as the window is wide for (up to seven), where it was a few rows under the guests for one day. A click on another day moves the meeting there (#525).
+- MailCraft takes less memory: the graphics driver is asked for small blocks, as a window of text needs, not a game's.
 
 ### Fixed
 
