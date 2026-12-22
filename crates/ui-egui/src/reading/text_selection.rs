@@ -113,6 +113,8 @@ pub(crate) struct Doc {
     dragging: bool,
     /// It has the keyboard.
     active: bool,
+    /// The selection last told as made ([`settled`]).
+    told: Option<(Mark, Mark)>,
     /// Where on the screen Shift+Up and Shift+Down keep to.
     h_x: Option<f32>,
     /// Where the text was last frame (a press there starts a selection), the part of it in view,
@@ -680,6 +682,7 @@ pub(crate) fn finish(st: &mut UiState, ui: &mut Ui, whole: Option<&str>) {
         ctx.set_cursor_icon(egui::CursorIcon::Text);
     }
     menu(&mut d, ui, id, rect, whole);
+    settled(&mut d, &ctx, whole);
     paint(&d, ui);
     if let Some(doc) = d.document.clone() {
         reader::tell(&d, ui, &doc);
@@ -695,6 +698,23 @@ pub(crate) fn finish(st: &mut UiState, ui: &mut Ui, whole: Option<&str>) {
     d.runs.clear();
     d.links.clear();
     ts.docs.insert(id, d);
+}
+
+/// What's selected, told once it's made (the button let go, or by the keys), as egui's own texts
+/// tell theirs: on Linux and the BSDs a middle click pastes it in any app (X11's and Wayland's
+/// PRIMARY selection), and only a copy had left the message's text.
+fn settled(d: &mut Doc, ctx: &egui::Context, whole: Option<&str>) {
+    let now = d.selection();
+    if now == d.told || ctx.input(|i| i.pointer.any_down() || !i.focused) {
+        return;
+    }
+    d.told = now;
+    if now.is_some() {
+        let text = d.text(whole);
+        if !text.is_empty() {
+            ctx.send_cmd(egui::OutputCommand::TextSelectionSettled(text));
+        }
+    }
 }
 
 /// A right-click in the text: its menu, as Outlook's reading pane has (issue #302): Copy what's

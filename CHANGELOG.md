@@ -29,6 +29,7 @@ on GitHub.
 - **Propose new time** is in a meeting's window too, beside your answer, for one day of a series as well, where it was only on the invitation's message (#519).
 - An account can have a name of its own, as Outlook's **Account name**: **Rename account…** on its menu in the folder pane, or **Rename…** beside **Account name** in **File › Info**. The folder pane, **Favorites**, **All Inboxes** and the folder pickers then show it by that name instead of its address (#450). The name on mail you send stays as it was.
 - An account added with the settings its mail service gives for its domain (its own autoconfig file, or the organisation's) has the pages of help that file names in **File › Info**, under **Help from your mail service**, in your language where it gives one: where to change your password, say. Opened only when you click **Open**. Those of Thunderbird's provider database aren't taken: they're about setting up Thunderbird (#486).
+- On Linux, text selected in a message is pasted with a middle click in any program, as elsewhere there.
 
 ### Changed
 

@@ -535,3 +535,34 @@ fn a_right_click_in_the_text_copies_what_is_selected() {
     assert!(names.iter().any(|n| n == "Copy the whole message"), "{names:?}");
     assert!(!names.iter().any(|n| n == "Select all"), "one menu: {names:?}");
 }
+
+/// What's selected is told as it's made, for a middle click to paste on Linux (the PRIMARY
+/// selection): once when the button is let go or the keys change it, not while it's dragged, nor
+/// again in the frames after.
+#[test]
+fn a_selection_made_is_told_once() {
+    let (mut a, _) = app("select-told");
+    let ctx = egui::Context::default();
+    let area = open(&mut a, &ctx, lines(40));
+    let told = |a: &mut MailApp, events: Vec<Event>| -> Vec<String> {
+        let input =
+            RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))), events, ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| a.ui(ui));
+        out.textures_delta.clear();
+        let settled = |c| if let egui::OutputCommand::TextSelectionSettled(t) = c { Some(t) } else { None };
+        out.platform_output.commands.into_iter().filter_map(settled).collect()
+    };
+    let button = |pos, pressed| Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    let from = area.left_top() + egui::vec2(0.5, 8.0);
+    let to = from + egui::vec2(60.0, 0.0);
+    let mut dragging = told(&mut a, vec![Event::PointerMoved(from)]);
+    dragging.extend(told(&mut a, vec![button(from, true)]));
+    dragging.extend(told(&mut a, vec![Event::PointerMoved(to)]));
+    dragging.extend(told(&mut a, vec![]));
+    assert_eq!(dragging, Vec::<String>::new(), "nothing while it's dragged");
+    let made = told(&mut a, vec![button(to, false)]);
+    assert!(matches!(&made[..], [t] if t.starts_with("Line 0")), "{made:?}");
+    assert_eq!(told(&mut a, vec![]), Vec::<String>::new(), "told once");
+    let all = told(&mut a, vec![key(Key::A, Modifiers::COMMAND)]);
+    assert!(matches!(&all[..], [t] if t.starts_with("Line 000") && t.ends_with("Line 039 of the message.")), "{all:?}");
+}
