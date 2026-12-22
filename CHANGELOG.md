@@ -97,6 +97,7 @@ on GitHub.
 - On Windows with monitors at different scales, a window opens again on the monitor it was left on, and one closed maximized is restored where it was: it came up past the edge or on the wrong one.
 - Files dropped on the Flatpak's window from a place it can't read (another drive) are said to be out of its reach, with what to do instead: nothing happened.
 - In the browser, a file too large to attach is said to be so before it's read; a very large one ended the page.
+- A typed address in **To**, **Cc**, **Bcc** and an event's guests becomes a recipient with **Enter**, **Tab**, or on leaving the box, where only `;`, `,` and **Ctrl+K** did it (#540).
 - Clicking a new mail notification shows the message when MailCraft is at the calendar, people or tasks too, and with the reading pane off it opens in a window of its own, where nothing seemed to happen (#273).
 
 ### Security

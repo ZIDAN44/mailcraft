@@ -1,5 +1,6 @@
 //! A box of people as a message's To is: the people known suggested as a name is typed (↑/↓
-//! choose, Enter or Tab takes the highlighted one, a click takes any, Escape hides them),
+//! choose, Enter or Tab takes the highlighted one, a click takes any, Escape hides them), an
+//! address typed in full taken as a person at Enter, Tab or on leaving the box (issue #540),
 //! Backspace after a whole person taking all of them, and Ctrl+K asking for Check Names. A
 //! message's boxes keep what's typed in the window's state; a dialog's (a meeting's guests,
 //! issue #253; who a meeting is forwarded or delegated to, issue #254) keep it in a
@@ -139,6 +140,16 @@ pub(crate) fn edit(
         state.store(ui.ctx(), edit_id);
         *dismissed = Some(value.clone());
     }
+    // Enter ends an address typed in full, the box keeping the keyboard for the next one; with
+    // none it's the dialog's, or nothing, as before.
+    if ui.memory(|m| m.has_focus(edit_id))
+        && ui.input(|i| i.key_pressed(egui::Key::Enter) && i.modifiers.is_none())
+        && let Some(settled) = mailcraft_engine::model::contacts::settle(value)
+    {
+        ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
+        *value = settled;
+        cursor_to_end(ui, edit_id, value);
+    }
     let check = ui.memory(|m| m.has_focus(edit_id)) && ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::K));
     // While people are suggested, Esc is the box's, to put them away: it keeps the keyboard (egui
     // let go of it as Esc came, and a message being written then took Esc as its own, issue #377).
@@ -162,13 +173,26 @@ pub(crate) fn edit(
         *value = mailcraft_engine::model::contacts::complete(value, &c.address);
         *index = 0;
         r.request_focus();
-        if let Some(mut state) = egui::TextEdit::load_state(ui.ctx(), r.id) {
-            let end = egui::text::CCursor::new(value.chars().count());
-            state.cursor.set_char_range(Some(egui::text::CCursorRange::one(end)));
-            state.store(ui.ctx(), r.id);
-        }
+        cursor_to_end(ui, r.id, value);
+    }
+    // Left, by Tab or the mouse (not for a suggestion pressed, which keeps the box): the same.
+    if take.is_none()
+        && !refocus
+        && r.lost_focus()
+        && let Some(settled) = mailcraft_engine::model::contacts::settle(value)
+    {
+        *value = settled;
     }
     Typed { response: r, check, took: take.is_some() }
+}
+
+/// The cursor of the text box `id` after all of its text, `value`.
+fn cursor_to_end(ui: &Ui, id: egui::Id, value: &str) {
+    if let Some(mut state) = egui::TextEdit::load_state(ui.ctx(), id) {
+        let end = egui::text::CCursor::new(value.chars().count());
+        state.cursor.set_char_range(Some(egui::text::CCursorRange::one(end)));
+        state.store(ui.ctx(), id);
+    }
 }
 
 /// Whether the click that picked a suggestion is over (the box can let the cursor go again).
