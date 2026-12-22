@@ -331,9 +331,9 @@ fn row_items(s: &Session, t: &Tokens, ui: &mut Ui, day: &Day, r: Rect, items: &[
         let cr = day.m.rect(Rect::from_min_size(pos2(x0 + 1.0, r.min.y + 2.0 + h * lane as f32), vec2((x1 - x0 - 2.0).max(6.0), h - 1.0)));
         // Dragged along its row to another time, and by its left and right edges to start or
         // end then (issue #318), as in the other views; not all day (it moves by days), nor a
-        // colleague's time taken or one in a calendar that can't be changed.
-        let movable = !it.all_day && s.movable(it);
-        let resp = chip(ui, t, cr, it, &shown_title(ui, cr, it), movable);
+        // colleague's time taken; one in a calendar that can't be changed is copied alone.
+        let grip = if it.all_day { moving::Grip::None } else { moving::grip(s, it) };
+        let resp = chip(ui, t, cr, it, &shown_title(ui, cr, it), grip);
         let when = if it.all_day { tl!("All day").to_string() } else { format!("{} – {}", hm(it.start, s), hm(it.end, s)) };
         let tip = if it.location.is_empty() { format!("{}\n{when}", title_of(it)) } else { format!("{}\n{when} · {}", title_of(it), it.location) };
         let resp = resp.on_hover_text(tip);
@@ -345,18 +345,18 @@ fn row_items(s: &Session, t: &Tokens, ui: &mut Ui, day: &Day, r: Rect, items: &[
             ends: (it.start >= day.day0, it.end <= day.day1),
             label: &|a: i64, b: i64| format!("{} – {}", hm(a, s), hm(b, s)),
         };
-        let edge_clicked = movable && moving::edges(ui, t, it, cr, &ends, acts);
+        let edge_clicked = grip == moving::Grip::Moves && moving::edges(ui, t, it, cr, &ends, acts);
         if (resp.clicked() || edge_clicked)
             && let Some(a) = open(s, it)
         {
             acts.push(a);
         }
-        if let Some(drag) = moving::dragged(ui, &resp, cr) {
+        if let Some(drag) = moving::dragged(ui, &resp, cr, grip) {
             let by = moving::quarters((drag.top_left.x - cr.min.x) / day.along(3600) * 3600.0);
             let ghost = cr.translate(vec2(day.along(by), 0.0));
             moving::ghost(ui, t, ghost, &format!("{} – {}", hm(it.start + by, s), hm(it.end + by, s)));
             if drag.done
-                && let Some(a) = moving::moved(it, by)
+                && let Some(a) = moving::moved(ui, s, it, by)
             {
                 acts.push(a);
             }

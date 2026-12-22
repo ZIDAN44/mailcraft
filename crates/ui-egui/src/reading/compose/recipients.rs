@@ -115,11 +115,14 @@ pub(crate) fn let_go(ctx: &egui::Context, edit_id: egui::Id) {
 /// sees them): with chips selected, ← and → move along them (Shift: more of them; → past the
 /// last goes back to the text), Backspace and Delete take them out, Esc lets them go, and typing
 /// lets them go too; with none, ← at the start of the text, or Backspace with nothing typed,
-/// selects the last.
-pub(crate) fn keys(ui: &mut Ui, edit_id: egui::Id, n: usize, typing: &str, done: &mut Vec<ChipDone>) {
+/// selects the last. Ctrl+A with nothing typed selects them all; Ctrl+C and Ctrl+X take those
+/// selected as they're written (`Name <address>; …`), to paste in another box as chips (#539).
+pub(crate) fn keys(ui: &mut Ui, edit_id: egui::Id, list: &[String], typing: &str, done: &mut Vec<ChipDone>) {
+    let n = list.len();
     if !ui.memory(|m| m.has_focus(edit_id)) || n == 0 {
         return;
     }
+    let mut copied = None;
     let mut s = selected(ui.ctx(), edit_id, n);
     let at_start = typing.is_empty()
         || egui::TextEdit::load_state(ui.ctx(), edit_id)
@@ -127,6 +130,10 @@ pub(crate) fn keys(ui: &mut Ui, edit_id: egui::Id, n: usize, typing: &str, done:
             .is_some_and(|r| r.is_empty() && r.primary.index.0 == 0);
     let last = n - 1;
     ui.input_mut(|i| {
+        if typing.is_empty() && i.consume_key(egui::Modifiers::COMMAND, egui::Key::A) {
+            s = Selected { chips: (0..n).collect(), anchor: 0, at: last };
+            return;
+        }
         if s.chips.is_empty() {
             let left = if at_start { arrow(i, egui::Key::ArrowLeft).is_some() } else { false };
             if left || (typing.is_empty() && i.consume_key(egui::Modifiers::NONE, egui::Key::Backspace)) {
@@ -134,7 +141,13 @@ pub(crate) fn keys(ui: &mut Ui, edit_id: egui::Id, n: usize, typing: &str, done:
             }
             return;
         }
-        if i.events.iter().any(|e| matches!(e, egui::Event::Text(_) | egui::Event::Paste(_)))
+        if let Some(e) = i.events.iter().position(|e| matches!(e, egui::Event::Copy | egui::Event::Cut)) {
+            copied = Some(s.chips.iter().filter_map(|&j| list.get(j)).map(|e| format!("{e}; ")).collect::<String>());
+            if matches!(i.events.remove(e), egui::Event::Cut) {
+                done.push(ChipDone::Remove(s.chips.iter().copied().collect()));
+                s = Selected::default();
+            }
+        } else if i.events.iter().any(|e| matches!(e, egui::Event::Text(_) | egui::Event::Paste(_)))
             || i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)
         {
             s = Selected::default();
@@ -153,6 +166,9 @@ pub(crate) fn keys(ui: &mut Ui, edit_id: egui::Id, n: usize, typing: &str, done:
             }
         }
     });
+    if let Some(text) = copied {
+        ui.ctx().copy_text(text);
+    }
     keep(ui.ctx(), edit_id, s);
 }
 

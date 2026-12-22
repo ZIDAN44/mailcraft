@@ -18,7 +18,12 @@ fn at(drawn: &[Drawn], what: &str) -> egui::Rect {
 /// A drag with the primary button from `from` to `to`, a frame at each step; `esc`: Esc pressed
 /// on the way.
 fn drag(ctx: &egui::Context, a: &mut MailApp, from: egui::Pos2, to: egui::Pos2, esc: bool) {
-    let press = |pos, pressed| Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    drag_with(ctx, a, from, to, esc, Modifiers::NONE);
+}
+
+/// The same with `modifiers` held.
+fn drag_with(ctx: &egui::Context, a: &mut MailApp, from: egui::Pos2, to: egui::Pos2, esc: bool, modifiers: Modifiers) {
+    let press = |pos, pressed| Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers };
     texts(ctx, a, vec![Event::PointerMoved(from)]);
     texts(ctx, a, vec![press(from, true)]);
     for k in 1..=4 {
@@ -365,4 +370,127 @@ fn the_calendar_runs_from_the_right_in_hebrew() {
     let later = if i == 1 { 86_400 } else { a.session.local_midnight(day + 2) - a.session.local_midnight(day + 1) };
     assert_eq!(when(&a, &uids[i]), (moved.0 + later, moved.1 + later), "a day later in the month");
     crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
+/// The new event's form open, as what Save would send.
+fn new_form(a: &MailApp) -> (Value, String) {
+    let Some(Dialog::Event(f)) = &a.ui.dialog else { panic!("a form open") };
+    assert!(f.uid.is_none() && !f.reading, "a new event's");
+    (f.params(), f.guests.clone())
+}
+
+/// Issue #539: dragged with Ctrl held, an event stays, and a copy of it opens where it was let go,
+/// with nothing stored or sent: the user's own meeting's guests asked anew.
+#[test]
+fn a_ctrl_drag_opens_a_copy_there() {
+    let guests = "Zoe Park <zoe@studio.example>, sam@studio.example";
+    let made = json!({"summary": "Colour grade", "location": "Suite 2", "description": "Bring the reels", "start": "T10:00", "end": "T11:00",
+        "reminders": [30], "categories": ["Client"], "showAs": "tentative", "attendees": guests});
+    let (mut a, ctx, uids, day) = calendar_with("copy-week", "week", &[made]);
+    a.session.take_jobs();
+    for e in a.session.pim.values_mut().flat_map(|p| &mut p.events).filter(|e| e.event.uid == uids[0]) {
+        e.event.attendees[1].optional = true;
+    }
+    let count = |a: &MailApp| a.session.pim.values().map(|p| p.events.len()).sum::<usize>();
+    let (was, events) = (when(&a, &uids[0]), count(&a));
+    let drawn = texts(&ctx, &mut a, vec![]);
+    let from = at(&drawn, "Colour grade").center();
+    drag_with(&ctx, &mut a, from, from + egui::vec2(0.0, 46.0 * 2.0), false, Modifiers::COMMAND);
+    assert_eq!((when(&a, &uids[0]), count(&a)), (was, events), "it stays, and nothing is stored");
+    let (p, typed) = new_form(&a);
+    let date = mailcraft_engine::model::dates::day_string(day);
+    assert_eq!((&p["start"], &p["end"]), (&json!(format!("{date}T12:00")), &json!(format!("{date}T13:00"))));
+    for (key, value) in [
+        ("summary", json!("Colour grade")),
+        ("location", json!("Suite 2")),
+        ("description", json!("Bring the reels")),
+        ("reminders", json!([30])),
+        ("categories", json!(["Client"])),
+        ("showAs", json!("tentative")),
+    ] {
+        assert_eq!(p[key], value, "{key}");
+    }
+    assert!(typed.contains("Zoe Park <zoe@studio.example>") && typed.contains("sam@studio.example"), "{typed}");
+    assert!(p.get("uid").is_none());
+    // Saved: an event of its own, its guests not yet answered.
+    let uid = a.session.run("event.create", &p).unwrap()["uid"].as_str().unwrap().to_string();
+    assert_ne!(uid, uids[0]);
+    let e = &a.session.find_event(&uid).unwrap().1.event;
+    assert_eq!(e.attendees.iter().filter(|g| g.partstat == "NEEDS-ACTION").count(), 2, "{:?}", e.attendees);
+    let optional: Vec<&str> = e.attendees.iter().filter(|g| g.optional).map(|g| g.email.as_str()).collect();
+    assert_eq!(optional, ["sam@studio.example"], "as they were invited");
+}
+
+/// One occurrence dragged is copied alone; an all-day event's days move with it.
+#[test]
+fn a_copy_is_of_the_occurrence_dragged_or_of_all_its_days() {
+    let made = [
+        json!({"summary": "Standup", "start": "T09:00", "end": "T09:15", "repeat": "daily"}),
+        json!({"summary": "Festival", "start": "", "allDay": true}),
+    ];
+    let (a, _, uids, day) = calendar_with("copy-occurrence", "week", &made);
+    let items = a.session.agenda(a.session.local_midnight(day), a.session.local_midnight(day + 3));
+    let of = |uid: &str| items.iter().filter(|i| i.uid == uid).collect::<Vec<_>>();
+    let date = |d: i64| mailcraft_engine::model::dates::day_string(d);
+    let second = of(&uids[0])[1];
+    let f = crate::pim_dialogs::copy_dragged(&a.session, second, 3600).unwrap();
+    let p = f.params();
+    assert_eq!((&p["start"], &p["end"]), (&json!(format!("{}T10:00", date(day + 1))), &json!(format!("{}T10:15", date(day + 1)))));
+    assert!(f.pattern.is_none() && p.get("occurrence").is_none(), "once: {p}");
+    let p = crate::pim_dialogs::copy_dragged(&a.session, of(&uids[1])[0], -2 * 86_400).unwrap().params();
+    assert_eq!((&p["start"], &p["end"], &p["allDay"]), (&json!(date(day - 2)), &json!(date(day - 2)), &json!(true)));
+}
+
+/// Someone else's meeting copied is an appointment of the user's own: no one invited.
+#[test]
+fn a_copy_of_someone_elses_meeting_invites_no_one() {
+    let (mut a, _) = app("copy-guest");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let review = "review@sample.mailcraft";
+    let start = a.session.find_event(review).unwrap().1.event.start;
+    a.ui.dialog = Dialog::open_event(&a.session, review, start);
+    let Some(Dialog::Event(f)) = &a.ui.dialog else { panic!("open") };
+    assert!(f.guest && f.reading);
+    let title = f.summary.clone();
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    click_named(&ctx, &mut a, "More actions");
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    click_named(&ctx, &mut a, "Copy to new event");
+    let (p, guests) = new_form(&a);
+    assert_eq!((p["summary"].as_str(), guests.as_str()), (Some(title.as_str()), ""));
+    assert!(a.session.find_event(review).is_some());
+}
+
+/// Someone else's meeting can't be moved, but dragged with Ctrl it's copied, as Outlook's is: the
+/// press went by it to the hours behind, and an empty new event opened.
+#[test]
+fn a_ctrl_drag_copies_someone_elses_meeting() {
+    let review = "review@sample.mailcraft";
+    for (mode, step) in [("week", egui::vec2(0.0, -46.0)), ("schedule", egui::vec2(-60.0, 0.0)), ("month", egui::vec2(0.0, 110.0))] {
+        let (mut a, _) = app(&format!("copy-guest-{mode}"));
+        let ctx = egui::Context::default();
+        a.run("view.calendar", json!({}));
+        a.run("calendar.view", json!({"mode": mode}));
+        let start = a.session.find_event(review).unwrap().1.event.start;
+        let day = a.session.clock.local_day(start);
+        a.run("calendar.goto", json!({"date": mailcraft_engine::model::dates::day_string(day)}));
+        for _ in 0..4 {
+            texts(&ctx, &mut a, vec![]);
+        }
+        let drawn = texts(&ctx, &mut a, vec![]);
+        let from = at(&drawn, if mode == "month" { "14:00 Storyboard" } else { "Storyboard" }).center();
+        // Without Ctrl nothing happens.
+        drag(&ctx, &mut a, from, from + step, false);
+        assert!(a.ui.dialog.is_none(), "{mode}: neither moved nor a new event behind it");
+        assert_eq!(a.session.find_event(review).unwrap().1.event.start, start);
+        drag_with(&ctx, &mut a, from, from + step, false, Modifiers::COMMAND);
+        let (p, guests) = new_form(&a);
+        assert_eq!((&p["summary"], guests.as_str()), (&json!("Storyboard review"), ""), "{mode}");
+        assert_eq!(a.session.find_event(review).unwrap().1.event.start, start, "{mode}: it stays");
+    }
 }

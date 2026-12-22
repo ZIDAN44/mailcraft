@@ -555,6 +555,36 @@ fn a_guest_typed_is_a_chip_at_enter_and_tab() {
     assert_eq!(guests_of(&mut a).as_str(), "ann@field.example; lee@field.example; ");
 }
 
+/// Issue #539: Ctrl+A in a box of chips selects them all, Ctrl+C copies them as they're written,
+/// and pasted into another box they're chips again; Ctrl+X takes them out too.
+#[test]
+fn chips_copied_are_pasted_as_chips() {
+    let (mut a, ctx) = writing_to("chips-copy", "Zoe Park <zoe@studio.example>, sam@studio.example, ");
+    into_the_text(&ctx, &mut a, "sam@studio.example");
+    let select_all = Event::Key { key: egui::Key::A, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::COMMAND };
+    frame(&ctx, &mut a, vec![select_all.clone()]);
+    assert_eq!(selected_in(&ctx), [0, 1]);
+    let copied = |out: egui::FullOutput| {
+        out.platform_output.commands.into_iter().find_map(|c| match c {
+            egui::OutputCommand::CopyText(t) => Some(t),
+            _ => None,
+        })
+    };
+    let text = copied(sized_frame(&ctx, &mut a, SIZE, vec![Event::Copy])).expect("copied");
+    assert_eq!(text, "Zoe Park <zoe@studio.example>; sam@studio.example; ");
+    assert_eq!(selected_in(&ctx), [0, 1], "still there");
+    let cut = copied(sized_frame(&ctx, &mut a, SIZE, vec![Event::Cut])).expect("cut");
+    assert_eq!((cut, to(&a).trim()), (text.clone(), ""));
+    // Into a meeting's guests.
+    let (mut a, ctx) = inviting("chips-paste", "");
+    let id = named(&ctx, &mut a, SIZE).into_iter().find(|n| n.name() == Some("Invite")).and_then(|n| n.centre()).expect("the box");
+    click(&ctx, &mut a, id);
+    frame(&ctx, &mut a, vec![Event::Paste(text)]);
+    frame(&ctx, &mut a, vec![]);
+    assert!(all_chips(guests_of(&mut a)), "{}", guests_of(&mut a));
+    assert!(guests_of(&mut a).contains("Zoe Park <zoe@studio.example>"));
+}
+
 /// What's wrong with a box's addresses is said right under the box, from where its first chip is.
 #[test]
 fn a_wrong_address_is_said_under_its_box() {

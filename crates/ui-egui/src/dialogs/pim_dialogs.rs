@@ -39,7 +39,7 @@ use form::{
     CHOICE_W, FIELD_H, NOTES_MAX_H, area, field, footer_rule, form_header, form_header_photo, form_row, link_label, note_lines, notes, title_field,
 };
 pub use guests::{Guest, NameAsk};
-pub use meeting::{CancelForm, PassForm, Passing, ProposeForm, WaitingForm, cancel, pass, propose, waiting};
+pub use meeting::{CancelForm, PassForm, Passing, ProposeForm, WaitingForm, cancel, copy_dragged, pass, propose, waiting};
 pub use online_meeting::MeetingState;
 #[cfg(test)]
 pub(crate) use online_meeting::{add as online_meeting_add, remove as online_meeting_remove};
@@ -151,6 +151,8 @@ pub struct EventForm {
     /// The addresses (lower case) of the rooms and equipment among its guests as it was opened
     /// (issue #293).
     pub rooms: Vec<String>,
+    /// The addresses invited as optional, in a copy of a meeting (issue #539).
+    pub optional: Vec<String>,
     /// The user can change the guests (a new event, or one they organize).
     pub can_invite: bool,
     /// The user was invited and hasn't answered.
@@ -487,6 +489,9 @@ impl EventForm {
         });
         if self.can_invite {
             p["attendees"] = json!(self.guests.trim());
+            if !self.optional.is_empty() {
+                p["optional"] = json!(self.optional.join(", "));
+            }
         }
         online_meeting::param(self, &mut p);
         // That occurrence alone: no rule of its own to say.
@@ -591,7 +596,7 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
     form_header(ui, t, Ok(Icon::Calendar), if f.uid.is_some() { "Event" } else { "New event" });
     // What's needed less in a toolbar over it (issue #429): Delete, Show as, the reminder,
     // Private, Print.
-    reading::form_bar(ui, t, f, acts);
+    reading::form_bar(ui, s, t, f, acts);
     // The Scheduling Assistant is a page of it, as a tab in Outlook (issue #525).
     if f.assist && f.can_invite && !f.read_only && !f.is_guest() && !f.all_day {
         guests::assistant_page(ui, s, t, f, acts);

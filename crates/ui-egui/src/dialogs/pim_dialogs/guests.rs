@@ -84,7 +84,7 @@ fn guests_box(ui: &mut Ui, t: &Tokens, f: &mut EventForm, width: f32) -> bool {
             // The keys on the chips, before the text box sees them (Backspace with nothing typed
             // selects the last, a second takes it out).
             let mut done = Vec::new();
-            chips::keys(ui, id, list.len(), &typing, &mut done);
+            chips::keys(ui, id, &list, &typing, &mut done);
             let suggestions = f.guest_box.shown(&typing);
             let hint = if list.is_empty() { tl!("Add guests") } else { "" };
             let state = people_box::Typing { index: &mut f.guest_box.index, dismissed: &mut f.guest_box.dismissed, refocus: f.guest_box.refocus };

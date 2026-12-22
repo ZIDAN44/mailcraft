@@ -315,7 +315,7 @@ fn recipient_field(
             // The keys on the chips, before the text box sees them (Backspace with nothing typed
             // selects the last, a second takes it out).
             let mut keyed = Vec::new();
-            recipients::keys(ui, edit_id, list.len(), &typing, &mut keyed);
+            recipients::keys(ui, edit_id, &list, &typing, &mut keyed);
             // A list pasted a person a line (from a spreadsheet or another mail program) is a
             // chip each: its lines apart by `;` (the one-line box ran them together, one entry).
             if ui.memory(|m| m.has_focus(edit_id)) {

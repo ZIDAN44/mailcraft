@@ -463,13 +463,13 @@ fn open(s: &Session, item: &AgendaItem) -> Option<Action> {
     Dialog::open_item(s, &item.account, &item.uid, item.occurrence).map(Action::Dialog)
 }
 
-/// An event's (or a task's) box: clicked, it opens; `movable`, it's dragged to another time or
+/// An event's (or a task's) box: clicked, it opens; with a `grip`, it's dragged to another time or
 /// day (issue #192).
-fn chip(ui: &mut Ui, t: &Tokens, rect: Rect, item: &AgendaItem, text: &str, movable: bool) -> egui::Response {
+fn chip(ui: &mut Ui, t: &Tokens, rect: Rect, item: &AgendaItem, text: &str, grip: moving::Grip) -> egui::Response {
     // The same meeting can be in two calendars (two accounts', or an account's and a shared
     // mailbox's) at the same time: told apart by whose it is, or the click went to neither and
     // started a new event behind them.
-    let sense = if movable { Sense::click_and_drag() } else { Sense::click() };
+    let sense = if grip != moving::Grip::None { Sense::click_and_drag() } else { Sense::click() };
     let resp = ui.interact(rect, ui.scope_id().with(("chip", &item.account, &item.calendar, &item.uid, item.start)), sense);
     // A category's colour, as Outlook draws a categorized appointment; else its calendar's.
     let c = item.category.map_or_else(|| color(item.color, t), |i| theme::category_color(i, t.dark));
@@ -647,7 +647,8 @@ fn month(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], d0: i64, ac
             for (k, it) in todays.iter().take(shown).enumerate() {
                 let cr = mr.rect(Rect::from_min_size(at.min + vec2(3.0, 24.0 + pitch * k as f32), vec2(cw - 6.0, chip_h)));
                 let text = if it.all_day { title_of(it) } else { format!("{} {}", hm(it.start, s), title_of(it)) };
-                let resp = chip(ui, t, cr, it, &text, s.movable(it));
+                let grip = moving::grip(s, it);
+                let resp = chip(ui, t, cr, it, &text, grip);
                 if resp.clicked()
                     && let Some(a) = open(s, it)
                 {
@@ -655,7 +656,7 @@ fn month(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], d0: i64, ac
                 }
                 // Dragged to another day (issue #192): the day under the pointer, its time of
                 // day kept.
-                if let Some(drag) = moving::dragged(ui, &resp, cr) {
+                if let Some(drag) = moving::dragged(ui, &resp, cr, grip) {
                     let col = ((mr.x(drag.pointer.x) - days.min.x) / cw).floor().clamp(0.0, 6.0) as i64;
                     let row = ((drag.pointer.y - area.min.y - head) / rh).floor().clamp(0.0, 5.0) as i64;
                     let to = d0 + row * 7 + col;
@@ -665,7 +666,7 @@ fn month(s: &Session, t: &Tokens, ui: &mut Ui, items: &[AgendaItem], d0: i64, ac
                     let day = crate::i18n::date(&dates::day_short(first + to - d, &s.clock));
                     moving::ghost(ui, t, cell.shrink(2.0), &format!("{}\n{day}", title_of(it)));
                     if drag.done
-                        && let Some(a) = moving::moved(it, by)
+                        && let Some(a) = moving::moved(ui, s, it, by)
                     {
                         acts.push(a);
                     }

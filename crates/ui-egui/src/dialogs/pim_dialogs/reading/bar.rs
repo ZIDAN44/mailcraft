@@ -33,7 +33,7 @@ pub(super) fn bar(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm, acts:
                     occurrence,
                 ))));
             }
-            more(ui, t, f, &uid, acts);
+            more(ui, s, t, f, &uid, acts);
         });
     });
     edit
@@ -79,7 +79,7 @@ fn own(ui: &mut Ui, t: &Tokens, f: &mut EventForm, acts: &mut Vec<Action>) {
 /// The form's toolbar (issue #429): Delete where the read view has it (issue #517); Show as, the
 /// reminder and Private, saved with the rest; Show time only beside Private once it's on, and Add
 /// reminder in the reminder's list where the calendar keeps more than one; Print.
-pub(in super::super) fn form_bar(ui: &mut Ui, t: &Tokens, f: &mut EventForm, acts: &mut Vec<Action>) {
+pub(in super::super) fn form_bar(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm, acts: &mut Vec<Action>) {
     crate::widgets::fitted_toolbar(ui, egui::Id::unique(("event-form-bar", ui.ctx().viewport_id())), |ui| {
         crate::bidi::horizontal(ui, |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
@@ -94,6 +94,10 @@ pub(in super::super) fn form_bar(ui: &mut Ui, t: &Tokens, f: &mut EventForm, act
             // As the form has it, saved or not, as Outlook prints an open form (issue #329).
             if widgets::tool_button(ui, Icon::Print, "Print", t, true).clicked() {
                 acts.push(Action::PrintItem(crate::PrintWhat::Event(f.params())));
+            }
+            if f.uid.is_some() {
+                let r = widgets::more_pill(ui, "More actions", t);
+                crate::menus::drop_down(&r).show(|ui| super::super::meeting::copying::item(ui, s, f));
             }
         });
     });
@@ -221,8 +225,8 @@ fn reply(ui: &mut Ui, s: &Session, t: &Tokens, f: &EventForm, acts: &mut Vec<Act
     }
 }
 
-/// ⋯: Print, and handing the user's place to someone else (issue #254).
-fn more(ui: &mut Ui, t: &Tokens, f: &EventForm, uid: &str, acts: &mut Vec<Action>) {
+/// ⋯: Print, a copy of it as a new event (issue #539), and handing the user's place to someone else (issue #254).
+fn more(ui: &mut Ui, s: &Session, t: &Tokens, f: &mut EventForm, uid: &str, acts: &mut Vec<Action>) {
     let r = widgets::more_pill(ui, "More actions", t);
     crate::menus::drop_down(&r).show(|ui| {
         // As the form has it (issue #329).
@@ -235,5 +239,6 @@ fn more(ui: &mut Ui, t: &Tokens, f: &EventForm, uid: &str, acts: &mut Vec<Action
             acts.push(Action::Dialog(crate::Dialog::PassMeeting(PassForm::new(Passing::Delegate, Some(&f.account), uid, &f.summary, occurrence))));
             ui.close();
         }
+        super::super::meeting::copying::item(ui, s, f);
     });
 }

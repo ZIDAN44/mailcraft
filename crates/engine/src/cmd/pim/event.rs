@@ -63,6 +63,14 @@ pub(crate) fn event_from(s: &Session, v: &Value, mut e: mailcraft_model::ical::C
         if people.len() > GUESTS_MAX {
             return Err(CmdError::Params(format!("at most {GUESTS_MAX} guests")));
         }
+        // Those of them invited as optional, for guests it hasn't yet.
+        let optional: Vec<String> = p::str(v, "optional")
+            .map(|l| mailcraft_model::addr::parse_list(l).map_err(|bad| CmdError::Params(format!("not an email address: {bad}"))))
+            .transpose()?
+            .unwrap_or_default()
+            .into_iter()
+            .map(|a| a.email.to_ascii_lowercase())
+            .collect();
         let before = std::mem::take(&mut e.attendees);
         e.attendees = people
             .into_iter()
@@ -76,7 +84,7 @@ pub(crate) fn event_from(s: &Session, v: &Value, mut e: mailcraft_model::ical::C
                     rsvp: known.is_none_or(|k| k.rsvp),
                     cutype: cutype.unwrap_or_default(),
                     // An optional guest stays one when the meeting is saved again (issue #429).
-                    optional: known.is_some_and(|k| k.optional),
+                    optional: known.map_or_else(|| optional.contains(&a.email.to_ascii_lowercase()), |k| k.optional),
                     role: known.map(|k| k.role.clone()).unwrap_or_default(),
                     email: a.email,
                     name: a.name,
