@@ -33,7 +33,6 @@ use serde::{Deserialize, Serialize};
 
 mod attachments;
 use attachments::{files, photos, tnef};
-mod hidden;
 mod html;
 mod outgoing;
 mod parts;
@@ -58,8 +57,8 @@ use attachments::{attached, fields, files_of, has_real_attachments, header_raw, 
 use files::attachment_name;
 pub use files::disguises;
 pub use files::{harmless_to_open, mime_from_name, runs_code, sanitize_filename, title_filename};
-use hidden::hidden_text_where;
-pub use hidden::{HIDDEN_WORDS_MIN, hidden_text};
+use html::hidden::hidden_text_where;
+pub use html::hidden::{HIDDEN_WORDS_MIN, hidden_text};
 use html::*;
 pub use html::*;
 pub use outgoing::{

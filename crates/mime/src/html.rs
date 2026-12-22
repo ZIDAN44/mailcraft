@@ -8,6 +8,7 @@ mod deep;
 mod entities;
 pub(crate) mod fonts;
 mod footers;
+pub(crate) mod hidden;
 mod lines;
 pub(crate) mod link_color;
 pub(crate) mod marks;
