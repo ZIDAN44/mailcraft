@@ -2923,3 +2923,4 @@ count	occurrences	tillfällen
 	Your settings were damaged and have been reset. The damaged file is kept as {file}	Dina inställningar var skadade och har återställts. Den skadade filen finns kvar som {file}
 	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	Det gick inte att läsa dina inställningar, så standardinställningarna används och ändringar i dem sparas inte: {error}
 	Changes to your settings can't be saved: {error}	Ändringar i dina inställningar kan inte sparas: {error}
+	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	MailCraft som Flatpak kan inte öppna {file} där den ligger. Använd Bifoga fil i ett meddelande i stället.

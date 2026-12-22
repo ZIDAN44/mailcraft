@@ -2923,3 +2923,4 @@ count	occurrences	forekomster
 	Your settings were damaged and have been reset. The damaged file is kept as {file}	Dine indstillinger var beskadiget og er blevet nulstillet. Den beskadigede fil er gemt som {file}
 	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	Dine indstillinger kunne ikke læses, så standardindstillingerne bruges, og ændringer i dem bliver ikke gemt: {error}
 	Changes to your settings can't be saved: {error}	Ændringer i dine indstillinger kan ikke gemmes: {error}
+	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	MailCrafts Flatpak kan ikke åbne {file}, hvor den ligger. Brug i stedet Vedhæft fil i en meddelelse.

@@ -2932,3 +2932,4 @@ count	occurrences	مرات
 	Your settings were damaged and have been reset. The damaged file is kept as {file}	كانت إعداداتك تالفة وأُعيد ضبطها. الملف التالف محفوظ باسم {file}
 	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	تعذّرت قراءة إعداداتك، لذا تُستخدم الإعدادات الافتراضية ولن تُحفظ التغييرات عليها: {error}
 	Changes to your settings can't be saved: {error}	يتعذّر حفظ التغييرات على إعداداتك: {error}
+	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	لا يمكن لحزمة Flatpak من MailCraft فتح {file} من مكانه. استخدم «إرفاق ملف» في رسالة بدلاً من ذلك.

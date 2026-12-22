@@ -2928,3 +2928,4 @@ count	occurrences	ocorrências
 	Your settings were damaged and have been reset. The damaged file is kept as {file}	Suas configurações estavam danificadas e foram redefinidas. O arquivo danificado foi mantido como {file}
 	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	Não foi possível ler suas configurações, então as padrão são usadas e as alterações nelas não serão salvas: {error}
 	Changes to your settings can't be saved: {error}	Não é possível salvar as alterações nas suas configurações: {error}
+	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	O Flatpak do MailCraft não consegue abrir {file} onde está. Use Anexar arquivo em uma mensagem.

@@ -2942,3 +2942,4 @@ count	occurrences	opakovaní
 	Your settings were damaged and have been reset. The damaged file is kept as {file}	Vaše nastavenia boli poškodené a obnovili sa predvolené. Poškodený súbor zostal uložený ako {file}
 	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	Vaše nastavenia sa nepodarilo prečítať, preto platia predvolené a ich zmeny sa neuložia: {error}
 	Changes to your settings can't be saved: {error}	Zmeny vašich nastavení sa nedajú uložiť: {error}
+	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	MailCraft ako Flatpak nemôže otvoriť {file} na tomto mieste. Použite namiesto toho Priložiť súbor v správe.

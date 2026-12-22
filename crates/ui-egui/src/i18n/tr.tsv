@@ -2928,3 +2928,4 @@ count	occurrences	kez
 	Your settings were damaged and have been reset. The damaged file is kept as {file}	Ayarlarınız bozulmuştu ve sıfırlandı. Bozuk dosya {file} adıyla saklanıyor
 	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	Ayarlarınız okunamadı, bu yüzden varsayılan ayarlar kullanılıyor ve bunlarda yapılan değişiklikler kaydedilmeyecek: {error}
 	Changes to your settings can't be saved: {error}	Ayarlarınızdaki değişiklikler kaydedilemiyor: {error}
+	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	MailCraft'ın Flatpak sürümü {file} dosyasını bulunduğu yerden açamıyor. Bunun yerine bir iletide Dosya ekle'yi kullanın.

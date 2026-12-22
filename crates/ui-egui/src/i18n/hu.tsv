@@ -2928,3 +2928,4 @@ count	occurrences	előfordulás
 	Your settings were damaged and have been reset. The damaged file is kept as {file}	A beállításaid megsérültek, ezért alaphelyzetbe kerültek. A sérült fájl {file} néven megmaradt
 	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	A beállításaid nem olvashatók, ezért az alapértelmezettek érvényesek, és a módosításaik nem lesznek mentve: {error}
 	Changes to your settings can't be saved: {error}	A beállításaid módosításai nem menthetők: {error}
+	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	A MailCraft Flatpak-változata nem tudja megnyitni a helyén ezt: {file}. Használd helyette egy üzenetben a Fájl csatolása parancsot.

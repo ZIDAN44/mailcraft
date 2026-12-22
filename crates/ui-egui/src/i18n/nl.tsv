@@ -2923,3 +2923,4 @@ count	occurrences	keer
 	Your settings were damaged and have been reset. The damaged file is kept as {file}	Je instellingen waren beschadigd en zijn teruggezet. Het beschadigde bestand is bewaard als {file}
 	Your settings couldn't be read, so the defaults are used and changes to them won't be saved: {error}	Je instellingen konden niet worden gelezen, dus gelden de standaardinstellingen en worden wijzigingen niet opgeslagen: {error}
 	Changes to your settings can't be saved: {error}	Wijzigingen in je instellingen kunnen niet worden opgeslagen: {error}
+	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	De Flatpak van MailCraft kan {file} niet openen op deze plek. Gebruik in plaats daarvan Bestand bijvoegen in een bericht.
