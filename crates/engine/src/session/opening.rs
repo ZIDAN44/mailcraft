@@ -144,8 +144,9 @@ impl Session {
 
     /// Show a message where it is (issue #273: its new-mail notification clicked): its folder
     /// open unless the list shows it already (a unified Inbox, a search), the Focused or Other tab
-    /// that has it, a filter hiding it lifted, and it selected and shown. One no longer there
-    /// (moved, deleted) is said.
+    /// that has it, a filter hiding it lifted, and it selected and shown, Mail coming back from
+    /// the calendar and the rest. With the reading pane off, which shows nothing of a message
+    /// chosen, it opens in its own window. One no longer there (moved, deleted) is said.
     pub fn reveal_message(&mut self, key: &MessageKey) -> CmdResult {
         let gone = || CmdError::Failed("that message isn't there any more".into());
         if self.index_of(key).is_none() {
@@ -165,7 +166,11 @@ impl Session {
         if self.index_of(key).is_none() {
             return Err(gone());
         }
+        self.module = crate::Module::Mail;
         self.open_message(key);
+        if self.prefs.reading_pane == ReadingPane::Off {
+            self.pop_out(key)?;
+        }
         Ok(serde_json::json!({"key": key.to_id()}))
     }
 

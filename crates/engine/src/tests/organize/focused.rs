@@ -98,9 +98,23 @@ fn a_message_is_shown_where_it_is() {
     assert!(s.focus_other, "on the Other tab, where it is");
     assert!(s.reading.as_ref().is_some_and(|r| r.key == other));
     assert_eq!(s.selection, std::slice::from_ref(&other));
-    // One no longer there.
+    // From the calendar, tasks and the rest: Mail comes, with it (it stayed behind the calendar).
+    for module in ["view.calendar", "view.people", "view.tasks", "view.notes"] {
+        s.run(module, &json!({})).unwrap();
+        s.run("message.reveal", &json!({"key": other.to_id()})).unwrap();
+        assert_eq!(s.module, crate::Module::Mail, "from {module}");
+        assert!(s.reading.as_ref().is_some_and(|r| r.key == other));
+    }
+    assert!(s.windows.is_empty(), "shown in the reading pane");
+    // With no reading pane, choosing it shows nothing: in a window of its own.
+    s.prefs.reading_pane = crate::ReadingPane::Off;
+    s.run("message.reveal", &json!({"key": other.to_id()})).unwrap();
+    assert_eq!(s.windows.iter().map(|w| &w.key).collect::<Vec<_>>(), [&other]);
+    // One no longer there: said, the calendar left as it was.
+    s.run("view.calendar", &json!({})).unwrap();
     let gone = mailcraft_model::MessageKey { uid: 99_999, ..other.clone() };
     assert!(s.run("message.reveal", &json!({"key": gone.to_id()})).is_err());
+    assert_eq!(s.module, crate::Module::Calendar);
     let elsewhere = mailcraft_model::MessageKey { folder: "No such folder".into(), ..other };
     assert!(s.run("message.reveal", &json!({"key": elsewhere.to_id()})).is_err());
     assert!(s.run("message.reveal", &json!({})).is_err());
