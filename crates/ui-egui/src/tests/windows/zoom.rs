@@ -154,3 +154,27 @@ fn the_systems_text_size_and_font_are_followed() {
     sized_frame(&ctx, &mut a, SIZE, vec![]);
     assert!((ctx.zoom_factor() - 1.8).abs() < 1e-6, "{}", ctx.zoom_factor());
 }
+
+/// A long notice wraps in its corner: it ran past the window's other side on one line, its start
+/// (what went wrong) out of sight. A short one, and its Undo, stay on one line.
+#[test]
+fn a_long_notice_stays_in_the_window() {
+    let (mut a, _) = app("long-notice");
+    a.session.prefs.animations = false;
+    let ctx = egui::Context::default();
+    for size in [egui::vec2(1320.0, 820.0), egui::vec2(400.0, 600.0)] {
+        a.session.notice("Changes to your settings can't be saved: ".to_string() + &"the disk is full and nothing more fits on it, ".repeat(6), true);
+        for _ in 0..4 {
+            sized_frame(&ctx, &mut a, size, vec![]);
+        }
+        let said = drawn_text(&ctx, &mut a, size).into_iter().find(|d| d.text.starts_with("Changes to your")).expect("the notice");
+        assert!(said.rect.min.x >= 16.0 && said.rect.max.x <= size.x - 16.0 && said.rect.max.y < size.y, "{size:?}: {:?}", said.rect);
+        assert!(said.rect.height() > 40.0, "on several lines");
+        a.session.notice("Saved".to_string(), false);
+        for _ in 0..4 {
+            sized_frame(&ctx, &mut a, size, vec![]);
+        }
+        let short = drawn_text(&ctx, &mut a, size).into_iter().find(|d| d.text == "Saved").expect("the notice");
+        assert!(short.rect.height() < 30.0 && short.rect.max.x > size.x - 48.0, "{:?}", short.rect);
+    }
+}
