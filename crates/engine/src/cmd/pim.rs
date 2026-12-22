@@ -345,7 +345,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         // Invitations already in the Inbox when the account came (issue #237).
         CommandSpec::new("invite.findWaiting", "Invitations in the Inbox", "Calendar › Home", |s, v| {
             let account = account_param(s, v)?;
-            let (found, reading) = s.waiting_invitations(&account, &mut Default::default());
+            let (found, reading) = s.waiting_invitations(&account);
             let found: Vec<Value> = found
                 .iter()
                 .map(|w| json!({"key": w.key.to_id(), "uid": w.uid, "summary": w.summary, "start": w.start, "end": w.end, "organizer": w.organizer}))

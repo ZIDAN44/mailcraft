@@ -3,12 +3,16 @@
 //! tick; those ticked go into the calendar unanswered. Offered, not done unasked: one deleted
 //! from the calendar on purpose looks the same.
 
+use mailcraft_engine::WaitingSearch;
 use mailcraft_engine::model::MessageKey;
 
 use super::*;
 
-/// How often the list is looked at again while messages are still being read for it (seconds).
+/// How often the messages still being read for it are looked for again (seconds).
 const AGAIN_AFTER: f64 = 2.0;
+/// The longest a frame looks through the mail (issue #538: all of it at once froze the window).
+/// A test's looks through all of it: what's drawn doesn't hang on how fast the machine is.
+const STEP: std::time::Duration = std::time::Duration::from_millis(if cfg!(test) { 60_000 } else { 8 });
 
 /// One invitation found: its message, what it's for, and whether it's ticked.
 #[derive(Clone, Debug)]
@@ -24,34 +28,60 @@ pub struct Waiting {
 #[derive(Clone, Debug, Default)]
 pub struct WaitingForm {
     pub found: Vec<Waiting>,
-    /// Messages still being read for it, and when the list was last made (`None`: not yet).
-    pub reading: usize,
-    pub looked: Option<f64>,
-    /// The messages asked for already, to read them.
-    pub asked: std::collections::HashSet<MessageKey>,
+    /// The look through every account's Inbox (`None`: not begun).
+    search: Option<WaitingSearch>,
+    /// When the last of its messages here was looked at.
+    looked: Option<f64>,
+    /// Its messages still being read, as it was last looked through to the end (`None`: not
+    /// yet). Those looked at again keep the dialog as it is.
+    reading: Option<usize>,
 }
 
 impl WaitingForm {
-    /// The list made again from the session (every account's Inbox) when it's due: at first,
-    /// then while messages are still being read. What was ticked stays ticked.
-    pub fn refresh(&mut self, s: &mut Session, now: f64) {
-        if self.looked.is_some_and(|at| self.reading == 0 || now - at < AGAIN_AFTER) {
+    /// Look through a little more of the mail, before each frame: begun at the first, with the
+    /// dialog drawn before any of it is read. Messages still being read for it are looked for
+    /// again every [`AGAIN_AFTER`]. What was ticked stays ticked.
+    pub fn refresh(&mut self, s: &mut Session, ctx: &egui::Context) {
+        // Once a frame: one drawn again (egui's second pass) reads no more.
+        if ctx.current_pass_index() > 0 {
             return;
         }
-        let accounts: Vec<String> = s.accounts.iter().map(|a| a.config.id.clone()).collect();
-        let (mut found, mut reading) = (Vec::new(), 0);
-        for a in accounts {
-            let (f, r) = s.waiting_invitations(&a, &mut self.asked);
-            reading += r;
-            found.extend(f.into_iter().map(|w| {
-                let picked = self.found.iter().find(|o| o.key == w.key).is_none_or(|o| o.picked);
-                Waiting { key: w.key, summary: w.summary, start: w.start, end: w.end, organizer: w.organizer, picked }
-            }));
+        let now = ctx.input(|i| i.time);
+        let Some(search) = &mut self.search else {
+            let accounts: Vec<String> = s.accounts.iter().map(|a| a.config.id.clone()).collect();
+            self.search = Some(s.search_waiting(&accounts));
+            ctx.request_repaint();
+            return;
+        };
+        if let Some(at) = self.looked {
+            if search.reading() == 0 {
+                return;
+            }
+            if now - at < AGAIN_AFTER {
+                ctx.request_repaint_after(std::time::Duration::from_secs_f64(AGAIN_AFTER));
+                return;
+            }
+            search.look_again();
+            self.looked = None;
         }
-        found.sort_by_key(|w| w.start);
-        self.found = found;
-        self.reading = reading;
-        self.looked = Some(now);
+        let began = web_time::Instant::now();
+        // One message at least, however long it takes to read.
+        let mut any = false;
+        if s.look_for_waiting(search, || !std::mem::replace(&mut any, true) || began.elapsed() < STEP) {
+            ctx.request_repaint();
+        } else {
+            self.looked = Some(now);
+            self.reading = Some(search.reading());
+        }
+        let was = std::mem::take(&mut self.found);
+        self.found = search
+            .found(s.clock.now)
+            .into_iter()
+            .map(|w| {
+                let picked = was.iter().find(|o| o.key == w.key).is_none_or(|o| o.picked);
+                Waiting { key: w.key, summary: w.summary, start: w.start, end: w.end, organizer: w.organizer, picked }
+            })
+            .collect();
     }
 }
 
@@ -64,9 +94,13 @@ pub fn waiting(ui: &mut Ui, f: &mut WaitingForm, s: &Session, t: &Tokens, acts: 
             .small(),
     );
     ui.add_space(6.0);
-    if f.looked.is_none() {
-        ui.label(RichText::new(tl!("Looking…")).color(t.dim));
-    } else if f.found.is_empty() && f.reading == 0 {
+    let reading = f.reading.unwrap_or(0);
+    if f.reading.is_none() {
+        ui.label(RichText::new(tl!("Looking through the Inbox…")).color(t.dim));
+        let permille = f.search.as_ref().map(WaitingSearch::permille);
+        crate::look::progress::bar(ui, t, permille.or(Some(0)), vec2(ui.available_width(), 4.0));
+        ui.add_space(4.0);
+    } else if f.found.is_empty() && reading == 0 {
         ui.label(RichText::new(tl!("None: every invitation in the Inbox is in your calendar or answered.")).color(t.text));
     }
     egui::ScrollArea::vertical().max_height(300.0).auto_shrink([false, true]).show(ui, |ui| {
@@ -77,8 +111,8 @@ pub fn waiting(ui: &mut Ui, f: &mut WaitingForm, s: &Session, t: &Tokens, acts: 
             ui.checkbox(&mut w.picked, line);
         }
     });
-    if f.reading > 0 {
-        ui.label(RichText::new(tf!("Still reading {n} messages…", n = f.reading)).color(t.dim).small());
+    if reading > 0 {
+        ui.label(RichText::new(tf!("Still reading {n} messages…", n = reading)).color(t.dim).small());
     }
     let keys: Vec<String> = f.found.iter().filter(|w| w.picked).map(|w| w.key.to_id()).collect();
     footer_rule(ui, t);

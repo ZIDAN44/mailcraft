@@ -494,6 +494,12 @@ fn invitations_waiting_in_the_inbox_are_put_in_the_calendar() {
     for _ in 0..3 {
         frame(&ctx, &mut a, vec![]);
     }
+    // It opens at once, saying what it's doing (issue #538: once all the mail was read).
+    a.act(crate::Action::Dialog(Dialog::WaitingInvites(Box::default())));
+    let first = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 900.0));
+    assert!(has(&first, "Looking through the Inbox…"), "{first:?}");
+    a.ui.dialog = None;
+    frame(&ctx, &mut a, vec![]);
     click_named(&ctx, &mut a, "Invitations in the Inbox…");
     for _ in 0..3 {
         frame(&ctx, &mut a, vec![]);

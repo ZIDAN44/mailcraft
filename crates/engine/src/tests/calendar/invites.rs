@@ -469,7 +469,7 @@ fn a_message_about_several_meetings_is_no_ones_invitation() {
     s.run("options.answeredInvites", &json!({"after": "delete"})).unwrap();
     let (one, two) = (invitation("one@studio.example", "One", 0), invitation("two@studio.example", "Two", 0));
     deliver(&mut s, 50, ZOE, "REQUEST", &[one.clone(), two], NOW);
-    let waiting = |s: &mut Session| s.waiting_invitations("sample", &mut Default::default()).0.iter().filter(|w| w.uid == one.uid).count();
+    let waiting = |s: &mut Session| s.waiting_invitations("sample").0.iter().filter(|w| w.uid == one.uid).count();
     assert_eq!(waiting(&mut s), 0);
     deliver(&mut s, 51, ZOE, "REQUEST", std::slice::from_ref(&one), NOW);
     assert_eq!(waiting(&mut s), 1);

@@ -786,7 +786,7 @@ impl MailApp {
         self.dialog_keeps_to_listed();
         // Invitations in the Inbox: looked for in the session (issue #237).
         if let Some(Dialog::WaitingInvites(f)) = self.ui.dialog.as_mut() {
-            f.refresh(&mut self.session, ctx.input(|i| i.time));
+            f.refresh(&mut self.session, ctx);
         }
         // The address book reads the session's people.
         if let Some(Dialog::SelectNames(f)) = self.ui.dialog.as_mut()

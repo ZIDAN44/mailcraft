@@ -453,11 +453,10 @@ fn real_invitations_waiting_in_the_inbox() {
 
     let (mut s, mut pool, store) = open("riley-backlog", RILEY, &sv);
     assert!(uids.iter().all(|u| s.find_event(u).is_none()), "nothing taken in at the first look");
-    let mut asked = std::collections::HashSet::new();
     let account = s.accounts.first().map(|a| a.config.id.clone()).unwrap();
     let mut found = Vec::new();
     for _ in 0..30 {
-        let (f, reading) = s.waiting_invitations(&account, &mut asked);
+        let (f, reading) = s.waiting_invitations(&account);
         found = f;
         if reading == 0 {
             break;

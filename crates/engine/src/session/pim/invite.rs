@@ -35,7 +35,7 @@ mod words;
 pub(crate) use arrival::HOLD_SECS;
 pub(crate) use arrival::drop_empty_local;
 use awaited::Missing;
-pub use backlog::WaitingInvite;
+pub use backlog::{WaitingInvite, WaitingSearch};
 pub use counter::{PassedOn, proposals_allowed};
 pub use fit::{Fit, InviteDay};
 pub use forward::forwarding_allowed;

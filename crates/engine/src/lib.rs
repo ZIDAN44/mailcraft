@@ -47,7 +47,7 @@ pub use session::{
     TEXT_SIZE_RANGE, TEXT_SIZES, Template, TransferRow, TrustedCertificate, UNDO_SEND_MAX, Undo, UndoHold, UpdateCheck, VacationState, View,
     WrittenAs, accent_code, accent_rgb, brings_events, card_photo, event_numbers,
     invite::{
-        AnsweredInvites, Fit, Invite, InviteDay, InviteProblem, MailWords, PRINT_WORDS, PassedOn, PrintWords, Route, WaitingInvite,
+        AnsweredInvites, Fit, Invite, InviteDay, InviteProblem, MailWords, PRINT_WORDS, PassedOn, PrintWords, Route, WaitingInvite, WaitingSearch,
         forwarding_allowed, proposals_allowed,
     },
     junk::{JunkList, junk_entry},

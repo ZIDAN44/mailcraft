@@ -64,3 +64,55 @@ fn waiting_invitations_are_found_and_placed_unanswered() {
     let r = s.run("invite.findWaiting", &json!({})).unwrap();
     assert_eq!(r["found"].as_array().map(Vec::len), Some(0), "{r}");
 }
+
+/// Issue #538: the look through the Inbox goes on a message at a time, so a window can draw in
+/// between (all of it at once froze one for seconds), what's known to be a meeting's first; and
+/// what was missing is looked at again alone, Sent read once.
+#[test]
+fn the_inbox_is_looked_through_in_steps() {
+    let mut s = sample_session("backlog-steps");
+    s.prefs.tentative_invites = false;
+    filed(&mut s, 1, "INBOX", ZOE, "REQUEST", &[invitation("step-one", "Grade review", 0)]);
+    let mut search = s.search_waiting(&["sample".to_string()]);
+    assert!(!search.looked() && search.permille() == 0 && search.found(NOW).is_empty(), "nothing read yet");
+    // One message a step.
+    let mut steps = 0;
+    loop {
+        let mut one = true;
+        let left = s.look_for_waiting(&mut search, || std::mem::replace(&mut one, false));
+        steps += 1;
+        if !left {
+            break;
+        }
+        assert!(steps < 1_000);
+    }
+    assert!(steps > 5, "{steps} steps");
+    assert!(search.looked() && search.permille() == 1000);
+    let uids = |f: Vec<crate::WaitingInvite>| f.into_iter().map(|w| w.uid).collect::<Vec<_>>();
+    assert_eq!(uids(search.found(NOW)), ["step-one"]);
+    assert_eq!(search.reading(), 0);
+
+    // One not on this computer: asked for once, and looked at alone once it's here.
+    let ics = mailcraft_model::ical::write(&[invitation("step-two", "Trailer", 0)], Some("REQUEST"), NOW);
+    let raw = calendar_mail(ZOE, "REQUEST 2", "text/calendar; method=REQUEST", ics.into_bytes(), "<b2@x>");
+    let key = mailcraft_model::MessageKey { uid: 9402, ..next_key(&s, "sample", "INBOX") };
+    let key = file_whole(&mut s, key, &raw);
+    let store = s.store.clone().unwrap();
+    store.remove_body(&key);
+    s.take_jobs();
+    let mut search = s.search_waiting(&["sample".to_string()]);
+    s.look_for_waiting(&mut search, || true);
+    assert_eq!((search.reading(), uids(search.found(NOW))), (1, vec!["step-one".to_string()]));
+    let asked = |s: &mut Session| s.take_jobs().iter().filter(|j| matches!(j, Job::FetchBody { key: k } if *k == key)).count();
+    assert_eq!(asked(&mut s), 1);
+    store.write_body(&key, &raw).unwrap();
+    search.look_again();
+    let mut looked = 0;
+    s.look_for_waiting(&mut search, || {
+        looked += 1;
+        true
+    });
+    assert_eq!(looked, 1, "that one alone");
+    assert_eq!(uids(search.found(NOW)), ["step-one", "step-two"]);
+    assert_eq!((search.reading(), asked(&mut s)), (0, 0));
+}
