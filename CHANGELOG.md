@@ -79,6 +79,7 @@ on GitHub.
 - Your own address among a meeting's guests no longer has a row of its own in the **Scheduling Assistant** saying **Asking their server…** for good: you have yours, **You** (#523).
 - In the light theme, white words on the title bar's tabs and on buttons in the app's colour are drawn as full as the dark words elsewhere: there they came out thin and grey, and Chinese characters' fine strokes looked broken (#512).
 - An event or contact deleted while it was still being stored stays deleted on a server that writes its address another way (Radicale): it came back until the next sync.
+- In the browser, MailCraft starts in the browser's language, where it always started in English.
 
 ### Security
 

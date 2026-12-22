@@ -34,8 +34,8 @@ unicode-general-category = "1.1"
 # Which characters a font has: the version the PDFs are written with (crates/print) and hayro
 # (below) reads a PDF's with, so it's built once for all. egui's fork holds its own at 0.44.
 skrifa = "0.50"
-# The system's interface language.
-sys-locale = "0.3"
+# The system's interface language (in the browser, its languages: `js`).
+sys-locale = { version = "0.3", features = ["js"] }
 # Spelling as you type (issue #174): the Craft apps' own checker, its suggestions and the user's
 # words.
 craft-proof = { workspace = true }
