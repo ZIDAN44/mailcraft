@@ -485,3 +485,9 @@ pub fn proxy(target: &str) -> (u16, Arc<std::sync::Mutex<Option<u64>>>) {
     });
     (port, mode)
 }
+
+/// `time`, `days` from today: a meeting still to come (SOGo mails nothing of one in the past).
+pub fn day(days: i64, time: &str) -> String {
+    let (y, m, d) = mailcraft_engine::model::dates::civil_from_days(now() / 86_400 + days);
+    format!("{y:04}-{m:02}-{d:02}T{time}")
+}

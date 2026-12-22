@@ -55,7 +55,7 @@ fn real_mailcow_one_occurrence_declined_as_a_guest() {
         .s
         .run(
             "event.create",
-            &json!({"account": bid, "summary": title, "start": "2026-12-14T09:00", "repeat": "FREQ=DAILY;COUNT=4", "attendees": ann_email}),
+            &json!({"account": bid, "summary": title, "start": mailcow::day(5, "09:00"), "repeat": "FREQ=DAILY;COUNT=4", "attendees": ann_email}),
         )
         .unwrap()["uid"]
         .as_str()
@@ -158,7 +158,7 @@ fn real_mailcow_one_occurrence_forwarded() {
         .s
         .run(
             "event.create",
-            &json!({"account": bid, "summary": title, "start": "2026-12-14T11:00", "repeat": "FREQ=DAILY;COUNT=5", "attendees": ann_email}),
+            &json!({"account": bid, "summary": title, "start": mailcow::day(5, "11:00"), "repeat": "FREQ=DAILY;COUNT=5", "attendees": ann_email}),
         )
         .unwrap()["uid"]
         .as_str()

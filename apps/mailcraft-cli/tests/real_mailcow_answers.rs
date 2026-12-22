@@ -67,7 +67,7 @@ fn real_mailcow_an_answer_from_another_device_stays() {
     ann.s.run("account.dav", &json!({"account": aid, "caldav": web})).unwrap();
     ann.sync_dav(&aid);
     let title = format!("{mark} {}", std::process::id());
-    let uid = invite_bob(&m, &mut ann, &aid, &title, "2026-12-21T10:00");
+    let uid = invite_bob(&m, &mut ann, &aid, &title, &mailcow::day(5, "10:00"));
     let (href, data) = bobs_copy(&m, &uid).expect("SOGo's copy in bob's calendar");
     let (u, p) = m.user(1);
     let auth = format!("Basic {}", mailcow::base64(format!("{u}:{p}").as_bytes()));
@@ -108,7 +108,7 @@ fn real_mailcow_an_agenda_written_as_a_guest_answers_stays() {
     online(&mut ann);
     ann.sync_dav(&aid);
     let title = format!("{mark} {}", std::process::id());
-    let uid = invite_bob(&m, &mut ann, &aid, &title, "2026-12-22T10:00");
+    let uid = invite_bob(&m, &mut ann, &aid, &title, &mailcow::day(6, "10:00"));
     let (mut bob, bid) = App::new(&m, 1, "answers-agenda");
     bob.s.run("account.dav", &json!({"account": bid, "caldav": web})).unwrap();
     bob.sync_dav(&bid);
@@ -158,7 +158,7 @@ fn weekly_with(m: &Mailcow, tag: &str, mark: &str, guest: &str) -> (App, String,
     online(&mut ann);
     ann.sync_dav(&aid);
     let title = format!("{mark} {}", std::process::id());
-    let p = json!({"account": aid, "summary": title, "start": "2026-12-28T15:00", "repeat": "FREQ=WEEKLY;COUNT=4", "attendees": guest});
+    let p = json!({"account": aid, "summary": title, "start": mailcow::day(7, "15:00"), "repeat": "FREQ=WEEKLY;COUNT=4", "attendees": guest});
     let uid = ann.s.run("event.create", &p).unwrap()["uid"].as_str().unwrap().to_string();
     ann.pump(120, "the series stored", |s, _| s.find_event(&uid).is_some_and(|(_, e)| !e.dirty && !e.href.is_empty()));
     ann.settle(5);

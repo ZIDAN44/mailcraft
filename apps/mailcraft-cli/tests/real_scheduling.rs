@@ -169,12 +169,19 @@ fn settled(app: &mut App, id: &str, uid: &str) {
     app.settle(3);
 }
 
+/// `time` (UTC) five days from now: the meetings are to come, as SOGo mails no answer to one
+/// that's over (they were on a fixed day, gone by, and bob's answer never came).
+fn ahead(time: &str) -> String {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+    let (y, m, d) = mailcraft_engine::model::dates::civil_from_days(now / 86_400 + 5);
+    format!("{y:04}-{m:02}-{d:02}T{time}")
+}
+
 fn create(app: &mut App, id: &str, title: &str, attendees: &str) -> String {
-    let uid =
-        app.s.run("event.create", &json!({"account": id, "summary": title, "start": "2026-12-01T10:00", "attendees": attendees})).unwrap()["uid"]
-            .as_str()
-            .unwrap()
-            .to_string();
+    let uid = app.s.run("event.create", &json!({"account": id, "summary": title, "start": ahead("10:00"), "attendees": attendees})).unwrap()["uid"]
+        .as_str()
+        .unwrap()
+        .to_string();
     sent(app, id, &uid);
     uid
 }
@@ -325,7 +332,7 @@ fn real_scheduling_on_sogo() {
 
     eprintln!("ann moves it");
     let before = bob.s.folder_state(&bid, "INBOX").messages.iter().map(|x| x.key.uid).max().unwrap_or(0);
-    ann.s.run("event.update", &json!({"uid": uid, "start": "2026-12-01T11:00"})).unwrap();
+    ann.s.run("event.update", &json!({"uid": uid, "start": ahead("11:00")})).unwrap();
     sent(&mut ann, &aid, &uid);
     counted(&tag, &[("bob", &bob_box, 2), ("outside", &ext, 2)]);
     // An update, said so (issue #235).
@@ -409,7 +416,7 @@ fn real_scheduling_on_stalwart_and_from_another_server() {
     counted(&tag, &[("ann", &ann_box, 4 + sogos), ("colleague", &colleague_box, 1), ("bob on SOGo", &sogo_box, 1), ("outside", &ext, 1)]);
 
     eprintln!("ann moves it, then calls it off");
-    ann.s.run("event.update", &json!({"uid": uid, "start": "2026-12-01T11:00"})).unwrap();
+    ann.s.run("event.update", &json!({"uid": uid, "start": ahead("11:00")})).unwrap();
     sent(&mut ann, &aid, &uid);
     counted(&tag, &[("colleague", &colleague_box, 2), ("bob on SOGo", &sogo_box, 2), ("outside", &ext, 2)]);
     ann.s.run("event.delete", &json!({"uid": uid})).unwrap();
