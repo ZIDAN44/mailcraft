@@ -627,7 +627,17 @@ impl Dav {
 
     /// Delete an item (when it still has `etag`, if given): why the server didn't (`Err` inside).
     pub fn remove(&self, url: &str, etag: &str) -> Result<std::result::Result<(), Refused>> {
-        let mut req = Request { method: "DELETE".into(), url: url.into(), max: 1 << 20, ..Default::default() };
+        self.delete(Request::default(), url, etag)
+    }
+
+    /// The same for a guest's copy of a meeting whose organizer the server isn't to tell
+    /// (`Schedule-Reply: F`, RFC 6638 §8.1).
+    pub fn remove_unanswered(&self, url: &str, etag: &str) -> Result<std::result::Result<(), Refused>> {
+        self.delete(Request::default().header("Schedule-Reply", "F"), url, etag)
+    }
+
+    fn delete(&self, with: Request, url: &str, etag: &str) -> Result<std::result::Result<(), Refused>> {
+        let mut req = Request { method: "DELETE".into(), url: url.into(), max: 1 << 20, ..with };
         if !etag.is_empty() {
             req = req.header("If-Match", etag);
         }

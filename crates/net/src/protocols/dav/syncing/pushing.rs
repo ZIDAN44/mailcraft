@@ -2,6 +2,8 @@
 
 use std::collections::BTreeMap;
 
+use mailcraft_model::pim::Tombstone;
+
 use super::answers::{answers_more, unanswered};
 use super::*;
 
@@ -17,7 +19,11 @@ impl Run<'_> {
     pub(super) fn push_deletions(&self, out: &mut DavSync, refetch: &mut Vec<String>) -> Result<()> {
         let known = (out.caldav_home.is_some(), out.carddav_home.is_some());
         for t in self.pim.deleted.iter().filter(|t| self.ours(&t.href) && self.part_known(&t.href, known)) {
-            match self.dav.remove(&t.href, &t.etag) {
+            let removed = match t.guest_uid.as_str() {
+                "" => self.dav.remove(&t.href, &t.etag),
+                uid => self.remove_quietly(t, uid),
+            };
+            match removed {
                 Ok(Ok(())) => out.deleted.push(t.href.clone()),
                 Ok(Err(Refused::Forbidden)) => {
                     out.errors.push(format!("the server doesn't allow deleting {}", t.href.rsplit('/').next().unwrap_or_default()));
@@ -102,17 +108,17 @@ impl Run<'_> {
             },
             false => None,
         };
-        // Who sends this meeting's invitations or answers (see `ical::scheduling`).
-        let role = Role::of(&self.at, self.pim, parts, self.schedules, found.is_none());
+        // Who sends this meeting's invitations or answers (see `ical::scheduling`). A copy found
+        // that MailCraft put there (on another computer) is one the server never had, too.
+        let none_found = found.as_ref().is_none_or(|(.., theirs)| theirs.iter().any(ical::is_guest_copy));
+        let mut role = Role::of(&self.at, self.pim, parts, self.schedules, none_found);
+        // Not answered yet: on the server too (issue #537), for the server to send the answer
+        // when it's given in another program.
+        if role == Role::GuestCopy && !answered(&self.at, parts) {
+            role = Role::Unanswered;
+        }
         let events: Vec<CalEvent> = parts.iter().map(|p| role.prepare(&p.event)).collect();
         let data = ical::write_for_server(&events, self.now);
-        // A guest's own copy not answered yet (an invitation from elsewhere, put in the
-        // calendar as it came) waits here for the answer: SOGo answers the organizer itself for
-        // any answer changed in a copy it has (whatever `SCHEDULE-AGENT` says), but for none
-        // stored new with it. Stored new with the answer, the copy needs no change for it.
-        if role == Role::GuestCopy && master.href.is_empty() && !answered(&self.at, parts) {
-            return Ok(());
-        }
         // Moved here to another calendar (issue #279): moved there first, then stored over.
         let (url, etag) = match self.moving(calendar, master) {
             None => (url, etag.map(str::to_string)),
@@ -154,20 +160,21 @@ impl Run<'_> {
             },
         };
         // Stored over the calendar's own copy (its address and etag).
-        let over = |(href, tag): (String, String)| self.dav.store(&href, CALENDAR_DATA, &data, Some(&tag)).map(|r| r.map(|t| (href, t)));
+        let over = |(href, tag): (String, String)| self.store_over(role, calendar, &href, &tag, &events).map(|r| r.map(|t| (href, t)));
         let stored = match found.map(|f| over_theirs(f, parts, master.event.sequence)) {
             Some(Err(href)) => {
                 theirs_kept(uid, href, out, refetch);
                 return Ok(());
             }
             Some(Ok(found)) => over(found),
-            None => match self.dav.store(&url, CALENDAR_DATA, &data, etag.as_deref()) {
+            None if !master.href.is_empty() => over((url.clone(), etag.unwrap_or_default())),
+            None => match self.dav.store(&url, CALENDAR_DATA, &data, None) {
                 // A new one the calendar has already, under another name (409, "Event UID
                 // already in use"), or under this one (412 to `If-None-Match`, issue #447: a
                 // meeting a server put in the calendar of a guest who's one of its users, under
                 // the name MailCraft gives it, and that wasn't found by its uid; each sync said
                 // "changed on the server meanwhile", and the answer never got there): the same.
-                Ok(Err(r @ (Refused::UidTaken | Refused::Changed))) if master.href.is_empty() => {
+                Ok(Err(r @ (Refused::UidTaken | Refused::Changed))) => {
                     let found = match r {
                         Refused::Changed => holding(self.dav, calendar, std::slice::from_ref(&url), uid, self.local),
                         _ => the_servers(self.dav, calendar, uid, self.local),
@@ -189,6 +196,9 @@ impl Run<'_> {
         };
         match stored {
             Ok(Ok((href, new))) => {
+                if role.guests() {
+                    out.guest_copies.push(uid.to_string());
+                }
                 for p in parts {
                     out.pushed_events.push(StoredEvent { href: href.clone(), etag: new.clone(), dirty: false, ..(*p).clone() });
                 }
@@ -198,9 +208,94 @@ impl Run<'_> {
             }
             Ok(Err(r)) => out.errors.push(format!("{}: {r}", master.event.summary)),
             Err(e @ NetError::Auth(_)) => return Err(e),
-            Err(e) => out.errors.push(format!("{}: {e}", master.event.summary)),
+            Err(e) => {
+                // Stored halfway, it's still MailCraft's to answer for.
+                if role.guests() {
+                    out.guest_copies.push(uid.to_string());
+                }
+                out.errors.push(format!("{}: {e}", master.event.summary));
+            }
         }
         Ok(())
+    }
+
+    /// Store `events` over the item at `href` (its version `etag`). A guest's copy MailCraft
+    /// answers for, on SOGo, goes there without its guests first ([`Run::without_guests`]).
+    pub(super) fn store_over(
+        &self,
+        role: Role,
+        calendar: &str,
+        href: &str,
+        etag: &str,
+        events: &[CalEvent],
+    ) -> Result<std::result::Result<String, Refused>> {
+        let data = ical::write_for_server(events, self.now);
+        let mut etag = etag.to_string();
+        if role.guests() && is_sogo(href) {
+            match self.without_guests(calendar, href, &etag, events)? {
+                Ok(tag) => etag = tag,
+                Err(r) => return Ok(Err(r)),
+            }
+            // The server's copy has no guests now: refused, it's not one to take in place of
+            // the user's, which stays changed here and goes again at the next sync.
+            return match self.dav.store(href, CALENDAR_DATA, &data, Some(&etag))? {
+                Err(r) => Err(NetError::No(r.to_string())),
+                stored => Ok(stored),
+            };
+        }
+        self.dav.store(href, CALENDAR_DATA, &data, Some(&etag))
+    }
+
+    /// The guest's copy at `href` stored over with no organizer and no guests, and its version
+    /// then. SOGo mails the organizer itself for any answer changed in a copy it has, and for one
+    /// deleted, whatever `SCHEDULE-AGENT` and `Schedule-Reply` say (seen on Mailcow); not for a
+    /// copy that was no meeting just before. So the answer MailCraft mails is the only one. Left
+    /// so by a sync cut off in between, it's gone on with.
+    fn without_guests(&self, calendar: &str, href: &str, etag: &str, events: &[CalEvent]) -> Result<std::result::Result<String, Refused>> {
+        let Some(uid) = events.first().map(|e| e.uid.as_str()) else { return Ok(Err(Refused::Changed)) };
+        let bare: Vec<CalEvent> =
+            events.iter().map(|e| CalEvent { organizer: None, attendees: Vec::new(), client_scheduled: false, ..Role::Plain.prepare(e) }).collect();
+        let there = || holding(self.dav, calendar, &[href.to_string()], uid, self.local);
+        match self.dav.store(href, CALENDAR_DATA, &ical::write_for_server(&bare, self.now), Some(etag))? {
+            Ok(tag) if !tag.is_empty() => Ok(Ok(tag)),
+            // Its version not said: read.
+            Ok(_) => Ok(there()?.map(|f| f.1).ok_or(Refused::Changed)),
+            Err(Refused::Changed) => {
+                Ok(there()?.filter(|f| f.3.iter().all(|e| e.organizer.is_none() && e.attendees.is_empty())).map(|f| f.1).ok_or(Refused::Changed))
+            }
+            Err(r) => Ok(Err(r)),
+        }
+    }
+
+    /// Delete the user's own copy of someone else's meeting (`uid`) that MailCraft put there and
+    /// answers for: the server tells the organizer nothing of it.
+    fn remove_quietly(&self, t: &Tombstone, uid: &str) -> Result<std::result::Result<(), Refused>> {
+        if !is_sogo(&t.href) {
+            return self.dav.remove_unanswered(&t.href, &t.etag);
+        }
+        // Where it is on the server: the calendar it was moved to here since may be another.
+        let folder = t.href.rsplit_once('/').map_or("", |(c, _)| c);
+        let there = !t.calendar.is_empty() && t.href.starts_with(&format!("{}/", t.calendar.trim_end_matches('/')));
+        let calendar = if there { t.calendar.as_str() } else { folder };
+        // The server's own copy, as it's to have its uid and its times: gone already, nothing's left.
+        let Some((_, etag, _, events)) = holding(self.dav, calendar, std::slice::from_ref(&t.href), uid, self.local)? else {
+            return self.dav.remove(&t.href, &t.etag);
+        };
+        // Changed there since it was read, and still a meeting: as a deletion refused for that.
+        if !t.etag.is_empty() && etag != t.etag && events.iter().any(|e| e.organizer.is_some()) {
+            return Ok(Err(Refused::Changed));
+        }
+        match self.without_guests(calendar, &t.href, &etag, &events)? {
+            Ok(tag) => {
+                let removed = self.dav.remove(&t.href, &tag)?;
+                // Not allowed: the whole meeting again, as it comes back here.
+                if removed.is_err() {
+                    let _ = self.dav.store(&t.href, CALENDAR_DATA, &ical::write_for_server(&events, self.now), Some(&tag))?;
+                }
+                Ok(removed)
+            }
+            Err(r) => Ok(Err(r)),
+        }
     }
 
     /// Whether the item at `href` holds these parts as they are here: read and compared, as the
@@ -358,6 +453,9 @@ pub(super) enum Role {
     /// The user's own copy of someone else's meeting, put on the server by MailCraft (the server
     /// never had it): MailCraft answers, and the copy is marked as such.
     GuestCopy,
+    /// The same not answered yet: marked, but the server sends the answer when it's given in
+    /// another program (a phone, the server's web pages), as MailCraft isn't asked then.
+    Unanswered,
     /// Anything else as it is: a meeting the server put in the calendar is answered there, and
     /// the server takes the answer on.
     AsItIs,
@@ -378,6 +476,11 @@ impl Role {
         if none_found && (marked || master.href.is_empty()) { Role::GuestCopy } else { Role::AsItIs }
     }
 
+    /// Whether it's a guest's copy MailCraft put there.
+    pub(super) fn guests(self) -> bool {
+        matches!(self, Role::GuestCopy | Role::Unanswered)
+    }
+
     /// The copy to store.
     pub(super) fn prepare(self, e: &CalEvent) -> CalEvent {
         let mut e = e.clone();
@@ -388,10 +491,19 @@ impl Role {
                 e.client_scheduled = true;
                 ical::mark_guest_copy(&mut e);
             }
+            Role::Unanswered => {
+                e.client_scheduled = false;
+                ical::mark_guest_copy(&mut e);
+            }
             Role::AsItIs => {}
         }
         e
     }
+}
+
+/// Whether an address is SOGo's (its calendars are under `/SOGo/dav/`).
+fn is_sogo(url: &str) -> bool {
+    url.contains("/SOGo/")
 }
 
 /// Whether the user has answered a meeting (any part of it).

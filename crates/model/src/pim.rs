@@ -297,6 +297,11 @@ pub struct Tombstone {
     /// The calendar it was in, when that decides where it's deleted (someone else's calendar).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub calendar: String,
+    /// The meeting's uid, when it's the user's copy that MailCraft put there from the invitation
+    /// ([`Pim::guest_copies`]): deleted without the server telling the organizer, as MailCraft
+    /// does (issue #537). Empty: anything else.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub guest_uid: String,
 }
 
 /// An account's calendars and address books.
@@ -516,6 +521,10 @@ pub struct DavSync {
     pub kept: Vec<String>,
     /// Changes stored on the server, with their new addresses and etags.
     pub pushed_events: Vec<StoredEvent>,
+    /// Those of them (their uids) that are the user's copy of someone else's meeting, put there
+    /// by MailCraft ([`Pim::guest_copies`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub guest_copies: Vec<String>,
     pub pushed_cards: Vec<StoredCard>,
     /// The server's notes, read in full (`None`: it keeps none, so notes stay on this
     /// computer), and the notes stored there this time.

@@ -153,6 +153,11 @@ fn those_a_calendar_server_tells_are_said() {
     s.pim_mut("sample").events.push(stored(&theirs, "https://dav.example/cal/home/srv1.ics"));
     let gone = json!({"uid": "srv1"});
     assert_eq!(told(&s, "event.delete", &gone), Some(("organizer", vec![ZOE.1.to_string()])));
+    // Put there by MailCraft unanswered, the answer left to the server (issue #537): deleted
+    // there without a word.
+    s.pim_mut("sample").guest_copies.push("srv1".into());
+    assert_eq!(told(&s, "event.delete", &gone), None);
+    s.pim_mut("sample").guest_copies.clear();
     // Put there by MailCraft, marked as its own to tell of: no one is told.
     s.pim_mut("sample").events.last_mut().unwrap().event.client_scheduled = true;
     assert_eq!(told(&s, "event.delete", &gone), None);

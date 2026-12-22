@@ -184,7 +184,9 @@ messages with strings get stable numbers in their place, used as UIDs under UIDV
 - A sync sends local changes first, each guarded by its etag so it never overwrites a newer
   server copy. It then reads each collection whose `getctag` changed.
 - Meeting invitations travel by mail as iMIP (RFC 6047). **Accept**, **Tentative** or
-  **Decline** updates the calendar and sends the reply.
+  **Decline** updates the calendar and sends the reply. One not answered yet is stored on the
+  server too. SOGo mails the organizer itself for any answer changed in a copy it has, so
+  MailCraft stores the copy there without its guests first, then with the answer it mails.
 
 ## Automatic replies on IMAP
 

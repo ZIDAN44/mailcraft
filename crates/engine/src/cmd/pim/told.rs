@@ -117,6 +117,11 @@ impl Session {
     /// Whether the server `stored` is on tells the other people in the meeting of what's done
     /// to it there: it schedules, and the meeting isn't marked as MailCraft's to tell of.
     fn server_schedules(&self, account: &str, stored: &StoredEvent) -> bool {
+        // The user's copy MailCraft put there of a meeting from elsewhere goes without a word.
+        let uid = &stored.event.uid;
+        if mailcraft_model::ical::is_guest_copy(&stored.event) || self.pim.get(account).is_some_and(|p| p.guest_copies.contains(uid)) {
+            return false;
+        }
         match self.meeting_route(account, &stored.event.uid) {
             Route::Server => true,
             Route::Wait => !stored.event.client_scheduled,

@@ -27,12 +27,18 @@ impl Run<'_> {
             && let Some(merged) = self.together(master, parts, theirs)
         {
             let merged: Vec<CalEvent> = merged.iter().map(|e| role.prepare(e)).collect();
-            match self.dav.store(&master.href, CALENDAR_DATA, &ical::write_for_server(&merged, self.now), Some(tag)) {
+            match self.store_over(role, &master.calendar, &master.href, tag, &merged) {
                 Ok(Ok(_)) => {
                     theirs_kept(uid, master.href.clone(), out, refetch);
                     return Ok(());
                 }
                 Err(e @ NetError::Auth(_)) => return Err(e),
+                // Maybe halfway, the server's copy without its guests: the user's stays, and
+                // goes again.
+                Err(e) if role.guests() => {
+                    out.errors.push(format!("{}: {e}", master.event.summary));
+                    return Ok(());
+                }
                 _ => {}
             }
         }

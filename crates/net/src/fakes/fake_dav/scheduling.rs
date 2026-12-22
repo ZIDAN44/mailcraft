@@ -1,9 +1,9 @@
 //! A calendar server that schedules meetings itself (RFC 6638): MailCraft tells it to leave the
-//! user's to MailCraft, and marks a guest's copy it puts there, once answered (SOGo answers for
-//! any answer changed in a guest's copy, whatever it says).
+//! user's to MailCraft, and marks a guest's copy it puts there (SOGo answers for any answer
+//! changed in a guest's copy, whatever it says, unless it's stored without its guests first).
 
 use mailcraft_model::ical::{self, Attendee, CalEvent};
-use mailcraft_model::pim::{Pim, StoredEvent};
+use mailcraft_model::pim::{Pim, StoredEvent, Tombstone};
 use mailcraft_model::zone::Zone;
 
 use super::*;
@@ -185,10 +185,10 @@ fn a_copy_named_on_another_server_isnt_written_there() {
 
 /// A guest's own copy answered again is stored over, still saying MailCraft answers (known
 /// from the list as well as from the mark: an update from the organizer's mail replaces the
-/// copy). One not answered yet waits for the answer: SOGo answers itself for any answer changed
-/// in a copy it has, none for a copy stored new with it.
+/// copy). One not answered yet goes there too (issue #537), saying nothing of who answers, so an
+/// answer given in another program is the server's to send.
 #[test]
-fn a_guests_copy_waits_for_the_answer_and_keeps_saying_so() {
+fn a_guests_copy_is_on_the_server_unanswered_and_answered() {
     let server = serve();
     server.data.lock().unwrap().schedules = true;
     let (mut pim, cal) = pim_at(&server);
@@ -221,8 +221,75 @@ fn a_guests_copy_waits_for_the_answer_and_keeps_saying_so() {
         assert!(data.contains("PARTSTAT=DECLINED;SCHEDULE-AGENT=CLIENT:mailto:me@studio.example") && data.contains(ical::GUEST_COPY), "{data}");
         assert!(!d.log.iter().any(|l| l.starts_with("DELETE")), "{:?}", d.log);
     }
-    assert!(!d.items.values().any(|(_, v)| v.contains("UID:unanswered")), "not stored before it's answered");
-    assert!(!out.pushed_events.iter().any(|e| e.event.uid == "unanswered"));
+    let (_, data) = stored(&d, "unanswered");
+    assert!(data.contains("PARTSTAT=NEEDS-ACTION:mailto:me@studio.example"), "{data}");
+    assert!(data.contains(ical::GUEST_COPY) && !data.contains("SCHEDULE-AGENT"), "{data}");
+    assert!(out.guest_copies.iter().any(|u| u == "unanswered"), "known as MailCraft's at once");
+}
+
+/// The user's copy of an outside meeting at SOGo's kind of address, `answer` stored there.
+fn on_sogo(server: &Server, answer: &str) -> (Pim, StoredEvent) {
+    server.data.lock().unwrap().schedules = true;
+    let (pim, cal) = pim_at(server);
+    let mut e = meeting("outside", "zoe@elsewhere.example", answer);
+    ical::mark_guest_copy(&mut e);
+    let href = format!("{CAL}SOGo/outside.ics");
+    let etag = server.data.lock().unwrap().put(&href, &ical::write_for_server(&[e.clone()], 0));
+    (pim, StoredEvent { calendar: cal, href: format!("{}{href}", server.base), etag, event: e, dirty: true })
+}
+
+/// Issue #537: the answer given here to an invitation SOGo has unanswered, and one changed after,
+/// reach the organizer once: SOGo, which mails any answer changed in a copy it has, is given the
+/// copy without its guests first. So does a decline, which deletes it.
+#[test]
+fn sogo_mails_no_answer_mailcraft_mails() {
+    for (was, answer) in [("NEEDS-ACTION", "ACCEPTED"), ("ACCEPTED", "TENTATIVE")] {
+        let server = serve();
+        let (mut pim, mut mine) = on_sogo(&server, was);
+        mine.event.attendees[0].partstat = answer.into();
+        pim.events.push(mine);
+        let out = sync(&Dav::new(USER, PASSWORD), &AT, &pim, 100, Zone::UTC).unwrap();
+        assert!(out.errors.is_empty(), "{:?}", out.errors);
+        let d = server.data.lock().unwrap();
+        let (_, data) = stored(&d, "outside");
+        assert!(data.contains(&format!("PARTSTAT={answer};SCHEDULE-AGENT=CLIENT:mailto:me@studio.example")), "{data}");
+        assert!(data.contains("ORGANIZER") && data.contains("guest@elsewhere.example"), "the whole meeting: {data}");
+        assert!(d.mailed.is_empty(), "{:?}", d.mailed);
+    }
+    let server = serve();
+    let (mut pim, mine) = on_sogo(&server, "NEEDS-ACTION");
+    pim.deleted.push(Tombstone { href: mine.href.clone(), etag: mine.etag.clone(), calendar: mine.calendar.clone(), guest_uid: "outside".into() });
+    let out = sync(&Dav::new(USER, PASSWORD), &AT, &pim, 100, Zone::UTC).unwrap();
+    assert_eq!((out.errors.as_slice(), out.deleted.as_slice()), (&[][..], &[mine.href][..]));
+    let d = server.data.lock().unwrap();
+    assert!(d.items.is_empty() && d.mailed.is_empty(), "{:?} {:?}", d.items, d.mailed);
+}
+
+/// A sync cut off after SOGo was given the copy without its guests: the next one goes on from
+/// there, the answer (or the deletion) not taken for one refused as changed there.
+#[test]
+fn an_answer_cut_off_halfway_on_sogo_is_gone_on_with() {
+    for delete in [false, true] {
+        let server = serve();
+        let (mut pim, mut mine) = on_sogo(&server, "NEEDS-ACTION");
+        let bare = CalEvent { organizer: None, attendees: Vec::new(), ..mine.event.clone() };
+        server.data.lock().unwrap().put(&format!("{CAL}SOGo/outside.ics"), &ical::write(&[bare], None, 0));
+        if delete {
+            pim.deleted.push(Tombstone { href: mine.href, etag: mine.etag, calendar: mine.calendar, guest_uid: "outside".into() });
+        } else {
+            mine.event.attendees[0].partstat = "ACCEPTED".into();
+            pim.events.push(mine);
+        }
+        let out = sync(&Dav::new(USER, PASSWORD), &AT, &pim, 100, Zone::UTC).unwrap();
+        assert!(out.errors.is_empty(), "{:?}", out.errors);
+        let d = server.data.lock().unwrap();
+        assert!(d.mailed.is_empty());
+        if delete {
+            assert!(d.items.is_empty());
+        } else {
+            assert!(stored(&d, "outside").1.contains("PARTSTAT=ACCEPTED"));
+        }
+    }
 }
 
 /// A server that doesn't answer `OPTIONS` (or fails it) leaves what was known.
@@ -400,5 +467,59 @@ fn an_account_with_no_mail_leaves_its_meetings_to_the_server() {
     for uid in ["mine", "theirs"] {
         let (_, data) = stored(&d, uid);
         assert!(!data.contains("SCHEDULE-AGENT=CLIENT") && !data.contains(ical::GUEST_COPY), "{data}");
+    }
+}
+
+/// Found in review: SOGo, given the copy without its guests, refused the whole one after (or
+/// failed): its copy without them took the place of the user's, the answer and the guests gone
+/// for good. The user's stays and goes again; so when the server's copy had changed first.
+#[test]
+fn a_copy_stored_halfway_on_sogo_is_never_taken_for_the_servers() {
+    for status in ["500 Internal Server Error", "403 Forbidden", "412 Precondition Failed"] {
+        for changed_there in [false, true] {
+            let server = serve();
+            let (mut pim, mut mine) = on_sogo(&server, "NEEDS-ACTION");
+            if changed_there {
+                let mut theirs = mine.event.clone();
+                theirs.attendees[1].partstat = "TENTATIVE".into();
+                server.data.lock().unwrap().put(&format!("{CAL}SOGo/outside.ics"), &ical::write_for_server(&[theirs], 0));
+            }
+            mine.event.attendees[0].partstat = "ACCEPTED".into();
+            pim.notices.push(mailcraft_model::pim::Notice {
+                uid: "outside".into(),
+                method: "REPLY".into(),
+                answer: "ACCEPTED".into(),
+                event: mine.event.clone(),
+                ..Default::default()
+            });
+            pim.events.push(mine);
+            server.data.lock().unwrap().refuses_guests = Some(status);
+            let out = sync(&Dav::new(USER, PASSWORD), &AT, &pim, 100, Zone::UTC).unwrap();
+            assert!(out.refused.is_empty() && out.pushed_events.is_empty(), "{status}, {changed_there}: still to send");
+            assert_eq!(out.errors.len(), 1, "{:?}", out.errors);
+            server.data.lock().unwrap().refuses_guests = None;
+            let out = sync(&Dav::new(USER, PASSWORD), &AT, &pim, 200, Zone::UTC).unwrap();
+            assert!(out.errors.is_empty(), "{:?}", out.errors);
+            let d = server.data.lock().unwrap();
+            assert!(stored(&d, "outside").1.contains("PARTSTAT=ACCEPTED;SCHEDULE-AGENT=CLIENT:mailto:me@studio.example"));
+            assert!(d.mailed.is_empty(), "{:?}", d.mailed);
+        }
+    }
+}
+
+/// The same for a deletion refused: the meeting that comes back has its guests. And one moved
+/// here to another calendar just before it's deleted is looked for where it is.
+#[test]
+fn a_deletion_on_sogo_refused_or_after_a_move_loses_and_mails_nothing() {
+    for refused in [true, false] {
+        let server = serve();
+        let (mut pim, mine) = on_sogo(&server, "NEEDS-ACTION");
+        let calendar = if refused { mine.calendar.clone() } else { format!("{}/dav/cal/another/", server.base) };
+        pim.deleted.push(Tombstone { href: mine.href.clone(), etag: mine.etag, calendar, guest_uid: "outside".into() });
+        server.data.lock().unwrap().refuses_delete = refused;
+        sync(&Dav::new(USER, PASSWORD), &AT, &pim, 100, Zone::UTC).unwrap();
+        let d = server.data.lock().unwrap();
+        assert!(d.mailed.is_empty(), "{:?}", d.mailed);
+        assert_eq!(d.items.values().any(|(_, v)| v.contains("ORGANIZER")), refused);
     }
 }

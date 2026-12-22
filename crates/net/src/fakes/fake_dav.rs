@@ -105,6 +105,12 @@ pub struct Data {
     pub open_principals: bool,
     /// Send the well-known addresses on to this one (another server's `/dav/`).
     pub well_known_to: Option<String>,
+    /// Refuse to store an item with guests, with this status, once it has the one without.
+    pub refuses_guests: Option<&'static str>,
+    /// Refuse every deletion (403).
+    pub refuses_delete: bool,
+    /// The answers it mailed organizers itself, as SOGo does (`Data::sogo_answers`).
+    pub mailed: Vec<String>,
 }
 
 /// Whether an `Authorization` value answers the fake's Digest challenge for this request.

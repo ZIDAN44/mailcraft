@@ -10,13 +10,13 @@
 //! organizer's `SCHEDULE-AGENT`, and SOGo mails that change itself.
 //!
 //! A guest's copy MailCraft puts in the calendar itself, of a meeting the server never had (an
-//! invitation from elsewhere), says so too, once answered, and carries a mark of its own
-//! ([`GUEST_COPY`]): the server sends no answer for it, MailCraft does, and the user's other
-//! computers know it from the mark. One not answered yet stays on this computer: SOGo answers
-//! the organizer itself for an answer changed in a copy it has, whatever the copy says, though
-//! for none stored new with it. An answer changed later, in a copy SOGo has, reaches the organizer
-//! twice when SOGo mails (Mailcow's setting): SOGo can't be told not to, and when it doesn't
-//! mail, MailCraft's is the only one.
+//! invitation from elsewhere), carries a mark of its own ([`GUEST_COPY`]), which the user's other
+//! computers know it by. Not answered yet, it says no `SCHEDULE-AGENT`, so an answer given in
+//! another program there is the server's to send (issue #537); answered here, it says
+//! `SCHEDULE-AGENT=CLIENT`: the server sends no answer for it, MailCraft does. SOGo mails the
+//! organizer for an answer changed in a copy it has, or for one deleted, whatever the copy and
+//! the request say, so there the copy is first stored without its organizer and guests
+//! (`net`'s `dav/syncing/pushing.rs`): changed from that, it mails nothing.
 //!
 //! A meeting the server put in the calendar itself (a colleague's on the same server) is answered
 //! there, and the server takes the answer to the organizer: by mail, or in the organizer's

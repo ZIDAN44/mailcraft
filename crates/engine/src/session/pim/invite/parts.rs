@@ -31,7 +31,9 @@ pub(crate) fn delete_items(p: &mut Pim, gone: &[StoredEvent]) -> bool {
     let mut remote = false;
     for g in gone.iter().filter(|g| !g.href.is_empty()) {
         if !p.deleted.iter().any(|t| t.href == g.href) {
-            p.deleted.push(Tombstone { href: g.href.clone(), etag: g.etag.clone(), calendar: g.calendar.clone() });
+            let ours = ical::is_guest_copy(&g.event) || p.guest_copies.contains(&g.event.uid);
+            let guest_uid = if ours { g.event.uid.clone() } else { String::new() };
+            p.deleted.push(Tombstone { href: g.href.clone(), etag: g.etag.clone(), calendar: g.calendar.clone(), guest_uid });
         }
         remote = true;
     }

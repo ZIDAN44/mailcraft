@@ -242,7 +242,7 @@ fn someone_elses_calendar_can_be_changed_by_an_editor() {
             ..Default::default()
         },
     ];
-    pim.deleted = vec![Tombstone { href: lunch.href.clone(), etag: String::new(), calendar: ana.clone() }];
+    pim.deleted = vec![Tombstone { href: lunch.href.clone(), etag: String::new(), calendar: ana.clone(), ..Default::default() }];
     let second = crate::ews_pim::sync(&c, &pim, 1_792_000_100).unwrap();
     assert!(second.errors.is_empty(), "{:?}", second.errors);
     assert!(second.pushed_events.iter().all(|e| e.calendar == ana), "they stay in Ana's calendar");
@@ -688,7 +688,7 @@ fn a_refused_delete_is_said_and_kept() {
     let first = crate::ews_pim::sync(&c, &pim, 1_792_000_000).unwrap();
     let href = first.events.iter().find(|e| e.event.summary == "Ben's call").map(|e| e.href.clone()).unwrap();
     pim.deleted = vec![
-        Tombstone { href: href.clone(), etag: String::new(), calendar: ben.clone() },
+        Tombstone { href: href.clone(), etag: String::new(), calendar: ben.clone(), ..Default::default() },
         Tombstone { href: "NOT-THERE".into(), etag: String::new(), ..Default::default() },
     ];
     let second = crate::ews_pim::sync(&c, &pim, 1_792_000_100).unwrap();
@@ -714,7 +714,8 @@ fn a_delete_of_an_id_that_isnt_one_is_said_once() {
     d.pim.push(PimItem::new("B1", "mailbox:ben@contoso.example", call.kids[0].clone()));
     let server = serve(d);
     let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
-    let tombstone = |href: &str, calendar: &str| Tombstone { href: href.into(), etag: String::new(), calendar: calendar.into() };
+    let tombstone =
+        |href: &str, calendar: &str| Tombstone { href: href.into(), etag: String::new(), calendar: calendar.into(), ..Default::default() };
     let mut pim = Pim { shared: vec!["ben@contoso.example".into()], ..Default::default() };
     pim.deleted = vec![
         tombstone("MALFORMED-1", ""),

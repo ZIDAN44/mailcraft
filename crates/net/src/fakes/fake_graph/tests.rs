@@ -162,7 +162,7 @@ fn other_peoples_calendars_are_written_where_allowed() {
             ..Default::default()
         },
     ];
-    pim.deleted = vec![Tombstone { href: lunch.href.clone(), etag: String::new(), calendar: ana.clone() }];
+    pim.deleted = vec![Tombstone { href: lunch.href.clone(), etag: String::new(), calendar: ana.clone(), ..Default::default() }];
     let second = crate::graph_pim::sync(&c, &pim, 1_792_000_100).unwrap();
     assert!(second.errors.is_empty(), "{:?}", second.errors);
     let d = server.data.lock().unwrap();
@@ -734,7 +734,7 @@ fn a_refused_delete_is_said_and_kept() {
     let first = crate::graph_pim::sync(&c, &pim, 1_792_000_000).unwrap();
     let href = first.events.iter().find(|e| e.event.summary == "Ben's call").map(|e| e.href.clone()).unwrap();
     pim.deleted = vec![
-        Tombstone { href: href.clone(), etag: String::new(), calendar: ben.clone() },
+        Tombstone { href: href.clone(), etag: String::new(), calendar: ben.clone(), ..Default::default() },
         Tombstone { href: "contact:NOT-THERE".into(), etag: String::new(), ..Default::default() },
     ];
     let second = crate::graph_pim::sync(&c, &pim, 1_792_000_100).unwrap();
@@ -758,7 +758,8 @@ fn a_delete_of_an_id_that_isnt_one_is_said_once() {
         .push(json!({"id": "B1", "calendar": "user:ben@contoso.example", "iCalUId": "b1", "subject": "Ben's call", "start": at(9), "end": at(10)}));
     let server = serve(d);
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let tombstone = |href: &str, calendar: &str| Tombstone { href: href.into(), etag: String::new(), calendar: calendar.into() };
+    let tombstone =
+        |href: &str, calendar: &str| Tombstone { href: href.into(), etag: String::new(), calendar: calendar.into(), ..Default::default() };
     let mut pim = Pim { shared: vec!["ben@contoso.example".into()], ..Default::default() };
     pim.deleted = vec![
         tombstone("MALFORMED-1", ""),

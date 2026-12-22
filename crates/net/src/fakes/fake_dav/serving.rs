@@ -119,6 +119,7 @@ impl Data {
             "PROPPATCH" if self.schedules && r.path == INBOX => self.set_availability(&r.body),
             "REPORT" => self.report(&r.path, &r.body),
             "PUT" => self.put_item(r),
+            "DELETE" if self.refuses_delete => reply("403 Forbidden"),
             "DELETE" => self.delete_item(&r.path, r.if_match.as_deref()),
             "MOVE" => self.move_item(r),
             // A task list made (issue #294): the one the fake keeps, when it has none.
@@ -268,7 +269,9 @@ impl Data {
             }
             return ("207 Multi-Status", Vec::new(), multistatus(&rs));
         }
-        if p != CAL && p != BOOK && p != TASKS && !(p == HOME && self.home) {
+        // (An item at SOGo's kind of address is in a folder of its own.)
+        let sogo = p.trim_end_matches('/') == format!("{CAL}SOGo");
+        if !sogo && p != CAL && p != BOOK && p != TASKS && !(p == HOME && self.home) {
             return reply("404 Not Found");
         }
         let field = if p == BOOK { "card:address-data" } else { "c:calendar-data" };
@@ -288,6 +291,12 @@ impl Data {
         if self.forbidden.iter().any(|f| f == p) {
             return reply("403 Forbidden");
         }
+        if let Some(status) = self.refuses_guests
+            && r.body.contains("ORGANIZER")
+            && self.items.get(p).is_some_and(|(_, v)| !v.contains("ORGANIZER"))
+        {
+            return reply(status);
+        }
         let taken = !self.items.contains_key(p)
             && uid_of(&r.body).is_some_and(|u| {
                 let folder = p.rsplit_once('/').map_or("", |(f, _)| f);
@@ -304,10 +313,25 @@ impl Data {
             _ => true,
         };
         if ok {
+            if let Some((_, old)) = self.items.get(p) {
+                self.sogo_answers(p, answer_in(old), answer_in(&r.body));
+            }
             let etag = self.put(p, &r.body);
             ("201 Created", vec![("ETag", etag)], String::new())
         } else {
             reply("412 Precondition Failed")
+        }
+    }
+
+    /// SOGo's way (an item whose path has `/SOGo/`), as a Mailcow showed it: an answer of the
+    /// user's changed in a meeting's copy it has, or the copy deleted, is mailed to the organizer,
+    /// whatever the copy or the request says; nothing for a copy that was no meeting.
+    fn sogo_answers(&mut self, path: &str, was: Option<String>, now: Option<String>) {
+        if let (Some(was), Some(now)) = (was, now)
+            && path.contains("/SOGo/")
+            && was != now
+        {
+            self.mailed.push(now);
         }
     }
 
@@ -373,11 +397,19 @@ impl Data {
         {
             return reply("412 Precondition Failed");
         }
-        if self.items.remove(p).is_some() {
+        if let Some((_, old)) = self.items.remove(p) {
+            self.sogo_answers(p, answer_in(&old), Some("DECLINED".into()));
             self.ctag += 1;
             reply("204 No Content")
         } else {
             reply("404 Not Found")
         }
     }
+}
+
+/// The user's answer in a meeting's copy (`None`: they aren't asked).
+fn answer_in(data: &str) -> Option<String> {
+    let events = mailcraft_model::ical::parse(data, 0).events;
+    let e = events.first().filter(|e| e.organizer.is_some())?;
+    e.attendees.iter().find(|a| a.email.eq_ignore_ascii_case(USER)).map(|a| a.partstat.clone())
 }

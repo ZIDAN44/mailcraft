@@ -109,6 +109,11 @@ impl Session {
                 && e.event.recurrence_id.is_some()
                 && mailcraft_model::pim::is_server_calendar(&e.calendar))
         });
+        for uid in &sync.guest_copies {
+            if !p.guest_copies.contains(uid) {
+                p.guest_copies.push(uid.clone());
+            }
+        }
         // What was stored: its address and version, and no longer to send (unless it changed
         // again meanwhile).
         for x in &sync.pushed_events {
@@ -123,7 +128,13 @@ impl Session {
                 match p.deleted.iter_mut().find(|g| g.href == x.href) {
                     Some(g) => g.etag = x.etag.clone(),
                     None => {
-                        p.deleted.push(mailcraft_model::pim::Tombstone { href: x.href.clone(), etag: x.etag.clone(), calendar: x.calendar.clone() })
+                        let guest_uid = if sync.guest_copies.contains(&x.event.uid) { x.event.uid.clone() } else { String::new() };
+                        p.deleted.push(mailcraft_model::pim::Tombstone {
+                            href: x.href.clone(),
+                            etag: x.etag.clone(),
+                            calendar: x.calendar.clone(),
+                            guest_uid,
+                        })
                     }
                 }
                 continue;
