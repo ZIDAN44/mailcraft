@@ -553,11 +553,20 @@ fn only_mail_that_arrives_later_is_announced() {
     let news: Vec<String> = s.take_new_mail().into_iter().map(|m| m.subject).collect();
     assert_eq!(news, vec!["m5".to_string()]);
     assert!(s.take_new_mail().is_empty(), "announced once");
+    // Counted on the taskbar till a window is used, or it's read elsewhere (issue #542).
+    assert_eq!(s.came_in(), 1, "not the backlog, nor the read or old one");
+    save(vec![m(7, false, 5), m(5, true, 10), m(2, false, 60), m(1, false, 120)]);
+    s.apply(Event::FolderChanged { account: id.clone(), folder: "INBOX".into() });
+    assert_eq!(s.came_in(), 1, "7 came, 5 was read elsewhere");
+    s.window_used();
+    assert_eq!(s.came_in(), 0);
+    s.take_new_mail();
     // Switched off: nothing.
     s.run("view.notifications", &json!({"on": false})).unwrap();
-    save(vec![m(6, false, 1), m(5, false, 10)]);
+    save(vec![m(8, false, 1), m(7, false, 10)]);
     s.apply(Event::FolderChanged { account: id.clone(), folder: "INBOX".into() });
     assert!(s.take_new_mail().is_empty());
+    assert_eq!(s.came_in(), 0);
 }
 
 /// A new account whose Inbox was empty at its first sync: nothing said the Inbox changed, so

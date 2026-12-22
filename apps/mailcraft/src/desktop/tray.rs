@@ -25,6 +25,8 @@ use mailcraft_ui_egui::{KeptOnClose, MailApp};
 
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 mod badge;
+#[cfg(windows)]
+pub(crate) mod taskbar;
 
 /// Whether the icon is in the notification area now.
 static SHOWN: AtomicBool = AtomicBool::new(false);

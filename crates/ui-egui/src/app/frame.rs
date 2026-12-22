@@ -107,6 +107,21 @@ impl MailApp {
         (self.ui.title_shown.clone(), tl!("Open MailCraft").to_string(), tl!("Exit").to_string(), unread)
     }
 
+    /// How many messages came in since a window of MailCraft's was last used, and that in words,
+    /// for its button on the taskbar (issue #542). One in use now has seen them.
+    pub fn new_on_taskbar(&mut self, ctx: &egui::Context) -> (u32, String) {
+        if ctx.input(|i| i.raw.viewports.values().any(|v| v.focused == Some(true))) {
+            self.session.window_used();
+        }
+        let n = self.session.came_in();
+        let said = match n {
+            0 => String::new(),
+            1 => tl!("New message").to_string(),
+            n => tf!("{n} new messages", n = n),
+        };
+        (n, said)
+    }
+
     /// MailCraft started with its window put away (issue #116): `hidden` in the notification
     /// area, or minimized where a hidden window couldn't be brought back.
     pub fn started_away(&mut self, hidden: bool) {

@@ -310,6 +310,12 @@ impl Session {
         if !self.cache.contains_key(&k) {
             return;
         }
+        // What came in and was read elsewhere, moved or deleted since isn't counted any more.
+        if self.came_in.iter().any(|k| k.account == account && k.folder == folder) {
+            let unread: std::collections::HashSet<u32> =
+                self.folder_state(account, folder).messages.iter().filter(|m| !m.flags.seen).map(|m| m.key.uid).collect();
+            self.came_in.retain(|k| k.account != account || k.folder != folder || (k.validity == validity && unread.contains(&k.uid)));
+        }
         // A data file's mail coming in (or its import waiting to go on) isn't new: no rules,
         // nothing announced; what it brought is the backlog from then on.
         if self.importing.held(account) {
@@ -355,6 +361,9 @@ impl Session {
         let fresh: Vec<Summary> =
             arrived.into_iter().filter(|m| !m.flags.seen && m.when() >= cutoff && !quiet.contains(&m.key) && announced(m)).collect();
         if self.prefs.notify {
+            self.came_in.extend(fresh.iter().map(|m| m.key.clone()));
+            let excess = self.came_in.len().saturating_sub(1000);
+            self.came_in.drain(..excess);
             self.new_mail.extend(fresh.into_iter().rev());
             // A burst (a first sync, a long time offline) is summed up by the UI; keep it bounded.
             let excess = self.new_mail.len().saturating_sub(50);
@@ -379,6 +388,18 @@ impl Session {
     /// New mail to announce since the last call.
     pub fn take_new_mail(&mut self) -> Vec<Summary> {
         std::mem::take(&mut self.new_mail)
+    }
+
+    /// How much new mail was announced since a window was last used ([`Session::window_used`]),
+    /// still unread: the count on the taskbar button (issue #542). None with announcing new mail
+    /// off, or for what isn't announced (Other's mail, when that comes in quietly).
+    pub fn came_in(&self) -> u32 {
+        u32::try_from(self.came_in.len()).unwrap_or(u32::MAX)
+    }
+
+    /// A window of MailCraft's is being used: what came in till now is seen.
+    pub fn window_used(&mut self) {
+        self.came_in.clear();
     }
 
     /// Unread mail in every Inbox (for the window title and badges).

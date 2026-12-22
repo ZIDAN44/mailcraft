@@ -40,9 +40,31 @@ pub(super) fn badged(icon: &[u8], size: u32, unread: u32) -> Vec<u8> {
         return out;
     }
     // Its figures as big as fit: a pixel of the font is `scale` of the icon's.
+    let scale = if text.len() <= 2 { side / 21 } else { side / 32 }.max(1);
+    pill(&mut out, side, &text, scale);
+    out
+}
+
+/// The badge alone, for a picture of its own (`size` square, RGBA): as big as it fits, over
+/// Windows' taskbar button (issue #542). Past 99, "9+": three figures can't be read that small.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(super) fn alone(size: u32, count: u32) -> Vec<u8> {
+    let side = usize::try_from(size).unwrap_or(0).min(256);
+    let mut out = vec![0u8; side * side * 4];
+    let text = match count {
+        0 => return out,
+        1..=99 => count.to_string(),
+        _ => "9+".to_string(),
+    };
+    pill(&mut out, side, &text, if text.len() == 1 { side * 3 / 32 } else { side / 16 }.max(1));
+    out
+}
+
+/// The badge saying `text` over the lower right corner of a `side` square picture, a pixel of the
+/// font `scale` of the picture's.
+fn pill(out: &mut [u8], side: usize, text: &str, scale: usize) {
     let chars: Vec<[u8; 7]> = text.chars().filter_map(|c| GLYPHS.iter().find(|(g, _)| *g == c).map(|(_, rows)| *rows)).collect();
     let n = chars.len();
-    let scale = if n <= 2 { side / 21 } else { side / 32 }.max(1);
     let gap = scale;
     let text_w = n * 5 * scale + n.saturating_sub(1) * gap;
     let text_h = 7 * scale;
@@ -78,8 +100,8 @@ pub(super) fn badged(icon: &[u8], size: u32, unread: u32) -> Vec<u8> {
                 continue;
             }
             // The white rim first, the red over it.
-            blend(&mut out, side, px, py, WHITE, outer);
-            blend(&mut out, side, px, py, RED, fill);
+            blend(out, side, px, py, WHITE, outer);
+            blend(out, side, px, py, RED, fill);
         }
     }
     // The figures, centred in it.
@@ -94,13 +116,12 @@ pub(super) fn badged(icon: &[u8], size: u32, unread: u32) -> Vec<u8> {
                 }
                 for dy in 0..scale {
                     for dx in 0..scale {
-                        blend(&mut out, side, gx + col * scale + dx, top + row * scale + dy, WHITE, 1.0);
+                        blend(out, side, gx + col * scale + dx, top + row * scale + dy, WHITE, 1.0);
                     }
                 }
             }
         }
     }
-    out
 }
 
 /// `color` over the pixel at (`x`, `y`) of a `side` square picture, `share` of it.
@@ -173,6 +194,20 @@ mod tests {
         for n in [7, 42, 120] {
             assert!(reds(n) < SIDE as usize, "{n}: within the icon");
         }
+    }
+
+    /// Alone, it takes most of its picture, its figures white in it; none is an empty picture.
+    #[test]
+    fn alone_the_badge_fills_its_picture() {
+        assert!(alone(32, 0).iter().all(|b| *b == 0));
+        for n in [1, 9, 42, 99, 100, 5000] {
+            let p = alone(32, n);
+            let px: Vec<&[u8; 4]> = p.as_chunks::<4>().0.iter().collect();
+            let red = px.iter().filter(|c| ***c == RED).count();
+            assert!(red > 32 * 32 / 4, "{n}: {red} red");
+            assert!(px.iter().filter(|c| ***c == WHITE).count() > 20, "{n}: figures");
+        }
+        assert_eq!(alone(32, 100), alone(32, 5000));
     }
 
     /// A picture that isn't the size given, or too small for figures, comes back as it is.

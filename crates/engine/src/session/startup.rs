@@ -114,6 +114,7 @@ impl Session {
             replaced: Vec::new(),
             tidy_waiting: Vec::new(),
             new_mail: Vec::new(),
+            came_in: Vec::new(),
             rules: Vec::new(),
             snoozes: Vec::new(),
             snoozes_looked: organize::SnoozesLooked::default(),

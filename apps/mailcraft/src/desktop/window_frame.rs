@@ -73,6 +73,9 @@ impl FrameGuard {
 }
 
 #[cfg(target_os = "windows")]
+pub(crate) use platform::find_window;
+
+#[cfg(target_os = "windows")]
 mod platform {
     use super::FrameGuard;
     use eframe::wgpu::rwh::{HasWindowHandle, RawWindowHandle};
@@ -159,7 +162,7 @@ mod platform {
 
     /// The top-level window with the given raw handle. `EnumWindows` hands out real `HWND`s, so
     /// this matches winit's own window without wrapping a raw handle (which needs `unsafe`).
-    fn find_window(target: isize) -> Option<HWND> {
+    pub(crate) fn find_window(target: isize) -> Option<HWND> {
         let mut found = None;
         let _ = winsafe::EnumWindows(|hwnd| {
             if hwnd.ptr() as isize == target {

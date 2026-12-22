@@ -31,6 +31,7 @@ on GitHub.
 - An account added with the settings its mail service gives for its domain (its own autoconfig file, or the organisation's) has the pages of help that file names in **File › Info**, under **Help from your mail service**, in your language where it gives one: where to change your password, say. Opened only when you click **Open**. Those of Thunderbird's provider database aren't taken: they're about setting up Thunderbird (#486).
 - On Linux, text selected in a message is pasted with a middle click in any program, as elsewhere there.
 - An event can be copied to a new one, as in Outlook: drag it with **Ctrl** held, or **⋯ › Copy to new event** in its window. The copy opens where you let go, with everything filled in, and nothing is stored or sent until you save it. Your own meeting's guests are kept and asked anew; a copy of someone else's meeting invites no one. In a box of guests or recipients, **Ctrl+A**, **Ctrl+C** and **Ctrl+X** take them all, to paste in another (#539).
+- On Windows, MailCraft's taskbar button counts the new mail that came since you last used it, while new mail is announced (#542).
 - A folder can show how many messages it has in all, instead of how many are unread, as Outlook's folders can: right-click it, **Properties…** (#527).
 
 ### Changed

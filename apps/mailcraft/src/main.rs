@@ -99,6 +99,9 @@ struct App {
     monitors_looked: Option<std::time::Instant>,
     /// MailCraft's icon in the notification area, while it's kept running there.
     tray: desktop::tray::Tray,
+    /// New mail's count on the taskbar button (issue #542).
+    #[cfg(windows)]
+    taskbar: desktop::tray::taskbar::Taskbar,
     /// AI agents' control channel, while the user lets them in (issue #255).
     agents: desktop::agents::Channel,
 }
@@ -158,11 +161,11 @@ impl App {
 // Each part of a frame runs under the guard: a panic in it is said and MailCraft goes on, rather
 // than ending with the messages being written (`MailApp::frame_part_ended`).
 impl eframe::App for App {
-    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         let shared = Arc::clone(&self.app);
         let mut app = MailApp::lock(&shared);
         app.frame_part_starts(FramePart::Logic);
-        let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.logic_unguarded(&mut app, ctx)));
+        let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.logic_unguarded(&mut app, ctx, frame)));
         app.frame_part_ended(ctx, FramePart::Logic, ran);
     }
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
@@ -188,7 +191,7 @@ impl eframe::App for App {
 impl App {
     // Every frame, the window minimized or hidden too (when eframe runs no `ui`): started again,
     // this window comes forward instead of a second one, and opens what that launch handed over.
-    fn logic_unguarded(&mut self, app: &mut MailApp, ctx: &egui::Context) {
+    fn logic_unguarded(&mut self, app: &mut MailApp, ctx: &egui::Context, #[cfg_attr(not(windows), allow(unused))] frame: &eframe::Frame) {
         // The GPU device is gone: what's being written is kept as drafts and MailCraft closes, as
         // nothing can be drawn any more.
         if self.lost.as_ref().is_some_and(graphics::LostWatch::lost) {
@@ -216,6 +219,8 @@ impl App {
         // An update ready while the window is minimized or behind others: the system says so.
         app.follow_update(ctx);
         self.tray.follow(app, ctx);
+        #[cfg(windows)]
+        self.taskbar.follow(app, ctx, frame);
         // A close from the taskbar or the Dock while minimized: asked about here, as `ui` doesn't run.
         app.logic(ctx);
         // On a Mac a close nothing held open quits through AppKit (`terminate:`, craft-quit); last,
@@ -705,6 +710,8 @@ fn run(options: eframe::NativeOptions, started: Started) -> eframe::Result {
                     looked: std::time::Instant::now(),
                     monitors_looked: None,
                     tray: desktop::tray::Tray::new(native_wayland),
+                    #[cfg(windows)]
+                    taskbar: Default::default(),
                     agents: desktop::agents::Channel::new(root.clone()),
                 }
             });
