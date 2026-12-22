@@ -85,6 +85,7 @@ on GitHub.
 - Pasting while the program that copied doesn't answer holds MailCraft up for a moment once, not at every paste: three pastes from one that hung held the window for 13 seconds on Linux, and now for 3. On Windows too, a paste no longer waits until it answers.
 - On a Mac, MailCraft keeps its own icon in the Dock while it runs, as the system draws it, where a flat picture without the usual margin replaced it.
 - On Linux, a program MailCraft opens (the browser, a document's own) no longer gets the settings MailCraft gives itself when it starts again on the software renderer, which made that program slow too.
+- On Windows, showing a folder with a comma in its name opens that folder; Explorer opened another.
 
 ### Security
 

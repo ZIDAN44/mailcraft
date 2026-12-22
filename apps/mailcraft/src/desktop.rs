@@ -526,11 +526,7 @@ pub(crate) fn shell_open(target: &std::ffi::OsStr) -> Result<(), String> {
         // A folder opens in Explorer: ShellExec_RunDLL quietly does nothing with one (Options ›
         // Data files › Open folder never opened).
         if std::path::Path::new(target).is_dir() {
-            return std::process::Command::new(crate::windows_programs::path("explorer.exe"))
-                .arg(target)
-                .spawn()
-                .map(drop)
-                .map_err(|e| e.to_string());
+            return explorer(target).spawn().map(drop).map_err(|e| e.to_string());
         }
         std::process::Command::new(crate::windows_programs::path("rundll32.exe"))
             .arg("shell32.dll,ShellExec_RunDLL")
@@ -562,6 +558,25 @@ pub(crate) fn shell_open(target: &std::ffi::OsStr) -> Result<(), String> {
     {
         open::that_detached(target).map_err(|e| e.to_string())
     }
+}
+
+/// Explorer, to show the folder `target`: in quotes where a comma is in it and Rust adds none (it
+/// quotes for a space alone), as Explorer takes what follows a comma for another argument, and
+/// opened another folder.
+#[cfg(windows)]
+fn explorer(target: &std::ffi::OsStr) -> std::process::Command {
+    use std::os::windows::process::CommandExt as _;
+    let mut cmd = std::process::Command::new(crate::windows_programs::path("explorer.exe"));
+    let text = target.to_string_lossy();
+    if text.contains(',') && !text.contains([' ', '\t', '"']) {
+        let mut quoted = std::ffi::OsString::from("\"");
+        quoted.push(target);
+        quoted.push("\"");
+        cmd.raw_arg(quoted);
+    } else {
+        cmd.arg(target);
+    }
+    cmd
 }
 
 /// Most bytes a picture taken from Office's clipboard folder may have.
@@ -603,6 +618,15 @@ fn office_file(src: &str) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A folder with a comma in its name goes to Explorer in quotes.
+    #[cfg(windows)]
+    #[test]
+    fn a_folder_with_a_comma_is_quoted_for_explorer() {
+        let line = |folder: &str| format!("{:?}", explorer(std::ffi::OsStr::new(folder)));
+        assert!(line(r"D:\Mail,old").ends_with(r#" "D:\Mail,old""#), "{}", line(r"D:\Mail,old"));
+        assert!(!line(r"D:\Mail").contains("\"\""), "{}", line(r"D:\Mail"));
+    }
 
     /// Chinese on macOS 26, which has no `PingFang.ttc`, comes in another Chinese font, never in a
     /// Japanese or Korean one first, nor in the PingFang egui can't draw (issue #411). Each font
