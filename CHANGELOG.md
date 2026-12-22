@@ -103,6 +103,7 @@ on GitHub.
 - A meeting accepted in another program (a phone, the server's web calendar) shows as its organizer meant it to, **Busy** for most, where it went on showing as **Tentative** (#541).
 - Clicking a new mail notification shows the message when MailCraft is at the calendar, people or tasks too, and with the reading pane off it opens in a window of its own, where nothing seemed to happen (#273).
 - A portable copy asks whether to keep a sign-in made in the browser, as it does a password, and an account waiting for its sign-in no longer says over and over that it isn't connected (#549).
+- A calendar server that offers no way to sign in that MailCraft has says so, instead of that the password was refused; a calendar password missing from the system's keychain is said too; and iCloud's contacts are found when only its calendar server is given, and the other way round (#535).
 - **Not an email address** under a recipient box, and a message's attachments and encryption line, start where the box does; and **Marked as read** in **File › Options › Mail** has no stray speck under it.
 
 ### Security

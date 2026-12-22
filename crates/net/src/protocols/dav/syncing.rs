@@ -60,7 +60,10 @@ impl Run<'_> {
 pub(crate) fn stored(home: Option<&str>, at: &Where, given: Option<&str>, found_at: Option<&str>) -> (Option<String>, bool) {
     let Some(home) = home.filter(|h| !h.is_empty()) else { return (None, false) };
     let host = Url::parse(home).map(|u| u.host).unwrap_or_default();
-    let given = given.filter(|g| !g.trim().is_empty()).and_then(given_url).and_then(|g| Url::parse(&g).ok());
+    let given = given.filter(|g| !g.trim().is_empty()).and_then(given_url);
+    // None given: found from the other kind's (iCloud's), it's on that one's site.
+    let given = given.or_else(|| others_server(Kind::Contacts, at)).or_else(|| others_server(Kind::Calendars, at));
+    let given = given.and_then(|g| Url::parse(&g).ok());
     let own = guard::Guard::new(at.email, at.imap_host).own(&host);
     // On the site of the given address's host, or of the host it was found at from there (where
     // a redirect sent MailCraft on, which took it on that host's site: found in the ninth review,
@@ -77,6 +80,13 @@ pub(crate) fn stored(home: Option<&str>, at: &Where, given: Option<&str>, found_
     }
     log::info!("calendars and contacts: the home kept is on {host}, not a server of the account's: looked for again");
     (None, true)
+}
+
+/// Where to look for `kind` when no address was given for it and nothing was found: its server
+/// at the service whose address was given for the other kind (iCloud's, issue #535).
+fn others_server(kind: Kind, at: &Where) -> Option<String> {
+    let other = if kind == Kind::Calendars { at.carddav } else { at.caldav };
+    guard::other_kinds_server(kind, &given_url(other?)?)
 }
 
 /// Sync an account's calendars and address books with its server. `pim` is what the engine
@@ -96,7 +106,10 @@ pub fn sync(dav: &Dav, at: &Where, pim: &Pim, now: i64, local: mailcraft_model::
         let given = given.filter(|g| !g.trim().is_empty());
         let found = match given {
             Some(g) => dav.home_given_at(kind, g).map(Some),
-            None => dav.discover(kind, at.email, at.imap_host).map(|h| h.map(|h| (h, None))),
+            None => match (dav.discover(kind, at.email, at.imap_host), others_server(kind, at)) {
+                (Ok(None), Some(other)) => Ok(dav.home_given_at(kind, &other).inspect_err(|e| log::info!("nothing at {other}: {e}")).ok()),
+                (found, _) => found.map(|h| h.map(|h| (h, None))),
+            },
         };
         match found {
             Err(NetError::No(e)) if given.is_some() => {

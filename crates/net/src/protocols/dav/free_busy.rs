@@ -43,7 +43,7 @@ impl Dav {
         let resp = self.send(&req)?;
         match resp.status {
             200..=299 => Ok(schedule_answers(&String::from_utf8_lossy(&resp.body), people)),
-            401 => Err(NetError::Auth("the calendar server refused the user name or password".into())),
+            401 => Err(self.sign_in_refused(&resp)),
             s => Err(NetError::No(format!("the calendar server didn't give free/busy times (HTTP {s})"))),
         }
     }

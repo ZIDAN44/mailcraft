@@ -56,7 +56,7 @@ impl Dav {
         }
         let resp = self.send(&req)?;
         if resp.status == 401 {
-            return Err(NetError::Auth("the calendar server refused the user name or password".into()));
+            return Err(self.sign_in_refused(&resp));
         }
         if let Some(why) = self.token_refused(&resp) {
             return Err(NetError::Auth(why));

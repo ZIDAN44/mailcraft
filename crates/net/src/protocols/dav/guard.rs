@@ -60,6 +60,19 @@ pub(super) fn asks_for_password(headers: &[(String, String)]) -> bool {
         .any(|(scheme, _)| scheme == "basic" || scheme == "digest")
 }
 
+/// Where a service keeps the other kind when the address given is only one kind's own server:
+/// iCloud's calendars are at `caldav.icloud.com` and its contacts at `contacts.icloud.com`, and
+/// either address asked for the other kind answers HTTP 400 (issue #535).
+pub(super) fn other_kinds_server(kind: super::Kind, start: &str) -> Option<String> {
+    let u = Url::parse(start).ok()?;
+    let host = match (kind, u.host.to_ascii_lowercase().as_str()) {
+        (super::Kind::Contacts, "caldav.icloud.com") => "contacts.icloud.com",
+        (super::Kind::Calendars, "contacts.icloud.com") => "caldav.icloud.com",
+        _ => return None,
+    };
+    (u.path.is_empty() || u.path == "/").then(|| format!("https://{host}/"))
+}
+
 /// Whether `named`, the `what` (a principal, a home) a server named, is on the same site as
 /// `site`, the host of the address the user gave (none: anywhere). Elsewhere it's said, and the
 /// password isn't sent there.
@@ -83,6 +96,24 @@ pub(super) fn reached_from(site: Option<&str>, answered: &str, named: &str) -> b
 }
 
 impl Dav {
+    /// What a 401 means: the password refused, or a server asking to be signed in to in none of
+    /// the ways MailCraft can, which another password wouldn't change (issue #535).
+    pub(super) fn sign_in_refused(&self, resp: &Response) -> NetError {
+        let mut offered: Vec<String> = resp
+            .headers
+            .iter()
+            .filter(|(k, _)| k.eq_ignore_ascii_case("WWW-Authenticate"))
+            .flat_map(|(_, v)| digest::challenges(v))
+            .map(|(scheme, _)| scheme.chars().filter(|c| c.is_ascii_graphic()).take(40).collect())
+            .collect();
+        offered.dedup();
+        offered.truncate(5);
+        if self.has_token() || offered.is_empty() || asks_for_password(&resp.headers) {
+            return NetError::Auth("the calendar server refused the user name or password".into());
+        }
+        NetError::Auth(format!("the calendar server offers no way to sign in that MailCraft has (it offers {})", offered.join(", ")))
+    }
+
     /// Looking for the server of the account `email` (its mail server `mail_host`) from here on,
     /// until [`Dav::found`]: the password goes only to a server of the account's that asks for it.
     pub(crate) fn looking_for(&self, email: &str, mail_host: &str) {

@@ -257,7 +257,7 @@ impl Dav {
             // not read), and asking for the password again wouldn't change it; unless it's Google
             // refusing the access token itself.
             if resp.status == 401 {
-                return Err(NetError::Auth("the calendar server refused the user name or password".into()));
+                return Err(self.sign_in_refused(&resp));
             }
             if let Some(why) = self.token_refused(&resp) {
                 return Err(NetError::Auth(why));
@@ -321,6 +321,7 @@ impl Dav {
     /// ([`crate::dav::stored`]).
     pub fn home_given_at(&self, kind: Kind, given: &str) -> Result<(String, Option<String>)> {
         let start = given_url(given).ok_or_else(|| NetError::No(format!("`{}` isn't an https:// address", given.trim())))?;
+        let start = guard::other_kinds_server(kind, &start).unwrap_or(start);
         let mut tries = vec![start.clone()];
         if let Ok(u) = Url::parse(&start)
             && (u.path.is_empty() || u.path == "/")
@@ -589,7 +590,7 @@ impl Dav {
         }
         match resp.status {
             200..=299 => Ok(Ok(resp.header("ETag").unwrap_or_default().to_string())),
-            401 => Err(NetError::Auth("the calendar server refused the user name or password".into())),
+            401 => Err(self.sign_in_refused(&resp)),
             s => {
                 // Where, and on which condition: what tells a wrong address (404, issue #147's
                 // Zoho) from a copy the server says changed (412) in the log (never the item).
@@ -620,7 +621,7 @@ impl Dav {
         }
         match resp.status {
             200..=299 => Ok(Ok(())),
-            401 => Err(NetError::Auth("the calendar server refused the user name or password".into())),
+            401 => Err(self.sign_in_refused(&resp)),
             s => Ok(Err(s)),
         }
     }
@@ -647,7 +648,7 @@ impl Dav {
         }
         match resp.status {
             200..=299 | 404 | 410 => Ok(Ok(())),
-            401 => Err(NetError::Auth("the calendar server refused the user name or password".into())),
+            401 => Err(self.sign_in_refused(&resp)),
             s => Ok(Err(Refused::from_status(s))),
         }
     }
@@ -676,7 +677,7 @@ impl Dav {
                     .and_then(|(items, _)| items.iter().find_map(|i| i.props.get("getetag")).cloned())
                     .unwrap_or_default())),
             },
-            401 => Err(NetError::Auth("the calendar server refused the user name or password".into())),
+            401 => Err(self.sign_in_refused(&resp)),
             s => {
                 log::info!("calendars and contacts: MOVE {from} answered HTTP {s}");
                 Ok(Err(Refused::from_status(s)))

@@ -493,3 +493,64 @@ fn a_redirected_answers_addresses_are_from_where_it_was_answered() {
     let dav = Dav::new(USER, PASSWORD);
     assert_eq!(dav.outbox(&format!("{base}/cal")).unwrap(), Some(format!("{base}/dav/cal/me/outbox/")));
 }
+
+/// Issue #535: iCloud offers its own scheme first and Basic after it, and is signed in to with
+/// Basic. A server that offers nothing MailCraft has is said to, not taken for a wrong password.
+#[test]
+fn a_scheme_mailcraft_doesnt_have_is_passed_over_and_said_when_its_the_only_one() {
+    let apples = || ("WWW-Authenticate", "X-MobileMe-AuthToken realm=\"MMCalDav\"".to_string());
+    let (url, _) = host(move |_, _, signed| {
+        if signed {
+            ("207 Multi-Status", vec![], names("/me/", "/me/calendars/"))
+        } else {
+            ("401 Unauthorized", vec![apples(), ("WWW-Authenticate", "Basic realm=\"MMCalDav\"".into())], String::new())
+        }
+    });
+    assert_eq!(Dav::new(USER, PASSWORD).home_given(Kind::Calendars, &url).unwrap(), format!("{url}/me/calendars/"));
+    let why = |headers: Vec<(&'static str, String)>| {
+        let (url, _) = host(move |_, _, _| ("401 Unauthorized", headers.clone(), String::new()));
+        Dav::new(USER, PASSWORD).home_given(Kind::Calendars, &url).unwrap_err().to_string()
+    };
+    let alone = why(vec![apples()]);
+    assert!(alone.contains("offers no way to sign in that MailCraft has (it offers x-mobileme-authtoken)"), "{alone}");
+    for refused in [why(vec![]), why(vec![apples(), ("WWW-Authenticate", "Basic realm=\"x\"".into())])] {
+        assert!(refused.contains("refused the user name or password"), "{refused}");
+    }
+}
+
+/// Issue #535: iCloud's one address given for both is only its calendars' server: contacts are
+/// looked for on theirs. An address with a path, and any other server, is asked as given.
+#[test]
+fn icloud_contacts_are_looked_for_on_their_own_server() {
+    let at = guard::other_kinds_server;
+    assert_eq!(at(Kind::Contacts, "https://caldav.icloud.com/").as_deref(), Some("https://contacts.icloud.com/"));
+    assert_eq!(at(Kind::Calendars, "https://contacts.icloud.com/").as_deref(), Some("https://caldav.icloud.com/"));
+    for as_given in [
+        "https://contacts.icloud.com/",
+        "https://caldav.icloud.com/1234/carddavhome/",
+        "https://caldav.icloud.com.example/",
+        "https://caldav.example/",
+    ] {
+        assert_eq!(at(Kind::Contacts, as_given), None, "{as_given}");
+    }
+}
+
+/// Found in review: with only iCloud's calendar address given, an Apple ID at another domain had
+/// no contacts. Theirs is looked for, and the home found there is kept.
+#[test]
+fn icloud_contacts_are_kept_with_only_the_calendars_address_given() {
+    let at = |caldav| Where {
+        email: "riley@studio.example",
+        username: "",
+        others: &[],
+        imap_host: "mail.studio.example",
+        caldav,
+        carddav: None,
+        mails: true,
+        own_sign_in: false,
+    };
+    let home = "https://p42-contacts.icloud.com/123/carddavhome/";
+    assert_eq!(syncing::stored(Some(home), &at(Some("caldav.icloud.com")), None, None), (Some(home.to_string()), false));
+    assert_eq!(syncing::stored(Some(home), &at(Some("https://caldav.example/")), None, None), (None, true));
+    assert_eq!(syncing::stored(Some(home), &at(None), None, None), (None, true));
+}

@@ -186,7 +186,15 @@ impl Worker {
         // Password auth: the DAV username's password, or the mail password.
         let given = self.acc.dav.clone().unwrap_or_default();
         let (user, password) = match &given.username {
-            Some(u) => (u.clone(), self.creds.as_ref().and_then(|c| c.get_secret(&self.acc, DAV_SECRET)).unwrap_or_default()),
+            // Not kept, or the keychain didn't give it: said, never an empty one sent and taken
+            // for a wrong password (issue #535).
+            Some(u) => match self.creds.as_ref().and_then(|c| c.get_secret(&self.acc, DAV_SECRET)).filter(|p| !p.is_empty()) {
+                Some(p) => (u.clone(), p),
+                None => {
+                    let why = "the calendar server's password isn't in the keychain: type it again in the account's calendar and contacts settings";
+                    return Err(NetError::Auth(why.into()));
+                }
+            },
             None => (self.acc.login_name().to_string(), Auth::held(&self.auth).secret.clone()),
         };
         let host = self.acc.pop.as_ref().map_or(self.acc.imap.host.as_str(), |p| p.host.as_str());
