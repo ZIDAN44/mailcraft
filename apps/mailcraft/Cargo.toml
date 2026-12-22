@@ -148,4 +148,4 @@ x11rb = { version = "0.14", features = ["xtest"] }
 
 # Dragging attachments out of the window to other apps (Linux and the BSDs: `window/xdnd.rs`).
 [target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]
-drag = "2.1"
+drag = "2.2"

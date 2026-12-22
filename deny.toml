@@ -39,10 +39,6 @@ unsound = "all"
 yanked = "deny"
 unmaintained = "workspace"
 ignore = [
-    # glib 0.18 is in Cargo.lock only: `drag` (dragging attachments out, Windows and macOS only
-    # here) lists gtk for Linux and the BSDs, where MailCraft uses its own `xdnd.rs` instead, so
-    # no build of MailCraft compiles glib (`cargo tree -i glib --target <any>` prints nothing).
-    { id = "RUSTSEC-2024-0429", reason = "glib only in the lockfile, through drag's Linux deps; never built" },
     # chrono and chrono-tz are unmaintained (no vulnerability; every version, no release to move
     # to). The Craft apps' Rust house rules have time go through chrono, as PdfCraft does: a
     # successor is chosen in craft-contrib's standards/house-rules-rust.md first (storytold/pdfcraft#7647).

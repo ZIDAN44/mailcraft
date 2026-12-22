@@ -39,7 +39,7 @@ blake2 = "0.11"
 serde = { workspace = true }
 serde_json = { workspace = true }
 # WebDAV answers (CalDAV, CardDAV).
-quick-xml = "0.42"
+quick-xml = "0.43"
 # Outlook data files (.pst), read for importing and written for exporting: MailCraft's own crate.
 mailcraft-pst = { workspace = true }
 # Outlook message files (.msg) are compound files (MS-CFB), read with cfb (MIT), as WordCraft
