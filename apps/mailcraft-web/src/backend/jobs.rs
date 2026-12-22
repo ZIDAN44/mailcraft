@@ -176,6 +176,7 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         | Job::StartOver { .. }
         | Job::FetchUrl { .. }
         | Job::FetchCalendar { .. }
+        | Job::FetchFeed { .. }
         | Job::Discover { .. }
         | Job::FindProviderServers { .. }
         | Job::CheckAccount { .. }

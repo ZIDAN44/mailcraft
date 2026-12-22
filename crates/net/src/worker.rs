@@ -184,6 +184,8 @@ pub struct Pool {
     pub sieve_port: u16,
     /// Picture downloads, on their own thread so they never wait behind a sync.
     fetcher: Option<Sender<String>>,
+    /// The news feeds waiting to be read (issue #543).
+    feeds: Arc<routing::feeds::Waiting>,
     /// Working offline: no account connects until it's turned off.
     offline: bool,
     /// The accounts with no sign-in kept ([`Pool::forget_unstarted`]), till each starts again:
@@ -265,6 +267,7 @@ impl Pool {
             opts: SyncOptions::default(),
             sieve_port: crate::sieve::PORT,
             fetcher: None,
+            feeds: Default::default(),
             offline: false,
             unsigned: HashSet::new(),
             search: Arc::new(AtomicU64::new(0)),

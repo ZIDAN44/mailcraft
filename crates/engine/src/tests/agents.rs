@@ -485,9 +485,14 @@ fn every_command_on_the_account_shown_is_marked() {
     for path in files {
         let source = std::fs::read_to_string(&path).unwrap();
         for spec in source.split("CommandSpec::new(").skip(1) {
-            if spec.contains("account_param(s, v)") && !spec.contains(".on_shown_account()") {
-                unmarked.push(format!("{}: {}", path.display(), spec.split('"').nth(1).unwrap_or_default()));
+            let id = spec.split('"').nth(1).unwrap_or_default();
+            let (made, shown) = (spec.contains("account_param(s, v)"), spec.contains("shown_param(s, v)"));
+            if (made || shown) && !spec.contains(".on_shown_account()") {
+                unmarked.push(format!("{}: {id}", path.display()));
             }
+            // The account asked about is the one it acts on (`Session::account_for`).
+            let as_shown = ["account.", "autoArchive.", "dataFile.", "folder."].iter().any(|p| id.starts_with(p));
+            assert!(if as_shown { !made } else { !shown }, "{id} acts on another account than it's asked about");
         }
     }
     assert!(unmarked.is_empty(), "{unmarked:#?}");

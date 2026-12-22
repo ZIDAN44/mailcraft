@@ -57,7 +57,7 @@ impl Session {
         let unrecorded: Vec<String> = self
             .accounts
             .iter()
-            .filter(|a| a.is_data_file() && !self.importing.sources.contains_key(&a.config.id))
+            .filter(|a| a.is_data_file() && !a.is_feeds() && !self.importing.sources.contains_key(&a.config.id))
             .map(|a| a.config.id.clone())
             .collect();
         for a in unrecorded {

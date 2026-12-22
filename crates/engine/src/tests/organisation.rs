@@ -145,6 +145,7 @@ fn encrypted_connections_only_and_no_certificate_exceptions() {
     assert!(s.take_jobs().is_empty());
     assert_eq!(s.account(&id).unwrap().status, mailcraft_model::SyncStatus::default());
     assert!(s.run("calendar.subscribe", &json!({"url": "http://lab.example/holidays.ics"})).is_err());
+    assert!(s.run("feed.add", &json!({"url": "http://lab.example/feed.xml"})).is_err());
 }
 
 #[test]

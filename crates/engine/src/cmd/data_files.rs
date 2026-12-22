@@ -58,19 +58,19 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let accounts: Vec<String> = if p::bool(v, "all").unwrap_or(false) {
                 s.accounts.iter().map(|a| a.config.id.clone()).filter(|a| s.import_state(a).is_some_and(|st| st.live)).collect()
             } else {
-                vec![account_param(s, v)?]
+                vec![shown_param(s, v)?]
             };
             s.stop_import(&accounts, how)
         }).on_shown_account()
         .params(r#"{"account"?: string (default: the current one), "all"?: bool (every import), "how"?: "cancel" (kept, to go on when asked; the default) | "pause" (kept, to go on the next time MailCraft opens)}"#)
         .when(importing),
         CommandSpec::new("account.resumeImport", "Continue importing", "Folder pane › account menu", |s, v| {
-            let account = account_param(s, v)?;
+            let account = shown_param(s, v)?;
             s.resume_import(&account)
         }).on_shown_account()
         .params(r#"{"account"?: string} (an import stopped or interrupted goes on)"#),
         CommandSpec::new("account.restartImport", "Import again", "Folder pane › account menu", |s, v| {
-            let account = account_param(s, v)?;
+            let account = shown_param(s, v)?;
             s.restart_import(&account, p::str(v, "path"))
         }).on_shown_account()
         .params(r#"{"account"?: string, "path"?: string (default: the file it came from)} (what a stopped import brought in goes, and the file is read from the start)"#)
@@ -78,14 +78,14 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         // in the twenty-sixth review: asked about only with a `path`).
         .asks(),
         CommandSpec::new("account.keepImported", "Keep what's imported", "Folder pane › account menu", |s, v| {
-            let account = account_param(s, v)?;
+            let account = shown_param(s, v)?;
             s.keep_imported(&account)
         }).on_shown_account()
         .params(r#"{"account"?: string} (a stopped import won't go on)"#),
         CommandSpec::new("account.importStatus", "Import status", "Status bar", |s, v| s.import_status(p::str(v, "account"))).agents_free(READS)
             .params(r#"{"account"?: string} (every import running or waiting, or that account's, with its report)"#),
         CommandSpec::new("dataFile.archive", "Clean up old items", "File › Info › Tools", |s, v| {
-            let account = account_param(s, v)?;
+            let account = shown_param(s, v)?;
             let path = p::req_str(v, "path")?.to_string();
             let before = p::i64(v, "before").ok_or_else(|| CmdError::Params("`before` (Unix seconds) is required".into()))?;
             s.archive_old(&account, p::str(v, "folder"), before, &path)
@@ -107,7 +107,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(r#"{"everyDays"?: number (runs every so many days, up to 60; 0: never), "prompt"?: bool (asks first), "show"?: bool (the file shown in the folder list), "olderThan"?: number (1 to 999), "unit"?: "days"|"weeks"|"months", "delete"?: bool (deleted for good, not archived), "path"?: string (the .pst file it's archived to), "allFolders"?: bool (once saved, every folder follows them, those with settings of their own too)} (the default settings, for folders without their own)"#)
         .asks(),
         CommandSpec::new("autoArchive.folder", "Folder's AutoArchive settings", "Folder › Properties", |s, v| {
-            let account = account_param(s, v)?;
+            let account = shown_param(s, v)?;
             let folder = p::req_str(v, "folder")?.to_string();
             let mode = p::req_str(v, "archive")?.to_string();
             s.set_folder_archive(&account, &folder, &mode, rule_change(v))
@@ -136,12 +136,12 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .leaves_body()
         .params(r#"{} (asked again once as many days have passed)"#),
         CommandSpec::new("dataFile.health", "Data file health", "File › Info › Mailbox settings", |s, v| {
-            let account = account_param(s, v)?;
+            let account = shown_param(s, v)?;
             s.data_file_health(&account)
         }).on_shown_account().leaves_body()
         .params(r#"{"account"?: string} (measures the account's data file; answers with what's known: its health, a compaction running, the last one's report)"#),
         CommandSpec::new("dataFile.compact", "Compact now", "File › Info › Mailbox settings", |s, v| {
-            let account = account_param(s, v)?;
+            let account = shown_param(s, v)?;
             let mode = match p::str(v, "mode") {
                 None | Some("manual") => CompactMode::Manual,
                 Some("close") => CompactMode::Close,
@@ -152,7 +152,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(r#"{"account"?: string, "mode"?: "manual" (as long as it takes; the default) | "close" (MailCraft closing: only when that's short)} (makes the account's data file smaller: in place, or by a copy when it's big and kept raw by an earlier build)"#),
         toggle!("dataFile.compactOnClose", "Compact data files on close", "File › Options › Data files", compact_on_close, r#"{"on"?: bool (none: switch; on, a data file with room to give back is compacted as MailCraft closes when that's short)}"#).leaves_body(),
         CommandSpec::new("dataFile.cancelCompact", "Stop compacting", "Status bar", |s, v| {
-            let account = account_param(s, v)?;
+            let account = shown_param(s, v)?;
             s.cancel_compact(&account)
         }).on_shown_account().leaves_body()
         .params(r#"{"account"?: string} (stops where it can: compressing again or copying; the part that has the file to itself can't be stopped)"#)

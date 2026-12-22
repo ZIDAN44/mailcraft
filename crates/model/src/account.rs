@@ -237,6 +237,10 @@ pub struct AccountConfig {
     /// address on its own, or one that wants a password of its own (an app password).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dav: Option<DavSettings>,
+    /// It holds the news feeds followed ([`crate::feed`], issue #543), on this computer: a folder
+    /// for each. MailCraft makes it with the first feed, and there's one at most.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub feeds: bool,
     /// The User-Agent its Exchange (EWS) requests name instead of MailCraft's (issue #9), for a
     /// server that lets in only the clients it knows. Checked by [`user_agent`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -339,6 +343,7 @@ impl AccountConfig {
             check_every,
             check_by_hand,
             dav,
+            feeds,
             user_agent,
             trusted_certificates,
             trusted_authorities,
@@ -347,7 +352,7 @@ impl AccountConfig {
             (email, username, imap, smtp, pop),
             (jmap, graph, ews, smtp_username, oauth, oauth_user, (sign_in, smtp_sign_in)),
             (pop_delete, pop_keep_days, pop_delete_with_trash, shared_mailboxes, online_only, (check_every, check_by_hand)),
-            (dav, user_agent, trusted_certificates, trusted_authorities),
+            (dav, feeds, user_agent, trusted_certificates, trusted_authorities),
         )
     }
 }

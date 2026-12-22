@@ -54,6 +54,11 @@ fn has_account(s: &Session) -> Option<&'static str> {
     if s.accounts.is_empty() { Some("add an account first") } else { None }
 }
 
+/// What's written or planned is kept with an account of the user's own: the news feeds' isn't.
+fn has_mail_account(s: &Session) -> Option<&'static str> {
+    if s.has_mail_account() { None } else { Some("add an account first") }
+}
+
 /// Connecting needs an account, and not working offline.
 fn can_connect(s: &Session) -> Option<&'static str> {
     has_account(s).or(if s.prefs.work_offline { Some("working offline") } else { None })
@@ -169,6 +174,15 @@ fn open_is(s: &Session, v: &Value) -> Result<(), CmdError> {
 /// `account` from the params, else the account of the folder on screen.
 fn account_param(s: &Session, v: &Value) -> Result<String, CmdError> {
     s.account_or_shown(p::str(v, "account"))
+}
+
+/// The account a command on a folder, an account or a data file is for: the one named, else the
+/// one on screen ([`Session::account_for`]).
+fn shown_param(s: &Session, v: &Value) -> Result<String, CmdError> {
+    match p::str(v, "account") {
+        None => s.account_for("folder.").map(|a| a.config.id.clone()).ok_or_else(|| CmdError::Disabled("add an account first".into())),
+        named => s.account_or_shown(named),
+    }
 }
 
 /// The `categories` of an event or a task (a text split at `,` and `;`, or a list): trimmed,

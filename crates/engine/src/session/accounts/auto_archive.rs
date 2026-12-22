@@ -159,9 +159,10 @@ impl Session {
     }
 
     /// Whether AutoArchive takes `account`'s old mail: its mail is kept here, and isn't an
-    /// Outlook data file's opened here (whose mail is in a file already).
+    /// Outlook data file's opened here (whose mail is in a file already), nor the news feeds'
+    /// (whose old items go by themselves).
     pub fn auto_archives(&self, account: &str) -> bool {
-        self.account(account).is_some_and(|a| !a.config.keeps_online()) && self.data_source(account).is_none()
+        self.account(account).is_some_and(|a| !a.config.keeps_online() && !a.is_feeds()) && self.data_source(account).is_none()
     }
 
     /// Whether AutoArchive is archiving, or has more to.

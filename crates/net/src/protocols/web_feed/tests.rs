@@ -1,5 +1,5 @@
 //! Feeds read from a server on this computer: whole, not again while unchanged, redirected,
-//! refused, too large and too slow.
+//! refused, too large, too slow, and through the pool several at once.
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use mailcraft_model::feed::Feed;
+use mailcraft_model::{Event, Job};
 
 use super::*;
 
@@ -176,4 +177,26 @@ fn a_connection_never_secured_is_given_up() {
 fn a_moved_feeds_links_are_under_its_new_place() {
     let (base, _) = serve();
     assert_eq!(read(&format!("{base}/old/feed")).0.items[0].link, format!("{base}/new/ferry"));
+}
+
+/// Many feeds at once are each answered, whatever became of the ones before.
+#[test]
+fn the_pool_answers_every_feed() {
+    let (base, _) = serve();
+    let store = mailcraft_store::Store::memory();
+    let mut pool = crate::worker::Pool::new(store, Arc::new(crate::worker::MemoryCredentials::default()));
+    for i in 0..30 {
+        let url = format!("{base}{}", if i % 3 == 0 { "/gone" } else { "/feed" });
+        pool.submit(Job::FetchFeed { account: "feeds".into(), feed: i.to_string(), url, etag: String::new(), modified: String::new() });
+    }
+    let (mut ok, mut no) = (std::collections::BTreeSet::new(), std::collections::BTreeSet::new());
+    let end = Instant::now() + Duration::from_secs(60);
+    while ok.len() + no.len() < 30 && Instant::now() < end {
+        match pool.wait(Duration::from_millis(200)) {
+            Some(Event::FeedFetched { feed, read: FeedRead::Read { .. }, .. }) => ok.insert(feed),
+            Some(Event::FeedFetched { feed, .. }) => no.insert(feed),
+            _ => continue,
+        };
+    }
+    assert_eq!((ok.len(), no.len()), (20, 10));
 }

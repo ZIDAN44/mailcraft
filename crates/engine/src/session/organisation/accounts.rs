@@ -114,8 +114,8 @@ impl Session {
     /// certificate exceptions taken out when none are allowed, and its start held back (its
     /// status saying why) when its connection isn't encrypted and encryption is required.
     pub(crate) fn org_job(&mut self, mut job: Job) -> Option<Job> {
-        // A calendar subscribed to before the profile, in the clear: not read.
-        if let Job::FetchCalendar { url, .. } = &job
+        // A calendar or a feed subscribed to before the profile, in the clear: not read.
+        if let Job::FetchCalendar { url, .. } | Job::FetchFeed { url, .. } = &job
             && self.org.require_encryption
             && url.trim().to_ascii_lowercase().starts_with("http://")
         {

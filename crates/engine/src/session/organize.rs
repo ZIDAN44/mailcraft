@@ -166,6 +166,7 @@ impl Session {
         self.undo_holds_due();
         self.read_when_due();
         self.web_calendars_due();
+        self.feeds_due();
         self.free_busy_due();
         self.recipient_groups_due();
         self.archive_waits_due();
@@ -729,7 +730,8 @@ impl Session {
                 .flat_map(|(a, f)| self.folder_state(a, f).messages.iter().filter(|m| !m.flags.deleted).cloned().collect::<Vec<_>>())
                 .collect()
         } else {
-            self.list.iter().filter(|m| self.reaches(&m.key.account)).cloned().collect()
+            // (Not a news feed's items: a rule is for mail from people.)
+            self.list.iter().filter(|m| self.reaches(&m.key.account) && !self.is_feed_item(&m.key)).cloned().collect()
         };
         let (_, n) = self.apply_rules(&rules, &msgs);
         let what = if n == 1 { "1 message".to_string() } else { format!("{n} messages") };

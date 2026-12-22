@@ -114,6 +114,11 @@ impl Session {
     /// (All Inboxes is a click away in Favorites; the accounts can be put in any order).
     pub(super) fn default_view(&self) -> View {
         match self.accounts.first() {
+            // Feeds alone: the first of them.
+            Some(a) if a.is_feeds() => match self.pane_folders(a).first() {
+                Some(f) => View::Folder { account: a.config.id.clone(), folder: f.path.clone() },
+                None => View::Empty,
+            },
             Some(a) => {
                 let folder = a.folder(FolderRole::Inbox).map(|f| f.path.clone()).unwrap_or_else(|| "INBOX".to_string());
                 View::Folder { account: a.config.id.clone(), folder }
@@ -122,11 +127,17 @@ impl Session {
         }
     }
 
-    /// The account the view belongs to (or the first one, for unified views).
+    /// The account the view belongs to (or the first one, for unified views and the news feeds,
+    /// whose account is nobody's: what's new is never made in it).
     pub fn current_account(&self) -> Option<&AccountState> {
+        self.shown_account().filter(|a| !a.is_feeds()).or_else(|| self.mail_accounts().next())
+    }
+
+    /// The account whose folder is on screen, the news feeds' too.
+    pub(crate) fn shown_account(&self) -> Option<&AccountState> {
         match &self.view {
             View::Folder { account, .. } => self.account(account),
-            _ => self.accounts.first(),
+            _ => None,
         }
     }
 
@@ -535,8 +546,7 @@ impl Session {
             // out by its flag ([`ContactBook::add`]). The Outbox, kept apart, isn't among these.
             let unsent = |f: &mailcraft_model::Folder| f.role == FolderRole::Drafts;
             let folders: Vec<(String, String)> = self
-                .accounts
-                .iter()
+                .mail_accounts()
                 .flat_map(|a| a.folders.iter().filter(|f| f.selectable && !unsent(f)).map(|f| (a.config.id.clone(), f.path.clone())))
                 .collect();
             let mut book = ContactBook::new();

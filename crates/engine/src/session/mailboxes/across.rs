@@ -92,6 +92,7 @@ impl Session {
         if self.folder(account, folder).is_none() {
             return Err(CmdError::Params(format!("no folder `{folder}`")));
         }
+        self.feeds_hold_only_theirs(account)?;
         let here = self.takes_mail(account);
         // Those waiting for a download that nothing came of are forgotten. One handed to the
         // network layer is answered for, however long its upload takes (behind a first sync

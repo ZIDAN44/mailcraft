@@ -222,12 +222,12 @@ pub(crate) fn run_command(s: &mut Session, store: &Store, args: &Args) -> Result
         None => json!({}),
     };
     print(&call(s, &id, &params)?);
-    // Calendars subscribed to by their links (issue #7) are read now, needing no account's
-    // sign-in: what came of each is said.
+    // Calendars subscribed to by their links (issue #7) and news feeds (issue #543) are read now,
+    // needing no account's sign-in: what came of each is said.
     let jobs = s.take_jobs();
     let jobs = data_file_jobs(s, store, jobs);
-    let (calendars, jobs): (Vec<Job>, Vec<Job>) = jobs.into_iter().partition(|j| matches!(j, Job::FetchCalendar { .. }));
-    fetch_calendars(s, store, calendars);
+    let (links, jobs): (Vec<Job>, Vec<Job>) = jobs.into_iter().partition(|j| matches!(j, Job::FetchCalendar { .. } | Job::FetchFeed { .. }));
+    fetch_links(s, store, links);
     let (queued, other) = keep_changes(store, jobs)?;
     if queued > 0 {
         errln!("{queued} change(s) queued for the server: `sync` sends them");
@@ -238,17 +238,23 @@ pub(crate) fn run_command(s: &mut Session, store: &Store, args: &Args) -> Result
     Ok(())
 }
 
-/// Calendars subscribed to by their links read, each said as it comes (two minutes at most).
+/// Calendars and news feeds followed by their links read, each said as it comes (two minutes at
+/// most).
 /// Not through [`drive`]: that hands the session's new jobs to the pool, and here no account is
 /// signed in for them; what the session asks for meanwhile is left to the app.
-fn fetch_calendars(s: &mut Session, store: &Store, calendars: Vec<Job>) {
-    if calendars.is_empty() {
+fn fetch_links(s: &mut Session, store: &Store, links: Vec<Job>) {
+    if links.is_empty() {
         return;
     }
     let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
-    let mut waiting: Vec<String> =
-        calendars.iter().filter_map(|j| if let Job::FetchCalendar { calendar, .. } = j { Some(calendar.clone()) } else { None }).collect();
-    for j in calendars {
+    let mut waiting: Vec<String> = links
+        .iter()
+        .filter_map(|j| match j {
+            Job::FetchCalendar { calendar: id, .. } | Job::FetchFeed { feed: id, .. } => Some(id.clone()),
+            _ => None,
+        })
+        .collect();
+    for j in links {
         pool.submit(j);
     }
     let end = Instant::now() + Duration::from_secs(120);
@@ -266,9 +272,20 @@ fn fetch_calendars(s: &mut Session, store: &Store, calendars: Vec<Job>) {
                 None if unchanged => errln!("{name}: unchanged, {events} event(s)"),
                 None => errln!("{name}: read, {events} event(s)"),
             }
+        } else if let Event::FeedFetched { feed, .. } = &e {
+            waiting.retain(|f| f != feed);
+            let feed = feed.clone();
+            s.apply(e);
+            let Some(f) = s.feeds().iter().find(|f| f.id == feed) else { continue };
+            let folder = s.feeds_account().and_then(|a| s.folder(a, &f.folder));
+            let (name, items) = folder.map(|x| (x.display_name(), x.total)).unwrap_or_default();
+            match &f.error {
+                Some(e) => errln!("{name}: couldn't be read: {e}"),
+                None => errln!("{name}: read, {items} item(s)"),
+            }
         }
     }
     if !waiting.is_empty() {
-        errln!("{} calendar(s) didn't answer in time", waiting.len());
+        errln!("{} calendar(s) or feed(s) didn't answer in time", waiting.len());
     }
 }

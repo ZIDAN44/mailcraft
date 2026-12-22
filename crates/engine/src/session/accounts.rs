@@ -5,6 +5,7 @@ use super::*;
 mod archiving;
 mod auto_archive;
 mod checking;
+pub(crate) mod feeds;
 mod importing;
 mod leaving;
 mod mailbox_settings;
@@ -104,6 +105,7 @@ impl Session {
                 });
             }
         }
+        self.load_feeds();
         let mut local = Vec::new();
         for a in &self.accounts {
             // A calendar-only account's mail is local, and its calendars have a server.
@@ -191,6 +193,7 @@ impl Session {
             server_rules: Default::default(),
             shared_refused: Vec::new(),
         });
+        self.feeds_go_last();
         self.save_accounts();
         self.move_to_sending_account();
         // Its domain may bring its organisation's profile in (several institutions in one).
@@ -200,7 +203,7 @@ impl Session {
         } else if config.has_server() {
             self.jobs.push(Job::Start { account: config, password: password.map(Secret) });
         }
-        if self.accounts.len() == 1 || self.view == View::Empty {
+        if self.mail_accounts().count() == 1 || self.view == View::Empty {
             self.view = View::Folder { account: id.clone(), folder: "INBOX".into() };
             self.refresh_list();
         }
@@ -382,6 +385,8 @@ impl Session {
             let mut accounts = std::mem::take(&mut self.accounts);
             accounts.sort_by_key(|a| ids.iter().position(|id| *id == a.config.id).unwrap_or(usize::MAX));
             self.accounts = accounts;
+            // The feeds' place is the pane's alone: the first account is the user's mail.
+            self.feeds_go_last();
             self.prefs.pane_order = order;
             self.save_accounts();
             self.revision = self.revision.wrapping_add(1);
@@ -401,7 +406,9 @@ impl Session {
         if self.importing.keeping.contains_key(id) {
             return Err(CmdError::Failed("what was imported is being kept; remove the account once that's done".into()));
         }
-        self.drop_account(id, Leaves::DataFile)
+        // The feeds are the web's, read again when followed again: nothing is left behind.
+        let feeds = self.feeds_account() == Some(id);
+        self.drop_account(id, if feeds { Leaves::Nothing } else { Leaves::DataFile })
     }
 
     /// An account gone, leaving what `leaves` says.
@@ -409,6 +416,9 @@ impl Session {
         let Some(email) = self.account(id).map(|a| a.config.email.clone()) else {
             return Err(CmdError::Params(format!("no account `{id}`")));
         };
+        if self.feeds_account() == Some(id) {
+            self.forget_feeds();
+        }
         self.accounts.retain(|a| a.config.id != id);
         self.gone_ids.insert(id.to_string());
         self.refresh_organisation();
@@ -697,6 +707,7 @@ impl Session {
     }
 
     pub fn update_account(&mut self, mut config: AccountConfig, password: Option<String>) -> CmdResult {
+        self.feeds_hold_only_theirs(&config.id)?;
         config.migrate_signature();
         if let Some(why) = self.org_refuses_servers(&config) {
             return Err(CmdError::Params(why.into()));
@@ -844,6 +855,8 @@ impl Session {
     /// Send / Receive: every account's mail but those that look only when asked (issue #104),
     /// or one account's (`only`), whatever it's set to.
     pub fn sync_all(&mut self, only: Option<&str>) -> usize {
+        // The news feeds with them, or alone. (Refused, there's none an agent sees.)
+        let feeds = if only.is_none_or(|id| self.feeds_account() == Some(id)) { self.refresh_feeds(None).unwrap_or(0) } else { 0 };
         let ids: Vec<String> = self
             .accounts
             .iter()
@@ -854,7 +867,7 @@ impl Session {
             self.jobs.push(Job::SyncAll { account: id.clone() });
         }
         self.transfers_asked(&ids);
-        ids.len()
+        ids.len() + usize::from(feeds > 0)
     }
 }
 

@@ -34,6 +34,7 @@ compose.resizePicture	sometimes	in a message the agent began, unchanged by the u
 compose.saveDraft	sometimes	in a message the agent began, unchanged by the user since; sending it asks
 compose.update	sometimes	in a message the agent began, unchanged by the user since; sending it asks
 contact.list	always	only reads what's on this computer: nothing is sent, changed or marked read
+feed.list	always	only reads what's on this computer: nothing is sent, changed or marked read
 folder.open	always	moves about the window and opens no message: nothing is sent, changed or lost
 folder.outbox	always	moves about the window and opens no message: nothing is sent, changed or lost
 folder.unified	always	moves about the window and opens no message: nothing is sent, changed or lost

@@ -21,7 +21,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("mail.new", "New mail", "Home › New", new_mail).agents_begin(Begins::Given)
             .key("Mod+N")
             .params(r#"{"account"?: string, "to"?: string (who it's to, "Name <address>")}"#)
-            .when(has_account),
+            .when(has_mail_account),
         // Home › Delete
         CommandSpec::new("mail.delete", "Delete", "Home › Delete", delete).key("Delete / Shift+Delete").params(r#"{"permanent"?: bool}"#).on_selection(has_selection)
             .asks(),
@@ -44,7 +44,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("folder.cleanUp", "Clean up folder", "Home › Delete › Clean Up", |s, v| {
             let folders = match p::str(v, "folder") {
                 Some(f) => {
-                    let account = account_param(s, v)?;
+                    let account = shown_param(s, v)?;
                     if s.folder(&account, f).is_none() {
                         return Err(CmdError::Params(format!("no folder `{f}`")));
                     }
@@ -301,7 +301,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.run_rules_now(p::u64(v, "index").and_then(|i| usize::try_from(i).ok()), p::bool(v, "inbox").unwrap_or(false))
         })
         .params(r#"{"index"?: number, "inbox"?: bool (the mail already in the Inbox, and in Sent for rules for mail sent, not the list on screen)}"#)
-            .when(has_account)
+            .when(has_mail_account)
             .asks(),
     ]
 }

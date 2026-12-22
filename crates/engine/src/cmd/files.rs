@@ -68,7 +68,7 @@ fn add_to_folder(s: &mut Session, v: &Value) -> CmdResult {
         return Err(CmdError::Params("`paths` names no files".into()));
     }
     let (account, folder) = match (p::str(v, "account"), p::str(v, "folder")) {
-        (a, Some(f)) => (a.map(str::to_string).or_else(|| s.current_account().map(|x| x.config.id.clone())), f.to_string()),
+        (a, Some(f)) => (a.map(str::to_string).or_else(|| s.account_for("file.addToFolder").map(|x| x.config.id.clone())), f.to_string()),
         (None, None) => match &s.view {
             View::Folder { account, folder } => (Some(account.clone()), folder.clone()),
             _ => return Err(CmdError::Params("open a folder to add them to".into())),
@@ -80,6 +80,7 @@ fn add_to_folder(s: &mut Session, v: &Value) -> CmdResult {
     if !a.folders.iter().any(|f| f.path == folder && f.selectable) {
         return Err(CmdError::Params(format!("no folder `{folder}` to add them to")));
     }
+    s.feeds_hold_only_theirs(&account)?;
     let n = paths.len();
     s.jobs.push(Job::FileMessages { account: account.clone(), folder: folder.clone(), paths });
     Ok(json!({"account": account, "folder": folder, "files": n}))

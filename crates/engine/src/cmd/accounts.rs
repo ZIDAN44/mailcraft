@@ -3,6 +3,7 @@
 use super::*;
 
 mod checking;
+mod feeds;
 mod help;
 
 impl Session {
@@ -21,9 +22,10 @@ impl Session {
 
 pub(super) fn commands() -> Vec<CommandSpec> {
     let mut all = checking::commands();
+    all.extend(feeds::commands());
     all.extend(vec![
         CommandSpec::new("folder.empty", "Empty folder", "Folder › Empty", |s, v| {
-            let account = account_param(s, v)?;
+            let account = shown_param(s, v)?;
             let folder = match (p::str(v, "folder"), p::str(v, "role")) {
                 (Some(f), _) => f.to_string(),
                 (None, Some(r)) => {
@@ -41,7 +43,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .asks(),
         CommandSpec::new("account.exportPst", "Export to Outlook data file", "File › Open & Export", |s, v| {
             let path = p::req_str(v, "path")?.to_string();
-            let account = account_param(s, v)?;
+            let account = shown_param(s, v)?;
             s.export_pst(&account, &path)
         }).on_shown_account()
         .params(r#"{"path": string (the .pst file to write; one already there in Outlook's Unicode format or Outlook 97–2002's ANSI one, encoded or not, is added to, its messages not written twice), "account"?: string (default: the current one)}"#)
@@ -208,7 +210,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         )
         .asks(),
         CommandSpec::new("account.findAddresses", "Find addresses on the server", "File › Info › Account settings", |s, v| {
-            let id = account_param(s, v)?;
+            let id = shown_param(s, v)?;
             if s.account(&id).is_none_or(|a| a.config.jmap.is_none()) {
                 return Err(CmdError::Params("only a JMAP server says which addresses it sends from: add the others by hand".into()));
             }
@@ -226,14 +228,14 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         )
         .asks(),
         CommandSpec::new("account.mailbox", "Mailbox settings", "File › Info › Mailbox settings", |s, v| {
-            let id = account_param(s, v)?;
+            let id = shown_param(s, v)?;
             let a = s.account(&id).ok_or_else(|| CmdError::Params(format!("no account `{id}`")))?;
             let quota = a.quota.map(|(used, limit)| json!({"used": used, "limit": limit}));
             Ok(json!({"account": id, "quota": quota, "cached": s.cache_size(&id)}))
         }).agents_free(READS).on_shown_account()
         .params(r#"{"account"?: string}"#),
         CommandSpec::new("account.vacation", "Automatic replies", "File › Info › Automatic replies", |s, v| {
-            let id = account_param(s, v)?;
+            let id = shown_param(s, v)?;
             if p::bool(v, "refresh").unwrap_or(true) {
                 s.load_vacation(&id)
             } else {
@@ -242,7 +244,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         }).on_shown_account()
         .params(r#"{"account"?: string, "refresh"?: bool} (asks the server; call with refresh=false for the answer)"#),
         CommandSpec::new("account.setVacation", "Turn automatic replies on or off", "File › Info › Automatic replies", |s, v| {
-            let id = account_param(s, v)?;
+            let id = shown_param(s, v)?;
             let day = |k: &str| p::str(v, k).map(str::trim).filter(|d| !d.is_empty()).map(str::to_string);
             // A time of day on the first or last day (issue #330): empty for the whole day.
             let time = |k: &str| match v.get(k).filter(|t| !t.is_null()) {
@@ -404,6 +406,7 @@ pub(super) fn new_account(s: &Session, v: &Value) -> Result<NewAccount, CmdError
         online_only: p::bool(v, "onlineOnly").unwrap_or(false),
         check_every: None,
         check_by_hand: false,
+        feeds: false,
         read_receipt: false,
         // Its calendar and contacts servers, when the provider's settings named them (issue
         // #176); otherwise found from the address as the account connects.

@@ -588,6 +588,8 @@ pub struct Session {
     pub(crate) last_handed: u64,
     /// Pages to show in the browser (OAuth sign-in), oldest first.
     pub open_urls: Vec<String>,
+    /// Pages of news feeds' items to open in the browser.
+    pub open_pages: Vec<String>,
     /// The account the command running names (its `account`): whose copy of an event it acts
     /// on, when two of the user's accounts each have one (issue #429; `find_event`).
     pub(crate) event_account: Option<String>,
@@ -633,6 +635,8 @@ pub struct Session {
     /// Data files imported into accounts: running, waiting on the user, or done (`imports.json`).
     /// While one is read, its account's folders' search words wait for the end.
     importing: Imports,
+    /// The news feeds followed (issue #543).
+    feeds: accounts::feeds::Feeds,
     /// Send / Receive: each POP or IMAP account's sending and receiving, as it last went.
     pub send_receive: SendReceive,
     /// The message in the reading pane to be scrolled (issue #414), for the window to do: which,
@@ -764,6 +768,9 @@ impl Session {
         }
         if let Some(why) = self.compaction_blocks(id, params) {
             return Err(CmdError::Disabled(why));
+        }
+        if let Some(why) = self.feeds_refuse(spec, params) {
+            return Err(CmdError::Disabled(why.into()));
         }
         // Here for every command on the message open, not in each (found in the thirty-first
         // review: Reply and Forward had no such check, and answered whichever was open).

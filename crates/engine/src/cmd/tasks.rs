@@ -52,7 +52,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.create_task_in(p::str(v, "account"), p::str(v, "list"), t)
         }).on_shown_account()
         .params(TASK_PARAMS)
-        .when(has_account),
+        .when(has_mail_account),
         CommandSpec::new("task.update", "Edit task", "Tasks", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
             let before = s.find_task(&uid).ok_or_else(|| CmdError::Params(format!("no task `{uid}`")))?.task;

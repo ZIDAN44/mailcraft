@@ -162,7 +162,7 @@ impl Session {
 
     /// What a Quick Step's move needs, there for the selection before anything of it is done:
     /// each destination, and the accounts not held by an import.
-    fn quick_move_ready(&self, q: &QuickStep) -> Result<(), CmdError> {
+    pub fn quick_move_ready(&self, q: &QuickStep) -> Result<(), CmdError> {
         let accounts: std::collections::BTreeSet<&str> = self.selection.iter().map(|k| k.account.as_str()).collect();
         for a in &q.actions {
             let role = match a {
@@ -219,12 +219,13 @@ impl Session {
         // A message named twice (`keys`) is forwarded once, as it's marked and moved once.
         let mut seen = std::collections::HashSet::new();
         self.selection.retain(|k| seen.insert(k.clone()));
+        // Before anything of it is done: its marks were made, and then its move was refused.
+        self.quick_move_ready(&q)?;
         let (mut forwarded, mut refused, asked) = (0, None, self.selection.len());
         if let Some(f) = q.forward.clone() {
             let f = f.checked()?;
             let keys = self.selection.clone();
             self.forwards_ready(&keys)?;
-            self.quick_move_ready(&q)?;
             for key in &keys {
                 if let Err(e) = self.quick_forward(key, &f) {
                     refused = Some(e);

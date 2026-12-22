@@ -537,6 +537,9 @@ impl Session {
     }
 
     pub fn new_compose(&mut self, account: Option<&str>) -> Result<&mut Compose, CmdError> {
+        if let Some(a) = account {
+            self.feeds_hold_only_theirs(a)?;
+        }
         let account = match account {
             Some(a) => self.account(a).map(|a| a.config.id.clone()),
             None => self.current_account().map(|a| self.sending_account(a.config.id.clone())),

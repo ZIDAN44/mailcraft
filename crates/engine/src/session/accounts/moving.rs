@@ -165,6 +165,8 @@ pub(super) fn on_graph(c: AccountConfig) -> AccountConfig {
         pop_delete_with_trash: _,
         // Graph gives the mailbox's own calendar and contacts, and no server is asked beside it.
         dav: _,
+        // The news feeds' own account, never a Microsoft one.
+        feeds: _,
         // What it writes with: its signatures with their look and pictures, its other addresses.
         signatures,
         signature_new,

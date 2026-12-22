@@ -57,6 +57,7 @@ impl Session {
             return Err(CmdError::Params(format!("no account `{account}`")));
         }
         self.import_holds(account)?;
+        self.feeds_hold_only_theirs(account)?;
         if let Some(p) = parent
             && self.folder(account, p).is_none()
         {
@@ -73,6 +74,9 @@ impl Session {
 
     /// Rename a folder (it stays where it is).
     pub fn rename_folder(&mut self, account: &str, path: &str, name: &str) -> CmdResult {
+        if let Some(feed) = self.feed_of(account, path).map(|f| f.id.clone()) {
+            return self.rename_feed(&feed, name);
+        }
         let f = self.user_folder(account, path)?;
         let d = f.delimiter.or(self.delimiter(account));
         let to = mailcraft_model::child_path(Self::parent_of(path, d), d, name).map_err(CmdError::Params)?;
@@ -88,6 +92,7 @@ impl Session {
 
     /// Move a folder inside another (`None`: to the top).
     pub fn move_folder(&mut self, account: &str, path: &str, parent: Option<&str>) -> CmdResult {
+        self.feeds_hold_only_theirs(account)?;
         let f = self.user_folder(account, path)?;
         let d = f.delimiter.or(self.delimiter(account));
         let d = d.ok_or_else(|| CmdError::Failed("this server has no subfolders".into()))?;
@@ -127,6 +132,9 @@ impl Session {
     /// Delete a folder: into Deleted Items, or for good when it is already there (or
     /// `permanent`, or there is no Deleted Items folder). Subfolders go with it.
     pub fn delete_folder(&mut self, account: &str, path: &str, permanent: bool) -> CmdResult {
+        if let Some(feed) = self.feed_of(account, path).map(|f| f.id.clone()) {
+            return self.remove_feed(&feed);
+        }
         let f = self.user_folder(account, path)?;
         let d = f.delimiter.or(self.delimiter(account));
         let trash = self.account(account).and_then(|a| match f.mailbox.as_deref() {
@@ -172,9 +180,9 @@ impl Session {
     pub fn favorites(&self) -> Vec<FolderRef> {
         match &self.prefs.favorites {
             Some(list) => list.iter().filter(|r| self.folder(&r.account, &r.folder).is_some()).cloned().collect(),
-            None if self.accounts.len() == 1 => self
-                .accounts
-                .first()
+            None if self.mail_accounts().count() == 1 => self
+                .mail_accounts()
+                .next()
                 .map(|a| {
                     [FolderRole::Inbox, FolderRole::Sent, FolderRole::Drafts]
                         .iter()
@@ -452,6 +460,9 @@ impl Session {
             for (dest, keys) in dests {
                 if self.folder(&a, &dest).is_none() {
                     return Err(CmdError::Params(format!("no folder `{dest}`")));
+                }
+                for k in &keys {
+                    self.feed_item_goes_to(k, &dest)?;
                 }
                 plan.push((a.clone(), dest, keys));
             }

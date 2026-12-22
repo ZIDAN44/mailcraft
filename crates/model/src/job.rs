@@ -161,6 +161,9 @@ pub enum Job {
     /// Read a calendar subscribed to by its link (issue #7), unless it's unchanged since the
     /// version named by `etag` / `modified`; answered by [`Event::CalendarFetched`].
     FetchCalendar { account: String, calendar: String, url: String, etag: String, modified: String },
+    /// Read the news feed whose id is `feed` (issue #543), unless it's unchanged since the version
+    /// named by `etag` / `modified`; answered by [`Event::FeedFetched`].
+    FetchFeed { account: String, feed: String, url: String, etag: String, modified: String },
     /// Look up the server settings for an address (autoconfiguration), the ways `rules` allow.
     Discover { email: String, rules: crate::DiscoverRules },
     /// Look for the servers the mail service of an account's address gives, when one of its
@@ -461,6 +464,7 @@ impl Job {
             | Job::FreeBusy { account, .. }
             | Job::FindRooms { account }
             | Job::FetchCalendar { account, .. }
+            | Job::FetchFeed { account, .. }
             | Job::ImportPst { account, .. }
             | Job::FileMessages { account, .. }
             | Job::FindIdentities { account }

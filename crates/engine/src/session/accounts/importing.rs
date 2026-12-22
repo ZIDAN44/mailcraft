@@ -293,7 +293,7 @@ impl Session {
         let orphans: Vec<(String, String)> = self
             .accounts
             .iter()
-            .filter(|a| a.is_data_file() && a.folders.is_empty())
+            .filter(|a| a.is_data_file() && !a.is_feeds() && a.folders.is_empty())
             .filter(|a| !self.importing.sources.contains_key(&a.config.id) && !self.importing.held(&a.config.id))
             .map(|a| (a.config.id.clone(), a.config.email.clone()))
             .collect();
@@ -414,6 +414,7 @@ impl Session {
             server_rules: Default::default(),
             shared_refused: Vec::new(),
         });
+        self.feeds_go_last();
         self.save_accounts();
     }
 

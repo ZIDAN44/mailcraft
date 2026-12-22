@@ -137,6 +137,13 @@ pub enum Event {
         unchanged: bool,
         error: Option<String>,
     },
+    /// What [`Job::FetchFeed`] came to, for the feed `feed` as it was at `url`.
+    FeedFetched {
+        account: String,
+        feed: String,
+        url: String,
+        read: crate::feed::FeedRead,
+    },
     /// Server settings found for an address (`None`: nothing published; guess instead).
     Discovered {
         email: String,

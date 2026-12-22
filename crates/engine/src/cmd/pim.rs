@@ -354,7 +354,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"found": found, "reading": reading}))
         }).on_shown_account()
         .params(r#"{"account"?: string} (the meetings waiting for an answer in its Inbox and not in the calendar; "reading": messages still to be read for them)"#)
-        .when(has_account),
+        .when(has_mail_account),
         CommandSpec::new("invite.placeWaiting", "Put in the calendar", "Calendar › Home › Invitations in the Inbox", |s, v| {
             let keys: Vec<mailcraft_model::MessageKey> =
                 v.get("keys").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).filter_map(mailcraft_model::MessageKey::from_id).collect()).unwrap_or_default();

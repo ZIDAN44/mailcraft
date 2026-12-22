@@ -250,6 +250,7 @@ mod accounts;
 mod agents;
 mod calendar;
 mod directory;
+mod feeds;
 mod mail;
 mod opening;
 mod organisation;
