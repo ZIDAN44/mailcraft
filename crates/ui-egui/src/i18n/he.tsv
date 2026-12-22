@@ -2926,3 +2926,7 @@ count	occurrences	פעמים
 	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	גרסת ה-Flatpak של MailCraft לא יכולה לפתוח את {file} במקומו. אפשר להשתמש במקום זאת ב"צירוף קובץ" בהודעה.
 	{file} is larger than {n} MB, the most that can be opened here	{file} גדול מ-{n} מ"ב, הגודל המרבי שאפשר לפתוח כאן
 	Close a message's window when replying or forwarding from it	סגירת חלון ההודעה בעת מענה או העברה מתוכו
+	In the folder pane	בחלונית התיקיות
+	Show the number of unread messages	הצגת מספר ההודעות שלא נקראו
+	Show the number of all messages	הצגת מספר כל ההודעות
+	What the folder pane counts	מה חלונית התיקיות סופרת

@@ -2927,3 +2927,7 @@ count	occurrences	回
 	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	MailCraft の Flatpak 版では、この場所にある {file} を開けません。代わりにメッセージの [ファイルを添付] を使ってください。
 	{file} is larger than {n} MB, the most that can be opened here	{file} は、ここで開ける上限の {n} MB を超えています
 	Close a message's window when replying or forwarding from it	メッセージのウィンドウから返信または転送したら、そのウィンドウを閉じる
+	In the folder pane	フォルダー ウィンドウ
+	Show the number of unread messages	未読メッセージの数を表示
+	Show the number of all messages	すべてのメッセージの数を表示
+	What the folder pane counts	フォルダー ウィンドウに表示する件数

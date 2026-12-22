@@ -151,6 +151,18 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         }).on_shown_account()
         .params(r#"{"folder": string, "on"?: bool (none: switch; off: its mail and its subfolders' stays unread when shown in the reading pane), "account"?: string}"#)
         .when(has_account),
+        // Issue #527: as Outlook's folder properties have it.
+        CommandSpec::new("folder.count", "What the folder pane counts", "Folder menu › Properties", |s, v| {
+            let account = account_param(s, v)?;
+            let all = match p::req_str(v, "counts")? {
+                "all" => true,
+                "unread" => false,
+                other => return Err(CmdError::Params(format!("`counts` is \"all\" or \"unread\", not `{other}`"))),
+            };
+            s.set_counts_all(&account, p::req_str(v, "folder")?, all)
+        }).on_shown_account()
+        .params(r#"{"folder": string, "counts": "all"|"unread" (all its messages, or those unread), "account"?: string}"#)
+        .when(has_account),
         CommandSpec::new("list.open", "Open message", "Message list", open_message).leaves_body().params(r#"{"key": "account:validity:uid:folder"}"#),
         // A new-mail notification clicked (issue #273): the message where it is.
         CommandSpec::new("message.reveal", "Show the message in its folder", "A notification", |s, v| {

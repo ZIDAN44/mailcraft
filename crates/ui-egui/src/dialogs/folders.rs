@@ -204,7 +204,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             }
             !cancel
         }
-        Dialog::FolderProperties { name, account, location, total, unread, size, archive } => {
+        Dialog::FolderProperties { name, account, location, total, unread, size, count, archive } => {
             // One width with AutoArchive or without (it changed with what it showed).
             ui.set_width(crate::sizes::DIALOG_M);
             title(ui, t, &tf!("{folder} properties", folder = name));
@@ -223,8 +223,20 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                 }
             });
             ui.add_space(8.0);
+            // What its row in the folder pane counts, as Outlook's General tab (issue #527).
+            ui.separator();
+            ui.label(RichText::new(tl!("In the folder pane")).strong());
+            ui.radio_value(&mut count.all, false, tl!("Show the number of unread messages"));
+            ui.radio_value(&mut count.all, true, tl!("Show the number of all messages"));
+            ui.add_space(8.0);
             // Its AutoArchive setting (issue #180), as Outlook's AutoArchive tab.
-            let Some(a) = archive else { return close_row(ui) };
+            let Some(a) = archive else {
+                let (ok, cancel) = buttons(ui, t, "Save", true);
+                if ok {
+                    acts.push(Action::Submit("folder.count", count.params()));
+                }
+                return !cancel;
+            };
             ui.separator();
             ui.label(RichText::new(tl!("AutoArchive")).strong());
             ui.radio_value(&mut a.mode, super::FolderMode::Off, tl!("Don't archive this folder"));
@@ -241,6 +253,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             }
             let (ok, cancel) = buttons(ui, t, "Save", ready);
             if ok {
+                acts.push(Action::Run("folder.count", count.params()));
                 acts.push(Action::Submit("autoArchive.folder", a.params()));
             }
             !cancel
@@ -314,4 +327,24 @@ fn folder_matches(f: &Folder, needle: &str) -> bool {
 thread_local! {
     /// How many messages' ids [`key_ids`] made (a folder's can be 100,000: never each frame).
     pub(crate) static IDS_MADE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// What the folder pane counts of a folder, being chosen in its Properties (issue #527).
+#[derive(Clone, Debug, Default)]
+pub struct FolderCount {
+    pub account: String,
+    pub folder: String,
+    /// All its messages, not only the unread.
+    pub all: bool,
+}
+
+impl FolderCount {
+    pub fn of(s: &Session, f: &mailcraft_engine::model::Folder) -> FolderCount {
+        FolderCount { account: f.account.clone(), folder: f.path.clone(), all: s.counts_all(f) }
+    }
+
+    /// As `folder.count` takes it.
+    fn params(&self) -> serde_json::Value {
+        json!({"account": self.account, "folder": self.folder, "counts": if self.all { "all" } else { "unread" }})
+    }
 }

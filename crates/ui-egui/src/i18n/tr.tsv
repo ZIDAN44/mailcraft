@@ -2931,3 +2931,7 @@ count	occurrences	kez
 	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	MailCraft'ın Flatpak sürümü {file} dosyasını bulunduğu yerden açamıyor. Bunun yerine bir iletide Dosya ekle'yi kullanın.
 	{file} is larger than {n} MB, the most that can be opened here	{file}, burada açılabilecek en büyük boyut olan {n} MB'den büyük
 	Close a message's window when replying or forwarding from it	Bir iletinin penceresinden yanıtlarken veya iletirken o pencereyi kapat
+	In the folder pane	Klasör bölmesinde
+	Show the number of unread messages	Okunmamış ileti sayısını göster
+	Show the number of all messages	Tüm iletilerin sayısını göster
+	What the folder pane counts	Klasör bölmesinin saydığı

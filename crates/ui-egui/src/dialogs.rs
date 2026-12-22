@@ -42,6 +42,7 @@ pub use addresses::AddressForm;
 pub use archiving::{ArchiveForm, AutoArchiveForm, FolderArchiveForm, FolderMode};
 pub use backup::RestoreForm;
 pub use dav::DavForm;
+pub use folders::FolderCount;
 #[cfg(test)]
 pub(crate) use folders::IDS_MADE;
 pub(crate) use folders::key_ids;
@@ -280,6 +281,8 @@ pub enum Dialog {
         total: usize,
         unread: usize,
         size: u64,
+        /// What the folder pane counts of it (issue #527).
+        count: FolderCount,
         /// Its AutoArchive setting (issue #180); none where AutoArchive doesn't take the
         /// account's mail.
         archive: Option<Box<FolderArchiveForm>>,

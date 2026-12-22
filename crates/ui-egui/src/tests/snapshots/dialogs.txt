@@ -417,21 +417,25 @@ Today
 riley@studio.example (sample)
 Works for me. I'll book the small screening room from 2 pm and set up the projector. /  / Sam
 SO
-Inbox | 2
-Zoe Park
-ZP | Inbox properties
-Storyboard review on Thursday
+Inbox | 2 | Inbox properties
 Account | riley@studio.example
-Junk Email | 1
-PS | Location | INBOX
+Zoe Park
+ZP
+Storyboard review on Thursday
+Location | INBOX
 Messages | 7
-Yesterday
+Junk Email | 1
+PS
 Unread | 3
+Size on this computer | 20 KB
+Yesterday
 Ana Lima
-AL
-Search Folders | Sound mix, version 3 | Size on this computer | 20 KB
-Last week | Close
+AL | In the folder pane
+Search Folders | Sound mix, version 3
+Show the number of unread messages
+Last week | Show the number of all messages
 CG
+Save | Cancel
 JW
 Two weeks ago
 SO
@@ -439,42 +443,39 @@ SO
 ## 13 FolderProperties
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
-Favorites | Inbox | Re: Storyboard review on Thursday
+Favorites | Inbox | Projects properties | Re: Storyboard review on Thursday
 Inbox | 2 | 7 items · 2 unread
-Sam Okafor | <sam@studio.example>
+Account | riley@studio.example | Sam Okafor | <sam@studio.example>
 SO | Wed Oct 14 11:48
-All | Unread | Flagged | Has files | Projects properties | To: | Zoe Park | ; | Riley Moreno
-Today | Account | riley@studio.example
-riley@studio.example (sample)
-Location | Projects | Works for me. I'll book the small screening room from 2 pm and set up the projector. /  / Sam
-SO
-Inbox | 2
+All | Unread | Flagged | Has files | To: | Zoe Park | ; | Riley Moreno
+Location | Projects
+Today
 Messages | 2
-Zoe Park | Unread | 0
+riley@studio.example (sample)
+Works for me. I'll book the small screening room from 2 pm and set up the projector. /  / Sam
+SO
+Inbox | 2 | Unread | 0
+Size on this computer | 4 KB
+Zoe Park
 ZP
 Storyboard review on Thursday
-Size on this computer | 4 KB
+In the folder pane
+Show the number of unread messages
 Junk Email | 1
 PS
-AutoArchive
-Don't archive this folder
-Yesterday
-Archive it by the default settings
-Ana Lima
+Show the number of all messages
+Yesterday | AutoArchive
+Ana Lima | Don't archive this folder
 AL
-Archive it by these settings
 Search Folders | Sound mix, version 3
-Archive mail older than | 6 | months
-Last week
+Archive it by the default settings
+Last week | Archive it by these settings
+CG | Archive mail older than | 6 | months
 Move old mail to this file
-CG
-archive.pst | Browse…
+JW | archive.pst | Browse…
 Delete old mail for good
-JW
-Choose the file old mail goes to, or to delete it.
-Save | Cancel
-Two weeks ago
-SO
+Two weeks ago | Choose the file old mail goes to, or to delete it.
+SO | Save | Cancel
 
 ## 14 OpenSharedCalendar
 Home | Send / Receive | View

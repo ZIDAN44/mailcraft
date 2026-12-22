@@ -2939,3 +2939,7 @@ count	occurrences	次
 	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	MailCraft 的 Flatpak 版無法開啟此位置的 {file}。請改用郵件中的「附加檔案」。
 	{file} is larger than {n} MB, the most that can be opened here	{file} 超過 {n} MB，這是此處能開啟的大小上限
 	Close a message's window when replying or forwarding from it	從郵件視窗回覆或轉寄時關閉該視窗
+	In the folder pane	在資料夾窗格中
+	Show the number of unread messages	顯示未讀郵件數
+	Show the number of all messages	顯示所有郵件數
+	What the folder pane counts	資料夾窗格的計數內容

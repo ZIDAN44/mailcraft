@@ -217,6 +217,28 @@ impl Session {
         Ok(serde_json::json!({ "on": on }))
     }
 
+    /// Whether the folder pane counts all of a folder's mail rather than its unread: Drafts', as
+    /// Outlook does, unless chosen the other way in its properties (issue #527).
+    pub fn counts_all(&self, f: &Folder) -> bool {
+        let recounted = self.prefs.recounted_folders.iter().any(|r| r.account == f.account && r.folder == f.path);
+        (f.look() == FolderRole::Drafts) != recounted
+    }
+
+    /// Have the folder pane count all of a folder's mail, or its unread.
+    pub fn set_counts_all(&mut self, account: &str, folder: &str, all: bool) -> CmdResult {
+        let Some(f) = self.folder(account, folder) else {
+            return Err(CmdError::Params(format!("no folder `{folder}` in account `{account}`")));
+        };
+        if self.counts_all(f) != all {
+            let own = FolderRef { account: account.to_string(), folder: folder.to_string() };
+            match self.prefs.recounted_folders.iter().position(|r| *r == own) {
+                Some(at) => drop(self.prefs.recounted_folders.remove(at)),
+                None => self.prefs.recounted_folders.push(own),
+            }
+        }
+        Ok(serde_json::json!({ "counts": if all { "all" } else { "unread" } }))
+    }
+
     /// Show All Inboxes or All Sent in Favorites, or take it off, which Undo puts back (`on: None`
     /// toggles); anything but All Sent is All Inboxes.
     pub fn set_all_favorite(&mut self, which: Favorite, on: Option<bool>) -> CmdResult {

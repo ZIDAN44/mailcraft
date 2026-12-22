@@ -2931,3 +2931,7 @@ count	occurrences	ocorrências
 	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	O Flatpak do MailCraft não consegue abrir {file} onde está. Use Anexar arquivo em uma mensagem.
 	{file} is larger than {n} MB, the most that can be opened here	{file} tem mais de {n} MB, o máximo que pode ser aberto aqui
 	Close a message's window when replying or forwarding from it	Fechar a janela de uma mensagem ao responder ou encaminhar a partir dela
+	In the folder pane	No painel de pastas
+	Show the number of unread messages	Mostrar o número de mensagens não lidas
+	Show the number of all messages	Mostrar o número de todas as mensagens
+	What the folder pane counts	O que o painel de pastas conta

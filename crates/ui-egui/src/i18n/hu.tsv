@@ -2931,3 +2931,7 @@ count	occurrences	előfordulás
 	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	A MailCraft Flatpak-változata nem tudja megnyitni a helyén ezt: {file}. Használd helyette egy üzenetben a Fájl csatolása parancsot.
 	{file} is larger than {n} MB, the most that can be opened here	A(z) {file} nagyobb, mint {n} MB, itt legfeljebb ekkora nyitható meg
 	Close a message's window when replying or forwarding from it	Az üzenet ablakának bezárása, ha onnan válaszol vagy továbbít
+	In the folder pane	A mappapanelen
+	Show the number of unread messages	Az olvasatlan üzenetek számának megjelenítése
+	Show the number of all messages	Az összes üzenet számának megjelenítése
+	What the folder pane counts	Mit számol a mappapanel

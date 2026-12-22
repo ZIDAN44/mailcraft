@@ -47,6 +47,7 @@ fn a_forms_labels_start_from_the_right_in_hebrew() {
             total: 7,
             unread: 3,
             size: 20_480,
+            count: Default::default(),
             archive: None,
         };
         let (_, _, texts) = dialog_texts(lang, folder);

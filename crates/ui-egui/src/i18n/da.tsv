@@ -2926,3 +2926,7 @@ count	occurrences	forekomster
 	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	MailCrafts Flatpak kan ikke åbne {file}, hvor den ligger. Brug i stedet Vedhæft fil i en meddelelse.
 	{file} is larger than {n} MB, the most that can be opened here	{file} er større end {n} MB, det største der kan åbnes her
 	Close a message's window when replying or forwarding from it	Luk en meddelelses vindue, når du svarer eller videresender fra det
+	In the folder pane	I mapperuden
+	Show the number of unread messages	Vis antallet af ulæste meddelelser
+	Show the number of all messages	Vis antallet af alle meddelelser
+	What the folder pane counts	Hvad mapperuden tæller

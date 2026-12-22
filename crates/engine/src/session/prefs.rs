@@ -174,6 +174,10 @@ pub struct Prefs {
     /// #203: a shared mailbox, where unread mail is what nobody has dealt with yet).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub unread_folders: Vec<FolderRef>,
+    /// Folders the folder pane counts the other way than their kind is counted: all their mail
+    /// where it's the unread, or the unread in Drafts (issue #527, Outlook's folder properties).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub recounted_folders: Vec<FolderRef>,
     pub notes_order: NotesOrder,
     /// How tasks are listed, and whether the list leaves out those done (Active tasks).
     pub tasks_order: pim::TasksOrder,
@@ -612,6 +616,7 @@ impl Default for Prefs {
             mark_read_on_open: true,
             read_in_pane: ReadInPane::Shown,
             unread_folders: Vec::new(),
+            recounted_folders: Vec::new(),
             notes_order: NotesOrder::Modified,
             tasks_order: pim::TasksOrder::Due,
             tasks_hide_done: false,

@@ -302,6 +302,7 @@ impl Dialog {
             total,
             unread,
             size: kept.messages.iter().map(|m| u64::from(m.size)).sum(),
+            count: super::FolderCount::of(s, f),
             archive: FolderArchiveForm::new(s, &f.account, &f.path, &s.prefs.auto_archive.rule.path).map(Box::new),
         }
     }

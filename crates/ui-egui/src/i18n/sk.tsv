@@ -2945,3 +2945,7 @@ count	occurrences	opakovaní
 	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	MailCraft ako Flatpak nemôže otvoriť {file} na tomto mieste. Použite namiesto toho Priložiť súbor v správe.
 	{file} is larger than {n} MB, the most that can be opened here	{file} má viac ako {n} MB, čo je najviac, čo sa tu dá otvoriť
 	Close a message's window when replying or forwarding from it	Zavrieť okno správy pri odpovedi alebo preposlaní z neho
+	In the folder pane	Na table priečinkov
+	Show the number of unread messages	Zobraziť počet neprečítaných správ
+	Show the number of all messages	Zobraziť počet všetkých správ
+	What the folder pane counts	Čo počíta tabla priečinkov

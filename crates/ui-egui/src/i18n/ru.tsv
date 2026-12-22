@@ -2944,3 +2944,7 @@ count	occurrences	повторений
 	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	Flatpak-версия MailCraft не может открыть {file} там, где он находится. Используйте вместо этого «Вложить файл» в сообщении.
 	{file} is larger than {n} MB, the most that can be opened here	Файл {file} больше {n} МБ: это наибольший размер, который здесь можно открыть
 	Close a message's window when replying or forwarding from it	Закрывать окно письма при ответе или пересылке из него
+	In the folder pane	В области папок
+	Show the number of unread messages	Показывать число непрочитанных сообщений
+	Show the number of all messages	Показывать число всех сообщений
+	What the folder pane counts	Что считает область папок

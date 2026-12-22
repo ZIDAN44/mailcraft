@@ -2926,3 +2926,7 @@ count	occurrences	keer
 	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	De Flatpak van MailCraft kan {file} niet openen op deze plek. Gebruik in plaats daarvan Bestand bijvoegen in een bericht.
 	{file} is larger than {n} MB, the most that can be opened here	{file} is groter dan {n} MB, het grootste dat hier kan worden geopend
 	Close a message's window when replying or forwarding from it	Het venster van een bericht sluiten bij beantwoorden of doorsturen vanuit dat venster
+	In the folder pane	In het mappenvenster
+	Show the number of unread messages	Het aantal ongelezen berichten tonen
+	Show the number of all messages	Het aantal van alle berichten tonen
+	What the folder pane counts	Wat het mappenvenster telt

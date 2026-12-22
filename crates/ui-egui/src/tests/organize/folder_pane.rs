@@ -157,6 +157,32 @@ fn a_folders_menu_leaves_its_mail_unread() {
     assert!(off(&a).is_empty(), "on again");
 }
 
+/// Issue #527: a folder's Properties choose what its row counts: Save with all its messages
+/// picked, and the row says how many it holds, in brackets as Drafts' does.
+#[test]
+fn a_folders_properties_choose_what_its_row_counts() {
+    let (mut a, _) = app("folder-count");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    let inbox = a.session.folder("sample", "INBOX").cloned().expect("the Inbox");
+    let row = |ctx: &egui::Context, a: &mut MailApp| {
+        named(ctx, a, egui::vec2(1280.0, 800.0))
+            .iter()
+            .any(|n| n.name() == Some(tf!("{label}, Items: {n}", label = "Inbox", n = inbox.total).as_str()))
+    };
+    assert!(!row(&ctx, &mut a), "the unread at first");
+    a.act(crate::Action::Dialog(Dialog::folder_properties(&a.session, &inbox)));
+    frame(&ctx, &mut a, vec![]);
+    click_named(&ctx, &mut a, "Show the number of all messages");
+    click_named(&ctx, &mut a, "Save");
+    for _ in 0..4 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert!(a.ui.dialog.is_none(), "saved");
+    assert!(row(&ctx, &mut a), "all its mail");
+}
+
 /// What the folder pane costs a frame with 3,300 folders (300 with ten in each) and ten of them
 /// in Favorites: every folder open, every one of the 300 collapsed, and the account collapsed;
 /// and a fingerprint of what it draws (the same before and after a change that only makes it

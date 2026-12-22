@@ -74,3 +74,26 @@ fn a_folder_can_keep_its_mail_unread_in_the_reading_pane() {
     assert!(old.unread_folders.is_empty());
     assert!(s.run("folder.markReadWhenShown", &json!({"account": "sample", "folder": "No such folder", "on": false})).is_err());
 }
+
+/// Issue #527: a folder's properties choose what the folder pane counts, all its mail or the
+/// unread; Drafts counts all of its own at first. The choice follows the folder renamed, and goes
+/// with it deleted.
+#[test]
+fn a_folder_counts_all_its_mail_when_chosen() {
+    let mut s = sample_session("folder-count");
+    let all = |s: &Session, path: &str| s.folder("sample", path).map(|f| s.counts_all(f));
+    let set = |s: &mut Session, path: &str, counts: &str| s.run("folder.count", &json!({"account": "sample", "folder": path, "counts": counts}));
+    assert_eq!((all(&s, "Projects"), all(&s, "Drafts")), (Some(false), Some(true)));
+    set(&mut s, "Projects", "all").unwrap();
+    set(&mut s, "Projects", "all").unwrap();
+    set(&mut s, "Drafts", "unread").unwrap();
+    assert_eq!((all(&s, "Projects"), all(&s, "Drafts")), (Some(true), Some(false)));
+    assert_eq!(all(&s, "Projects/Short film"), Some(false), "that folder alone");
+    set(&mut s, "Drafts", "all").unwrap();
+    assert_eq!(s.prefs.recounted_folders.len(), 1, "as at first: nothing kept of it");
+    s.run("folder.rename", &json!({"account": "sample", "folder": "Projects", "name": "Work"})).unwrap();
+    assert_eq!(all(&s, "Work"), Some(true));
+    s.run("folder.delete", &json!({"account": "sample", "folder": "Work", "permanent": true})).unwrap();
+    assert!(s.prefs.recounted_folders.is_empty());
+    assert!(set(&mut s, "INBOX", "some").is_err() && set(&mut s, "No such folder", "all").is_err());
+}

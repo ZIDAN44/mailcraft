@@ -217,6 +217,7 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
             total: 7,
             unread: 3,
             size: 20_480,
+            count: Default::default(),
             archive: None,
         }),
         // A folder's own AutoArchive setting (issue #180), deleting its old mail.
@@ -227,6 +228,7 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
             total: 2,
             unread: 0,
             size: 4_096,
+            count: Default::default(),
             archive: crate::dialogs::FolderArchiveForm::new(&a.session, "sample", "Projects", "")
                 .map(|f| Box::new(crate::dialogs::FolderArchiveForm { mode: crate::dialogs::FolderMode::Own, ..f })),
         }),

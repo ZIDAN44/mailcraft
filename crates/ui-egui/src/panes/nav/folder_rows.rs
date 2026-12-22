@@ -94,8 +94,9 @@ pub(super) fn folder_row(
     // Unread counts matter for mail you receive, not for Sent or Drafts.
     let unread = crate::list::unread_of(f);
     let user_folder = !f.is_fixed();
-    // Drafts says how many it holds, as Outlook's (a saved draft is never unread).
-    let count = if f.look() == FolderRole::Drafts { Count::Items(f.total) } else { Count::Unread(unread) };
+    // Drafts says how many it holds, as Outlook's (a saved draft is never unread), and so does
+    // a folder chosen to in its properties (issue #527).
+    let count = if s.counts_all(f) { Count::Items(f.total) } else { Count::Unread(unread) };
     let resp = row(ui, t, role_icon(f.look()), &name, count, depth, RowIs { selected, drop_ok: f.selectable, draggable: user_folder && !favorite });
     // All its mail and its unread, on hover (issue #441), as new Outlook says them.
     let resp = if f.total > 0 { resp.on_hover_text(crate::list::items(f.total, unread)) } else { resp };
