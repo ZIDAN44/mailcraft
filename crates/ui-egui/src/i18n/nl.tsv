@@ -2925,3 +2925,4 @@ count	occurrences	keer
 	Changes to your settings can't be saved: {error}	Wijzigingen in je instellingen kunnen niet worden opgeslagen: {error}
 	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	De Flatpak van MailCraft kan {file} niet openen op deze plek. Gebruik in plaats daarvan Bestand bijvoegen in een bericht.
 	{file} is larger than {n} MB, the most that can be opened here	{file} is groter dan {n} MB, het grootste dat hier kan worden geopend
+	Close a message's window when replying or forwarding from it	Het venster van een bericht sluiten bij beantwoorden of doorsturen vanuit dat venster

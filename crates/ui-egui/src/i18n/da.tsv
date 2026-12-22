@@ -2925,3 +2925,4 @@ count	occurrences	forekomster
 	Changes to your settings can't be saved: {error}	Ændringer i dine indstillinger kan ikke gemmes: {error}
 	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	MailCrafts Flatpak kan ikke åbne {file}, hvor den ligger. Brug i stedet Vedhæft fil i en meddelelse.
 	{file} is larger than {n} MB, the most that can be opened here	{file} er større end {n} MB, det største der kan åbnes her
+	Close a message's window when replying or forwarding from it	Luk en meddelelses vindue, når du svarer eller videresender fra det

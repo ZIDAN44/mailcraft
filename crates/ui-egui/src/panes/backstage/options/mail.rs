@@ -145,6 +145,7 @@ fn writing(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
         let windows = [
             (tl!("Write new messages in a window of their own"), s.prefs.new_mail_window, "view.newMailWindow"),
             (tl!("Write replies and forwards in a window of their own"), s.prefs.reply_window, "view.replyWindow"),
+            (tl!("Close a message's window when replying or forwarding from it"), s.prefs.reply_closes_window, "view.replyClosesWindow"),
         ];
         for (i, (label, on, cmd)) in windows.into_iter().enumerate() {
             switch_row(s, ui, t, i == 0, Switch { label, about: None, on, cmd }, acts);

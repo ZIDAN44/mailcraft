@@ -2930,3 +2930,4 @@ count	occurrences	Terminen
 	Changes to your settings can't be saved: {error}	Änderungen an Ihren Einstellungen können nicht gespeichert werden: {error}
 	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	Als Flatpak kann MailCraft {file} an diesem Ort nicht öffnen. Verwenden Sie stattdessen „Datei anhängen“ in einer Nachricht.
 	{file} is larger than {n} MB, the most that can be opened here	{file} ist größer als {n} MB, mehr lässt sich hier nicht öffnen
+	Close a message's window when replying or forwarding from it	Fenster einer Nachricht beim Antworten oder Weiterleiten daraus schließen

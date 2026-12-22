@@ -237,6 +237,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         toggle!("view.trayUnread", "The unread count on the notification area's icon", "File › Options › General", tray_unread),
         toggle!("view.newMailWindow", "New messages in their own window", "File › Options › Mail", new_mail_window),
         toggle!("view.replyWindow", "Replies and forwards in their own window", "File › Options › Mail", reply_window),
+        toggle!("view.replyClosesWindow", "Close a message's window when replying or forwarding from it", "File › Options › Mail", reply_closes_window),
         CommandSpec::new("options.ctrlEnter", "What Ctrl+Enter does in a message", "File › Options › Mail", |s, v| {
             if let Some(does) = p::str(v, "does") {
                 s.prefs.ctrl_enter = match does {

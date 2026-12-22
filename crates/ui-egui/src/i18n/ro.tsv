@@ -2929,3 +2929,4 @@ count	occurrences	apariții
 	Changes to your settings can't be saved: {error}	Modificările setărilor tale nu pot fi salvate: {error}
 	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	MailCraft ca Flatpak nu poate deschide {file} din locul în care se află. Folosește în schimb Atașează fișier într-un mesaj.
 	{file} is larger than {n} MB, the most that can be opened here	{file} depășește {n} MB, maximul care poate fi deschis aici
+	Close a message's window when replying or forwarding from it	Închide fereastra unui mesaj când răspunzi sau redirecționezi din ea

@@ -387,6 +387,9 @@ pub struct Prefs {
     /// Replies and forwards open in a window of their own too, not in the reading pane (issue
     /// #11: Pop out each time).
     pub reply_window: bool,
+    /// Replying or forwarding from a message's own window closes that window, as Outlook's option
+    /// does (issue #461); off, it stays, to read while answering.
+    pub reply_closes_window: bool,
     /// What Ctrl+Enter does in a message being written.
     pub ctrl_enter: CtrlEnter,
     /// Seconds a message sent waits in the Outbox, to be undone (issue #135); 0: none.
@@ -686,6 +689,7 @@ impl Default for Prefs {
             safe_senders: BTreeSet::new(),
             new_mail_window: true,
             reply_window: false,
+            reply_closes_window: false,
             show_favorites: true,
             all_inboxes: true,
             all_sent: true,

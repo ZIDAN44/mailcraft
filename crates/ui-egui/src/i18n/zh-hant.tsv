@@ -2938,3 +2938,4 @@ count	occurrences	次
 	Changes to your settings can't be saved: {error}	無法儲存對你的設定的變更：{error}
 	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	MailCraft 的 Flatpak 版無法開啟此位置的 {file}。請改用郵件中的「附加檔案」。
 	{file} is larger than {n} MB, the most that can be opened here	{file} 超過 {n} MB，這是此處能開啟的大小上限
+	Close a message's window when replying or forwarding from it	從郵件視窗回覆或轉寄時關閉該視窗

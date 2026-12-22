@@ -2943,3 +2943,4 @@ count	occurrences	повторений
 	Changes to your settings can't be saved: {error}	Не удаётся сохранить изменения ваших настроек: {error}
 	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	Flatpak-версия MailCraft не может открыть {file} там, где он находится. Используйте вместо этого «Вложить файл» в сообщении.
 	{file} is larger than {n} MB, the most that can be opened here	Файл {file} больше {n} МБ: это наибольший размер, который здесь можно открыть
+	Close a message's window when replying or forwarding from it	Закрывать окно письма при ответе или пересылке из него

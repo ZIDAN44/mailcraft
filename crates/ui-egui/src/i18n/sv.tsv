@@ -2925,3 +2925,4 @@ count	occurrences	tillfällen
 	Changes to your settings can't be saved: {error}	Ändringar i dina inställningar kan inte sparas: {error}
 	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	MailCraft som Flatpak kan inte öppna {file} där den ligger. Använd Bifoga fil i ett meddelande i stället.
 	{file} is larger than {n} MB, the most that can be opened here	{file} är större än {n} MB, det största som kan öppnas här
+	Close a message's window when replying or forwarding from it	Stäng ett meddelandes fönster när du svarar eller vidarebefordrar från det

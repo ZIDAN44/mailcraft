@@ -34,11 +34,21 @@ fn a_reply_popped_out_gives_the_list_back_with_the_reading_pane_off() {
 }
 
 /// Issue #461: Reply in a message window's toolbar writes the answer in a window of its own, as
-/// Outlook's does, and closes the message's; the main window isn't opened on the message (with
-/// the reading pane off, the answer took the list's place).
+/// Outlook's does; the main window isn't opened on the message (with the reading pane off, the
+/// answer took the list's place). The message's window stays, to read while answering, unless
+/// it's chosen to close (Outlook's option).
 #[test]
 fn reply_in_a_message_window_is_written_in_a_window_of_its_own() {
+    for closes in [false, true] {
+        replied_from_its_window(closes);
+    }
+}
+
+fn replied_from_its_window(closes: bool) {
     let (mut a, _) = app("reply-from-window");
+    if closes {
+        a.run("view.replyClosesWindow", json!({"on": true}));
+    }
     a.session.prefs.reading_pane = mailcraft_engine::ReadingPane::Off;
     let rows = a.session.row_keys();
     a.run("message.popOut", json!({"key": rows[0].to_id()}));
@@ -61,7 +71,8 @@ fn reply_in_a_message_window_is_written_in_a_window_of_its_own() {
     let reply = a.session.compose.as_ref().expect("an answer being written");
     assert!(reply.window, "in a window of its own");
     assert_eq!(reply.source.as_ref(), Some(&rows[0]));
-    assert!(a.session.windows.is_empty(), "the message's window closed");
+    let open: Vec<_> = a.session.windows.iter().map(|w| w.key.clone()).collect();
+    assert_eq!(open, if closes { vec![] } else { vec![rows[0].clone()] }, "the message's window (closes: {closes})");
     assert!(a.session.reading.is_none(), "the main window not opened on the message");
     assert!(shows_list(&a), "the list still shown there");
 }

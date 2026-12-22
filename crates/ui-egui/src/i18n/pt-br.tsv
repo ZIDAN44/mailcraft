@@ -2930,3 +2930,4 @@ count	occurrences	ocorrências
 	Changes to your settings can't be saved: {error}	Não é possível salvar as alterações nas suas configurações: {error}
 	MailCraft's Flatpak can't open {file} where it is. Use Attach file in a message instead.	O Flatpak do MailCraft não consegue abrir {file} onde está. Use Anexar arquivo em uma mensagem.
 	{file} is larger than {n} MB, the most that can be opened here	{file} tem mais de {n} MB, o máximo que pode ser aberto aqui
+	Close a message's window when replying or forwarding from it	Fechar a janela de uma mensagem ao responder ou encaminhar a partir dela
