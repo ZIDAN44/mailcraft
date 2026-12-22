@@ -56,7 +56,7 @@ fn plain_char(c: char) -> Option<char> {
 }
 
 /// Characters with no glyph of their own that alter how the text around them reads.
-fn disguises(c: char) -> bool {
+pub fn disguises(c: char) -> bool {
     match c {
         // Zero-width space, non-joiner and joiner; left-to-right and right-to-left marks.
         '\u{200B}'..='\u{200F}' => true,

@@ -325,7 +325,7 @@ fn handshake_failed(host: &str, e: &io::Error, peer: Option<SocketAddr>) -> Stri
 /// (`DnsName("*.mailbox.org")`): said in plain words, with what to do. A domain's own `imap.`
 /// name often points at its mail service's server, whose certificate has the service's names
 /// (#402). Never an exception: a certificate for another name is what an attacker would show.
-fn not_for_this_name(host: &str, presented: &[String]) -> String {
+pub(crate) fn not_for_this_name(host: &str, presented: &[String]) -> String {
     /// Names said at most, and how long each: a certificate's are the server's to choose.
     const NAMES: usize = 6;
     const LONGEST: usize = 100;

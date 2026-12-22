@@ -7,9 +7,11 @@ use serde::{Deserialize, Serialize};
 use super::*;
 
 mod help;
+mod ldap;
 pub mod signature;
 
 pub use help::{MAX_PROVIDER_HELP, ProviderHelp};
+pub use ldap::LdapDirectory;
 
 /// How an address's servers are looked for (issue #245: an organisation can turn each way off,
 /// and name its own autoconfig file, asked first). Every way, by default.
