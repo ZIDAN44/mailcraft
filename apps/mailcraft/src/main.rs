@@ -103,6 +103,10 @@ struct App {
     agents: desktop::agents::Channel,
 }
 
+/// The window opened and drew its first frames: MailCraft ending with an error after that stopped,
+/// it didn't fail to open.
+static OPENED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// How often changed settings are written while MailCraft runs.
 const KEEP_STATE_EVERY: std::time::Duration = std::time::Duration::from_secs(5);
 
@@ -224,10 +228,11 @@ impl App {
             return;
         }
         self.frames = self.frames.saturating_add(1);
-        if self.frames >= graphics::STARTUP_FRAMES
-            && let Some(device) = self.gpu.take()
-        {
-            graphics::log_errors(&device);
+        if self.frames >= graphics::STARTUP_FRAMES {
+            OPENED.store(true, std::sync::atomic::Ordering::Relaxed);
+            if let Some(device) = self.gpu.take() {
+                graphics::log_errors(&device);
+            }
         }
         self.look_at_monitors(ui.ctx(), frame);
         app.ui(ui);
@@ -407,6 +412,9 @@ fn main() -> eframe::Result {
     // A window that can't open says why, rather than the app leaving without a word (or
     // staying in the background); a panic on the way is caught for that too.
     let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(options, started)));
+    // Once the window was in use, an error is no failed start: nothing starts again (with the
+    // command line this one was given), and it isn't said that the window couldn't open.
+    let was_open = OPENED.load(std::sync::atomic::Ordering::Relaxed);
     let failed = match ran {
         Ok(Ok(())) => {
             log::logger().flush();
@@ -415,21 +423,21 @@ fn main() -> eframe::Result {
         // A compositor not ready yet, or no adapter that can show the window: on Linux and the
         // BSDs a new start can get past it (back here only when it couldn't be made).
         #[cfg(all(unix, not(target_os = "macos")))]
-        Ok(Err(e)) => start_again::or_why(&e),
-        #[cfg(not(all(unix, not(target_os = "macos"))))]
+        Ok(Err(e)) if !was_open => start_again::or_why(&e),
         Ok(Err(e)) => e.to_string(),
         // Where it happened is in the log already (`logfile.rs`); what it said isn't written
         // there, here or on the screen: it can quote what it was working on (a subject, a line
         // of a message).
         Err(_) => "it stopped unexpectedly (the log says where)".into(),
     };
-    log::error!("the window couldn't open: {failed}");
+    let what = if was_open { "MailCraft stopped" } else { "the window couldn't open" };
+    log::error!("{what}: {failed}");
     log::logger().flush();
-    say(&format!("the window couldn't open: {failed}"));
+    say(&format!("{what}: {failed}"));
     rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Error)
         .set_title("MailCraft")
-        .set_description(cant_open(&failed, graphics::windows_build()))
+        .set_description(if was_open { stopped(&failed) } else { cant_open(&failed, graphics::windows_build()) })
         .set_buttons(rfd::MessageButtons::Ok)
         .show();
     std::process::exit(1)
@@ -475,11 +483,20 @@ fn say_out(what: &str) {
     let _ = std::io::Write::write_fmt(&mut std::io::stdout(), format_args!("{what}\n"));
 }
 
+/// Where the log is, as the message boxes say it.
+const LOG: &str = if cfg!(windows) { "%APPDATA%\\MailCraft\\mailcraft.log" } else { "mailcraft.log, in MailCraft's data folder" };
+
+/// What the message box says when MailCraft stops with its window in use (the desktop's display
+/// server went, a fault of its own): it said the window couldn't open, and to update the graphics
+/// driver.
+fn stopped(why: &str) -> String {
+    format!("MailCraft had to close:\n{why}\n\nThe details are in {LOG}.")
+}
+
 /// What the message box says when the window can't open.
 fn cant_open(why: &str, build: Option<u32>) -> String {
-    let log = if cfg!(windows) { "%APPDATA%\\MailCraft\\mailcraft.log" } else { "mailcraft.log, in MailCraft's data folder" };
     let help = graphics::advice(why, cfg!(windows), build);
-    format!("MailCraft's window couldn't open:\n{why}\n\n{help}\n\nThe details are in {log}.")
+    format!("MailCraft's window couldn't open:\n{why}\n\n{help}\n\nThe details are in {LOG}.")
 }
 
 /// The data files opening (`desktop/boot.rs`), what the window shows meanwhile, and what the
@@ -759,6 +776,15 @@ mod tests {
         let m = cant_open("no graphics adapter", None);
         assert!(m.starts_with("MailCraft's window couldn't open:\nno graphics adapter\n"), "{m}");
         assert!(m.contains("mailcraft.log") && !m.contains("  "), "{m}");
+    }
+
+    /// MailCraft stopping with its window in use isn't a window that couldn't open, nor the
+    /// graphics driver's doing (a Wayland compositor that went, a panic in a frame).
+    #[test]
+    fn stopping_in_use_isnt_a_window_that_couldnt_open() {
+        let m = stopped("winit EventLoopError: Exit Failure: 1");
+        assert!(m.contains("Exit Failure: 1") && m.contains("mailcraft.log"), "{m}");
+        assert!(!m.contains("couldn't open") && !m.contains("driver") && !m.contains("  "), "{m}");
     }
 
     /// Issue #256: Windows Server 2016 over Remote Desktop, where DirectX 12 offers nothing at all.
