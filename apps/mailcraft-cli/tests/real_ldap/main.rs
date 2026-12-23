@@ -11,10 +11,20 @@
 //! `ou=people` (each person's password `pw`): Riley Moreno and Dana Whitfield (each with a title
 //! and `ou`), Zoë Müller, `Star (*) \\ Man`, `Dana Nomail` with no address, and 400 `Crowd
 //! Person`s. The first lets anyone read, up to 500 entries a search; the second, which runs in
-//! the Docker container named last, only who signs in, up to 20.
+//! the Docker container named last, only who signs in, up to 20. The first has a referral to the
+//! second under `ou=people`, over LDAPS, and only the second has Farah Holm. Both ask for a
+//! client certificate and take `CN=riley` as Riley: `MAILCRAFT_REAL_LDAP_CERTS` is the folder
+//! with `riley.p12` (its password `pw`).
 //!
-//! The domain's test takes `MAILCRAFT_REAL_AD="<LDAP port> <LDAPS port> <user> <password>"`, its
-//! people `Dana Whitfield <dana@studio.example>` among them.
+//! `MAILCRAFT_REAL_LDAP_NAMED="<LDAP port> <LDAPS port>"` is a third as the first is, but referring
+//! to `ldap://localhost/ou=people,dc=studio,dc=example`, no port given: the second is then on
+//! ports 389 and 636 too.
+//!
+//! The domain's tests take `MAILCRAFT_REAL_AD="<LDAP port> <LDAPS port> <user> <password>"`, its
+//! people `Dana Whitfield <dana@studio.example>` and 250 `Crowd Person`s among them, and for
+//! Kerberos `MAILCRAFT_KDC`, with `ldap/localhost` one of the server's names.
+
+mod sign_ins;
 
 #[path = "../support/servers.rs"]
 mod servers;
@@ -53,7 +63,9 @@ fn check(app: &mut App, params: &Value) -> (Checked, bool) {
     let n = app.s.run("ldap.check", params).unwrap()["check"].as_u64().unwrap();
     app.pump(60, "checked", |_, e| matches!(e, Event::LdapChecked { check, .. } if *check == n));
     let c = app.s.ldap_check().unwrap();
-    println!("{}: {c:?}", params["host"]);
+    let mut shown = params.clone();
+    shown["password"] = json!("...");
+    println!("{shown}: {c:?}");
     (c.result.clone().unwrap(), c.found)
 }
 
