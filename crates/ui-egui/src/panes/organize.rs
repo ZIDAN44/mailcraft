@@ -141,11 +141,19 @@ pub fn context_items(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Action
         acts.push(Action::Run("mail.pin", json!({"on": !pinned})));
         ui.close();
     }
-    // A feed's item isn't put off, sorted by who sent it, or met by rules.
+    crate::menus::submenu(ui, tl!("Snooze"), |ui| snooze_menu(ui, s, t, acts));
+    // A feed's item isn't sorted by who sent it.
     if crate::feeds::any_selected(s) {
+        if let Some(m) = s.first_selected()
+            && let Some(feed) = s.feed_of_item(&m.key)
+            && ui.button(tl!("Create rule…")).clicked()
+        {
+            let name = s.folder(&m.key.account, &feed.folder).map(crate::i18n::folder).unwrap_or_default();
+            acts.push(Action::Dialog(Dialog::rule_for_feed(&feed.id, &name, &m.key.account)));
+            ui.close();
+        }
         return;
     }
-    crate::menus::submenu(ui, tl!("Snooze"), |ui| snooze_menu(ui, s, t, acts));
     if s.focus_split() {
         let (id, label) = if s.focus_other { ("mail.moveToFocused", "Always move to Focused") } else { ("mail.moveToOther", "Always move to Other") };
         if ui.button(tl!(label)).clicked() {

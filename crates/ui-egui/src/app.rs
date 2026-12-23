@@ -427,6 +427,7 @@ impl MailApp {
             self.session.apply(e);
         }
         self.files_filed();
+        self.feed_files_came();
         self.ask_new_accounts_calendars();
         // Sign-in pages go to the browser.
         for url in std::mem::take(&mut self.session.open_urls) {
@@ -447,6 +448,7 @@ impl MailApp {
                 }
                 Picked::Backup => self.backup_picked(name, data),
                 Picked::Rules => self.rules_picked(&data),
+                Picked::Feeds => self.feeds_picked(&data),
                 Picked::Categories => self.categories_picked(&data),
                 Picked::Picture => {
                     let size = rich_edit::own_size(&data);

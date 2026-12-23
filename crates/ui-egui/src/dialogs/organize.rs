@@ -44,17 +44,26 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                         crate::drop_down::keys(ui, &r, &mut f.sent, &kinds);
                     });
                     g.end_row();
+                    // The feeds send none.
+                    if f.sent && f.scope.as_deref().is_some_and(mailcraft_engine::is_feeds_id) {
+                        f.scope = None;
+                    }
                     // Mail sent isn't list mail.
                     if f.sent && !f.test.for_sent() {
                         f.test = RuleTest::To;
                     }
                 }
-                if f.server.is_none() && s.mail_accounts().count() > 1 {
+                // (The news feeds' own rules: for items arriving, never for mail sent.)
+                let feeds = s.feeds_account().filter(|_| !f.sent).map(str::to_string);
+                if f.server.is_none() && (s.mail_accounts().count() > 1 || feeds.is_some()) {
                     let l = g.cell(|ui| ui.label(tl!("For mail to")));
                     let mut scopes: Vec<Option<String>> = vec![None];
                     scopes.extend(s.mail_accounts().map(|a| Some(a.config.id.clone())));
+                    scopes.extend(feeds.clone().map(Some));
                     let said = |x: &Option<String>| match x {
                         None => tl!("Every account").to_string(),
+                        // (With none followed now, it's for those followed next.)
+                        Some(id) if mailcraft_engine::is_feeds_id(id) => tl!("RSS feeds").to_string(),
                         Some(id) => s.account(id).map_or_else(|| id.clone(), |a| a.config.email.clone()),
                     };
                     g.cell(|ui| {
@@ -72,11 +81,26 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                     });
                     g.end_row();
                 }
+                // What an item of a feed has to look at, and what can be done with one.
+                let for_feeds = f.scope.as_deref().is_some_and(mailcraft_engine::is_feeds_id);
+                let named_a_feed = f.test == RuleTest::Feed;
+                if for_feeds && !f.test.for_feeds() || !for_feeds && f.test == RuleTest::Feed {
+                    f.test = RuleTest::Subject;
+                }
+                if for_feeds && !f.action.for_feeds() {
+                    f.action = RuleDo::MarkRead;
+                    f.target.clear();
+                }
                 let l = g.cell(|ui| ui.label(tl!("Condition")));
                 // What the server can run: Exchange's rules say less than MailCraft's; Sieve's
                 // say what MailCraft's do (issue #243).
                 let exchange = f.server.as_ref().is_some_and(|t| s.account(&t.account).is_some_and(|a| a.config.ews.is_some()));
-                let tests: Vec<RuleTest> = RuleTest::ALL.into_iter().filter(|x| (!exchange || x.on_server()) && (!f.sent || x.for_sent())).collect();
+                let tests: Vec<RuleTest> = RuleTest::ALL
+                    .into_iter()
+                    .filter(|x| {
+                        (!exchange || x.on_server()) && (!f.sent || x.for_sent()) && if for_feeds { x.for_feeds() } else { *x != RuleTest::Feed }
+                    })
+                    .collect();
                 g.cell(|ui| {
                     let r = egui::ComboBox::from_id_salt("rule-test")
                         .width(ui.available_width())
@@ -91,13 +115,41 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                     crate::drop_down::keys(ui, &r, &mut f.test, &tests);
                 });
                 g.end_row();
+                // The feed's id isn't words to look for.
+                if named_a_feed && f.test != RuleTest::Feed {
+                    f.text.clear();
+                }
                 if f.test.needs_text() {
                     g.cell(|ui| ui.label(""));
                     g.cell(|ui| ui.add(crate::widgets::line_edit(&mut f.text).hint_text(tl!("Text or address")).desired_width(ui.available_width())));
                     g.end_row();
                 }
+                // The feed, by its id: a word looked for isn't one, nor the other way about.
+                let feeds: Vec<String> = s.feeds().iter().map(|x| x.id.clone()).collect();
+                if f.test == RuleTest::Feed {
+                    let was = f.original.as_ref().map(shown).filter(|(test, ..)| *test == RuleTest::Feed).map(|(_, id, ..)| id);
+                    if !feeds.contains(&f.text) && was.as_ref() != Some(&f.text) {
+                        f.text = was.or_else(|| feeds.first().cloned()).unwrap_or_default();
+                    }
+                    g.cell(|ui| ui.label(""));
+                    g.cell(|ui| {
+                        let r = egui::ComboBox::from_id_salt("rule-feed")
+                            .width(ui.available_width())
+                            .selected_text(feed_label(s, &f.text))
+                            .show_choices(ui, |ui| {
+                                for x in &feeds {
+                                    ui.selectable_value(&mut f.text, x.clone(), feed_label(s, x));
+                                }
+                            })
+                            .response
+                            .labelled_by(l.id);
+                        crate::drop_down::keys(ui, &r, &mut f.text, &feeds);
+                    });
+                    g.end_row();
+                }
                 let l = g.cell(|ui| ui.label(tl!("Action")));
-                let actions: Vec<RuleDo> = RuleDo::ALL.into_iter().filter(|x| !exchange || x.on_server()).collect();
+                let actions: Vec<RuleDo> =
+                    RuleDo::ALL.into_iter().filter(|x| (!exchange || x.on_server()) && (!for_feeds || x.for_feeds())).collect();
                 g.cell(|ui| {
                     let r = egui::ComboBox::from_id_salt("rule-do")
                         .width(ui.available_width())
@@ -182,7 +234,13 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             });
             ui.checkbox(&mut f.stop, tl!("Don't run later rules on mail this one matches"));
             if f.server.is_none() {
-                let now = if f.sent { tl!("Run it now on the mail already in Sent") } else { tl!("Run it now on the mail already in the Inbox") };
+                let now = if f.sent {
+                    tl!("Run it now on the mail already in Sent")
+                } else if f.scope.is_some() && f.scope.as_deref() == s.feeds_account() {
+                    tl!("Run it now on the items already here")
+                } else {
+                    tl!("Run it now on the mail already in the Inbox")
+                };
                 ui.checkbox(&mut f.run_now, now);
             }
             if let Some(e) = &f.error {
@@ -371,11 +429,14 @@ pub enum RuleTest {
     HasAttachment,
     Bulk,
     ListId,
+    /// One of a news feed's items: its text is the feed's id (issue #543).
+    Feed,
     Every,
 }
 
 impl RuleTest {
-    pub(super) const ALL: [RuleTest; 8] = [
+    pub(super) const ALL: [RuleTest; 9] = [
+        RuleTest::Feed,
         RuleTest::From,
         RuleTest::To,
         RuleTest::Subject,
@@ -394,19 +455,25 @@ impl RuleTest {
             RuleTest::HasAttachment => "Has attachments",
             RuleTest::Bulk => "Is a newsletter or list mail",
             RuleTest::ListId => "Mailing list (List-Id) contains",
+            RuleTest::Feed => "Is from the feed",
             RuleTest::Every => "Every message",
         })
     }
     pub(super) fn needs_text(self) -> bool {
-        !matches!(self, RuleTest::HasAttachment | RuleTest::Bulk | RuleTest::Every)
+        !matches!(self, RuleTest::HasAttachment | RuleTest::Bulk | RuleTest::Feed | RuleTest::Every)
     }
     /// Whether a rule on an Exchange server can look at it (issue #139).
     pub(super) fn on_server(self) -> bool {
-        !matches!(self, RuleTest::AnyText | RuleTest::Bulk | RuleTest::ListId | RuleTest::Every)
+        !matches!(self, RuleTest::AnyText | RuleTest::Bulk | RuleTest::ListId | RuleTest::Feed | RuleTest::Every)
+    }
+    /// Whether it says anything of a news feed's item, which is to nobody and has no files
+    /// attached (issue #543).
+    pub(super) fn for_feeds(self) -> bool {
+        matches!(self, RuleTest::Feed | RuleTest::From | RuleTest::Subject | RuleTest::Every)
     }
     /// Whether it says anything of mail the user sends (issue #202).
     pub(super) fn for_sent(self) -> bool {
-        !matches!(self, RuleTest::Bulk | RuleTest::ListId)
+        !matches!(self, RuleTest::Bulk | RuleTest::ListId | RuleTest::Feed)
     }
 }
 
@@ -426,6 +493,11 @@ impl RuleDo {
     /// Whether a rule on an Exchange server can do it (issue #139).
     pub(super) fn on_server(self) -> bool {
         !matches!(self, RuleDo::CopyTo | RuleDo::Flag | RuleDo::Pin)
+    }
+    /// Whether it can be done with a news feed's item, which stays in its feed's folder or goes to
+    /// Deleted Items (issue #543).
+    pub(super) fn for_feeds(self) -> bool {
+        !matches!(self, RuleDo::MoveTo | RuleDo::CopyTo | RuleDo::Archive)
     }
     pub(super) const ALL: [RuleDo; 8] =
         [RuleDo::MoveTo, RuleDo::CopyTo, RuleDo::Archive, RuleDo::Delete, RuleDo::Categorize, RuleDo::MarkRead, RuleDo::Flag, RuleDo::Pin];
@@ -489,7 +561,7 @@ fn any_of(r: &Rule) -> Option<(RuleTest, Vec<&str>)> {
             Condition::Subject(t) => (RuleTest::Subject, t),
             Condition::AnyText(t) => (RuleTest::AnyText, t),
             Condition::ListId(t) => (RuleTest::ListId, t),
-            Condition::HasAttachment | Condition::Bulk | Condition::Every => return None,
+            Condition::HasAttachment | Condition::Bulk | Condition::Feed(_) | Condition::Every => return None,
         };
         if *test.get_or_insert(kind) != kind {
             return None;
@@ -531,6 +603,7 @@ fn shown_condition(c: Option<&Condition>) -> (RuleTest, String) {
         Some(Condition::AnyText(t)) => (RuleTest::AnyText, t.clone()),
         Some(Condition::HasAttachment) => (RuleTest::HasAttachment, String::new()),
         Some(Condition::ListId(t)) => (RuleTest::ListId, t.clone()),
+        Some(Condition::Feed(id)) => (RuleTest::Feed, id.clone()),
         Some(Condition::Every) => (RuleTest::Every, String::new()),
         Some(Condition::Bulk) | None => (RuleTest::Bulk, String::new()),
     }
@@ -580,6 +653,7 @@ impl RuleForm {
                 RuleTest::Bulk => Condition::Bulk,
                 RuleTest::Every => Condition::Every,
                 RuleTest::ListId => Condition::ListId(t),
+                RuleTest::Feed => Condition::Feed(t),
             }
         };
         let condition = make(&self.text);
@@ -753,6 +827,12 @@ pub(super) fn folder_path_label(s: &Session, path: &str) -> String {
         .join(" › ")
 }
 
+/// The feed whose id is `id` as the folder pane calls it.
+fn feed_label(s: &Session, id: &str) -> String {
+    let folder = s.feeds().iter().find(|f| f.id == id).and_then(|f| s.folder(s.feeds_account()?, &f.folder));
+    folder.map_or_else(|| tl!("A feed you no longer follow").to_string(), crate::i18n::folder)
+}
+
 /// One line describing a rule.
 pub(crate) fn describe(s: &Session, r: &Rule) -> String {
     let cond = r
@@ -768,6 +848,7 @@ pub(crate) fn describe(s: &Session, r: &Rule) -> String {
             Condition::HasAttachment => tl!("has attachments").to_string(),
             Condition::Bulk => tl!("is list mail").to_string(),
             Condition::ListId(t) => tf!("is from the list “{text}”", text = t),
+            Condition::Feed(id) => tf!("is from the feed “{feed}”", feed = feed_label(s, id)),
             Condition::Every => tl!("Every message").to_string(),
         })
         .collect::<Vec<_>>()

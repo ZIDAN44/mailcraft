@@ -188,6 +188,8 @@ fn test(c: &Condition, cx: &Context, needs: &mut Vec<&'static str>) -> Result<St
         Condition::ListId(t) => contains(&["list-id"], t),
         Condition::Bulk => BULK.into(),
         Condition::Every => "true".into(),
+        // No server has the items of a news feed.
+        Condition::Feed(_) => "false".into(),
         Condition::HasAttachment => {
             if !cx.has("mime") {
                 return Err("this server's Sieve can't tell whether mail has attachments (mime)".into());

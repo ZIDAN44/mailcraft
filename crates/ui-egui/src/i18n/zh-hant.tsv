@@ -3004,7 +3004,6 @@ count	occurrences	次
 	The last refresh failed: {error}	上次重新整理失敗：{error}
 	Reading the feed…	正在讀取摘要…
 	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	新項目會進入各自的資料夾，保存在這部電腦上。摘要每小時重新讀取一次，如果摘要有要求則間隔更長。
-	Address of an RSS or Atom feed	RSS 或 Atom 摘要的位址
 	“{name}” and its items will be removed from MailCraft. This can't be undone.	「{name}」及其項目將從 MailCraft 中移除。此動作無法復原。
 	Every feed and its items will be removed from MailCraft. This can't be undone.	所有摘要及其項目都將從 MailCraft 中移除。此動作無法復原。
 	News feed…	新聞摘要…
@@ -3012,12 +3011,9 @@ count	occurrences	次
 	You follow no feed.	你沒有追蹤任何摘要。
 	Feeds you follow: {n}	已追蹤的摘要：{n}
 	you follow that feed already	你已追蹤該摘要
-	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	該位址是網頁而不是摘要：請在網頁上尋找名為 RSS、Atom 或 feed 的連結
-	that address doesn't give an RSS or Atom feed	該位址不提供 RSS 或 Atom 摘要
 	the feed is damaged: it can't be read	摘要已損毀，無法讀取
 	the feed is damaged: only the items before that were read	摘要已損毀：只讀取了損毀處之前的項目
 	there's no feed at that address	該位址沒有摘要
-	the feed's server wants a sign-in, which MailCraft can't give	摘要的伺服器要求登入，MailCraft 不支援
 	the feed's server is busy: MailCraft tries again later	摘要的伺服器忙碌：MailCraft 稍後會重試
 	RSS feeds	RSS 摘要
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	追蹤網站的 RSS 和 Atom 摘要：每篇新文章都會進入郵件旁「RSS 摘要」下的資料夾。
@@ -3058,9 +3054,66 @@ count	occurrences	次
 	The certificate {name} is shown to {server}	憑證 {name} 會出示給 {server}
 	Signs out of the directory, and forgets its password	從目錄登出並忘記其密碼
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	其憑證的金鑰未儲存在此電腦上：請在 檔案 › 選項 › 郵件 中重新選擇憑證
+	Address of a feed or a website	摘要或網站的位址
 	Choose a feed	選擇摘要
+	Choose a feed…	選擇摘要…
 	Download file	下載檔案
+	Downloaded {name}	已下載 {name}
+	Downloading… {done}	正在下載… {done}
+	Downloading… {done} of {total}	正在下載… {done}/{total}
 	Export feeds	匯出摘要
+	Export feeds…	匯出摘要…
+	Feeds added: {n}	已新增的摘要：{n}
+	Feeds saved in {file}: {n}	已將 {n} 個摘要儲存到 {file}
+	Follow	追蹤
+	Followed already: {n}	先前已追蹤：{n}
+	Group	群組
 	Import feeds	匯入摘要
+	Import feeds…	匯入摘要…
+	Items of {feed}	{feed} 的項目
+	Its feeds stay: they move out of it.	其中的摘要會保留：它們會移出該群組。
+	Left out: {n}	已略過：{n}
+	Move to group…	移至群組…
+	New group…	新增群組…
+	Remove group…	移除群組…
+	Remove the group “{name}”?	是否移除群組「{name}」？
+	Rename group…	重新命名群組…
+	Run it now on the items already here	立即對已有的項目執行
+	Save the list of your feeds in a file (OPML), to keep it or to follow them in another reader.	將您的摘要清單儲存到檔案 (OPML)，以便保留或在其他閱讀器中追蹤。
 	Sign in to a feed	登入摘要
 	Stop download	停止下載
+	The feeds you follow in another reader, from the file it exports (OPML).	您在其他閱讀器中追蹤的摘要，來自它匯出的檔案 (OPML)。
+	This feed's address isn't encrypted (http): anyone on the way can read your password.	此摘要的位址未加密 (http)：途中的任何人都能讀取您的密碼。
+	This feed's server asks for a user name and a password.	此摘要的伺服器要求提供使用者名稱和密碼。
+	This website has several feeds: choose the one to follow.	此網站有多個摘要：請選擇要追蹤的摘要。
+	{site} asks for a user name and a password. They're sent to that server alone.	{site} 要求提供使用者名稱和密碼。它們只會傳送到該伺服器。
+	{site} has several feeds. Which one do you want to follow?	{site} 有多個摘要。您想追蹤哪一個？
+	New group	新增群組
+	Rename group	重新命名群組
+	that address gives a web page that names no feed: look on it for a link called RSS, Atom or feed	該位址是一個未指明任何摘要的網頁：請在其中尋找名為 RSS、Atom 或 feed 的連結
+	that address doesn't give a feed	該位址不提供摘要
+	the feed's server wants a sign-in of a kind MailCraft doesn't have	摘要的伺服器要求 MailCraft 不支援的登入方式
+	the feed's address gives a web page now	摘要的位址現在是一個網頁
+	the feed's server doesn't let MailCraft read it	摘要的伺服器不允許 MailCraft 讀取它
+	the feed couldn't be read	無法讀取摘要
+	that file isn't a list of feeds (OPML)	該檔案不是摘要清單 (OPML)
+	that file lists no feeds	該檔案未列出任何摘要
+	the file isn't there any more	檔案已不在那裡
+	the file's server wants a sign-in	檔案的伺服器要求登入
+	that can't be a user name for a feed: it's empty, too long, or has a colon in it	這不能作為摘要的使用者名稱：它是空的、過長或包含冒號
+	a password is needed	需要密碼
+	choose which of the site's feeds it is first	請先選擇是該網站的哪個摘要
+	a file is being downloaded there already	已有檔案正在下載到那裡
+	a group can't be moved into itself	無法將群組移至其自身中
+	the feed's server didn't take the user name and password	摘要的伺服器未接受該使用者名稱和密碼
+	you follow the feeds of that site already	您已追蹤該網站的摘要
+	groups can't go any deeper	群組不能再巢狀得更深
+	no more groups can be made	無法再建立更多群組
+	no more feeds can be followed	無法再追蹤更多摘要
+	too many files are being downloaded: wait for one, or stop it	正在下載的檔案過多：請等待其中一個完成，或將其停止
+	the feed's address leads to another server that wants a sign-in: follow the feed by its address there	該摘要的位址指向另一部要求登入的伺服器：請使用它在那部伺服器上的位址來追蹤
+	news feeds' items can only be marked read, flagged, pinned, categorized or deleted, and no mail goes among them	摘要中的項目只能標示為已讀、加上旗標、釘選、分類或刪除，郵件也不能放入其中
+	Is from the feed	來自摘要
+	is from the feed “{feed}”	來自摘要「{feed}」
+	A feed you no longer follow	您已不再追蹤的摘要
+	An address made for you alone, as a paid podcast's, is in it too.	其中也包含專為您建立的位址，例如付費 Podcast 的位址。

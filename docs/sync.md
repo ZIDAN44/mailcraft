@@ -190,11 +190,12 @@ messages with strings get stable numbers in their place, used as UIDs under UIDV
 
 ## News feeds
 
-A feed followed (RSS or Atom) is read by `crates/net/src/protocols/web_feed.rs` and filed by
+A feed followed (RSS, Atom or JSON Feed) is read by `crates/net/src/protocols/web_feed.rs` and filed by
 `crates/engine/src/session/accounts/feeds.rs`.
 
 - The feeds are folders of one account of their own, "RSS feeds", which has no server: it's made
-  with the first feed and goes with the last. Nothing in it is sent, synced or moved by rules.
+  with the first feed and goes with the last. Nothing in it is sent or synced. A group is a folder
+  holding feeds; removed, its feeds move out of it.
 - A feed is read when it's added, then every hour, or as seldom as it asks for (`ttl`,
   `sy:updatePeriod`) up to a day. The request carries the `ETag` and `Last-Modified` the site gave
   last time, no cookie, and nothing of who reads. A read is over within 90 seconds of reaching
@@ -203,6 +204,28 @@ A feed followed (RSS or Atom) is read by `crates/net/src/protocols/web_feed.rs` 
   words. One that changed takes the place of the old, with its flags and its date; one deleted
   stays deleted.
 - The newest 1,000 items of each feed are kept, and any flagged, pinned, in a category or open.
+- An address that gives a web page is searched once for the feeds it names, and nothing it links to
+  is asked for. One feed named is followed; with several, the user chooses; with none to follow,
+  the page is read again once a day at most (a feed's site being worked on answers with one too),
+  or when the user refreshes it.
+- A feed whose server asks for a sign-in waits until the user gives one: Basic or Digest (Basic
+  alone in the browser), the password in the system keychain (`Credentials`). It goes only to the
+  scheme, host and port it was given for, never on to where a redirect leads (but from plain HTTP
+  to HTTPS on the same host), and the user is told first when the address isn't encrypted. A page
+  that names a feed on another server ends the sign-in: the password is forgotten, and asked for
+  again if that server wants one. The command line has no keychain: a password it's to forget is
+  forgotten as the app next opens. A portable copy keeps it only where it's asked to. One
+  the server refused isn't sent again until the user signs in anew or refreshes that feed.
+- Working offline, no feed is read and a download going on stops.
+- An item's files (a podcast's sound) are addresses in it. One is downloaded when the user asks,
+  to the file they choose or to a temporary one to open, 4 GB at most and eight at once; a program
+  is saved, never opened from MailCraft. It goes on when the item or its feed is removed, and
+  Activity lists it, with **Stop**. Nothing of one stopped, by the user or by MailCraft closing,
+  is left. On Windows it's marked as from the internet before it takes its name.
+- Rules made for the feeds, or for one of them, mark, flag, pin, categorise or delete an item; those
+  that move or copy aren't for them. They stay when the last feed goes, for those followed next:
+  the feeds' account has an id (`feeds-1`) no mail account ever takes. **Focused** isn't for them, on
+  purpose: it parts mail the user asked for from mail they didn't, and they chose each feed.
 - An address on the user's own network is read when the user gave it. A site that sends MailCraft
   on to another server can only send it to the internet.
 

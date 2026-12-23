@@ -569,7 +569,20 @@ fn open(s: &Session, t: &Tokens, ui: &mut Ui, b: &mut Backstage, acts: &mut Vec<
             let now = if n == 0 { tl!("You follow no feed.").to_string() } else { tf!("Feeds you follow: {n}", n = crate::i18n::number(n as u64)) };
             setting_row(ui, t, true, name(t, tl!("News feed")), Some(note(t, &now)), |ui| {
                 if ui.add_enabled(!s.prefs.work_offline, egui::Button::new(tl!("Add feed…"))).clicked() {
-                    acts.push(Action::Dialog(Dialog::add_feed()));
+                    acts.push(Action::Dialog(Dialog::add_feed(None)));
+                }
+            });
+            let about = tl!("The feeds you follow in another reader, from the file it exports (OPML).");
+            setting_row(ui, t, false, name(t, tl!("Import feeds")), Some(note(t, about)), |ui| {
+                if ui.add_enabled(!s.prefs.work_offline, egui::Button::new(tl!("Import…"))).clicked() {
+                    acts.push(Action::ImportFeeds);
+                }
+            });
+            let about = tl!("Save the list of your feeds in a file (OPML), to keep it or to follow them in another reader.");
+            let about = format!("{about} {}", tl!("An address made for you alone, as a paid podcast's, is in it too."));
+            setting_row(ui, t, false, name(t, tl!("Export feeds")), Some(note(t, &about)), |ui| {
+                if ui.add_enabled(n > 0, egui::Button::new(tl!("Export…"))).clicked() {
+                    acts.push(Action::ExportFeeds);
                 }
             });
         },

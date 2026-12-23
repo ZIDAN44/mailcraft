@@ -423,7 +423,7 @@ fn message_actions(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, acts: &
     crate::menus::drop_down(&more).show(|ui| {
         // Issue #274: Snooze beside the message, as the ribbon's (what's selected: the message
         // open).
-        if !s.selection.is_empty() && !of_feed {
+        if !s.selection.is_empty() {
             crate::menus::submenu(ui, tl!("Snooze"), |ui| crate::organize::snooze_menu(ui, s, &t, acts));
         }
         if ui.button(tl!("Print")).on_hover_text(tl!("Print, or open as a PDF to print from the viewer")).clicked() {

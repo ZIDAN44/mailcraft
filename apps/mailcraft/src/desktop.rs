@@ -381,6 +381,15 @@ impl Services for Desktop {
         });
         self.used(file, false)
     }
+    fn pick_feeds_file(&mut self) -> Option<PathBuf> {
+        let file = Self::modal(|| {
+            self.dialog(&words("Import feeds"))
+                .add_filter(words("List of feeds (OPML)"), &endings(&["opml", "xml"]))
+                .add_filter(words("All files"), &["*"])
+                .pick_file()
+        });
+        self.used(file, false)
+    }
     fn pick_categories_file(&mut self) -> Option<PathBuf> {
         let file = Self::modal(|| {
             self.dialog(&words("Import categories"))

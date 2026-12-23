@@ -3009,7 +3009,6 @@ count	occurrences	wystąpieniach
 	The last refresh failed: {error}	Ostatnie odświeżanie nie powiodło się: {error}
 	Reading the feed…	Odczytywanie kanału…
 	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	Nowe wpisy trafiają do własnego folderu na tym komputerze. Kanał jest odczytywany ponownie co godzinę lub rzadziej, jeśli o to prosi.
-	Address of an RSS or Atom feed	Adres kanału RSS lub Atom
 	“{name}” and its items will be removed from MailCraft. This can't be undone.	„{name}” i jego wpisy zostaną usunięte z MailCraft. Tego nie można cofnąć.
 	Every feed and its items will be removed from MailCraft. This can't be undone.	Wszystkie kanały i ich wpisy zostaną usunięte z MailCraft. Tego nie można cofnąć.
 	News feed…	Kanał wiadomości…
@@ -3017,12 +3016,9 @@ count	occurrences	wystąpieniach
 	You follow no feed.	Nie obserwujesz żadnego kanału.
 	Feeds you follow: {n}	Obserwowane kanały: {n}
 	you follow that feed already	już obserwujesz ten kanał
-	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	ten adres prowadzi do strony internetowej, a nie do kanału: poszukaj na niej łącza o nazwie RSS, Atom lub kanał
-	that address doesn't give an RSS or Atom feed	ten adres nie udostępnia kanału RSS ani Atom
 	the feed is damaged: it can't be read	kanał jest uszkodzony i nie można go odczytać
 	the feed is damaged: only the items before that were read	kanał jest uszkodzony: odczytano tylko wcześniejsze wpisy
 	there's no feed at that address	pod tym adresem nie ma kanału
-	the feed's server wants a sign-in, which MailCraft can't give	serwer kanału wymaga logowania, którego MailCraft nie obsługuje
 	the feed's server is busy: MailCraft tries again later	serwer kanału jest zajęty: MailCraft spróbuje ponownie później
 	RSS feeds	Kanały RSS
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Obserwuj kanały RSS i Atom witryn: każdy nowy artykuł trafia do folderu obok poczty, w sekcji Kanały RSS.
@@ -3063,9 +3059,66 @@ count	occurrences	wystąpieniach
 	The certificate {name} is shown to {server}	Certyfikat {name} jest okazywany serwerowi {server}
 	Signs out of the directory, and forgets its password	Wylogowuje z katalogu i zapomina jego hasło
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	klucz jego certyfikatu nie jest zapisany na tym komputerze: wybierz certyfikat ponownie w Plik › Opcje › Poczta
+	Address of a feed or a website	Adres kanału lub witryny
 	Choose a feed	Wybierz kanał
+	Choose a feed…	Wybierz kanał…
 	Download file	Pobierz plik
+	Downloaded {name}	Pobrano {name}
+	Downloading… {done}	Pobieranie… {done}
+	Downloading… {done} of {total}	Pobieranie… {done} z {total}
 	Export feeds	Eksportuj kanały
+	Export feeds…	Eksportuj kanały…
+	Feeds added: {n}	Dodane kanały: {n}
+	Feeds saved in {file}: {n}	Kanały zapisane w {file}: {n}
+	Follow	Obserwuj
+	Followed already: {n}	Już obserwowane: {n}
+	Group	Grupa
 	Import feeds	Importuj kanały
+	Import feeds…	Importuj kanały…
+	Items of {feed}	Elementy z {feed}
+	Its feeds stay: they move out of it.	Jej kanały pozostaną: zostaną przeniesione poza grupę.
+	Left out: {n}	Pominięte: {n}
+	Move to group…	Przenieś do grupy…
+	New group…	Nowa grupa…
+	Remove group…	Usuń grupę…
+	Remove the group “{name}”?	Usunąć grupę „{name}”?
+	Rename group…	Zmień nazwę grupy…
+	Run it now on the items already here	Uruchom ją teraz dla elementów, które już tu są
+	Save the list of your feeds in a file (OPML), to keep it or to follow them in another reader.	Zapisz listę swoich kanałów w pliku (OPML), aby ją zachować lub obserwować je w innym czytniku.
 	Sign in to a feed	Zaloguj się do kanału
 	Stop download	Zatrzymaj pobieranie
+	The feeds you follow in another reader, from the file it exports (OPML).	Kanały, które obserwujesz w innym czytniku, z wyeksportowanego przez niego pliku (OPML).
+	This feed's address isn't encrypted (http): anyone on the way can read your password.	Adres tego kanału nie jest szyfrowany (http): każdy po drodze może odczytać Twoje hasło.
+	This feed's server asks for a user name and a password.	Serwer tego kanału prosi o nazwę użytkownika i hasło.
+	This website has several feeds: choose the one to follow.	Ta witryna ma kilka kanałów: wybierz ten, który chcesz obserwować.
+	{site} asks for a user name and a password. They're sent to that server alone.	{site} prosi o nazwę użytkownika i hasło. Są wysyłane tylko do tego serwera.
+	{site} has several feeds. Which one do you want to follow?	{site} ma kilka kanałów. Który chcesz obserwować?
+	New group	Nowa grupa
+	Rename group	Zmień nazwę grupy
+	that address gives a web page that names no feed: look on it for a link called RSS, Atom or feed	ten adres prowadzi do strony internetowej, która nie wskazuje żadnego kanału: poszukaj na niej linku o nazwie RSS, Atom lub feed
+	that address doesn't give a feed	pod tym adresem nie ma kanału do odczytania
+	the feed's server wants a sign-in of a kind MailCraft doesn't have	serwer kanału wymaga rodzaju logowania, którego MailCraft nie obsługuje
+	the feed's address gives a web page now	adres kanału prowadzi teraz do strony internetowej
+	the feed's server doesn't let MailCraft read it	serwer kanału nie pozwala programowi MailCraft go odczytać
+	the feed couldn't be read	nie udało się odczytać kanału
+	that file isn't a list of feeds (OPML)	ten plik nie jest listą kanałów (OPML)
+	that file lists no feeds	ten plik nie zawiera żadnych kanałów
+	the file isn't there any more	tego pliku już tam nie ma
+	the file's server wants a sign-in	serwer pliku wymaga zalogowania
+	that can't be a user name for a feed: it's empty, too long, or has a colon in it	to nie może być nazwa użytkownika kanału: jest pusta, za długa lub zawiera dwukropek
+	a password is needed	potrzebne jest hasło
+	choose which of the site's feeds it is first	najpierw wybierz, o który z kanałów witryny chodzi
+	a file is being downloaded there already	w to miejsce jest już pobierany plik
+	a group can't be moved into itself	grupy nie można przenieść do niej samej
+	the feed's server didn't take the user name and password	serwer kanału nie przyjął nazwy użytkownika i hasła
+	you follow the feeds of that site already	kanały tej witryny są już obserwowane
+	groups can't go any deeper	grup nie można bardziej zagnieżdżać
+	no more groups can be made	nie można utworzyć więcej grup
+	no more feeds can be followed	nie można obserwować więcej kanałów
+	too many files are being downloaded: wait for one, or stop it	pobieranych jest zbyt wiele plików: poczekaj na jeden z nich lub go zatrzymaj
+	the feed's address leads to another server that wants a sign-in: follow the feed by its address there	adres kanału prowadzi do innego serwera, który wymaga zalogowania: obserwuj kanał pod jego adresem na tamtym serwerze
+	news feeds' items can only be marked read, flagged, pinned, categorized or deleted, and no mail goes among them	elementy kanałów można tylko oznaczać jako przeczytane, flagować, przypinać, kategoryzować lub usuwać, a poczta nie trafia między nie
+	Is from the feed	Jest z kanału
+	is from the feed “{feed}”	jest z kanału „{feed}”
+	A feed you no longer follow	Kanał, którego już nie obserwujesz
+	An address made for you alone, as a paid podcast's, is in it too.	Jest w niej także adres utworzony tylko dla Ciebie, na przykład płatnego podcastu.

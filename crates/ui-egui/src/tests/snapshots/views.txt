@@ -786,10 +786,12 @@ Follow the RSS and Atom feeds of websites: each new article comes into a folder 
 News feed
 Add feed…
 You follow no feed
-Rules
-Export rules
+Import feeds
+Import…
+The feeds you follow in another reader, from the file it exports (OPML)
+Export feeds
 Export…
-No rules yet: make one in Rules, on the Home tab
+Save the list of your feeds in a file (OPML), to keep it or to follow them in another reader. An address made for you alone, as a paid podcast's, is in it too.
 
 ## File, About
 Back

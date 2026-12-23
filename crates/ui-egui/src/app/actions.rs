@@ -110,6 +110,15 @@ pub enum Action {
     /// The rules to a file, or rules from one (Outlook's Export and Import Rules).
     ExportRules,
     ImportRules,
+    /// The feeds followed to an OPML file, and back (`files/feeds.rs`).
+    ExportFeeds,
+    ImportFeeds,
+    /// Download a file the item `key` comes with (a podcast's episode): to open it, or where the user picks.
+    FeedFile {
+        key: MessageKey,
+        index: usize,
+        open: bool,
+    },
     /// The category list to a file, or categories from one.
     ExportCategories,
     ImportCategories,
@@ -266,6 +275,10 @@ impl MailApp {
                 let error = mailcraft_engine::model::MICROSOFT_SMTP_CLOSED.to_string();
                 self.ui.dialog = Some(Dialog::MailboxClosed { account: id, email, error, sending: true });
             }
+        }
+        // A feed just added has several to choose from, or wants a password (issue #543).
+        if self.ui.dialog.is_none() && self.ui.backstage.is_none() {
+            self.ask_about_feed();
         }
         // AutoArchive is due and asks first (issue #180), when nothing else is open.
         if self.ui.dialog.is_none() && self.ui.backstage.is_none() && self.session.take_auto_archive_ask() {
@@ -486,6 +499,9 @@ impl MailApp {
             // Rules, categories and the browser's backup, to files and from them.
             Action::ExportRules => self.export_rules(),
             Action::ImportRules => self.import_rules(),
+            Action::ExportFeeds => self.export_feeds(),
+            Action::ImportFeeds => self.import_feeds(),
+            Action::FeedFile { key, index, open } => self.feed_file(&key, index, open),
             Action::ExportCategories => self.export_categories(),
             Action::ImportCategories => self.import_categories(),
             // The browser's picker answers later (with the file's bytes).

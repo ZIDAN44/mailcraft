@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use super::*;
 
+pub(super) mod feed_files;
 mod heif;
 
 pub(super) fn kind_icon(k: AttachmentKind) -> Icon {

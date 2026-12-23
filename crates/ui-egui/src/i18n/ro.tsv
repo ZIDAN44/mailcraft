@@ -2995,7 +2995,6 @@ count	occurrences	apariții
 	The last refresh failed: {error}	Ultima reîmprospătare nu a reușit: {error}
 	Reading the feed…	Se citește fluxul…
 	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	Articolele noi ajung într-un folder propriu, păstrat pe acest computer. Fluxul este citit din nou la fiecare oră sau mai rar, dacă solicită acest lucru.
-	Address of an RSS or Atom feed	Adresa unui flux RSS sau Atom
 	“{name}” and its items will be removed from MailCraft. This can't be undone.	„{name}” și articolele sale vor fi eliminate din MailCraft. Acțiunea nu poate fi anulată.
 	Every feed and its items will be removed from MailCraft. This can't be undone.	Toate fluxurile și articolele lor vor fi eliminate din MailCraft. Acțiunea nu poate fi anulată.
 	News feed…	Flux de știri…
@@ -3003,12 +3002,9 @@ count	occurrences	apariții
 	You follow no feed.	Nu urmărești niciun flux.
 	Feeds you follow: {n}	Fluxuri urmărite: {n}
 	you follow that feed already	urmărești deja acest flux
-	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	această adresă duce la o pagină web, nu la un flux: caută în ea un link numit RSS, Atom sau flux
-	that address doesn't give an RSS or Atom feed	această adresă nu oferă un flux RSS sau Atom
 	the feed is damaged: it can't be read	fluxul este deteriorat: nu poate fi citit
 	the feed is damaged: only the items before that were read	fluxul este deteriorat: au fost citite doar articolele dinainte
 	there's no feed at that address	nu există niciun flux la această adresă
-	the feed's server wants a sign-in, which MailCraft can't give	serverul fluxului cere o conectare, pe care MailCraft nu o poate oferi
 	the feed's server is busy: MailCraft tries again later	serverul fluxului este ocupat: MailCraft încearcă din nou mai târziu
 	RSS feeds	Fluxuri RSS
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Urmărește fluxurile RSS și Atom ale site-urilor web: fiecare articol nou ajunge într-un folder lângă e-mailurile tale, sub Fluxuri RSS.
@@ -3049,9 +3045,66 @@ count	occurrences	apariții
 	The certificate {name} is shown to {server}	Certificatul {name} este arătat serverului {server}
 	Signs out of the directory, and forgets its password	Se deconectează de la director și îi uită parola
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	cheia certificatului său nu este păstrată pe acest computer: alege-l din nou în Fișier › Opțiuni › Mail
+	Address of a feed or a website	Adresa unui flux sau a unui site web
 	Choose a feed	Alege un flux
+	Choose a feed…	Alege un flux…
 	Download file	Descarcă fișierul
+	Downloaded {name}	{name} a fost descărcat
+	Downloading… {done}	Se descarcă… {done}
+	Downloading… {done} of {total}	Se descarcă… {done} din {total}
 	Export feeds	Exportă fluxuri
+	Export feeds…	Exportă fluxuri…
+	Feeds added: {n}	Fluxuri adăugate: {n}
+	Feeds saved in {file}: {n}	Fluxuri salvate în {file}: {n}
+	Follow	Urmărește
+	Followed already: {n}	Urmărite deja: {n}
+	Group	Grup
 	Import feeds	Importă fluxuri
+	Import feeds…	Importă fluxuri…
+	Items of {feed}	Articole din {feed}
+	Its feeds stay: they move out of it.	Fluxurile lui rămân: sunt mutate în afara grupului.
+	Left out: {n}	Omise: {n}
+	Move to group…	Mută în grup…
+	New group…	Grup nou…
+	Remove group…	Elimină grupul…
+	Remove the group “{name}”?	Elimini grupul „{name}”?
+	Rename group…	Redenumește grupul…
+	Run it now on the items already here	Rulează acum pe articolele care sunt deja aici
+	Save the list of your feeds in a file (OPML), to keep it or to follow them in another reader.	Salvează lista fluxurilor tale într-un fișier (OPML), ca să o păstrezi sau ca să le urmărești în alt cititor.
 	Sign in to a feed	Autentificare la un flux
 	Stop download	Oprește descărcarea
+	The feeds you follow in another reader, from the file it exports (OPML).	Fluxurile pe care le urmărești în alt cititor, din fișierul pe care îl exportă (OPML).
+	This feed's address isn't encrypted (http): anyone on the way can read your password.	Adresa acestui flux nu este criptată (http): oricine de pe traseu îți poate citi parola.
+	This feed's server asks for a user name and a password.	Serverul acestui flux cere un nume de utilizator și o parolă.
+	This website has several feeds: choose the one to follow.	Acest site web are mai multe fluxuri: alege-l pe cel pe care vrei să-l urmărești.
+	{site} asks for a user name and a password. They're sent to that server alone.	{site} cere un nume de utilizator și o parolă. Sunt trimise numai acelui server.
+	{site} has several feeds. Which one do you want to follow?	{site} are mai multe fluxuri. Pe care vrei să-l urmărești?
+	New group	Grup nou
+	Rename group	Redenumește grupul
+	that address gives a web page that names no feed: look on it for a link called RSS, Atom or feed	adresa duce la o pagină web care nu indică niciun flux: caută pe ea un link numit RSS, Atom sau feed
+	that address doesn't give a feed	adresa nu oferă un flux
+	the feed's server wants a sign-in of a kind MailCraft doesn't have	serverul fluxului cere un tip de autentificare pe care MailCraft nu îl are
+	the feed's address gives a web page now	adresa fluxului duce acum la o pagină web
+	the feed's server doesn't let MailCraft read it	serverul fluxului nu lasă MailCraft să îl citească
+	the feed couldn't be read	fluxul nu a putut fi citit
+	that file isn't a list of feeds (OPML)	fișierul nu este o listă de fluxuri (OPML)
+	that file lists no feeds	fișierul nu conține niciun flux
+	the file isn't there any more	fișierul nu mai este acolo
+	the file's server wants a sign-in	serverul fișierului cere autentificare
+	that can't be a user name for a feed: it's empty, too long, or has a colon in it	acesta nu poate fi un nume de utilizator pentru un flux: este gol, prea lung sau conține două puncte
+	a password is needed	este nevoie de o parolă
+	choose which of the site's feeds it is first	alege mai întâi care dintre fluxurile site-ului este
+	a file is being downloaded there already	un fișier se descarcă deja acolo
+	a group can't be moved into itself	un grup nu poate fi mutat în el însuși
+	the feed's server didn't take the user name and password	serverul fluxului nu a acceptat numele de utilizator și parola
+	you follow the feeds of that site already	urmărești deja fluxurile acelui site
+	groups can't go any deeper	grupurile nu pot fi imbricate mai adânc
+	no more groups can be made	nu se mai pot crea grupuri
+	no more feeds can be followed	nu se mai pot urmări alte fluxuri
+	too many files are being downloaded: wait for one, or stop it	se descarcă prea multe fișiere: așteaptă unul sau oprește-l
+	the feed's address leads to another server that wants a sign-in: follow the feed by its address there	adresa fluxului duce la alt server, care cere autentificare: urmărește fluxul la adresa lui de pe acel server
+	news feeds' items can only be marked read, flagged, pinned, categorized or deleted, and no mail goes among them	articolele fluxurilor pot fi doar marcate ca citite, semnalizate, fixate, clasificate sau șterse, iar e-mailurile nu ajung printre ele
+	Is from the feed	Este din fluxul
+	is from the feed “{feed}”	este din fluxul „{feed}”
+	A feed you no longer follow	Un flux pe care nu îl mai urmărești
+	An address made for you alone, as a paid podcast's, is in it too.	Conține și adresele create doar pentru tine, cum ar fi cea a unui podcast plătit.

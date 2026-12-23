@@ -494,10 +494,24 @@ impl Dialog {
             | Dialog::SubscribeCalendar { error, .. }
             | Dialog::AddRoom { error, .. }
             | Dialog::AddFeed { error, .. }
+            | Dialog::ChooseFeed { error, .. }
+            | Dialog::SignInFeed { error, .. }
             | Dialog::AddSharedMailbox { error, .. } => *error = Some(e),
             _ => return false,
         }
         true
+    }
+
+    /// A new rule for the items of the feed `feed`, called `name`: what a rule can do with one,
+    /// marking it read to begin with.
+    pub fn rule_for_feed(feed: &str, name: &str, feeds: &str) -> Dialog {
+        let mut d = Dialog::rule_from(name, Some(feeds));
+        if let Dialog::EditRule(f) = &mut d {
+            f.name = tf!("Items of {feed}", feed = name);
+            (f.test, f.text) = (RuleTest::Feed, feed.to_string());
+            f.action = RuleDo::MarkRead;
+        }
+        d
     }
 
     /// A new rule for mail like this (from its sender, into Archive), for `account`'s mail (the

@@ -2991,7 +2991,6 @@ count	occurrences	keer
 	The last refresh failed: {error}	De laatste vernieuwing is mislukt: {error}
 	Reading the feed…	De feed wordt gelezen…
 	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	Nieuwe items komen in een eigen map op deze computer. De feed wordt elk uur opnieuw gelezen, of minder vaak als de feed daarom vraagt.
-	Address of an RSS or Atom feed	Adres van een RSS- of Atom-feed
 	“{name}” and its items will be removed from MailCraft. This can't be undone.	“{name}” en de items ervan worden uit MailCraft verwijderd. Dit kan niet ongedaan worden gemaakt.
 	Every feed and its items will be removed from MailCraft. This can't be undone.	Alle feeds en hun items worden uit MailCraft verwijderd. Dit kan niet ongedaan worden gemaakt.
 	News feed…	Nieuwsfeed…
@@ -2999,12 +2998,9 @@ count	occurrences	keer
 	You follow no feed.	U volgt geen feeds.
 	Feeds you follow: {n}	Feeds die u volgt: {n}
 	you follow that feed already	u volgt deze feed al
-	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	dit adres geeft een webpagina, geen feed: zoek daar een link met de naam RSS, Atom of feed
-	that address doesn't give an RSS or Atom feed	dit adres geeft geen RSS- of Atom-feed
 	the feed is damaged: it can't be read	de feed is beschadigd en kan niet worden gelezen
 	the feed is damaged: only the items before that were read	de feed is beschadigd: alleen de items daarvoor zijn gelezen
 	there's no feed at that address	er is geen feed op dit adres
-	the feed's server wants a sign-in, which MailCraft can't give	de server van de feed vraagt om aanmelding, wat MailCraft niet kan
 	the feed's server is busy: MailCraft tries again later	de server van de feed is bezet: MailCraft probeert het later opnieuw
 	RSS feeds	RSS-feeds
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Volg de RSS- en Atom-feeds van websites: elk nieuw artikel komt in een map naast uw e-mail, onder RSS-feeds.
@@ -3045,9 +3041,66 @@ count	occurrences	keer
 	The certificate {name} is shown to {server}	Het certificaat {name} wordt getoond aan {server}
 	Signs out of the directory, and forgets its password	Meldt af bij de adreslijst en vergeet het wachtwoord
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	de sleutel van het certificaat is niet op deze computer opgeslagen: kies het certificaat opnieuw in Bestand › Opties › Mail
+	Address of a feed or a website	Adres van een feed of een website
 	Choose a feed	Een feed kiezen
+	Choose a feed…	Een feed kiezen…
 	Download file	Bestand downloaden
+	Downloaded {name}	{name} is gedownload
+	Downloading… {done}	Downloaden… {done}
+	Downloading… {done} of {total}	Downloaden… {done} van {total}
 	Export feeds	Feeds exporteren
+	Export feeds…	Feeds exporteren…
+	Feeds added: {n}	Feeds toegevoegd: {n}
+	Feeds saved in {file}: {n}	Feeds opgeslagen in {file}: {n}
+	Follow	Volgen
+	Followed already: {n}	Al gevolgd: {n}
+	Group	Groep
 	Import feeds	Feeds importeren
+	Import feeds…	Feeds importeren…
+	Items of {feed}	Items van {feed}
+	Its feeds stay: they move out of it.	De feeds erin blijven: ze worden uit de groep gehaald.
+	Left out: {n}	Weggelaten: {n}
+	Move to group…	Naar groep verplaatsen…
+	New group…	Nieuwe groep…
+	Remove group…	Groep verwijderen…
+	Remove the group “{name}”?	De groep “{name}” verwijderen?
+	Rename group…	Naam van groep wijzigen…
+	Run it now on the items already here	Nu uitvoeren op de items die er al zijn
+	Save the list of your feeds in a file (OPML), to keep it or to follow them in another reader.	Sla de lijst met uw feeds op in een bestand (OPML), om te bewaren of om ze in een andere lezer te volgen.
 	Sign in to a feed	Aanmelden bij een feed
 	Stop download	Download stoppen
+	The feeds you follow in another reader, from the file it exports (OPML).	De feeds die u in een andere lezer volgt, uit het bestand dat die exporteert (OPML).
+	This feed's address isn't encrypted (http): anyone on the way can read your password.	Het adres van deze feed is niet versleuteld (http): iedereen onderweg kan uw wachtwoord lezen.
+	This feed's server asks for a user name and a password.	De server van deze feed vraagt om een gebruikersnaam en een wachtwoord.
+	This website has several feeds: choose the one to follow.	Deze website heeft meerdere feeds: kies welke u wilt volgen.
+	{site} asks for a user name and a password. They're sent to that server alone.	{site} vraagt om een gebruikersnaam en een wachtwoord. Ze worden alleen naar die server gestuurd.
+	{site} has several feeds. Which one do you want to follow?	{site} heeft meerdere feeds. Welke wilt u volgen?
+	New group	Nieuwe groep
+	Rename group	Naam van groep wijzigen
+	that address gives a web page that names no feed: look on it for a link called RSS, Atom or feed	dat adres geeft een webpagina die geen feed noemt: zoek erop naar een link met de naam RSS, Atom of feed
+	that address doesn't give a feed	dat adres geeft geen feed
+	the feed's server wants a sign-in of a kind MailCraft doesn't have	de server van de feed wil een soort aanmelding die MailCraft niet kent
+	the feed's address gives a web page now	het adres van de feed geeft nu een webpagina
+	the feed's server doesn't let MailCraft read it	de server van de feed laat MailCraft de feed niet lezen
+	the feed couldn't be read	de feed kon niet worden gelezen
+	that file isn't a list of feeds (OPML)	dat bestand is geen lijst met feeds (OPML)
+	that file lists no feeds	dat bestand bevat geen feeds
+	the file isn't there any more	het bestand is er niet meer
+	the file's server wants a sign-in	de server van het bestand wil dat u zich aanmeldt
+	that can't be a user name for a feed: it's empty, too long, or has a colon in it	dat kan geen gebruikersnaam voor een feed zijn: hij is leeg, te lang of bevat een dubbele punt
+	a password is needed	er is een wachtwoord nodig
+	choose which of the site's feeds it is first	kies eerst welke feed van de site het is
+	a file is being downloaded there already	daar wordt al een bestand gedownload
+	a group can't be moved into itself	een groep kan niet in zichzelf worden verplaatst
+	the feed's server didn't take the user name and password	de server van de feed heeft de gebruikersnaam en het wachtwoord niet geaccepteerd
+	you follow the feeds of that site already	u volgt de feeds van die site al
+	groups can't go any deeper	groepen kunnen niet dieper worden genest
+	no more groups can be made	er kunnen geen groepen meer worden gemaakt
+	no more feeds can be followed	er kunnen geen feeds meer worden gevolgd
+	too many files are being downloaded: wait for one, or stop it	er worden te veel bestanden gedownload: wacht op een ervan of stop het
+	the feed's address leads to another server that wants a sign-in: follow the feed by its address there	het adres van de feed leidt naar een andere server die om aanmelding vraagt: volg de feed via het adres op die server
+	news feeds' items can only be marked read, flagged, pinned, categorized or deleted, and no mail goes among them	items van feeds kunnen alleen als gelezen worden gemarkeerd, gevlagd, vastgemaakt, gecategoriseerd of verwijderd, en er komt geen e-mail tussen
+	Is from the feed	Is van de feed
+	is from the feed “{feed}”	van de feed “{feed}” is
+	A feed you no longer follow	Een feed die u niet meer volgt
+	An address made for you alone, as a paid podcast's, is in it too.	Ook een adres dat alleen voor u is gemaakt, zoals dat van een betaalde podcast, staat erin.

@@ -36,10 +36,11 @@ fn signs_in_as(d: &LdapDirectory) -> Option<String> {
     }
 }
 
-/// A directory command's params as the question's details show them: its password covered.
+/// A directory command's params (and a news feed's sign-in's) as the question's details show
+/// them: its password covered.
 pub(super) fn covered(command: &str, params: &Value) -> Value {
     let mut shown = params.clone();
-    if command.starts_with("ldap.")
+    if (command.starts_with("ldap.") || command == "feed.signIn")
         && let Some(p) = shown.get_mut("password")
     {
         *p = Value::from("•••");

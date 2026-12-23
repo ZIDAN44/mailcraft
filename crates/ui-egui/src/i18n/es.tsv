@@ -2996,7 +2996,6 @@ count	occurrences	repeticiones
 	The last refresh failed: {error}	La última actualización falló: {error}
 	Reading the feed…	Leyendo la fuente…
 	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	Los artículos nuevos llegan a una carpeta propia, guardada en este equipo. La fuente se vuelve a leer cada hora, o con menos frecuencia si así lo pide.
-	Address of an RSS or Atom feed	Dirección de una fuente RSS o Atom
 	“{name}” and its items will be removed from MailCraft. This can't be undone.	«{name}» y sus artículos se quitarán de MailCraft. Esto no se puede deshacer.
 	Every feed and its items will be removed from MailCraft. This can't be undone.	Todas las fuentes y sus artículos se quitarán de MailCraft. Esto no se puede deshacer.
 	News feed…	Fuente de noticias…
@@ -3004,12 +3003,9 @@ count	occurrences	repeticiones
 	You follow no feed.	No sigues ninguna fuente.
 	Feeds you follow: {n}	Fuentes que sigues: {n}
 	you follow that feed already	ya sigues esa fuente
-	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	esa dirección lleva a una página web, no a una fuente: busca en ella un enlace llamado RSS, Atom o feed
-	that address doesn't give an RSS or Atom feed	esa dirección no ofrece una fuente RSS o Atom
 	the feed is damaged: it can't be read	la fuente está dañada: no se puede leer
 	the feed is damaged: only the items before that were read	la fuente está dañada: solo se leyeron los artículos anteriores al daño
 	there's no feed at that address	no hay ninguna fuente en esa dirección
-	the feed's server wants a sign-in, which MailCraft can't give	el servidor de la fuente pide iniciar sesión, algo que MailCraft no puede hacer
 	the feed's server is busy: MailCraft tries again later	el servidor de la fuente está ocupado: MailCraft lo intentará más tarde
 	RSS feeds	Fuentes RSS
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Sigue las fuentes RSS y Atom de los sitios web: cada artículo nuevo llega a una carpeta junto a tu correo, en Fuentes RSS.
@@ -3050,9 +3046,66 @@ count	occurrences	repeticiones
 	The certificate {name} is shown to {server}	El certificado {name} se muestra a {server}
 	Signs out of the directory, and forgets its password	Cierra la sesión en el directorio y olvida su contraseña
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	la clave de su certificado no está guardada en este equipo: elígelo de nuevo en Archivo › Opciones › Correo
+	Address of a feed or a website	Dirección de una fuente o de un sitio web
 	Choose a feed	Elegir una fuente
+	Choose a feed…	Elegir una fuente…
 	Download file	Descargar archivo
+	Downloaded {name}	Se descargó {name}
+	Downloading… {done}	Descargando… {done}
+	Downloading… {done} of {total}	Descargando… {done} de {total}
 	Export feeds	Exportar fuentes
+	Export feeds…	Exportar fuentes…
+	Feeds added: {n}	Fuentes agregadas: {n}
+	Feeds saved in {file}: {n}	Fuentes guardadas en {file}: {n}
+	Follow	Seguir
+	Followed already: {n}	Ya seguidas: {n}
+	Group	Grupo
 	Import feeds	Importar fuentes
+	Import feeds…	Importar fuentes…
+	Items of {feed}	Artículos de {feed}
+	Its feeds stay: they move out of it.	Sus fuentes se conservan: salen del grupo.
+	Left out: {n}	Omitidas: {n}
+	Move to group…	Mover a un grupo…
+	New group…	Grupo nuevo…
+	Remove group…	Quitar grupo…
+	Remove the group “{name}”?	¿Quitar el grupo “{name}”?
+	Rename group…	Cambiar nombre del grupo…
+	Run it now on the items already here	Ejecutarla ahora en los artículos que ya están aquí
+	Save the list of your feeds in a file (OPML), to keep it or to follow them in another reader.	Guarda la lista de tus fuentes en un archivo (OPML), para conservarla o para seguirlas en otro lector.
 	Sign in to a feed	Iniciar sesión en una fuente
 	Stop download	Detener descarga
+	The feeds you follow in another reader, from the file it exports (OPML).	Las fuentes que sigues en otro lector, a partir del archivo que exporta (OPML).
+	This feed's address isn't encrypted (http): anyone on the way can read your password.	La dirección de esta fuente no está cifrada (http): cualquiera en el camino puede leer tu contraseña.
+	This feed's server asks for a user name and a password.	El servidor de esta fuente pide un nombre de usuario y una contraseña.
+	This website has several feeds: choose the one to follow.	Este sitio web tiene varias fuentes: elige la que quieres seguir.
+	{site} asks for a user name and a password. They're sent to that server alone.	{site} pide un nombre de usuario y una contraseña. Solo se envían a ese servidor.
+	{site} has several feeds. Which one do you want to follow?	{site} tiene varias fuentes. ¿Cuál quieres seguir?
+	New group	Grupo nuevo
+	Rename group	Cambiar nombre del grupo
+	that address gives a web page that names no feed: look on it for a link called RSS, Atom or feed	esa dirección lleva a una página web que no indica ninguna fuente: busca en ella un enlace llamado RSS, Atom o feed
+	that address doesn't give a feed	esa dirección no da ninguna fuente
+	the feed's server wants a sign-in of a kind MailCraft doesn't have	el servidor de la fuente pide un tipo de inicio de sesión que MailCraft no admite
+	the feed's address gives a web page now	la dirección de la fuente lleva ahora a una página web
+	the feed's server doesn't let MailCraft read it	el servidor de la fuente no deja que MailCraft la lea
+	the feed couldn't be read	no se pudo leer la fuente
+	that file isn't a list of feeds (OPML)	ese archivo no es una lista de fuentes (OPML)
+	that file lists no feeds	ese archivo no contiene ninguna fuente
+	the file isn't there any more	el archivo ya no está ahí
+	the file's server wants a sign-in	el servidor del archivo pide iniciar sesión
+	that can't be a user name for a feed: it's empty, too long, or has a colon in it	ese nombre de usuario no sirve para una fuente: está vacío, es demasiado largo o contiene dos puntos
+	a password is needed	se necesita una contraseña
+	choose which of the site's feeds it is first	elige primero cuál de las fuentes del sitio es
+	a file is being downloaded there already	ya se está descargando un archivo ahí
+	a group can't be moved into itself	un grupo no se puede mover dentro de sí mismo
+	the feed's server didn't take the user name and password	el servidor de la fuente no aceptó el nombre de usuario y la contraseña
+	you follow the feeds of that site already	ya sigues las fuentes de ese sitio
+	groups can't go any deeper	los grupos no pueden anidarse más
+	no more groups can be made	no se pueden crear más grupos
+	no more feeds can be followed	no se pueden seguir más fuentes
+	too many files are being downloaded: wait for one, or stop it	se están descargando demasiados archivos: espera a que termine uno o detenlo
+	the feed's address leads to another server that wants a sign-in: follow the feed by its address there	la dirección de la fuente lleva a otro servidor que pide iniciar sesión: sigue la fuente por su dirección en ese servidor
+	news feeds' items can only be marked read, flagged, pinned, categorized or deleted, and no mail goes among them	los artículos de las fuentes solo se pueden marcar como leídos, marcar con bandera, anclar, categorizar o eliminar, y ningún correo va entre ellos
+	Is from the feed	Es de la fuente
+	is from the feed “{feed}”	es de la fuente «{feed}»
+	A feed you no longer follow	Una fuente que ya no sigues
+	An address made for you alone, as a paid podcast's, is in it too.	También incluye las direcciones creadas solo para ti, como la de un pódcast de pago.

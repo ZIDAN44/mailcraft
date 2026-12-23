@@ -508,20 +508,6 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   than it need the room left over kept beside, between or after them
   (`crates/mime/src/layout/box_row.rs`).
 
-### 39. News feeds: what isn't done yet
-
-- **Impact:** A feed is followed by its own address (#543): given a page's, MailCraft says it's a
-  web page and doesn't look for the feed on it. A list of feeds from another reader (OPML) isn't
-  imported or exported, feeds can't be put in groups, and a feed that wants a sign-in, or one in
-  JSON Feed's format, isn't read. A podcast's sound is a link in its item, not a download. Rules
-  and **Focused** don't sort items, and an item can't be snoozed. In the browser, only a feed
-  whose site lets other sites' pages read it comes in.
-- **Workaround:** Copy the address of the link called RSS, Atom or feed on the site's page, and
-  add the feeds of another reader one by one.
-- **Cause:** The first version follows RSS and Atom as they're used most. Reading a page to find
-  its feed means asking a site for more than the address given. The browser's rule is the web's
-  own (CORS), as for calendars subscribed to.
-
 ## Not planned
 
 These are outside MailCraft's control, or accepted as they are.
@@ -532,6 +518,13 @@ These are outside MailCraft's control, or accepted as they are.
 - **An LDAP server whose certificate the computer doesn't trust.** The certificates trusted by
   choice are for an account's mail servers alone. An organisation's own authority goes into the
   computer's trust store, which MailCraft uses.
+- **Every news feed in the browser.** A browser lets MailCraft read a feed only where its site
+  allows other sites' pages to (CORS), as it does a calendar followed by its link. The desktop
+  app reads the others.
+- **News feeds behind a website's own sign-in page.** MailCraft signs in to a feed with a user
+  name and a password as the web's own standard has it (Basic and Digest). A site that signs
+  people in on a page of its own keeps them by a cookie, which only a browser has. Many such
+  sites give each reader a private address for the feed, which works.
 - **Public folders on Exchange Online.** They can only be reached through EWS (Exchange Web
   Services), which Microsoft is retiring.
 - **S/MIME revocation checks, smart cards and the system certificate store in the browser.**

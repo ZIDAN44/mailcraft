@@ -461,6 +461,7 @@ impl Services for WebServices {
         let dialog = match purpose {
             Picked::Backup => rfd::AsyncFileDialog::new().add_filter("MailCraft backup", &["mailcraft-backup"]),
             Picked::Rules | Picked::Categories => rfd::AsyncFileDialog::new().add_filter("MailCraft file", &["json"]),
+            Picked::Feeds => rfd::AsyncFileDialog::new().add_filter("List of feeds (OPML)", &["opml", "xml"]),
             Picked::Picture | Picked::ContactPicture => {
                 rfd::AsyncFileDialog::new().add_filter("Pictures", &["png", "jpg", "jpeg", "gif", "webp", "bmp"])
             }

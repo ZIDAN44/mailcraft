@@ -470,6 +470,23 @@ fn a_rule_for_the_feeds_is_never_for_mail() {
     s.run("rules.add", &json!({"rule": {"name": "More", "conditions": [{"if": "bulk"}], "actions": [{"do": "flag"}]}})).unwrap();
 }
 
+/// A rule for one feed is for its items alone, whoever wrote them.
+#[test]
+fn a_rule_names_its_feed() {
+    let (mut s, one) = following("feeds-rule-one", vec![]);
+    let two = s.run("feed.add", &json!({"url": OTHER})).unwrap()["feed"].as_str().unwrap().to_string();
+    let rule = json!({"name": "One", "account": account(&s), "conditions": [{"if": "feed", "value": one}], "actions": [{"do": "flag"}]});
+    s.run("rules.add", &json!({"rule": rule})).unwrap();
+    read(&mut s, &one, vec![item("a", "One", 30)]);
+    read(&mut s, &two, vec![item("b", "Two", 20)]);
+    let flagged = |s: &mut Session, n: usize| {
+        let folder = s.feeds()[n].folder.clone();
+        view(s, &folder);
+        s.list[0].flags.flagged
+    };
+    assert!(flagged(&mut s, 0) && !flagged(&mut s, 1));
+}
+
 /// Groups in a list whose names feeds have here, or the account's own folders: one of each, not
 /// one for each feed in it.
 #[test]

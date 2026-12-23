@@ -28,7 +28,7 @@ In the browser (`apps/mailcraft-web`), the same `ui-egui` and engine run over JM
 |---|---|---|---|
 | L0 | `mailcraft-model` | — | Pure data and algorithms. `Job` and `Event` live here, so `net` and `engine` agree without depending on each other |
 | L0 | `mailcraft-mapi` | — | The DLL Word, Excel and other Windows programs load to send a file with MailCraft (Simple MAPI): starts `mailcraft --attach` with the message; native only |
-| L1 | `mailcraft-mime` | model | Parse and build MIME (`mail-parser`, `mail-builder`); turn HTML into text (`html2text`, `html5ever`); read news feeds (`quick-xml`) |
+| L1 | `mailcraft-mime` | model | Parse and build MIME (`mail-parser`, `mail-builder`); turn HTML into text (`html2text`, `html5ever`); read news feeds (`quick-xml`, `serde_json`) and lists of them (OPML) |
 | L1 | `mailcraft-store` | model | The local cache: one redb data file per account, or plain files plus JSON; atomic writes; the search index |
 | L1 | `mailcraft-print` | — | Messages as PDF pages, laid out as they're read (tables, backgrounds, pictures, links), with an embedded TrueType font |
 | L1 | `mailcraft-pst` | — | Outlook data files (MS-PST): read them (wasm-safe), add to them and write new ones |
@@ -55,7 +55,7 @@ In the browser (`apps/mailcraft-web`), the same `ui-egui` and engine run over JM
   after its own handshake.
 - `keys` is the one crate with `unsafe` code. The crate denies it, and only `windows/cng.rs` and
   `macos/sec.rs` allow it. `mapi` has only its two exported names marked so, and no `unsafe` block.
-- News feeds are read by MailCraft's own small parser (`mime/src/feed.rs`) over `quick-xml`, not
+- News feeds are read by MailCraft's own small parsers (`mime/src/feed.rs`) over `quick-xml`, not
   `feed-rs`: a feed is hostile input, and `feed-rs` has no limits on items, text or nesting to set,
   reads into its own model that would be copied into messages, and brings `jiff`, `uuid`,
   `siphasher`, `mediatype` and an older `quick-xml`, where MailCraft keeps its own dates.

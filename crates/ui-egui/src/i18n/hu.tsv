@@ -2996,7 +2996,6 @@ count	occurrences	előfordulás
 	The last refresh failed: {error}	A legutóbbi frissítés nem sikerült: {error}
 	Reading the feed…	A hírcsatorna olvasása…
 	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	Az új elemek saját mappába kerülnek ezen a számítógépen. A hírcsatornát óránként újraolvassa, vagy ritkábban, ha a hírcsatorna azt kéri.
-	Address of an RSS or Atom feed	RSS- vagy Atom-hírcsatorna címe
 	“{name}” and its items will be removed from MailCraft. This can't be undone.	„{name}” és elemei törlődnek a MailCraftból. Ez nem vonható vissza.
 	Every feed and its items will be removed from MailCraft. This can't be undone.	Minden hírcsatorna és azok elemei törlődnek a MailCraftból. Ez nem vonható vissza.
 	News feed…	Hírcsatorna…
@@ -3004,12 +3003,9 @@ count	occurrences	előfordulás
 	You follow no feed.	Nem követ egyetlen hírcsatornát sem.
 	Feeds you follow: {n}	Követett hírcsatornák: {n}
 	you follow that feed already	már követi ezt a hírcsatornát
-	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	ez a cím weblapot ad, nem hírcsatornát: keressen rajta RSS, Atom vagy hírcsatorna nevű hivatkozást
-	that address doesn't give an RSS or Atom feed	ez a cím nem ad RSS- vagy Atom-hírcsatornát
 	the feed is damaged: it can't be read	a hírcsatorna sérült, nem olvasható
 	the feed is damaged: only the items before that were read	a hírcsatorna sérült: csak az az előtti elemeket sikerült beolvasni
 	there's no feed at that address	ezen a címen nincs hírcsatorna
-	the feed's server wants a sign-in, which MailCraft can't give	a hírcsatorna kiszolgálója bejelentkezést kér, amit a MailCraft nem tud megadni
 	the feed's server is busy: MailCraft tries again later	a hírcsatorna kiszolgálója foglalt: a MailCraft később újra próbálja
 	RSS feeds	RSS-hírcsatornák
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Kövesse webhelyek RSS- és Atom-hírcsatornáit: minden új cikk egy mappába érkezik a levelei mellé, az RSS-hírcsatornák alá.
@@ -3050,9 +3046,66 @@ count	occurrences	előfordulás
 	The certificate {name} is shown to {server}	A(z) {name} tanúsítványt megkapja: {server}
 	Signs out of the directory, and forgets its password	Kijelentkezik a címtárból, és elfelejti a jelszavát
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	a tanúsítványának kulcsa nincs elmentve ezen a számítógépen: válaszd ki újra itt: Fájl › Beállítások › Levelezés
+	Address of a feed or a website	Hírcsatorna vagy webhely címe
 	Choose a feed	Hírcsatorna kiválasztása
+	Choose a feed…	Hírcsatorna kiválasztása…
 	Download file	Fájl letöltése
+	Downloaded {name}	Letöltve: {name}
+	Downloading… {done}	Letöltés… {done}
+	Downloading… {done} of {total}	Letöltés… {done} / {total}
 	Export feeds	Hírcsatornák exportálása
+	Export feeds…	Hírcsatornák exportálása…
+	Feeds added: {n}	Hozzáadott hírcsatornák: {n}
+	Feeds saved in {file}: {n}	Mentett hírcsatornák száma a(z) {file} fájlban: {n}
+	Follow	Követés
+	Followed already: {n}	Már követett: {n}
+	Group	Csoport
 	Import feeds	Hírcsatornák importálása
+	Import feeds…	Hírcsatornák importálása…
+	Items of {feed}	{feed} elemei
+	Its feeds stay: they move out of it.	A benne lévő hírcsatornák megmaradnak: kikerülnek a csoportból.
+	Left out: {n}	Kihagyva: {n}
+	Move to group…	Áthelyezés csoportba…
+	New group…	Új csoport…
+	Remove group…	Csoport eltávolítása…
+	Remove the group “{name}”?	Eltávolítja a(z) „{name}” csoportot?
+	Rename group…	Csoport átnevezése…
+	Run it now on the items already here	Futtatás most a már itt lévő elemeken
+	Save the list of your feeds in a file (OPML), to keep it or to follow them in another reader.	Mentse a hírcsatornái listáját egy fájlba (OPML), hogy megőrizze, vagy hogy egy másik olvasóban kövesse őket.
 	Sign in to a feed	Bejelentkezés egy hírcsatornához
 	Stop download	Letöltés leállítása
+	The feeds you follow in another reader, from the file it exports (OPML).	A másik olvasóban követett hírcsatornák, az általa exportált fájlból (OPML).
+	This feed's address isn't encrypted (http): anyone on the way can read your password.	A hírcsatorna címe nincs titkosítva (http): útközben bárki elolvashatja a jelszavát.
+	This feed's server asks for a user name and a password.	A hírcsatorna kiszolgálója felhasználónevet és jelszót kér.
+	This website has several feeds: choose the one to follow.	Ennek a webhelynek több hírcsatornája van: válassza ki, melyiket szeretné követni.
+	{site} asks for a user name and a password. They're sent to that server alone.	{site} felhasználónevet és jelszót kér. Csak ennek a kiszolgálónak küldjük el őket.
+	{site} has several feeds. Which one do you want to follow?	{site}: több hírcsatorna is van. Melyiket szeretné követni?
+	New group	Új csoport
+	Rename group	Csoport átnevezése
+	that address gives a web page that names no feed: look on it for a link called RSS, Atom or feed	ez a cím egy weblapra vezet, amely nem ad meg hírcsatornát: keressen rajta egy RSS, Atom vagy feed nevű hivatkozást
+	that address doesn't give a feed	ez a cím nem ad hírcsatornát
+	the feed's server wants a sign-in of a kind MailCraft doesn't have	a hírcsatorna kiszolgálója olyan bejelentkezést kér, amelyet a MailCraft nem ismer
+	the feed's address gives a web page now	a hírcsatorna címe most egy weblapra vezet
+	the feed's server doesn't let MailCraft read it	a hírcsatorna kiszolgálója nem engedi, hogy a MailCraft elolvassa
+	the feed couldn't be read	a hírcsatornát nem sikerült beolvasni
+	that file isn't a list of feeds (OPML)	ez a fájl nem hírcsatornák listája (OPML)
+	that file lists no feeds	ez a fájl nem tartalmaz hírcsatornát
+	the file isn't there any more	a fájl már nincs ott
+	the file's server wants a sign-in	a fájl kiszolgálója bejelentkezést kér
+	that can't be a user name for a feed: it's empty, too long, or has a colon in it	ez nem lehet egy hírcsatorna felhasználóneve: üres, túl hosszú, vagy kettőspont van benne
+	a password is needed	jelszó szükséges
+	choose which of the site's feeds it is first	előbb válassza ki, hogy a webhely melyik hírcsatornája az
+	a file is being downloaded there already	oda már folyamatban van egy fájl letöltése
+	a group can't be moved into itself	egy csoport nem helyezhető át önmagába
+	the feed's server didn't take the user name and password	a hírcsatorna kiszolgálója nem fogadta el a felhasználónevet és a jelszót
+	you follow the feeds of that site already	ennek a webhelynek a hírcsatornáit már követi
+	groups can't go any deeper	a csoportok nem ágyazhatók mélyebbre
+	no more groups can be made	nem hozható létre több csoport
+	no more feeds can be followed	nem követhető több hírcsatorna
+	too many files are being downloaded: wait for one, or stop it	túl sok fájl letöltése van folyamatban: várja meg az egyiket, vagy állítsa le
+	the feed's address leads to another server that wants a sign-in: follow the feed by its address there	a hírcsatorna címe egy másik, bejelentkezést kérő kiszolgálóra vezet: kövesse a hírcsatornát az ottani címén
+	news feeds' items can only be marked read, flagged, pinned, categorized or deleted, and no mail goes among them	a hírcsatornák elemei csak olvasottként jelölhetők, megjelölhetők, rögzíthetők, kategorizálhatók vagy törölhetők, és levél nem kerülhet közéjük
+	Is from the feed	Ebből a hírcsatornából való
+	is from the feed “{feed}”	ebből a hírcsatornából való: „{feed}”
+	A feed you no longer follow	Egy már nem követett hírcsatorna
+	An address made for you alone, as a paid podcast's, is in it too.	A csak Önnek készült cím, például egy fizetős podcasté, is benne van.

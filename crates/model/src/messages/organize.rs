@@ -59,6 +59,8 @@ pub enum Condition {
     Bulk,
     /// The mailing list it came through (`List-Id`: its id, or its name, issue #288).
     ListId(String),
+    /// The news feed it's an item of, by the feed's id (issue #543).
+    Feed(String),
     /// Any message (Outlook's rule without a condition, issue #494).
     Every,
 }
@@ -75,6 +77,7 @@ impl Condition {
             Condition::HasAttachment => m.has_attachments,
             Condition::Bulk => m.bulk,
             Condition::ListId(t) => has(&m.list_id, t),
+            Condition::Feed(id) => !id.is_empty() && m.message_id.ends_with(&item_id("", id)),
             Condition::Every => true,
         }
     }

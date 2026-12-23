@@ -2996,7 +2996,6 @@ count	occurrences	Terminen
 	The last refresh failed: {error}	Die letzte Aktualisierung ist fehlgeschlagen: {error}
 	Reading the feed…	Der Feed wird gelesen…
 	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	Neue Einträge kommen in einen eigenen Ordner auf diesem Computer. Der Feed wird jede Stunde erneut gelesen, oder seltener, wenn er darum bittet.
-	Address of an RSS or Atom feed	Adresse eines RSS- oder Atom-Feeds
 	“{name}” and its items will be removed from MailCraft. This can't be undone.	„{name}“ und seine Einträge werden aus MailCraft entfernt. Dies kann nicht rückgängig gemacht werden.
 	Every feed and its items will be removed from MailCraft. This can't be undone.	Alle Feeds und ihre Einträge werden aus MailCraft entfernt. Dies kann nicht rückgängig gemacht werden.
 	News feed…	Newsfeed…
@@ -3004,12 +3003,9 @@ count	occurrences	Terminen
 	You follow no feed.	Sie folgen keinem Feed.
 	Feeds you follow: {n}	Feeds, denen Sie folgen: {n}
 	you follow that feed already	diesem Feed folgen Sie schon
-	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	diese Adresse führt zu einer Webseite, nicht zu einem Feed: Suchen Sie dort nach einem Link namens RSS, Atom oder Feed
-	that address doesn't give an RSS or Atom feed	diese Adresse liefert keinen RSS- oder Atom-Feed
 	the feed is damaged: it can't be read	der Feed ist beschädigt und kann nicht gelesen werden
 	the feed is damaged: only the items before that were read	der Feed ist beschädigt: nur die Einträge davor wurden gelesen
 	there's no feed at that address	an dieser Adresse gibt es keinen Feed
-	the feed's server wants a sign-in, which MailCraft can't give	der Server des Feeds verlangt eine Anmeldung, die MailCraft nicht bieten kann
 	the feed's server is busy: MailCraft tries again later	der Server des Feeds ist ausgelastet: MailCraft versucht es später erneut
 	RSS feeds	RSS-Feeds
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Folgen Sie den RSS- und Atom-Feeds von Websites: Jeder neue Artikel kommt in einen Ordner neben Ihren E-Mails, unter RSS-Feeds.
@@ -3050,9 +3046,66 @@ count	occurrences	Terminen
 	The certificate {name} is shown to {server}	Das Zertifikat {name} wird {server} vorgelegt
 	Signs out of the directory, and forgets its password	Meldet Sie vom Verzeichnis ab und vergisst sein Kennwort
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	der Schlüssel des Zertifikats ist auf diesem Computer nicht gespeichert: Wählen Sie das Zertifikat unter Datei › Optionen › E-Mail erneut aus
+	Address of a feed or a website	Adresse eines Feeds oder einer Website
 	Choose a feed	Feed auswählen
+	Choose a feed…	Feed auswählen…
 	Download file	Datei herunterladen
+	Downloaded {name}	{name} wurde heruntergeladen
+	Downloading… {done}	Wird heruntergeladen… {done}
+	Downloading… {done} of {total}	Wird heruntergeladen… {done} von {total}
 	Export feeds	Feeds exportieren
+	Export feeds…	Feeds exportieren…
+	Feeds added: {n}	Hinzugefügte Feeds: {n}
+	Feeds saved in {file}: {n}	In {file} gespeicherte Feeds: {n}
+	Follow	Folgen
+	Followed already: {n}	Bereits gefolgt: {n}
+	Group	Gruppe
 	Import feeds	Feeds importieren
+	Import feeds…	Feeds importieren…
+	Items of {feed}	Einträge aus {feed}
+	Its feeds stay: they move out of it.	Die Feeds darin bleiben: Sie werden aus der Gruppe herausgenommen.
+	Left out: {n}	Ausgelassen: {n}
+	Move to group…	In Gruppe verschieben…
+	New group…	Neue Gruppe…
+	Remove group…	Gruppe entfernen…
+	Remove the group “{name}”?	Gruppe „{name}“ entfernen?
+	Rename group…	Gruppe umbenennen…
+	Run it now on the items already here	Jetzt auf die vorhandenen Einträge anwenden
+	Save the list of your feeds in a file (OPML), to keep it or to follow them in another reader.	Speichern Sie die Liste Ihrer Feeds in einer Datei (OPML), um sie aufzubewahren oder den Feeds in einem anderen Reader zu folgen.
 	Sign in to a feed	Bei einem Feed anmelden
 	Stop download	Download beenden
+	The feeds you follow in another reader, from the file it exports (OPML).	Die Feeds, denen Sie in einem anderen Reader folgen, aus der von ihm exportierten Datei (OPML).
+	This feed's address isn't encrypted (http): anyone on the way can read your password.	Die Adresse dieses Feeds ist nicht verschlüsselt (http): Unterwegs kann jeder Ihr Kennwort lesen.
+	This feed's server asks for a user name and a password.	Der Server dieses Feeds fragt nach einem Benutzernamen und einem Kennwort.
+	This website has several feeds: choose the one to follow.	Diese Website hat mehrere Feeds: Wählen Sie aus, welchem Sie folgen möchten.
+	{site} asks for a user name and a password. They're sent to that server alone.	{site} fragt nach einem Benutzernamen und einem Kennwort. Sie werden nur an diesen Server gesendet.
+	{site} has several feeds. Which one do you want to follow?	{site} hat mehrere Feeds. Welchem möchten Sie folgen?
+	New group	Neue Gruppe
+	Rename group	Gruppe umbenennen
+	that address gives a web page that names no feed: look on it for a link called RSS, Atom or feed	diese Adresse führt zu einer Webseite, die keinen Feed nennt: Suchen Sie dort nach einem Link namens RSS, Atom oder Feed
+	that address doesn't give a feed	diese Adresse liefert keinen Feed
+	the feed's server wants a sign-in of a kind MailCraft doesn't have	der Server des Feeds verlangt eine Art der Anmeldung, die MailCraft nicht kennt
+	the feed's address gives a web page now	die Adresse des Feeds führt jetzt zu einer Webseite
+	the feed's server doesn't let MailCraft read it	der Server des Feeds lässt MailCraft ihn nicht lesen
+	the feed couldn't be read	der Feed konnte nicht gelesen werden
+	that file isn't a list of feeds (OPML)	diese Datei ist keine Liste von Feeds (OPML)
+	that file lists no feeds	diese Datei führt keine Feeds auf
+	the file isn't there any more	die Datei ist nicht mehr vorhanden
+	the file's server wants a sign-in	der Server der Datei verlangt eine Anmeldung
+	that can't be a user name for a feed: it's empty, too long, or has a colon in it	das kann kein Benutzername für einen Feed sein: Er ist leer, zu lang oder enthält einen Doppelpunkt
+	a password is needed	ein Kennwort ist erforderlich
+	choose which of the site's feeds it is first	wählen Sie zuerst aus, welcher Feed der Website es ist
+	a file is being downloaded there already	dorthin wird bereits eine Datei heruntergeladen
+	a group can't be moved into itself	eine Gruppe kann nicht in sich selbst verschoben werden
+	the feed's server didn't take the user name and password	der Server des Feeds hat den Benutzernamen und das Kennwort nicht angenommen
+	you follow the feeds of that site already	Sie folgen den Feeds dieser Website bereits
+	groups can't go any deeper	Gruppen können nicht tiefer verschachtelt werden
+	no more groups can be made	es können keine weiteren Gruppen angelegt werden
+	no more feeds can be followed	es kann keinen weiteren Feeds gefolgt werden
+	too many files are being downloaded: wait for one, or stop it	es werden zu viele Dateien heruntergeladen: Warten Sie auf eine, oder halten Sie sie an
+	the feed's address leads to another server that wants a sign-in: follow the feed by its address there	die Adresse des Feeds führt zu einem anderen Server, der eine Anmeldung verlangt: Folgen Sie dem Feed unter seiner Adresse dort
+	news feeds' items can only be marked read, flagged, pinned, categorized or deleted, and no mail goes among them	Artikel aus Newsfeeds können nur als gelesen markiert, gekennzeichnet, angeheftet, kategorisiert oder gelöscht werden, und E-Mails kommen nicht dazwischen
+	Is from the feed	Ist aus dem Feed
+	is from the feed “{feed}”	aus dem Feed „{feed}“ ist
+	A feed you no longer follow	Ein Feed, dem Sie nicht mehr folgen
+	An address made for you alone, as a paid podcast's, is in it too.	Auch eine Adresse, die nur für Sie bestimmt ist, etwa die eines bezahlten Podcasts, steht darin.

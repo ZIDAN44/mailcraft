@@ -2996,7 +2996,6 @@ count	occurrences	occurrences
 	The last refresh failed: {error}	La dernière actualisation a échoué : {error}
 	Reading the feed…	Lecture du flux…
 	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	Les nouveaux articles arrivent dans leur propre dossier, conservé sur cet ordinateur. Le flux est relu toutes les heures, ou moins souvent s’il le demande.
-	Address of an RSS or Atom feed	Adresse d’un flux RSS ou Atom
 	“{name}” and its items will be removed from MailCraft. This can't be undone.	« {name} » et ses articles seront supprimés de MailCraft. Cette action est irréversible.
 	Every feed and its items will be removed from MailCraft. This can't be undone.	Tous les flux et leurs articles seront supprimés de MailCraft. Cette action est irréversible.
 	News feed…	Flux d’actualités…
@@ -3004,12 +3003,9 @@ count	occurrences	occurrences
 	You follow no feed.	Vous ne suivez aucun flux.
 	Feeds you follow: {n}	Flux suivis : {n}
 	you follow that feed already	vous suivez déjà ce flux
-	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	cette adresse mène à une page web, pas à un flux : cherchez-y un lien nommé RSS, Atom ou flux
-	that address doesn't give an RSS or Atom feed	cette adresse ne donne pas de flux RSS ou Atom
 	the feed is damaged: it can't be read	le flux est endommagé : il est illisible
 	the feed is damaged: only the items before that were read	le flux est endommagé : seuls les articles qui précèdent ont été lus
 	there's no feed at that address	il n’y a pas de flux à cette adresse
-	the feed's server wants a sign-in, which MailCraft can't give	le serveur du flux demande une connexion, que MailCraft ne permet pas
 	the feed's server is busy: MailCraft tries again later	le serveur du flux est occupé : MailCraft réessaiera plus tard
 	RSS feeds	Flux RSS
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Suivez les flux RSS et Atom des sites web : chaque nouvel article arrive dans un dossier à côté de vos e-mails, sous Flux RSS.
@@ -3050,9 +3046,66 @@ count	occurrences	occurrences
 	The certificate {name} is shown to {server}	Le certificat {name} est présenté à {server}
 	Signs out of the directory, and forgets its password	Vous déconnecte de l'annuaire et oublie son mot de passe
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	la clé de son certificat n'est pas enregistrée sur cet ordinateur : choisissez-le à nouveau dans Fichier › Options › Courrier
+	Address of a feed or a website	Adresse d’un flux ou d’un site web
 	Choose a feed	Choisir un flux
+	Choose a feed…	Choisir un flux…
 	Download file	Télécharger le fichier
+	Downloaded {name}	{name} a été téléchargé
+	Downloading… {done}	Téléchargement… {done}
+	Downloading… {done} of {total}	Téléchargement… {done} sur {total}
 	Export feeds	Exporter les flux
+	Export feeds…	Exporter les flux…
+	Feeds added: {n}	Flux ajoutés : {n}
+	Feeds saved in {file}: {n}	Flux enregistrés dans {file} : {n}
+	Follow	Suivre
+	Followed already: {n}	Déjà suivis : {n}
+	Group	Groupe
 	Import feeds	Importer des flux
+	Import feeds…	Importer des flux…
+	Items of {feed}	Articles du flux {feed}
+	Its feeds stay: they move out of it.	Ses flux restent : ils sortent du groupe.
+	Left out: {n}	Laissés de côté : {n}
+	Move to group…	Déplacer vers un groupe…
+	New group…	Nouveau groupe…
+	Remove group…	Supprimer le groupe…
+	Remove the group “{name}”?	Supprimer le groupe « {name} » ?
+	Rename group…	Renommer le groupe…
+	Run it now on the items already here	L’exécuter maintenant sur les articles déjà présents
+	Save the list of your feeds in a file (OPML), to keep it or to follow them in another reader.	Enregistrez la liste de vos flux dans un fichier (OPML), pour la conserver ou pour les suivre dans un autre lecteur.
 	Sign in to a feed	Se connecter à un flux
 	Stop download	Arrêter le téléchargement
+	The feeds you follow in another reader, from the file it exports (OPML).	Les flux que vous suivez dans un autre lecteur, à partir du fichier qu’il exporte (OPML).
+	This feed's address isn't encrypted (http): anyone on the way can read your password.	L’adresse de ce flux n’est pas chiffrée (http) : n’importe qui en chemin peut lire votre mot de passe.
+	This feed's server asks for a user name and a password.	Le serveur de ce flux demande un nom d’utilisateur et un mot de passe.
+	This website has several feeds: choose the one to follow.	Ce site web a plusieurs flux : choisissez celui à suivre.
+	{site} asks for a user name and a password. They're sent to that server alone.	{site} demande un nom d’utilisateur et un mot de passe. Ils ne sont envoyés qu’à ce serveur.
+	{site} has several feeds. Which one do you want to follow?	{site} a plusieurs flux. Lequel voulez-vous suivre ?
+	New group	Nouveau groupe
+	Rename group	Renommer le groupe
+	that address gives a web page that names no feed: look on it for a link called RSS, Atom or feed	cette adresse mène à une page web qui n’indique aucun flux : cherchez-y un lien appelé RSS, Atom ou flux
+	that address doesn't give a feed	cette adresse ne donne pas de flux
+	the feed's server wants a sign-in of a kind MailCraft doesn't have	le serveur du flux demande un type de connexion que MailCraft ne prend pas en charge
+	the feed's address gives a web page now	l’adresse du flux mène maintenant à une page web
+	the feed's server doesn't let MailCraft read it	le serveur du flux ne laisse pas MailCraft le lire
+	the feed couldn't be read	le flux n’a pas pu être lu
+	that file isn't a list of feeds (OPML)	ce fichier n’est pas une liste de flux (OPML)
+	that file lists no feeds	ce fichier ne contient aucun flux
+	the file isn't there any more	le fichier n’existe plus
+	the file's server wants a sign-in	le serveur du fichier demande une connexion
+	that can't be a user name for a feed: it's empty, too long, or has a colon in it	ce nom d’utilisateur ne convient pas à un flux : il est vide, trop long ou contient un deux-points
+	a password is needed	un mot de passe est nécessaire
+	choose which of the site's feeds it is first	choisissez d’abord lequel des flux du site suivre
+	a file is being downloaded there already	un fichier est déjà en cours de téléchargement à cet endroit
+	a group can't be moved into itself	un groupe ne peut pas être déplacé dans lui-même
+	the feed's server didn't take the user name and password	le serveur du flux n’a pas accepté le nom d’utilisateur et le mot de passe
+	you follow the feeds of that site already	vous suivez déjà les flux de ce site
+	groups can't go any deeper	les groupes ne peuvent pas être imbriqués davantage
+	no more groups can be made	il n’est plus possible de créer de groupes
+	no more feeds can be followed	il n’est plus possible de suivre d’autres flux
+	too many files are being downloaded: wait for one, or stop it	trop de fichiers sont en cours de téléchargement : attendez-en un, ou arrêtez-le
+	the feed's address leads to another server that wants a sign-in: follow the feed by its address there	l’adresse du flux mène à un autre serveur qui demande une connexion : suivez le flux par son adresse sur ce serveur
+	news feeds' items can only be marked read, flagged, pinned, categorized or deleted, and no mail goes among them	les articles des flux peuvent seulement être marqués comme lus, signalés, épinglés, classés ou supprimés, et aucun message ne va parmi eux
+	Is from the feed	Vient du flux
+	is from the feed “{feed}”	vient du flux « {feed} »
+	A feed you no longer follow	Un flux que vous ne suivez plus
+	An address made for you alone, as a paid podcast's, is in it too.	Une adresse créée pour vous seul, comme celle d’un podcast payant, y figure aussi.

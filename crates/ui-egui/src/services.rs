@@ -143,6 +143,8 @@ pub enum Picked {
     Rules,
     /// Categories to bring in.
     Categories,
+    /// A list of news feeds to follow (OPML, issue #543).
+    Feeds,
     /// An account's certificate with its key (`.p12` / `.pfx`), by the account's id.
     Certificate(String),
     /// The picture of the contact being edited (issue #307).
@@ -276,6 +278,10 @@ pub trait Services: Sendable {
     }
     /// A categories file to import (`None` when cancelled, or where there's no file picker).
     fn pick_categories_file(&mut self) -> Option<PathBuf> {
+        None
+    }
+    /// A list of news feeds (OPML) to import (`None` when cancelled, or where there's no file picker).
+    fn pick_feeds_file(&mut self) -> Option<PathBuf> {
         None
     }
     /// A certificate file (`.p12`, `.pfx`) to import (`None` when cancelled, or where there's no

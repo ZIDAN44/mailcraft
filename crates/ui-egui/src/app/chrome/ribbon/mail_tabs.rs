@@ -52,7 +52,7 @@ fn mail_item(ui: &mut Ui, s: &Session, t: Tokens, id: &'static str, acts: &mut V
                 // Not something to write: a site's news to follow, beside mail (issue #543).
                 ui.separator();
                 if ui.add_enabled(!s.prefs.work_offline, egui::Button::new(tl!("News feed…"))).clicked() {
-                    acts.push(Action::Dialog(Dialog::add_feed()));
+                    acts.push(Action::Dialog(Dialog::add_feed(None)));
                     ui.close();
                 }
             });
@@ -185,7 +185,7 @@ fn mail_item(ui: &mut Ui, s: &Session, t: Tokens, id: &'static str, acts: &mut V
             }
         }
         "mail.snooze" => {
-            let r = widgets::menu_tool_button(ui, Icon::Clock, "Snooze", &t, !s.selection.is_empty() && !feeds::any_selected(s));
+            let r = widgets::menu_tool_button(ui, Icon::Clock, "Snooze", &t, !s.selection.is_empty());
             crate::menus::drop_down(&r).show(|ui| organize::snooze_menu(ui, s, &t, acts));
         }
         "list.filter" => {

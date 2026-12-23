@@ -147,6 +147,8 @@ pub(crate) enum Do {
     /// An account's automatic replies turned off (`account.setVacation`'s params, their text
     /// kept for next time).
     RepliesOff(serde_json::Value),
+    /// The download of a file a news feed's item comes with, stopped.
+    StopFeedFile(u64),
 }
 
 impl Do {
@@ -160,6 +162,7 @@ impl Do {
             Do::Restart => Action::RestartToUpdate,
             Do::Compacting(id) => Action::Dialog(Dialog::Compacting { account: id.clone(), closing: false, since: None }),
             Do::RepliesOff(params) => Action::Run("account.setVacation", params.clone()),
+            Do::StopFeedFile(download) => Action::Run("feed.stopFile", json!({"download": download})),
         }
     }
 }
@@ -397,6 +400,18 @@ impl Activity {
             };
             let detail = so_far(s.archive_so_far().unwrap_or(0));
             self.work.push(Work { key: "archive".into(), icon: Icon::Archive, title, detail, permille: None, action: None, quiet: false });
+        }
+        // Files of news feeds' items (issue #543), also once the item or its feed is gone.
+        for d in s.feed_downloads() {
+            self.work.push(Work {
+                key: format!("feed-file:{}", d.id),
+                icon: Icon::Download,
+                title: mailcraft_engine::model::file_name(&d.path).to_string(),
+                detail: crate::feeds::downloading(d),
+                permille: mailcraft_engine::model::job::progress::permille(d.done, d.total),
+                action: Some(("Stop", Do::StopFeedFile(d.id))),
+                quiet: false,
+            });
         }
         if let UpdateState::Downloading { version, done, total } = update {
             self.work.push(Work {

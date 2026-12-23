@@ -93,17 +93,20 @@ pub(super) fn folder_row(
         }
         _ => crate::i18n::folder(f),
     };
-    // Unread counts matter for mail you receive, not for Sent or Drafts.
-    let unread = crate::list::unread_of(f);
-    let user_folder = !f.is_fixed();
-    // Drafts says how many it holds, as Outlook's (a saved draft is never unread), and so does
-    // a folder chosen to in its properties (issue #527).
-    let count = if s.counts_all(f) { Count::Items(f.total) } else { Count::Unread(unread) };
     // A news feed's folder (issue #543): nothing of the user's is dropped there, and one whose
-    // last read failed says so by its icon, and why when it's pointed at.
+    // last read failed says so by its icon, and why when it's pointed at. A group of them holds
+    // no items itself, and the feeds' Snoozed isn't the user's to change.
     let feed = s.feed_of(&f.account, &f.path);
     let trouble = feed.and_then(crate::feeds::trouble);
     let of_feeds = s.account(&f.account).is_some_and(mailcraft_engine::AccountState::is_feeds);
+    let group = of_feeds && !f.selectable;
+    // Unread counts matter for mail you receive, not for Sent or Drafts.
+    let unread = if group && collapse == Some(true) { crate::feeds::unread_in(s, f) } else { crate::list::unread_of(f) };
+    // (Of the feeds' own, the one items put off wait in isn't the user's.)
+    let user_folder = !f.is_fixed() && !(of_feeds && f.path == mailcraft_engine::SNOOZED_ITEMS);
+    // Drafts says how many it holds, as Outlook's (a saved draft is never unread), and so does
+    // a folder chosen to in its properties (issue #527).
+    let count = if s.counts_all(f) { Count::Items(f.total) } else { Count::Unread(unread) };
     let takes_mail = if of_feeds { crate::feeds::takes_drop(ui, s, f) } else { f.selectable };
     let icon = match feed {
         Some(_) if trouble.is_some() => Icon::Warning,
@@ -130,6 +133,10 @@ pub(super) fn folder_row(
         } else if collapsed && held_over(ui, &resp, &f.path) {
             acts.push(Action::Run("view.collapse", json!({"key": folder_key(&f.account, &f.path), "collapsed": false})));
         }
+    }
+    // A group has no items to show: its feeds, then.
+    if group && collapse.is_some() && resp.clicked() {
+        acts.push(Action::Run("view.collapse", json!({"key": folder_key(&f.account, &f.path)})));
     }
     if f.selectable && resp.clicked() {
         ui.data_mut(|d| {
@@ -168,8 +175,8 @@ pub(super) fn folder_row(
                 let side = if after { "after" } else { "before" };
                 Action::Run("folder.order", json!({"account": f.account, "folder": p.path, side: f.path}))
             }
-            // Nothing goes inside a folder of the feeds.
-            None if of_feeds => return,
+            // Nothing goes inside a folder of the feeds but a group.
+            None if of_feeds && !group => return,
             None => Action::Run("folder.move", json!({"account": f.account, "folder": p.path, "parent": f.path})),
         });
     }
@@ -179,6 +186,10 @@ pub(super) fn folder_row(
     // The menu borrows the folder: nothing is copied or looked up unless it's open.
     let (account, path) = (&f.account, &f.path);
     crate::menus::right_click(&resp, |ui| {
+        if group {
+            crate::feeds::group_menu(ui, s, t, f, acts);
+            return;
+        }
         if ui.button(tl!("Open")).clicked() {
             acts.push(Action::Run("folder.open", json!({"account": account, "folder": path})));
             ui.close();
@@ -221,7 +232,7 @@ pub(super) fn folder_row(
         }
         ui.separator();
         if let Some(feed) = feed {
-            crate::feeds::folder_items(ui, t, f, feed, acts);
+            crate::feeds::folder_items(ui, s, t, f, feed, acts);
         } else if !of_feeds && ui.button(tl!("New folder…")).clicked() {
             acts.push(Action::Dialog(Dialog::new_folder(account, Some(path))));
             ui.close();

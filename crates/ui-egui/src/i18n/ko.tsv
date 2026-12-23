@@ -2995,7 +2995,6 @@ count	occurrences	회
 	The last refresh failed: {error}	마지막 새로 고침에 실패했습니다: {error}
 	Reading the feed…	피드를 읽는 중…
 	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	새 항목은 이 컴퓨터에 보관되는 별도의 폴더로 들어옵니다. 피드는 한 시간마다, 또는 피드가 요청하면 더 드물게 다시 읽습니다.
-	Address of an RSS or Atom feed	RSS 또는 Atom 피드의 주소
 	“{name}” and its items will be removed from MailCraft. This can't be undone.	“{name}” 및 해당 항목이 MailCraft에서 제거됩니다. 이 작업은 실행 취소할 수 없습니다.
 	Every feed and its items will be removed from MailCraft. This can't be undone.	모든 피드와 해당 항목이 MailCraft에서 제거됩니다. 이 작업은 실행 취소할 수 없습니다.
 	News feed…	뉴스 피드…
@@ -3003,12 +3002,9 @@ count	occurrences	회
 	You follow no feed.	구독 중인 피드가 없습니다.
 	Feeds you follow: {n}	구독 중인 피드: {n}
 	you follow that feed already	이미 구독 중인 피드입니다
-	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	이 주소는 피드가 아니라 웹 페이지입니다. 페이지에서 RSS, Atom 또는 피드라는 링크를 찾아보세요
-	that address doesn't give an RSS or Atom feed	이 주소는 RSS 또는 Atom 피드를 제공하지 않습니다
 	the feed is damaged: it can't be read	피드가 손상되어 읽을 수 없습니다
 	the feed is damaged: only the items before that were read	피드가 손상되어 그 앞의 항목만 읽었습니다
 	there's no feed at that address	이 주소에 피드가 없습니다
-	the feed's server wants a sign-in, which MailCraft can't give	피드 서버가 로그인을 요구하지만 MailCraft에서는 지원하지 않습니다
 	the feed's server is busy: MailCraft tries again later	피드 서버가 사용 중입니다. MailCraft가 나중에 다시 시도합니다
 	RSS feeds	RSS 피드
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	웹 사이트의 RSS 및 Atom 피드를 구독하세요. 새 글이 메일 옆의 RSS 피드 아래 폴더로 들어옵니다.
@@ -3049,9 +3045,66 @@ count	occurrences	회
 	The certificate {name} is shown to {server}	인증서 {name}이(가) {server}에 제시됩니다
 	Signs out of the directory, and forgets its password	디렉터리에서 로그아웃하고 암호를 지웁니다
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	인증서의 키가 이 컴퓨터에 저장되어 있지 않습니다. 파일 › 옵션 › 메일에서 인증서를 다시 선택하세요
+	Address of a feed or a website	피드 또는 웹 사이트 주소
 	Choose a feed	피드 선택
+	Choose a feed…	피드 선택…
 	Download file	파일 다운로드
+	Downloaded {name}	{name} 다운로드를 마쳤습니다
+	Downloading… {done}	다운로드 중… {done}
+	Downloading… {done} of {total}	다운로드 중… {done}/{total}
 	Export feeds	피드 내보내기
+	Export feeds…	피드 내보내기…
+	Feeds added: {n}	추가한 피드: {n}
+	Feeds saved in {file}: {n}	피드 {n}개를 {file}에 저장했습니다
+	Follow	구독
+	Followed already: {n}	이미 구독 중: {n}
+	Group	그룹
 	Import feeds	피드 가져오기
+	Import feeds…	피드 가져오기…
+	Items of {feed}	{feed}의 항목
+	Its feeds stay: they move out of it.	안에 있는 피드는 그대로 남아 그룹 밖으로 이동합니다.
+	Left out: {n}	제외됨: {n}
+	Move to group…	그룹으로 이동…
+	New group…	새 그룹…
+	Remove group…	그룹 제거…
+	Remove the group “{name}”?	“{name}” 그룹을 제거할까요?
+	Rename group…	그룹 이름 바꾸기…
+	Run it now on the items already here	이미 있는 항목에 지금 실행
+	Save the list of your feeds in a file (OPML), to keep it or to follow them in another reader.	피드 목록을 파일(OPML)로 저장하여 보관하거나 다른 리더에서 구독할 수 있습니다.
 	Sign in to a feed	피드에 로그인
 	Stop download	다운로드 중지
+	The feeds you follow in another reader, from the file it exports (OPML).	다른 리더에서 구독하는 피드를 그 리더가 내보낸 파일(OPML)에서 가져옵니다.
+	This feed's address isn't encrypted (http): anyone on the way can read your password.	이 피드의 주소는 암호화되지 않습니다(http). 중간에 있는 누구나 암호를 읽을 수 있습니다.
+	This feed's server asks for a user name and a password.	이 피드의 서버가 사용자 이름과 암호를 요구합니다.
+	This website has several feeds: choose the one to follow.	이 웹 사이트에는 피드가 여러 개 있습니다. 구독할 피드를 선택하세요.
+	{site} asks for a user name and a password. They're sent to that server alone.	{site}에서 사용자 이름과 암호를 요구합니다. 해당 서버로만 전송됩니다.
+	{site} has several feeds. Which one do you want to follow?	{site}에는 피드가 여러 개 있습니다. 어느 피드를 구독할까요?
+	New group	새 그룹
+	Rename group	그룹 이름 바꾸기
+	that address gives a web page that names no feed: look on it for a link called RSS, Atom or feed	이 주소는 피드를 알려 주지 않는 웹 페이지입니다. 페이지에서 RSS, Atom 또는 피드라는 링크를 찾아보세요
+	that address doesn't give a feed	이 주소는 피드를 제공하지 않습니다
+	the feed's server wants a sign-in of a kind MailCraft doesn't have	피드 서버가 MailCraft에 없는 종류의 로그인을 요구합니다
+	the feed's address gives a web page now	피드 주소가 이제 웹 페이지로 연결됩니다
+	the feed's server doesn't let MailCraft read it	피드 서버가 MailCraft의 읽기를 허용하지 않습니다
+	the feed couldn't be read	피드를 읽을 수 없습니다
+	that file isn't a list of feeds (OPML)	이 파일은 피드 목록(OPML)이 아닙니다
+	that file lists no feeds	이 파일에는 피드가 없습니다
+	the file isn't there any more	파일이 더 이상 없습니다
+	the file's server wants a sign-in	파일 서버가 로그인을 요구합니다
+	that can't be a user name for a feed: it's empty, too long, or has a colon in it	피드의 사용자 이름으로 쓸 수 없습니다. 비어 있거나 너무 길거나 콜론이 들어 있습니다
+	a password is needed	암호가 필요합니다
+	choose which of the site's feeds it is first	먼저 사이트의 피드 중 어느 것인지 선택하세요
+	a file is being downloaded there already	그곳에 이미 파일을 다운로드하고 있습니다
+	a group can't be moved into itself	그룹을 자기 자신 안으로 이동할 수 없습니다
+	the feed's server didn't take the user name and password	피드 서버가 사용자 이름과 암호를 받아들이지 않았습니다
+	you follow the feeds of that site already	이 사이트의 피드는 이미 구독하고 있습니다
+	groups can't go any deeper	그룹을 더 깊이 만들 수 없습니다
+	no more groups can be made	그룹을 더 만들 수 없습니다
+	no more feeds can be followed	피드를 더 구독할 수 없습니다
+	too many files are being downloaded: wait for one, or stop it	다운로드 중인 파일이 너무 많습니다. 하나가 끝날 때까지 기다리거나 중지하세요
+	the feed's address leads to another server that wants a sign-in: follow the feed by its address there	피드의 주소가 로그인이 필요한 다른 서버로 연결됩니다. 그 서버의 주소로 피드를 구독하세요
+	news feeds' items can only be marked read, flagged, pinned, categorized or deleted, and no mail goes among them	피드의 항목은 읽음으로 표시, 플래그 지정, 고정, 분류, 삭제만 할 수 있으며 메일은 그 사이로 옮길 수 없습니다
+	Is from the feed	다음 피드의 항목
+	is from the feed “{feed}”	피드 "{feed}"의 항목임
+	A feed you no longer follow	더 이상 구독하지 않는 피드
+	An address made for you alone, as a paid podcast's, is in it too.	유료 팟캐스트처럼 나만을 위해 만들어진 주소도 포함됩니다.

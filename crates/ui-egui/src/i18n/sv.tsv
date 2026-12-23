@@ -2991,7 +2991,6 @@ count	occurrences	tillfällen
 	The last refresh failed: {error}	Den senaste uppdateringen misslyckades: {error}
 	Reading the feed…	Läser flödet…
 	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	Nya poster hamnar i en egen mapp på den här datorn. Flödet läses igen varje timme, eller mer sällan om det ber om det.
-	Address of an RSS or Atom feed	Adress till ett RSS- eller Atom-flöde
 	“{name}” and its items will be removed from MailCraft. This can't be undone.	”{name}” och dess poster tas bort från MailCraft. Det går inte att ångra.
 	Every feed and its items will be removed from MailCraft. This can't be undone.	Alla flöden och deras poster tas bort från MailCraft. Det går inte att ångra.
 	News feed…	Nyhetsflöde…
@@ -2999,12 +2998,9 @@ count	occurrences	tillfällen
 	You follow no feed.	Du följer inga flöden.
 	Feeds you follow: {n}	Flöden du följer: {n}
 	you follow that feed already	du följer redan det flödet
-	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	den adressen ger en webbsida, inte ett flöde: leta på sidan efter en länk som heter RSS, Atom eller flöde
-	that address doesn't give an RSS or Atom feed	den adressen ger inget RSS- eller Atom-flöde
 	the feed is damaged: it can't be read	flödet är skadat och kan inte läsas
 	the feed is damaged: only the items before that were read	flödet är skadat: bara posterna före skadan lästes
 	there's no feed at that address	det finns inget flöde på den adressen
-	the feed's server wants a sign-in, which MailCraft can't give	flödets server kräver inloggning, vilket MailCraft inte kan ge
 	the feed's server is busy: MailCraft tries again later	flödets server är upptagen: MailCraft försöker igen senare
 	RSS feeds	RSS-flöden
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Följ webbplatsers RSS- och Atom-flöden: varje ny artikel hamnar i en mapp bredvid din e-post, under RSS-flöden.
@@ -3045,9 +3041,66 @@ count	occurrences	tillfällen
 	The certificate {name} is shown to {server}	Certifikatet {name} visas för {server}
 	Signs out of the directory, and forgets its password	Loggar ut från katalogen och glömmer dess lösenord
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	certifikatets nyckel är inte sparad på den här datorn: välj certifikatet igen i Arkiv › Inställningar › E-post
+	Address of a feed or a website	Adress till ett flöde eller en webbplats
 	Choose a feed	Välj ett flöde
+	Choose a feed…	Välj ett flöde…
 	Download file	Ladda ned fil
+	Downloaded {name}	{name} har hämtats
+	Downloading… {done}	Hämtar… {done}
+	Downloading… {done} of {total}	Hämtar… {done} av {total}
 	Export feeds	Exportera flöden
+	Export feeds…	Exportera flöden…
+	Feeds added: {n}	Tillagda flöden: {n}
+	Feeds saved in {file}: {n}	Flöden sparade i {file}: {n}
+	Follow	Följ
+	Followed already: {n}	Följs redan: {n}
+	Group	Grupp
 	Import feeds	Importera flöden
+	Import feeds…	Importera flöden…
+	Items of {feed}	Objekt från {feed}
+	Its feeds stay: they move out of it.	Dess flöden blir kvar: de flyttas ut ur gruppen.
+	Left out: {n}	Utelämnade: {n}
+	Move to group…	Flytta till grupp…
+	New group…	Ny grupp…
+	Remove group…	Ta bort grupp…
+	Remove the group “{name}”?	Ta bort gruppen ”{name}”?
+	Rename group…	Byt namn på grupp…
+	Run it now on the items already here	Kör den nu på de objekt som redan finns här
+	Save the list of your feeds in a file (OPML), to keep it or to follow them in another reader.	Spara listan över dina flöden i en fil (OPML), för att behålla den eller följa dem i en annan läsare.
 	Sign in to a feed	Logga in på ett flöde
 	Stop download	Stoppa hämtning
+	The feeds you follow in another reader, from the file it exports (OPML).	Flödena du följer i en annan läsare, från filen den exporterar (OPML).
+	This feed's address isn't encrypted (http): anyone on the way can read your password.	Adressen till det här flödet är inte krypterad (http): vem som helst på vägen kan läsa ditt lösenord.
+	This feed's server asks for a user name and a password.	Servern för det här flödet frågar efter ett användarnamn och ett lösenord.
+	This website has several feeds: choose the one to follow.	Den här webbplatsen har flera flöden: välj det du vill följa.
+	{site} asks for a user name and a password. They're sent to that server alone.	{site} frågar efter ett användarnamn och ett lösenord. De skickas bara till den servern.
+	{site} has several feeds. Which one do you want to follow?	{site} har flera flöden. Vilket vill du följa?
+	New group	Ny grupp
+	Rename group	Byt namn på grupp
+	that address gives a web page that names no feed: look on it for a link called RSS, Atom or feed	adressen leder till en webbsida som inte anger något flöde: leta på den efter en länk som heter RSS, Atom eller feed
+	that address doesn't give a feed	adressen ger inget flöde
+	the feed's server wants a sign-in of a kind MailCraft doesn't have	flödets server kräver en sorts inloggning som MailCraft inte har
+	the feed's address gives a web page now	flödets adress leder nu till en webbsida
+	the feed's server doesn't let MailCraft read it	flödets server låter inte MailCraft läsa det
+	the feed couldn't be read	det gick inte att läsa flödet
+	that file isn't a list of feeds (OPML)	filen är inte en lista över flöden (OPML)
+	that file lists no feeds	filen innehåller inga flöden
+	the file isn't there any more	filen finns inte längre kvar
+	the file's server wants a sign-in	filens server kräver inloggning
+	that can't be a user name for a feed: it's empty, too long, or has a colon in it	det kan inte vara ett användarnamn för ett flöde: det är tomt, för långt eller innehåller ett kolon
+	a password is needed	ett lösenord behövs
+	choose which of the site's feeds it is first	välj först vilket av webbplatsens flöden det är
+	a file is being downloaded there already	en fil hämtas redan dit
+	a group can't be moved into itself	en grupp kan inte flyttas in i sig själv
+	the feed's server didn't take the user name and password	flödets server godtog inte användarnamnet och lösenordet
+	you follow the feeds of that site already	du följer redan den webbplatsens flöden
+	groups can't go any deeper	grupper kan inte ligga djupare
+	no more groups can be made	det går inte att skapa fler grupper
+	no more feeds can be followed	det går inte att följa fler flöden
+	too many files are being downloaded: wait for one, or stop it	för många filer hämtas: vänta på en av dem eller stoppa den
+	the feed's address leads to another server that wants a sign-in: follow the feed by its address there	flödets adress leder till en annan server som kräver inloggning: följ flödet via dess adress på den servern
+	news feeds' items can only be marked read, flagged, pinned, categorized or deleted, and no mail goes among them	objekt från flöden kan bara markeras som lästa, flaggas, fästas, kategoriseras eller tas bort, och ingen e-post läggs bland dem
+	Is from the feed	Kommer från flödet
+	is from the feed “{feed}”	kommer från flödet ”{feed}”
+	A feed you no longer follow	Ett flöde som du inte längre följer
+	An address made for you alone, as a paid podcast's, is in it too.	En adress som gjorts bara för dig, till exempel en betald podds, finns också med.

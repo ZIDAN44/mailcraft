@@ -235,6 +235,23 @@ pub enum Dialog {
     AddFeed {
         url: String,
         name: String,
+        /// The group it goes in (its folder's path).
+        group: Option<String>,
+        error: Option<String>,
+    },
+    /// Which of a site's feeds to follow: the address given was a web page's.
+    ChooseFeed {
+        feed: String,
+        chosen: Option<String>,
+        error: Option<String>,
+    },
+    /// A feed whose server wants a user name and password.
+    SignInFeed {
+        feed: String,
+        user: String,
+        password: String,
+        /// Kept in this computer's keychain, by a portable copy.
+        remember: bool,
         error: Option<String>,
     },
     /// Stop following a news feed (`None`: every one), its items with it: asked first, for it
@@ -423,6 +440,10 @@ pub enum Dialog {
 /// `f`'s mailbox counts, the engine files there ([`Session::delete_folder`]): a shared
 /// mailbox's folder with none listed goes for good.
 pub(crate) fn folder_goes_for_good(s: &Session, f: &Folder) -> bool {
+    // The feeds' Deleted Items takes no folders.
+    if s.feeds_account() == Some(f.account.as_str()) {
+        return true;
+    }
     let trash = s.account(&f.account).and_then(|a| match f.mailbox.as_deref() {
         Some(mb) => a
             .folders
@@ -457,7 +478,7 @@ fn body(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::reading::Pic
         | Dialog::EditAccount(..)
         | Dialog::AddSharedMailbox { .. } => accounts::draw(ui, d, s, t, acts),
         Dialog::TrustCertificate { .. } => trust::draw(ui, d, s, t, acts),
-        Dialog::AddFeed { .. } | Dialog::RemoveFeeds { .. } => feeds::draw(ui, d, t, acts),
+        Dialog::AddFeed { .. } | Dialog::ChooseFeed { .. } | Dialog::SignInFeed { .. } | Dialog::RemoveFeeds { .. } => feeds::draw(ui, d, s, t, acts),
         Dialog::Signature(..) | Dialog::Vacation(..) => mailbox::draw(ui, d, s, t, acts),
         Dialog::Dav(f) => dav::draw(ui, f, t, acts),
         Dialog::Directory(f) => ldap::draw(ui, f, s, t, acts),

@@ -55,16 +55,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                 }
                 enter
             };
-            // A portable copy holds it in memory unless asked to keep it here (issue #260).
-            if s.portable {
-                ui.add_space(6.0);
-                widgets::checkbox_wrapped(ui, remember, tl!("Remember on this computer"));
-                if *remember {
-                    let about =
-                        tl!("Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.");
-                    ui.add(egui::Label::new(RichText::new(about).color(t.faint).small()).wrap());
-                }
-            }
+            remember_here(ui, s, t, remember);
             let ready = *browser || !password.is_empty();
             let (ok, cancel) = buttons(ui, t, "Sign in", ready);
             if (ok || enter) && ready {
@@ -309,6 +300,19 @@ fn server_row(ui: &mut Ui, w: f32, server: Server, id: &str, host: &mut String, 
 /// A server row's port, and its security's drop-down.
 const PORT_W: f32 = 64.0;
 const SECURITY_W: f32 = 128.0;
+
+/// A portable copy holds a password in memory unless asked to keep it here (issue #260).
+fn remember_here(ui: &mut Ui, s: &Session, t: &Tokens, remember: &mut bool) {
+    if !s.portable {
+        return;
+    }
+    ui.add_space(6.0);
+    widgets::checkbox_wrapped(ui, remember, tl!("Remember on this computer"));
+    if *remember {
+        let about = tl!("Kept in this computer's system keychain, not in the MailCraft folder: on another computer, it's asked for again.");
+        ui.add(egui::Label::new(RichText::new(about).color(t.faint).small()).wrap());
+    }
+}
 
 /// Said under servers that don't encrypt: the password would cross the network readable.
 fn clear_text_warning(ui: &mut Ui, t: &Tokens, incoming: Security, outgoing: Security) {

@@ -3,4 +3,5 @@
 
 mod backup;
 pub(super) mod dropped;
+mod feeds;
 mod lists;

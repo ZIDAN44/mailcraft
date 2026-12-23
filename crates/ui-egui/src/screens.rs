@@ -14,14 +14,18 @@ pub fn dialog(a: &mut MailApp, i: usize) -> Option<Dialog> {
     let all = all(a);
     let Some(k) = i.checked_sub(all.len()) else { return all.into_iter().nth(i).flatten() };
     match k.checked_sub(CHECKED) {
-        Some(j) => later(a).into_iter().nth(j),
+        Some(j) => {
+            let later = later(a);
+            let rest = j.checked_sub(later.len());
+            later.into_iter().nth(j).or_else(|| feeds(a, rest?))
+        }
         None => checked(a, k),
     }
 }
 
 /// How many there are.
 pub fn count(a: &mut MailApp) -> usize {
-    all(a).len() + CHECKED + later(a).len()
+    all(a).len() + CHECKED + later(a).len() + FEEDS
 }
 
 /// Those added after the checked ones, so the numbers before them stay.
@@ -99,6 +103,7 @@ fn later(a: &MailApp) -> Vec<Dialog> {
     out.push(Dialog::AddFeed {
         url: "https://news.example/feed.xml".into(),
         name: String::new(),
+        group: None,
         error: Some("you follow that feed already".into()),
     });
     out.push(Dialog::RemoveFeeds { feed: Some("1".into()), name: "Harbour News".into() });
@@ -122,7 +127,52 @@ fn later(a: &MailApp) -> Vec<Dialog> {
     out
 }
 
-/// How many [`checked`] has: the last on the list.
+/// How many [`feeds`] has: the last on the list.
+const FEEDS: usize = 5;
+
+/// What a news feed asks, and its groups (issue #543), which need one followed: it's added as its
+/// dialog is asked for, its server's answer made up here.
+fn feeds(a: &mut MailApp, k: usize) -> Option<Dialog> {
+    use mailcraft_engine::model::feed::{FeedRead, FoundFeed};
+    use mailcraft_engine::model::{Event, Job};
+    let gave = match k {
+        0 => FeedRead::Page {
+            found: ["Harbour News", "Harbour News: sport", ""]
+                .iter()
+                .enumerate()
+                .map(|(i, t)| FoundFeed { url: format!("https://news.example/{i}.xml"), title: (*t).into() })
+                .collect(),
+        },
+        1 | 2 => FeedRead::SignIn { refused: k == 2 },
+        3 | 4 => {
+            let account = a.session.feeds_account().map(str::to_string);
+            if account.as_ref().is_none_or(|x| a.session.folder(x, "Town").is_none()) {
+                a.session.run("feed.add", &json!({"url": "http://news.example/feed.xml", "open": false})).ok()?;
+                let account = a.session.feeds_account()?.to_string();
+                a.session.run("folder.create", &json!({"account": account, "name": "Town"})).ok()?;
+            }
+            let account = a.session.feeds_account()?.to_string();
+            let town = a.session.folder(&account, "Town")?.clone();
+            return Some(if k == 3 { Dialog::new_folder(&account, Some("Town")) } else { Dialog::delete_folder(&town) });
+        }
+        _ => return None,
+    };
+    a.session.run("feed.add", &json!({"url": format!("http://news{k}.example/"), "open": false})).ok()?;
+    let id = a.session.feeds().last()?.id.clone();
+    for job in a.session.take_jobs() {
+        match job {
+            Job::FetchFeed { account, feed, asked, .. } if feed.id == id => {
+                a.session.apply(Event::FeedFetched { account, feed: feed.id, asked, read: gave.clone() });
+            }
+            Job::FetchFeed { .. } => {}
+            job => a.session.push_job(job),
+        }
+    }
+    let f = a.session.feeds().iter().find(|f| f.id == id)?.clone();
+    Dialog::for_waiting_feed(&a.session, &f)
+}
+
+/// How many [`checked`] has: they come before the later ones.
 const CHECKED: usize = 4;
 
 /// Add account as its settings were checked, after the rest: the session keeps only its latest

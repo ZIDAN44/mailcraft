@@ -381,6 +381,7 @@ fn conditions_xml(rule: &Rule, was: Option<&El>) -> Result<String> {
             Condition::AnyText(_) => return Err(cant("look at the sender, recipients and subject together")),
             Condition::Bulk => return Err(cant("tell list mail")),
             Condition::Every => return Err(cant("run on every message")),
+            Condition::Feed(_) => return Err(cant("tell a news feed's items")),
             Condition::ListId(_) => return Err(cant("tell a mailing list by its List-Id")),
         }
     }

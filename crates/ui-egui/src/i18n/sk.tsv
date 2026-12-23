@@ -3010,7 +3010,6 @@ count	occurrences	opakovaní
 	The last refresh failed: {error}	Posledné obnovenie zlyhalo: {error}
 	Reading the feed…	Kanál sa číta…
 	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	Nové položky prichádzajú do vlastného priečinka v tomto počítači. Kanál sa znova číta každú hodinu alebo zriedkavejšie, ak o to požiada.
-	Address of an RSS or Atom feed	Adresa kanála RSS alebo Atom
 	“{name}” and its items will be removed from MailCraft. This can't be undone.	„{name}“ a jeho položky sa odstránia z MailCraftu. Túto akciu nemožno vrátiť späť.
 	Every feed and its items will be removed from MailCraft. This can't be undone.	Všetky kanály a ich položky sa odstránia z MailCraftu. Túto akciu nemožno vrátiť späť.
 	News feed…	Spravodajský kanál…
@@ -3018,12 +3017,9 @@ count	occurrences	opakovaní
 	You follow no feed.	Nesledujete žiadny kanál.
 	Feeds you follow: {n}	Sledované kanály: {n}
 	you follow that feed already	tento kanál už sledujete
-	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	táto adresa vedie na webovú stránku, nie na kanál: hľadajte na nej odkaz s názvom RSS, Atom alebo kanál
-	that address doesn't give an RSS or Atom feed	táto adresa neposkytuje kanál RSS ani Atom
 	the feed is damaged: it can't be read	kanál je poškodený a nedá sa prečítať
 	the feed is damaged: only the items before that were read	kanál je poškodený: prečítali sa iba predchádzajúce položky
 	there's no feed at that address	na tejto adrese nie je žiadny kanál
-	the feed's server wants a sign-in, which MailCraft can't give	server kanála vyžaduje prihlásenie, ktoré MailCraft nepodporuje
 	the feed's server is busy: MailCraft tries again later	server kanála je zaneprázdnený: MailCraft to skúsi neskôr
 	RSS feeds	Kanály RSS
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Sledujte kanály RSS a Atom webových lokalít: každý nový článok príde do priečinka vedľa vašej pošty v časti Kanály RSS.
@@ -3064,9 +3060,66 @@ count	occurrences	opakovaní
 	The certificate {name} is shown to {server}	Certifikát {name} sa ukáže serveru {server}
 	Signs out of the directory, and forgets its password	Odhlási z adresára a zabudne jeho heslo
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	kľúč jeho certifikátu nie je uložený v tomto počítači: vyberte certifikát znova v Súbor › Možnosti › Pošta
+	Address of a feed or a website	Adresa kanála alebo webovej lokality
 	Choose a feed	Vybrať kanál
+	Choose a feed…	Vybrať kanál…
 	Download file	Stiahnuť súbor
+	Downloaded {name}	Stiahnuté: {name}
+	Downloading… {done}	Sťahuje sa… {done}
+	Downloading… {done} of {total}	Sťahuje sa… {done} z {total}
 	Export feeds	Exportovať kanály
+	Export feeds…	Exportovať kanály…
+	Feeds added: {n}	Pridané kanály: {n}
+	Feeds saved in {file}: {n}	Kanály uložené do {file}: {n}
+	Follow	Sledovať
+	Followed already: {n}	Už sledované: {n}
+	Group	Skupina
 	Import feeds	Importovať kanály
+	Import feeds…	Importovať kanály…
+	Items of {feed}	Položky z {feed}
+	Its feeds stay: they move out of it.	Jej kanály zostanú: presunú sa mimo nej.
+	Left out: {n}	Vynechané: {n}
+	Move to group…	Presunúť do skupiny…
+	New group…	Nová skupina…
+	Remove group…	Odstrániť skupinu…
+	Remove the group “{name}”?	Odstrániť skupinu „{name}“?
+	Rename group…	Premenovať skupinu…
+	Run it now on the items already here	Spustiť ho teraz na položky, ktoré tu už sú
+	Save the list of your feeds in a file (OPML), to keep it or to follow them in another reader.	Uložte zoznam svojich kanálov do súboru (OPML), aby ste si ho ponechali alebo ich sledovali v inej čítačke.
 	Sign in to a feed	Prihlásiť sa ku kanálu
 	Stop download	Zastaviť sťahovanie
+	The feeds you follow in another reader, from the file it exports (OPML).	Kanály, ktoré sledujete v inej čítačke, zo súboru, ktorý exportuje (OPML).
+	This feed's address isn't encrypted (http): anyone on the way can read your password.	Adresa tohto kanála nie je šifrovaná (http): ktokoľvek po ceste si môže prečítať vaše heslo.
+	This feed's server asks for a user name and a password.	Server tohto kanála žiada používateľské meno a heslo.
+	This website has several feeds: choose the one to follow.	Táto webová lokalita má viacero kanálov: vyberte ten, ktorý chcete sledovať.
+	{site} asks for a user name and a password. They're sent to that server alone.	{site} žiada používateľské meno a heslo. Odosielajú sa iba tomuto serveru.
+	{site} has several feeds. Which one do you want to follow?	{site} má viacero kanálov. Ktorý chcete sledovať?
+	New group	Nová skupina
+	Rename group	Premenovať skupinu
+	that address gives a web page that names no feed: look on it for a link called RSS, Atom or feed	táto adresa vedie na webovú stránku, ktorá neuvádza žiadny kanál: pohľadajte na nej odkaz s názvom RSS, Atom alebo feed
+	that address doesn't give a feed	táto adresa neposkytuje kanál
+	the feed's server wants a sign-in of a kind MailCraft doesn't have	server kanála vyžaduje druh prihlásenia, ktorý MailCraft nepozná
+	the feed's address gives a web page now	adresa kanála teraz vedie na webovú stránku
+	the feed's server doesn't let MailCraft read it	server kanála nedovolí aplikácii MailCraft čítať ho
+	the feed couldn't be read	kanál sa nepodarilo prečítať
+	that file isn't a list of feeds (OPML)	tento súbor nie je zoznam kanálov (OPML)
+	that file lists no feeds	tento súbor neobsahuje žiadne kanály
+	the file isn't there any more	súbor tam už nie je
+	the file's server wants a sign-in	server súboru vyžaduje prihlásenie
+	that can't be a user name for a feed: it's empty, too long, or has a colon in it	toto nemôže byť používateľské meno kanála: je prázdne, príliš dlhé alebo obsahuje dvojbodku
+	a password is needed	je potrebné heslo
+	choose which of the site's feeds it is first	najprv vyberte, ktorý z kanálov lokality to je
+	a file is being downloaded there already	na toto miesto sa už sťahuje súbor
+	a group can't be moved into itself	skupinu nemožno presunúť do nej samej
+	the feed's server didn't take the user name and password	server kanála neprijal používateľské meno a heslo
+	you follow the feeds of that site already	kanály tejto lokality už sledujete
+	groups can't go any deeper	skupiny sa už nedajú viac vnárať
+	no more groups can be made	ďalšie skupiny sa už nedajú vytvoriť
+	no more feeds can be followed	ďalšie kanály sa už nedajú sledovať
+	too many files are being downloaded: wait for one, or stop it	sťahuje sa príliš veľa súborov: počkajte na niektorý alebo ho zastavte
+	the feed's address leads to another server that wants a sign-in: follow the feed by its address there	adresa kanála vedie na iný server, ktorý vyžaduje prihlásenie: sledujte kanál pod jeho adresou na tom serveri
+	news feeds' items can only be marked read, flagged, pinned, categorized or deleted, and no mail goes among them	položky kanálov možno iba označiť ako prečítané, označiť príznakom, pripnúť, kategorizovať alebo odstrániť, a pošta medzi ne nepatrí
+	Is from the feed	Je z kanála
+	is from the feed “{feed}”	je z kanála „{feed}“
+	A feed you no longer follow	Kanál, ktorý už nesledujete
+	An address made for you alone, as a paid podcast's, is in it too.	Je v ňom aj adresa vytvorená len pre vás, napríklad adresa plateného podcastu.

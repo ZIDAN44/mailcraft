@@ -115,11 +115,15 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
         Dialog::FolderName { account, parent, rename, name, error } => {
             ui.set_width(crate::sizes::DIALOG_S);
             let feed = rename.as_deref().is_some_and(|path| s.feed_of(account, path).is_some());
+            // (What the feeds' account has beside feeds is groups of them.)
+            let group = !feed && s.feeds_account() == Some(account.as_str());
             title(
                 ui,
                 t,
                 if feed {
                     "Rename feed"
+                } else if group {
+                    if rename.is_some() { "Rename group" } else { "New group" }
                 } else if rename.is_some() {
                     "Rename folder"
                 } else {
@@ -128,7 +132,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             );
             if rename.is_none() {
                 let place = parent.as_deref().and_then(|p| s.folder(account, p)).map(Folder::display_name);
-                let who = s.account(account).map(|a| a.shown_name().to_string()).unwrap_or_default();
+                let who = s.account(account).map(|a| crate::feeds::heading(a).unwrap_or_else(|| a.shown_name().to_string())).unwrap_or_default();
                 let text = match place {
                     Some(p) => tf!("Inside {folder} ({account})", folder = p, account = who),
                     None => tf!("At the top of {account}", account = who),
@@ -136,7 +140,17 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                 ui.label(RichText::new(text).color(t.dim).small());
                 ui.add_space(4.0);
             }
-            let label = label_over(ui, t, if feed { "Feed name" } else { "Folder name" });
+            let label = label_over(
+                ui,
+                t,
+                if feed {
+                    "Feed name"
+                } else if group {
+                    "Group name"
+                } else {
+                    "Folder name"
+                },
+            );
             let r = ui.add(crate::widgets::line_edit(name).desired_width(f32::INFINITY)).labelled_by(label);
             // As it opens: renaming, the name it has selected, so what's typed replaces it.
             let mut opening = ui.memory(|m| m.focused().is_none());
@@ -177,13 +191,18 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                 // The top level, by the account's address as the folder pane names it (it was
                 // "(Top level)" in italics).
                 if needle.is_empty() {
-                    let top = folder_row(ui, t, Icon::Folder, acc.shown_name(), 0, *chosen == Some(None));
+                    let heading = crate::feeds::heading(acc);
+                    let top = folder_row(ui, t, Icon::Folder, heading.as_deref().unwrap_or(acc.shown_name()), 0, *chosen == Some(None));
                     if top.clicked() {
                         *chosen = Some(None);
                     }
                     now |= top.double_clicked();
                 }
-                for f in acc.folders.iter().filter(|f| !mailcraft_engine::model::is_within(&f.path, folder, d) && folder_matches(f, &needle)) {
+                // (A feed goes in a group, never in another feed.)
+                let takes = |f: &Folder| !acc.is_feeds() || !f.selectable;
+                for f in
+                    acc.folders.iter().filter(|f| takes(f) && !mailcraft_engine::model::is_within(&f.path, folder, d) && folder_matches(f, &needle))
+                {
                     let picked = chosen.as_ref().is_some_and(|c| c.as_deref() == Some(f.path.as_str()));
                     // Under the account's row.
                     let row = folder_row(ui, t, crate::panes::nav::role_icon(f.look()), &crate::i18n::folder(f), f.depth() + 1, picked);
@@ -206,13 +225,24 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
         }
         Dialog::DeleteFolder { account, folder, name, error } => {
             ui.set_width(crate::sizes::DIALOG_S);
-            title(ui, t, &tf!("Delete “{folder}”?", folder = name));
-            let text = tl!("The folder, its subfolders and all the mail in them will be deleted for good. This can't be undone.");
+            let q = if s.is_feed_group(account, folder) {
+                tf!("Remove the group “{name}”?", name = name)
+            } else {
+                tf!("Delete “{folder}”?", folder = name)
+            };
+            title(ui, t, &q);
+            // A group of feeds: what's in it stays.
+            let group = s.is_feed_group(account, folder);
+            let text = if group {
+                tl!("Its feeds stay: they move out of it.")
+            } else {
+                tl!("The folder, its subfolders and all the mail in them will be deleted for good. This can't be undone.")
+            };
             ui.label(RichText::new(text).color(t.dim));
             if let Some(e) = error {
                 field_error(ui, t, e);
             }
-            let (ok, cancel) = danger_buttons(ui, t, "Delete", true);
+            let (ok, cancel) = danger_buttons(ui, t, if group { "Remove" } else { "Delete" }, true);
             if ok {
                 *error = None;
                 acts.push(Action::Submit("folder.delete", json!({"account": account, "folder": folder})));
@@ -297,7 +327,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
 
 /// The folders to pick from, as the folder pane has them, in a framed list that scrolls (they were
 /// a bare list of names, indented with spaces).
-fn folder_list(ui: &mut Ui, t: &Tokens, rows: impl FnOnce(&mut Ui)) {
+pub(super) fn folder_list(ui: &mut Ui, t: &Tokens, rows: impl FnOnce(&mut Ui)) {
     egui::Frame::new().stroke(egui::Stroke::new(1.0, t.border)).corner_radius(crate::sizes::CONTROL_RADIUS).inner_margin(Margin::same(4)).show(
         ui,
         |ui| {
@@ -311,7 +341,7 @@ fn folder_list(ui: &mut Ui, t: &Tokens, rows: impl FnOnce(&mut Ui)) {
 
 /// A folder's row to pick: its icon `depth` in, its name; `picked` lit as the folder pane lights
 /// the folder open.
-fn folder_row(ui: &mut Ui, t: &Tokens, icon: Icon, name: &str, depth: usize, picked: bool) -> egui::Response {
+pub(super) fn folder_row(ui: &mut Ui, t: &Tokens, icon: Icon, name: &str, depth: usize, picked: bool) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::click());
     widgets::named(ui, &resp, name, true, Some(picked));
     if picked {

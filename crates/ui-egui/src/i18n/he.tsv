@@ -2991,7 +2991,6 @@ count	occurrences	פעמים
 	The last refresh failed: {error}	הרענון האחרון נכשל: {error}
 	Reading the feed…	קורא את העדכון…
 	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	פריטים חדשים מגיעים לתיקייה משלהם, השמורה במחשב זה. העדכון נקרא שוב בכל שעה, או לעיתים רחוקות יותר אם הוא מבקש זאת.
-	Address of an RSS or Atom feed	כתובת של עדכון RSS או Atom
 	“{name}” and its items will be removed from MailCraft. This can't be undone.	„{name}” והפריטים שלו יוסרו מ-MailCraft. לא ניתן לבטל פעולה זו.
 	Every feed and its items will be removed from MailCraft. This can't be undone.	כל העדכונים והפריטים שלהם יוסרו מ-MailCraft. לא ניתן לבטל פעולה זו.
 	News feed…	עדכון חדשות…
@@ -2999,12 +2998,9 @@ count	occurrences	פעמים
 	You follow no feed.	אינך עוקב אחר אף עדכון.
 	Feeds you follow: {n}	עדכונים במעקב: {n}
 	you follow that feed already	העדכון הזה כבר במעקב
-	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	הכתובת הזאת מובילה לדף אינטרנט ולא לעדכון: חפשו בו קישור בשם RSS, Atom או feed
-	that address doesn't give an RSS or Atom feed	הכתובת הזאת אינה מספקת עדכון RSS או Atom
 	the feed is damaged: it can't be read	העדכון פגום ולא ניתן לקרוא אותו
 	the feed is damaged: only the items before that were read	העדכון פגום: נקראו רק הפריטים שלפני הפגם
 	there's no feed at that address	אין עדכון בכתובת הזאת
-	the feed's server wants a sign-in, which MailCraft can't give	שרת העדכון דורש כניסה, ש-MailCraft אינו תומך בה
 	the feed's server is busy: MailCraft tries again later	שרת העדכון עמוס: MailCraft ינסה שוב מאוחר יותר
 	RSS feeds	עדכוני RSS
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	עקבו אחר עדכוני RSS ו-Atom של אתרים: כל כתבה חדשה מגיעה לתיקייה לצד הדואר, תחת עדכוני RSS.
@@ -3045,9 +3041,66 @@ count	occurrences	פעמים
 	The certificate {name} is shown to {server}	האישור {name} מוצג אל {server}
 	Signs out of the directory, and forgets its password	יוצא מהחשבון בספרייה ושוכח את הסיסמה שלה
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	המפתח של האישור אינו שמור במחשב הזה: בחר את האישור שוב בקובץ › אפשרויות › דואר
+	Address of a feed or a website	כתובת של עדכון או של אתר
 	Choose a feed	בחירת עדכון
+	Choose a feed…	בחירת עדכון…
 	Download file	הורדת הקובץ
+	Downloaded {name}	{name} הורד
+	Downloading… {done}	מוריד… {done}
+	Downloading… {done} of {total}	מוריד… {done} מתוך {total}
 	Export feeds	ייצוא עדכונים
+	Export feeds…	ייצוא עדכונים…
+	Feeds added: {n}	עדכונים שנוספו: {n}
+	Feeds saved in {file}: {n}	עדכונים נשמרו ב-{file}: {n}
+	Follow	מעקב
+	Followed already: {n}	כבר במעקב: {n}
+	Group	קבוצה
 	Import feeds	ייבוא עדכונים
+	Import feeds…	ייבוא עדכונים…
+	Items of {feed}	פריטים של {feed}
+	Its feeds stay: they move out of it.	העדכונים שבה נשארים: הם עוברים אל מחוץ לקבוצה.
+	Left out: {n}	הושמטו: {n}
+	Move to group…	העברה לקבוצה…
+	New group…	קבוצה חדשה…
+	Remove group…	הסרת הקבוצה…
+	Remove the group “{name}”?	להסיר את הקבוצה ”{name}“?
+	Rename group…	שינוי שם הקבוצה…
+	Run it now on the items already here	הפעל אותו עכשיו על הפריטים שכבר כאן
+	Save the list of your feeds in a file (OPML), to keep it or to follow them in another reader.	שמירת רשימת העדכונים שלך בקובץ (OPML), כדי לשמור אותה או כדי לעקוב אחריהם בקורא אחר.
 	Sign in to a feed	כניסה לעדכון
 	Stop download	עצירת ההורדה
+	The feeds you follow in another reader, from the file it exports (OPML).	העדכונים שבמעקב שלך בקורא אחר, מהקובץ שהוא מייצא (OPML).
+	This feed's address isn't encrypted (http): anyone on the way can read your password.	הכתובת של העדכון הזה אינה מוצפנת (http): כל אחד בדרך יכול לקרוא את הסיסמה שלך.
+	This feed's server asks for a user name and a password.	שרת העדכון הזה מבקש שם משתמש וסיסמה.
+	This website has several feeds: choose the one to follow.	לאתר הזה יש כמה עדכונים: יש לבחור אחרי איזה מהם לעקוב.
+	{site} asks for a user name and a password. They're sent to that server alone.	{site} מבקש שם משתמש וסיסמה. הם נשלחים לשרת הזה בלבד.
+	{site} has several feeds. Which one do you want to follow?	ל-{site} יש כמה עדכונים. אחרי איזה מהם לעקוב?
+	New group	קבוצה חדשה
+	Rename group	שינוי שם הקבוצה
+	that address gives a web page that names no feed: look on it for a link called RSS, Atom or feed	הכתובת הזאת מובילה לדף אינטרנט שאינו מציין עדכון: כדאי לחפש בו קישור בשם RSS,‏ Atom או feed
+	that address doesn't give a feed	הכתובת הזאת אינה מספקת עדכון
+	the feed's server wants a sign-in of a kind MailCraft doesn't have	שרת העדכון דורש סוג כניסה שאין ב-MailCraft
+	the feed's address gives a web page now	כתובת העדכון מובילה כעת לדף אינטרנט
+	the feed's server doesn't let MailCraft read it	שרת העדכון אינו מאפשר ל-MailCraft לקרוא אותו
+	the feed couldn't be read	לא ניתן היה לקרוא את העדכון
+	that file isn't a list of feeds (OPML)	הקובץ הזה אינו רשימת עדכונים (OPML)
+	that file lists no feeds	אין עדכונים בקובץ הזה
+	the file isn't there any more	הקובץ כבר לא נמצא שם
+	the file's server wants a sign-in	שרת הקובץ דורש כניסה
+	that can't be a user name for a feed: it's empty, too long, or has a colon in it	זה לא יכול להיות שם משתמש לעדכון: הוא ריק, ארוך מדי או מכיל נקודתיים
+	a password is needed	נדרשת סיסמה
+	choose which of the site's feeds it is first	יש לבחור תחילה איזה מהעדכונים של האתר זה
+	a file is being downloaded there already	קובץ כבר יורד לשם
+	a group can't be moved into itself	אי אפשר להעביר קבוצה לתוך עצמה
+	the feed's server didn't take the user name and password	שרת העדכון לא קיבל את שם המשתמש והסיסמה
+	you follow the feeds of that site already	כבר יש מעקב אחר העדכונים של האתר הזה
+	groups can't go any deeper	אי אפשר לקנן קבוצות עמוק יותר
+	no more groups can be made	אי אפשר ליצור עוד קבוצות
+	no more feeds can be followed	אי אפשר לעקוב אחרי עוד עדכונים
+	too many files are being downloaded: wait for one, or stop it	יותר מדי קבצים בהורדה: כדאי להמתין לאחד מהם או לעצור אותו
+	the feed's address leads to another server that wants a sign-in: follow the feed by its address there	כתובת העדכון מובילה לשרת אחר שדורש כניסה: יש לעקוב אחר העדכון לפי הכתובת שלו בשרת ההוא
+	news feeds' items can only be marked read, flagged, pinned, categorized or deleted, and no mail goes among them	פריטים של עדכונים אפשר רק לסמן כנקראו, לסמן בדגל, להצמיד, לשייך לקטגוריה או למחוק, ודואר אינו מועבר אליהם
+	Is from the feed	מהעדכון
+	is from the feed “{feed}”	מהעדכון „{feed}”
+	A feed you no longer follow	עדכון שכבר אין מעקב אחריו
+	An address made for you alone, as a paid podcast's, is in it too.	גם כתובת שנוצרה רק עבורך, כמו זו של פודקאסט בתשלום, נמצאת בו.

@@ -3009,7 +3009,6 @@ count	occurrences	повторений
 	The last refresh failed: {error}	Последнее обновление не удалось: {error}
 	Reading the feed…	Чтение канала…
 	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	Новые записи попадают в отдельную папку на этом компьютере. Канал перечитывается каждый час или реже, если он об этом просит.
-	Address of an RSS or Atom feed	Адрес канала RSS или Atom
 	“{name}” and its items will be removed from MailCraft. This can't be undone.	«{name}» и его записи будут удалены из MailCraft. Это нельзя отменить.
 	Every feed and its items will be removed from MailCraft. This can't be undone.	Все каналы и их записи будут удалены из MailCraft. Это нельзя отменить.
 	News feed…	Новостной канал…
@@ -3017,12 +3016,9 @@ count	occurrences	повторений
 	You follow no feed.	Вы не подписаны ни на один канал.
 	Feeds you follow: {n}	Ваши каналы: {n}
 	you follow that feed already	вы уже подписаны на этот канал
-	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	по этому адресу находится веб-страница, а не канал: найдите на ней ссылку с названием RSS, Atom или feed
-	that address doesn't give an RSS or Atom feed	по этому адресу нет канала RSS или Atom
 	the feed is damaged: it can't be read	канал повреждён, его невозможно прочитать
 	the feed is damaged: only the items before that were read	канал повреждён: прочитаны только записи до повреждения
 	there's no feed at that address	по этому адресу нет канала
-	the feed's server wants a sign-in, which MailCraft can't give	сервер канала требует входа, который MailCraft не поддерживает
 	the feed's server is busy: MailCraft tries again later	сервер канала занят: MailCraft повторит попытку позже
 	RSS feeds	RSS-каналы
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Подпишитесь на каналы RSS и Atom сайтов: каждая новая статья попадает в папку рядом с почтой, в разделе «RSS-каналы».
@@ -3063,9 +3059,66 @@ count	occurrences	повторений
 	The certificate {name} is shown to {server}	Сертификат {name} предъявляется серверу {server}
 	Signs out of the directory, and forgets its password	Выходит из каталога и забывает его пароль
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	ключ его сертификата не сохранён на этом компьютере: выберите сертификат снова в разделе Файл › Параметры › Почта
+	Address of a feed or a website	Адрес канала или сайта
 	Choose a feed	Выбор канала
+	Choose a feed…	Выбрать канал…
 	Download file	Скачать файл
+	Downloaded {name}	Файл {name} скачан
+	Downloading… {done}	Загрузка… {done}
+	Downloading… {done} of {total}	Загрузка… {done} из {total}
 	Export feeds	Экспорт каналов
+	Export feeds…	Экспорт каналов…
+	Feeds added: {n}	Добавлено каналов: {n}
+	Feeds saved in {file}: {n}	Каналов сохранено в {file}: {n}
+	Follow	Подписаться
+	Followed already: {n}	Уже в списке: {n}
+	Group	Группа
 	Import feeds	Импорт каналов
+	Import feeds…	Импорт каналов…
+	Items of {feed}	Записи канала {feed}
+	Its feeds stay: they move out of it.	Её каналы останутся: они будут вынесены из группы.
+	Left out: {n}	Пропущено: {n}
+	Move to group…	Переместить в группу…
+	New group…	Новая группа…
+	Remove group…	Удалить группу…
+	Remove the group “{name}”?	Удалить группу «{name}»?
+	Rename group…	Переименовать группу…
+	Run it now on the items already here	Применить сейчас к уже имеющимся записям
+	Save the list of your feeds in a file (OPML), to keep it or to follow them in another reader.	Сохраните список своих каналов в файл (OPML), чтобы он остался у вас или чтобы читать их в другой программе.
 	Sign in to a feed	Вход в канал
 	Stop download	Остановить загрузку
+	The feeds you follow in another reader, from the file it exports (OPML).	Каналы, на которые вы подписаны в другой программе, из экспортированного ею файла (OPML).
+	This feed's address isn't encrypted (http): anyone on the way can read your password.	Адрес этого канала не зашифрован (http): любой на пути может прочитать ваш пароль.
+	This feed's server asks for a user name and a password.	Сервер этого канала запрашивает имя пользователя и пароль.
+	This website has several feeds: choose the one to follow.	У этого сайта несколько каналов: выберите нужный.
+	{site} asks for a user name and a password. They're sent to that server alone.	{site} запрашивает имя пользователя и пароль. Они отправляются только этому серверу.
+	{site} has several feeds. Which one do you want to follow?	У {site} несколько каналов. Какой вы хотите читать?
+	New group	Новая группа
+	Rename group	Переименовать группу
+	that address gives a web page that names no feed: look on it for a link called RSS, Atom or feed	по этому адресу открывается веб-страница, на которой канал не указан: поищите на ней ссылку с названием RSS, Atom или feed
+	that address doesn't give a feed	этот адрес не ведёт к каналу
+	the feed's server wants a sign-in of a kind MailCraft doesn't have	сервер канала требует такой способ входа, которого в MailCraft нет
+	the feed's address gives a web page now	адрес канала теперь ведёт на веб-страницу
+	the feed's server doesn't let MailCraft read it	сервер канала не даёт MailCraft прочитать его
+	the feed couldn't be read	не удалось прочитать канал
+	that file isn't a list of feeds (OPML)	этот файл не является списком каналов (OPML)
+	that file lists no feeds	в этом файле нет каналов
+	the file isn't there any more	файла там больше нет
+	the file's server wants a sign-in	сервер файла требует войти
+	that can't be a user name for a feed: it's empty, too long, or has a colon in it	это не может быть именем пользователя канала: оно пустое, слишком длинное или содержит двоеточие
+	a password is needed	нужен пароль
+	choose which of the site's feeds it is first	сначала выберите, какой это из каналов сайта
+	a file is being downloaded there already	туда уже загружается файл
+	a group can't be moved into itself	группу нельзя переместить в неё саму
+	the feed's server didn't take the user name and password	сервер канала не принял имя пользователя и пароль
+	you follow the feeds of that site already	вы уже подписаны на каналы этого сайта
+	groups can't go any deeper	группы нельзя вкладывать глубже
+	no more groups can be made	больше групп создать нельзя
+	no more feeds can be followed	больше каналов добавить нельзя
+	too many files are being downloaded: wait for one, or stop it	загружается слишком много файлов: дождитесь одного из них или остановите его
+	the feed's address leads to another server that wants a sign-in: follow the feed by its address there	адрес канала ведёт на другой сервер, который требует входа: добавьте канал по его адресу на том сервере
+	news feeds' items can only be marked read, flagged, pinned, categorized or deleted, and no mail goes among them	записи каналов можно только отмечать прочитанными, помечать флажком, закреплять, относить к категориям или удалять, а письма к ним не попадают
+	Is from the feed	Из канала
+	is from the feed “{feed}”	из канала «{feed}»
+	A feed you no longer follow	Канал, который вы больше не читаете
+	An address made for you alone, as a paid podcast's, is in it too.	В него попадут и адреса, созданные только для вас, например платного подкаста.

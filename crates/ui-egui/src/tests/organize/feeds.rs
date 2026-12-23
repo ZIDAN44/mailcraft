@@ -7,6 +7,8 @@ use mailcraft_engine::model::feed::FeedRead;
 
 use super::*;
 
+mod more;
+
 const SIZE: egui::Vec2 = egui::vec2(1280.0, 900.0);
 
 const HARBOUR: &str = "<rss version='2.0'><channel><title>Harbour News</title><link>https://news.example/</link>\
@@ -87,7 +89,7 @@ fn a_feed_is_added_in_its_dialog_and_shows_its_items() {
     let (mut a, _) = app("feed-added");
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
-    a.act(crate::Action::Dialog(Dialog::add_feed()));
+    a.act(crate::Action::Dialog(Dialog::add_feed(None)));
     frame(&ctx, &mut a, vec![]);
     // Each field is named by the label over it.
     let out = sized_frame(&ctx, &mut a, SIZE, vec![]);
@@ -95,7 +97,7 @@ fn a_feed_is_added_in_its_dialog_and_shows_its_items() {
     let label = |id: &egui::accesskit::NodeId| nodes.iter().find(|(x, _)| x == id).and_then(|(_, n)| n.label().or(n.value()).map(str::to_string));
     let fields: Vec<String> =
         nodes.iter().filter(|(_, n)| n.role() == Role::TextInput).flat_map(|(_, n)| n.labelled_by()).filter_map(label).collect();
-    assert_eq!(fields, ["Address of an RSS or Atom feed", "Name (optional)"]);
+    assert_eq!(fields, ["Address of a feed or a website", "Name (optional)"]);
     // Not an address: Enter adds nothing.
     frame(&ctx, &mut a, vec![Event::Text("news".into())]);
     frame(&ctx, &mut a, vec![key(Key::Enter, Modifiers::NONE)]);
@@ -124,7 +126,7 @@ fn a_feed_is_added_in_its_dialog_and_shows_its_items() {
     assert!(has(&drawn_strings(&ctx, &mut a, SIZE), "RSS feeds"));
 
     // Followed already: said in the dialog, which stays.
-    a.act(crate::Action::Dialog(Dialog::add_feed()));
+    a.act(crate::Action::Dialog(Dialog::add_feed(None)));
     a.act(crate::Action::Submit("feed.add", json!({"url": "https://news.example/feed.xml"})));
     assert!(matches!(&a.ui.dialog, Some(Dialog::AddFeed { error: Some(_), .. })), "{:?}", a.ui.dialog);
 }
@@ -189,7 +191,8 @@ fn what_is_for_mail_is_greyed_or_gone_on_an_item() {
     let at = named(&ctx, &mut a, SIZE).into_iter().find(|n| n.role == Role::ListItem).and_then(|n| n.centre()).unwrap();
     let menu = opened(&ctx, &mut a, at);
     assert!(has(&menu, "Categorize") && has(&menu, "Mark as unread"), "{menu:?}");
-    for no in ["Report junk", "Ignore", "Create rule…", "Snooze"] {
+    assert!(has(&menu, "Create rule…") && has(&menu, "Snooze"), "{menu:?}");
+    for no in ["Report junk", "Ignore"] {
         assert!(!menu.iter().any(|m| m == no), "{no}: {menu:?}");
     }
 }

@@ -83,6 +83,30 @@ impl MailApp {
         };
         match command {
             "feed.add" => vec![tf!("Link: {link}", link = whole(text("url").unwrap_or_default()))],
+            "feed.choose" => {
+                let of = text("feed").and_then(|f| s.feed_named(f).ok()).into_iter().flat_map(feed);
+                of.chain([tf!("Now: {text}", text = whole(text("url").unwrap_or_default()))]).collect()
+            }
+            "feed.signIn" => {
+                let of = text("feed").and_then(|f| s.feed_named(f).ok());
+                let mut out: Vec<String> = of.into_iter().flat_map(feed).collect();
+                out.push(tf!("Signs in as: {user}", user = whole(text("user").unwrap_or_default())));
+                // (Said only where there's one, or it would be shown itself as left out.)
+                if let Some(f) = of.filter(|_| text("password").is_some_and(|p| !p.is_empty())) {
+                    out.push(tf!("A new password goes to {server}", server = whole(mailcraft_engine::model::feed::host_of(&f.url))));
+                }
+                if of.is_some_and(|f| !f.url.starts_with("https://")) {
+                    out.push(tl!("This feed's address isn't encrypted (http): anyone on the way can read your password.").to_string());
+                }
+                out
+            }
+            // From where, and whether it's opened then.
+            "feed.saveFile" => {
+                let key = text("key").and_then(MessageKey::from_id).or_else(|| s.reading.as_ref().map(|r| r.key.clone()));
+                let at = params.get("index").and_then(Value::as_u64).and_then(|i| usize::try_from(i).ok());
+                let file = key.zip(at).and_then(|(k, i)| s.feed_files(&k).into_iter().nth(i));
+                file.into_iter().map(|f| tf!("Link: {link}", link = whole(&f.url))).collect()
+            }
             "feed.openPage" => {
                 let page = text("key").and_then(MessageKey::from_id).and_then(|k| s.feed_page(&k)).unwrap_or_default();
                 vec![tf!("Link: {link}", link = whole(&page))]

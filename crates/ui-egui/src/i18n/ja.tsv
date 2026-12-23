@@ -2992,7 +2992,6 @@ count	occurrences	回
 	The last refresh failed: {error}	前回の更新に失敗しました: {error}
 	Reading the feed…	フィードを読み込んでいます…
 	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	新しい記事は専用のフォルダーに届き、このコンピューターに保存されます。フィードは 1 時間ごとに、またはフィードの指定に応じてそれより長い間隔で読み込まれます。
-	Address of an RSS or Atom feed	RSS または Atom フィードのアドレス
 	“{name}” and its items will be removed from MailCraft. This can't be undone.	「{name}」とその記事が MailCraft から削除されます。この操作は元に戻せません。
 	Every feed and its items will be removed from MailCraft. This can't be undone.	すべてのフィードとその記事が MailCraft から削除されます。この操作は元に戻せません。
 	News feed…	ニュース フィード…
@@ -3000,12 +2999,9 @@ count	occurrences	回
 	You follow no feed.	購読しているフィードはありません。
 	Feeds you follow: {n}	購読中のフィード: {n}
 	you follow that feed already	そのフィードは既に購読しています
-	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	そのアドレスはフィードではなく Web ページです。ページ内で RSS、Atom、フィードという名前のリンクを探してください
-	that address doesn't give an RSS or Atom feed	そのアドレスは RSS または Atom フィードではありません
 	the feed is damaged: it can't be read	フィードが破損しているため読み込めません
 	the feed is damaged: only the items before that were read	フィードが破損しています。破損箇所より前の記事だけを読み込みました
 	there's no feed at that address	そのアドレスにフィードはありません
-	the feed's server wants a sign-in, which MailCraft can't give	フィードのサーバーがサインインを求めていますが、MailCraft は対応していません
 	the feed's server is busy: MailCraft tries again later	フィードのサーバーが混み合っています。MailCraft は後でもう一度試します
 	RSS feeds	RSS フィード
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Web サイトの RSS フィードや Atom フィードを購読できます。新しい記事は、メールの横にある [RSS フィード] のフォルダーに届きます。
@@ -3046,9 +3042,66 @@ count	occurrences	回
 	The certificate {name} is shown to {server}	証明書 {name} が {server} に提示されます
 	Signs out of the directory, and forgets its password	ディレクトリからサインアウトし、そのパスワードを破棄します
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	証明書のキーがこのコンピューターに保存されていません。ファイル › オプション › メール で証明書を選び直してください
+	Address of a feed or a website	フィードまたは Web サイトのアドレス
 	Choose a feed	フィードを選択
+	Choose a feed…	フィードを選択…
 	Download file	ファイルをダウンロード
+	Downloaded {name}	{name} をダウンロードしました
+	Downloading… {done}	ダウンロード中… {done}
+	Downloading… {done} of {total}	ダウンロード中… {done}/{total}
 	Export feeds	フィードのエクスポート
+	Export feeds…	フィードのエクスポート…
+	Feeds added: {n}	追加したフィード: {n}
+	Feeds saved in {file}: {n}	{n} 件のフィードを {file} に保存しました
+	Follow	購読
+	Followed already: {n}	購読済み: {n}
+	Group	グループ
 	Import feeds	フィードのインポート
+	Import feeds…	フィードのインポート…
+	Items of {feed}	{feed} の記事
+	Its feeds stay: they move out of it.	中のフィードは残り、グループの外に移動します。
+	Left out: {n}	除外: {n}
+	Move to group…	グループに移動…
+	New group…	新しいグループ…
+	Remove group…	グループを削除…
+	Remove the group “{name}”?	グループ「{name}」を削除しますか?
+	Rename group…	グループ名を変更…
+	Run it now on the items already here	既にある記事に今すぐ実行する
+	Save the list of your feeds in a file (OPML), to keep it or to follow them in another reader.	フィードの一覧をファイル (OPML) に保存して、保管したり別のリーダーで購読したりできます。
 	Sign in to a feed	フィードにサインイン
 	Stop download	ダウンロードを停止
+	The feeds you follow in another reader, from the file it exports (OPML).	別のリーダーで購読しているフィードを、そのリーダーがエクスポートしたファイル (OPML) から追加します。
+	This feed's address isn't encrypted (http): anyone on the way can read your password.	このフィードのアドレスは暗号化されていません (http)。途中にいる誰でもパスワードを読み取れます。
+	This feed's server asks for a user name and a password.	このフィードのサーバーがユーザー名とパスワードを求めています。
+	This website has several feeds: choose the one to follow.	この Web サイトには複数のフィードがあります。購読するものを選んでください。
+	{site} asks for a user name and a password. They're sent to that server alone.	{site} がユーザー名とパスワードを求めています。送信先はそのサーバーだけです。
+	{site} has several feeds. Which one do you want to follow?	{site} には複数のフィードがあります。どれを購読しますか?
+	New group	新しいグループ
+	Rename group	グループ名を変更
+	that address gives a web page that names no feed: look on it for a link called RSS, Atom or feed	そのアドレスは Web ページで、フィードが示されていません。ページ内で RSS、Atom、フィードという名前のリンクを探してください
+	that address doesn't give a feed	そのアドレスからはフィードを取得できません
+	the feed's server wants a sign-in of a kind MailCraft doesn't have	フィードのサーバーが、MailCraft にない種類のサインインを求めています
+	the feed's address gives a web page now	フィードのアドレスは現在 Web ページになっています
+	the feed's server doesn't let MailCraft read it	フィードのサーバーが MailCraft による読み取りを許可していません
+	the feed couldn't be read	フィードを読み取れませんでした
+	that file isn't a list of feeds (OPML)	そのファイルはフィードの一覧 (OPML) ではありません
+	that file lists no feeds	そのファイルにはフィードがありません
+	the file isn't there any more	ファイルはもうありません
+	the file's server wants a sign-in	ファイルのサーバーがサインインを求めています
+	that can't be a user name for a feed: it's empty, too long, or has a colon in it	フィードのユーザー名として使えません。空か、長すぎるか、コロンが含まれています
+	a password is needed	パスワードが必要です
+	choose which of the site's feeds it is first	先にサイトのどのフィードかを選んでください
+	a file is being downloaded there already	そこには既にファイルをダウンロード中です
+	a group can't be moved into itself	グループをそれ自身の中に移動することはできません
+	the feed's server didn't take the user name and password	フィードのサーバーがユーザー名とパスワードを受け付けませんでした
+	you follow the feeds of that site already	そのサイトのフィードは既に購読しています
+	groups can't go any deeper	グループはこれ以上深くできません
+	no more groups can be made	これ以上グループを作成できません
+	no more feeds can be followed	これ以上フィードを購読できません
+	too many files are being downloaded: wait for one, or stop it	ダウンロード中のファイルが多すぎます。1 つ終わるのを待つか、停止してください
+	the feed's address leads to another server that wants a sign-in: follow the feed by its address there	フィードのアドレスは、サインインが必要な別のサーバーに転送されます。そのサーバーでのアドレスを使ってフィードを購読してください
+	news feeds' items can only be marked read, flagged, pinned, categorized or deleted, and no mail goes among them	フィードの記事でできるのは、既読にする、フラグを付ける、ピン留めする、分類する、削除することだけです。メールをその中に移すことはできません
+	Is from the feed	次のフィードの記事
+	is from the feed “{feed}”	フィード「{feed}」の記事
+	A feed you no longer follow	購読をやめたフィード
+	An address made for you alone, as a paid podcast's, is in it too.	有料ポッドキャストなど、あなた専用に作られたアドレスも含まれます。

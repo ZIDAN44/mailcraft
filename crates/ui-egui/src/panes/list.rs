@@ -446,7 +446,7 @@ fn list_body(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>)
             let icon = feed.as_ref().map_or(if s.search.is_some() { Icon::Search } else { Icon::Inbox }, |f| f.0);
             icons::paint(ui.painter(), r, icon, t.faint);
             ui.add_space(8.0);
-            let msg = if let Some((_, says)) = &feed {
+            let msg = if let Some((_, says, _)) = &feed {
                 says.as_str()
             } else if s.search_progress().is_some_and(|p| !p.done) {
                 tl!("Searching…")
@@ -461,6 +461,11 @@ fn list_body(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>)
             };
             ui.label(RichText::new(msg).color(t.dim));
             ui.add_space(10.0);
+            if let Some((.., Some((label, act)))) = feed
+                && ui.add_enabled(!s.prefs.work_offline, egui::Button::new(label)).clicked()
+            {
+                acts.push(act);
+            }
             footer(s, &t, ui, acts);
         });
         st.list_rows = Some(cached);

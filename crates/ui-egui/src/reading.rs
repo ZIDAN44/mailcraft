@@ -291,6 +291,8 @@ fn attachments_strip(s: &Session, st: &mut UiState, ui: &mut Ui, o: &Open<'_>, f
     };
     let files: Vec<_> =
         p.attachments.iter().filter(|a| (!a.inline || a.kind() == AttachmentKind::Image) && !in_place(a) && !is_invite_file(a)).cloned().collect();
+    // What a news feed's item comes with is on the web, not in it.
+    feed_files::strip(s, &t, ui, &r.key, acts);
     if files.is_empty() {
         return;
     }
