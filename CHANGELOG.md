@@ -118,6 +118,7 @@ on GitHub.
 
 - Signing, decrypting and signing in with an RSA key (OpenPGP, S/MIME and Kerberos sign-in to Exchange) take the same time whatever the key, and so do OpenPGP's P-256 and P-384 keys: before, how long they took could, in principle, give part of the key away to someone able to time it at work many times over (RUSTSEC-2023-0071, RUSTSEC-2026-0387).
 - On a Mac, a file opened, saved or dragged out of a message, a note or a feed is marked as downloaded, as Mail and browsers mark theirs: macOS then checks a program before it first runs, one from an archive macOS unpacks too. A message saved as a file is marked as well, on Windows too.
+- More kinds of file that could run something are saved, never opened from MailCraft, among them macOS' Terminal settings, shortcuts, configuration profiles and links to other places (`.terminal`, `.shortcut`, `.mobileconfig`, `.webloc`), Office add-ins and query files (`.xlam`, `.ppam`, `.iqy`, `.slk`), remote desktop connections (`.rdp`), Linux app installers (`.flatpakref`) and Java's `.jnlp`.
 
 ## 0.46.0
 
