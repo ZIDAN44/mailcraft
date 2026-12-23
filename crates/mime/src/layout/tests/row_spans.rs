@@ -4,27 +4,20 @@
 
 use super::*;
 
-/// The words in `blocks`, each line on a line of its own.
-fn words(blocks: &[Block]) -> String {
-    let mut out = String::new();
-    for b in blocks {
-        match b {
-            Block::Text(lines) => {
-                for l in lines {
-                    out.extend(l.iter().map(|s| s.text.as_str()));
-                    out.push('\n');
-                }
-            }
-            Block::Table(t) => t.rows.iter().flatten().for_each(|c| out.push_str(&words(&c.blocks))),
-        }
-    }
-    out
+/// The first table of `html`: its cells by row, each its words, the column it starts in, and the
+/// rows it spans.
+fn grid(html: &str) -> Vec<Vec<(String, usize, u16)>> {
+    let b = html_layout(html);
+    let Some(Block::Table(t)) = b.first() else { panic!("{b:?}") };
+    let words = |c: &Cell| {
+        let lines = text_blocks(&c.blocks).into_iter().flat_map(|(l, _)| l.iter().flatten());
+        lines.map(|s| s.text.as_str()).collect::<String>().trim().to_string()
+    };
+    t.rows.iter().zip(places(&t.rows)).map(|(r, at)| r.iter().zip(at).map(|(c, at)| (words(c), at, c.rows)).collect()).collect()
 }
 
-/// The rows of the table `cell` holds, by their words.
-fn inner_rows(cell: &Cell) -> Vec<String> {
-    let Some(Block::Table(t)) = cell.blocks.first() else { panic!("no table in {cell:?}") };
-    t.rows.iter().map(|r| r.iter().map(|c| words(&c.blocks).trim().to_string()).collect::<Vec<_>>().join(" | ")).collect()
+fn cell(words: &str, at: usize, rows: u16) -> (String, usize, u16) {
+    (words.to_string(), at, rows)
 }
 
 const SIGNATURE: &str = r#"<table cellpadding="0" cellspacing="0">
@@ -38,40 +31,93 @@ const SIGNATURE: &str = r#"<table cellpadding="0" cellspacing="0">
 #[test]
 fn a_cell_spanning_rows_stays_beside_them() {
     let b = html_layout(SIGNATURE);
-    let Block::Table(t) = &b[0] else { panic!("{b:?}") };
-    assert_eq!(t.rows.len(), 2, "the three rows one, the last its own: {t:#?}");
+    let Some(Block::Table(t)) = b.first() else { panic!("{b:?}") };
     let row = &t.rows[0];
-    assert_eq!(row.len(), 3, "{row:#?}");
     assert_eq!(row[0].width, Some(Width::Px(96)), "the logo's column, as wide as it");
     assert!(row[1].borders.iter().any(Option::is_some), "the line beside it: {:?}", row[1].borders);
-    assert_eq!(inner_rows(&row[2]), ["Dean Moss", "Sales", "Phone 000"], "the details, one under another, beside the logo");
-    assert_eq!(words(&t.rows[1][0].blocks).trim(), "Printed on recycled pixels");
+    assert_eq!(
+        places(&t.rows),
+        [vec![0, 1, 2], vec![2], vec![2], vec![0]],
+        "the details one under another in the column beside the logo, and what's under it all"
+    );
+    assert_eq!(t.rows.iter().flatten().map(|c| c.rows).collect::<Vec<_>>(), [3, 3, 1, 1, 1, 1]);
 }
 
-/// Spanning cells on both sides, and rows whose cells fill the columns between; a span past the
-/// table's last row goes as far as it does, one of none or nonsense is one row.
+/// #544: a month beside its weeks, each number in its heading's column; spans that start in
+/// different rows and overlap (a timetable); an empty cell keeps its place.
 #[test]
-fn spans_on_both_sides_and_odd_spans() {
-    let b = html_layout(
-        r#"<table><tr><td rowspan="2">Left</td><td>A1</td><td>B1</td><td rowspan="2">Right</td></tr>
-           <tr><td>A2</td><td>B2</td></tr></table>"#,
+fn cells_keep_the_columns_of_their_table() {
+    let html = r#"<table><tr><td>Month</td><td>Week</td><td>101</td></tr>
+        <tr><td rowspan="2">Dec</td><td>W51</td><td>827</td></tr><tr><td></td><td>214</td></tr>
+        <tr><td>Jan</td><td>W01</td><td>648</td></tr></table>"#;
+    assert_eq!(
+        grid(html),
+        [
+            vec![cell("Month", 0, 1), cell("Week", 1, 1), cell("101", 2, 1)],
+            vec![cell("Dec", 0, 2), cell("W51", 1, 1), cell("827", 2, 1)],
+            vec![cell("", 1, 1), cell("214", 2, 1)],
+            vec![cell("Jan", 0, 1), cell("W01", 1, 1), cell("648", 2, 1)],
+        ]
     );
-    let Block::Table(t) = &b[0] else { panic!("{b:?}") };
-    assert_eq!(t.rows.len(), 1, "{t:#?}");
-    let row = &t.rows[0];
-    assert_eq!(words(&row[0].blocks).trim(), "Left");
-    assert_eq!(inner_rows(&row[1]), ["A1 | B1", "A2 | B2"]);
-    assert_eq!(words(&row[2].blocks).trim(), "Right");
+    let html = r#"<table><tr><td>9</td><td rowspan="2">A</td><td>B</td></tr><tr><td>10</td><td rowspan="2">C</td></tr>
+        <tr><td>11</td><td>D</td></tr></table>"#;
+    assert_eq!(
+        grid(html),
+        [vec![cell("9", 0, 1), cell("A", 1, 2), cell("B", 2, 1)], vec![cell("10", 0, 1), cell("C", 2, 2)], vec![cell("11", 0, 1), cell("D", 1, 1)],]
+    );
+}
 
-    // Past the last row: as far as it goes. Zero, below zero, or not a number: one row.
-    let b = html_layout(r#"<table><tr><td rowspan="9">Logo</td><td>Name</td></tr><tr><td>Title</td></tr></table>"#);
-    let Block::Table(t) = &b[0] else { panic!("{b:?}") };
-    assert_eq!((t.rows.len(), inner_rows(&t.rows[0][1])), (1, vec!["Name".to_string(), "Title".to_string()]));
-    for odd in ["0", "-3", "two"] {
-        let b = html_layout(&format!(r#"<table><tr><td rowspan="{odd}">Logo</td><td>Name</td></tr><tr><td>Title</td><td>X</td></tr></table>"#));
-        let Block::Table(t) = &b[0] else { panic!("{b:?}") };
-        let rows: Vec<String> =
-            t.rows.iter().map(|r| r.iter().map(|c| words(&c.blocks).trim().to_string()).collect::<Vec<_>>().join(" | ")).collect();
-        assert_eq!(rows, ["Logo | Name", "Title | X"], "{odd}");
+/// A span past the table's last row goes as far as it does, as one of zero says; one of nonsense
+/// is one row.
+#[test]
+fn odd_spans() {
+    let html = |span: &str| format!(r#"<table><tr><td rowspan="{span}">Logo</td><td>Name</td></tr><tr><td>Title</td></tr></table>"#);
+    for all in ["9", "0"] {
+        assert_eq!(grid(&html(all)), [vec![cell("Logo", 0, 2), cell("Name", 1, 1)], vec![cell("Title", 1, 1)]], "{all}");
     }
+    for odd in ["-3", "two"] {
+        assert_eq!(grid(&html(odd)), [vec![cell("Logo", 0, 1), cell("Name", 1, 1)], vec![cell("Title", 0, 1)]], "{odd}");
+    }
+}
+
+/// A heading's cell spans no further than the headings go (`<thead>`), nor one group of rows into
+/// the next: the first row under it starts in the first column.
+#[test]
+fn a_span_ends_with_its_group_of_rows() {
+    let html = r#"<table><thead><tr><th rowspan="2">Month</th><th>101</th></tr></thead>
+        <tbody><tr><td rowspan="9">Dec</td><td>827</td></tr><tr><td>214</td></tr></tbody><tbody><tr><td>Jan</td><td>648</td></tr></tbody></table>"#;
+    assert_eq!(
+        grid(html),
+        [
+            vec![cell("Month", 0, 1), cell("101", 1, 1)],
+            vec![cell("Dec", 0, 2), cell("827", 1, 1)],
+            vec![cell("214", 1, 1)],
+            vec![cell("Jan", 0, 1), cell("648", 1, 1)],
+        ]
+    );
+}
+
+/// Rows with no cells that no cell spans into are left out, however many: each was laid out, and
+/// a small message of a hundred thousand held the window for seconds.
+#[test]
+fn empty_rows_hold_a_place_only_under_a_span() {
+    let html = |span: usize, empty: usize| {
+        format!(r#"<table><tr><td rowspan="{span}">a</td><td>b</td></tr>{}<tr><td>c</td></tr></table>"#, "<tr></tr>".repeat(empty))
+    };
+    assert_eq!(grid(&html(3, 50_000)), [vec![cell("a", 0, 3), cell("b", 1, 1)], vec![], vec![], vec![cell("c", 0, 1)]]);
+    // Many under spans too: not laid out as a table at all, as one of too many cells isn't.
+    let many = html(1_000, 999).repeat(3);
+    assert!(html_layout(&many).is_empty());
+}
+
+/// Written out (the original under a reply, a table pasted) and read again, the same grid.
+#[test]
+fn spans_are_written_out() {
+    let b = html_layout(SIGNATURE);
+    let texts: Vec<String> = text_blocks(&b).into_iter().map(|(l, _)| l.iter().flatten().map(|s| s.text.as_str()).collect()).collect();
+    let html = to_html(&b, &mut |n| texts.get(n).cloned().unwrap_or_default());
+    assert!(html.contains("rowspan=\"3\""), "{html}");
+    let again = html_layout(&html);
+    let (Some(Block::Table(a)), Some(Block::Table(t))) = (again.first(), b.first()) else { panic!("{again:?}") };
+    assert_eq!(places(&a.rows), places(&t.rows));
 }

@@ -140,3 +140,13 @@ fn buttons_and_pictured_boxes_keep_their_side_margins() {
     let b = html_layout(pictured);
     assert!(tables(&b).iter().any(|t| t.beside == [20, 0]), "{b:?}");
 }
+
+/// A cell across two rows shares the line beside it with both cells there, and the one under it
+/// with the cell below.
+#[test]
+fn a_cell_over_two_rows_shares_its_lines() {
+    let html = format!(
+        r#"<table style="border-collapse:collapse"><tr><td rowspan="2" style="{CELL}">A</td><td style="{CELL}">B</td></tr><tr><td style="{CELL}">C</td></tr><tr><td style="{CELL}">D</td><td style="{CELL}">E</td></tr></table>"#
+    );
+    assert_eq!(grid(&html), vec![vec![[1, 1, 1, 1], [1, 1, 1, 0]], vec![[0, 1, 1, 0]], vec![[0, 1, 1, 1], [0, 1, 1, 0]]]);
+}

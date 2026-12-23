@@ -2060,6 +2060,7 @@ version = "0.47.0"
 dependencies = [
  "harfrust",
  "image",
+ "mailcraft-model",
  "miniz_oxide 0.9.1",
  "skrifa",
  "unicode-bidi",

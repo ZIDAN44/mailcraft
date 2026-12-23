@@ -156,6 +156,202 @@
  622 e8eaed on 25282c  29.50
  330 000000 on ff9900  View order
 
+## spanned-rows, light
+   0 1f2328 on ffffff  The weeks as they stand:
+   4 1f2328 on ffffff  Month
+  79 1f2328 on ffffff  Week
+ 123 1f2328 on ffffff  101
+ 163 1f2328 on ffffff  202
+ 203 1f2328 on ffffff  303
+ 242 1f2328 on ffffff  404
+ 282 1f2328 on ffffff  505
+ 322 1f2328 on ffffff  606
+ 362 1f2328 on ffffff  707
+ 402 1f2328 on ffffff  808
+  79 1f2328 on ffffff  W51
+ 123 1f2328 on ffffff  0
+ 163 1f2328 on ffffff  2142
+ 203 1f2328 on ffffff  0
+ 242 1f2328 on ffffff  0
+ 282 1f2328 on ffffff  3674
+ 322 1f2328 on ffffff  119
+ 362 1f2328 on ffffff  2556
+ 402 1f2328 on ffffff  1352
+   4 1f2328 on ffffff  December
+  79 1f2328 on ffffff  W52
+ 123 1f2328 on ffffff  0
+ 163 1f2328 on ffffff  2372
+ 203 1f2328 on ffffff  781
+ 242 1f2328 on ffffff  0
+ 282 1f2328 on ffffff  0
+ 322 1f2328 on ffffff  494
+ 362 1f2328 on ffffff  550
+ 402 1f2328 on ffffff  2141
+  79 1f2328 on ffffff  W53
+ 123 1f2328 on ffffff  3627
+ 163 1f2328 on ffffff  995
+ 203 1f2328 on ffffff  3903
+ 242 1f2328 on ffffff  2241
+ 282 1f2328 on ffffff  0
+ 322 1f2328 on ffffff  2371
+ 362 1f2328 on ffffff  0
+ 402 1f2328 on ffffff  3683
+  79 1f2328 on ffffff  W01
+ 123 1f2328 on ffffff  0
+ 163 1f2328 on ffffff  0
+ 203 1f2328 on ffffff  349
+ 242 1f2328 on ffffff  1414
+ 282 1f2328 on ffffff  0
+ 322 1f2328 on ffffff  353
+ 362 1f2328 on ffffff  829
+ 402 1f2328 on ffffff  2549
+  79 1f2328 on ffffff  W02
+ 123 1f2328 on ffffff  230
+ 163 1f2328 on ffffff  3925
+ 203 1f2328 on ffffff  3425
+ 242 1f2328 on ffffff  0
+ 282 1f2328 on ffffff  598
+ 322 1f2328 on ffffff  317
+ 362 1f2328 on ffffff  561
+ 402 1f2328 on ffffff  0
+   4 1f2328 on ffffff  January
+  79 1f2328 on ffffff  W03
+ 123 1f2328 on ffffff  0
+ 163 1f2328 on ffffff  0
+ 203 1f2328 on ffffff  788
+ 242 1f2328 on ffffff  0
+ 282 1f2328 on ffffff  0
+ 322 1f2328 on ffffff  0
+ 362 1f2328 on ffffff  2433
+ 402 1f2328 on ffffff  0
+  79 1f2328 on ffffff  W04
+ 123 1f2328 on ffffff  2188
+ 163 1f2328 on ffffff  968
+ 203 1f2328 on ffffff  430
+ 242 1f2328 on ffffff  523
+ 282 1f2328 on ffffff  0
+ 322 1f2328 on ffffff  0
+ 362 1f2328 on ffffff  457
+ 402 1f2328 on ffffff  0
+   0 1f2328 on ffffff  And the days:
+   8 1f2328 on dde6ee  Hour
+  58 1f2328 on dde6ee  Monday
+ 131 1f2328 on dde6ee  Tuesday
+ 195 1f2328 on dde6ee  Wednesday
+   8 1f2328 on ffffff  9:00
+ 131 1f2328 on ffffff  Call
+  58 1f2328 on ffe9c7  Rehearsal
+   8 1f2328 on ffffff  10:00
+ 131 1f2328 on ffe9c7  Mixing
+ 195 1f2328 on d9f2dd  Studio day
+   8 1f2328 on ffffff  11:00
+   8 1f2328 on ffffff  12:00
+  58 1f2328 on ffffff  Lunch, all together
+   0 1f2328 on ffffff  Thanks,
+ 128 1f2328 on ffffff  Ana Lima
+   9 848b95 on ffffff  [Sound Lab]
+ 128 1f2328 on ffffff  Sound design
+ 128 1f2328 on ffffff  +1 555 0100
+   0 666666 on ffffff  Please think before printing this message
+
+## spanned-rows, dark
+   0 e8eaed on 25282c  The weeks as they stand:
+   4 e8eaed on 25282c  Month
+  79 e8eaed on 25282c  Week
+ 123 e8eaed on 25282c  101
+ 163 e8eaed on 25282c  202
+ 203 e8eaed on 25282c  303
+ 242 e8eaed on 25282c  404
+ 282 e8eaed on 25282c  505
+ 322 e8eaed on 25282c  606
+ 362 e8eaed on 25282c  707
+ 402 e8eaed on 25282c  808
+  79 e8eaed on 25282c  W51
+ 123 e8eaed on 25282c  0
+ 163 e8eaed on 25282c  2142
+ 203 e8eaed on 25282c  0
+ 242 e8eaed on 25282c  0
+ 282 e8eaed on 25282c  3674
+ 322 e8eaed on 25282c  119
+ 362 e8eaed on 25282c  2556
+ 402 e8eaed on 25282c  1352
+   4 e8eaed on 25282c  December
+  79 e8eaed on 25282c  W52
+ 123 e8eaed on 25282c  0
+ 163 e8eaed on 25282c  2372
+ 203 e8eaed on 25282c  781
+ 242 e8eaed on 25282c  0
+ 282 e8eaed on 25282c  0
+ 322 e8eaed on 25282c  494
+ 362 e8eaed on 25282c  550
+ 402 e8eaed on 25282c  2141
+  79 e8eaed on 25282c  W53
+ 123 e8eaed on 25282c  3627
+ 163 e8eaed on 25282c  995
+ 203 e8eaed on 25282c  3903
+ 242 e8eaed on 25282c  2241
+ 282 e8eaed on 25282c  0
+ 322 e8eaed on 25282c  2371
+ 362 e8eaed on 25282c  0
+ 402 e8eaed on 25282c  3683
+  79 e8eaed on 25282c  W01
+ 123 e8eaed on 25282c  0
+ 163 e8eaed on 25282c  0
+ 203 e8eaed on 25282c  349
+ 242 e8eaed on 25282c  1414
+ 282 e8eaed on 25282c  0
+ 322 e8eaed on 25282c  353
+ 362 e8eaed on 25282c  829
+ 402 e8eaed on 25282c  2549
+  79 e8eaed on 25282c  W02
+ 123 e8eaed on 25282c  230
+ 163 e8eaed on 25282c  3925
+ 203 e8eaed on 25282c  3425
+ 242 e8eaed on 25282c  0
+ 282 e8eaed on 25282c  598
+ 322 e8eaed on 25282c  317
+ 362 e8eaed on 25282c  561
+ 402 e8eaed on 25282c  0
+   4 e8eaed on 25282c  January
+  79 e8eaed on 25282c  W03
+ 123 e8eaed on 25282c  0
+ 163 e8eaed on 25282c  0
+ 203 e8eaed on 25282c  788
+ 242 e8eaed on 25282c  0
+ 282 e8eaed on 25282c  0
+ 322 e8eaed on 25282c  0
+ 362 e8eaed on 25282c  2433
+ 402 e8eaed on 25282c  0
+  79 e8eaed on 25282c  W04
+ 123 e8eaed on 25282c  2188
+ 163 e8eaed on 25282c  968
+ 203 e8eaed on 25282c  430
+ 242 e8eaed on 25282c  523
+ 282 e8eaed on 25282c  0
+ 322 e8eaed on 25282c  0
+ 362 e8eaed on 25282c  457
+ 402 e8eaed on 25282c  0
+   0 e8eaed on 25282c  And the days:
+   8 e8eaed on 2b3d4d  Hour
+  58 e8eaed on 2b3d4d  Monday
+ 131 e8eaed on 2b3d4d  Tuesday
+ 195 e8eaed on 2b3d4d  Wednesday
+   8 e8eaed on 25282c  9:00
+ 131 e8eaed on 25282c  Call
+  58 e8eaed on 574324  Rehearsal
+   8 e8eaed on 25282c  10:00
+ 131 e8eaed on 574324  Mixing
+ 195 e8eaed on 2a4f30  Studio day
+   8 e8eaed on 25282c  11:00
+   8 e8eaed on 25282c  12:00
+  58 e8eaed on 25282c  Lunch, all together
+   0 e8eaed on 25282c  Thanks,
+ 128 e8eaed on 25282c  Ana Lima
+   9 7c838c on 25282c  [Sound Lab]
+ 128 e8eaed on 25282c  Sound design
+ 128 e8eaed on 25282c  +1 555 0100
+   0 bababa on 25282c  Please think before printing this message
+
 ## spreadsheet, light
    0 1f2328 on ffffff  Numbers below.
   45 ffffff on 4472c4  Item
