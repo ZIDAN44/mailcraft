@@ -418,17 +418,17 @@ impl Doc {
     }
 }
 
-/// How far a selection drag scrolls this frame with the pointer at `y`, at or past the top or
-/// bottom of `view`; faster the farther it goes. A positive delta moves the content down.
-/// (PdfCraft's, for its pages, with its band of the view's edge narrowed to the last pixels.)
-pub(crate) fn edge_delta(y: f32, view: Rect, dt: f32) -> f32 {
-    if !y.is_finite() || !dt.is_finite() || view.height() < 4.0 * EDGE {
+/// How far a drag scrolls this frame with the pointer at `y`, within `band` of the top or bottom
+/// of `view` or past it; faster the farther it goes. A positive delta moves the content down.
+/// (PdfCraft's, for its pages; a selection's band is narrowed to the last pixels.)
+pub(crate) fn edge_delta(y: f32, view: Rect, band: f32, dt: f32) -> f32 {
+    if !y.is_finite() || !dt.is_finite() || view.height() < 4.0 * band {
         return 0.0;
     }
-    let distance = if y > view.bottom() - EDGE {
-        y - (view.bottom() - EDGE)
-    } else if y < view.top() + EDGE {
-        y - (view.top() + EDGE)
+    let distance = if y > view.bottom() - band {
+        y - (view.bottom() - band)
+    } else if y < view.top() + band {
+        y - (view.top() + band)
     } else {
         return 0.0;
     };
@@ -640,7 +640,7 @@ pub(crate) fn finish(st: &mut UiState, ui: &mut Ui, whole: Option<&str>) {
         } else if let Some(p) = d.pointer {
             // At or past the view's top or bottom, it scrolls; the end follows the text that
             // comes under the pointer, kept in the view.
-            let dy = edge_delta(p.y, clip, dt);
+            let dy = edge_delta(p.y, clip, EDGE, dt);
             if dy != 0.0 {
                 ui.scroll_with_delta_animation(vec2(0.0, dy), egui::style::ScrollAnimation::none());
                 ctx.request_repaint();
@@ -832,21 +832,21 @@ mod tests {
     #[test]
     fn a_drag_scrolls_toward_the_edge_it_is_at_faster_the_farther_out() {
         let view = Rect::from_min_max(pos2(0.0, 100.0), pos2(400.0, 500.0));
-        assert_eq!(edge_delta(300.0, view, 0.016), 0.0, "nothing away from the edges");
+        assert_eq!(edge_delta(300.0, view, EDGE, 0.016), 0.0, "nothing away from the edges");
         // On the text by the edges (its last line in view), it stays: it ran away under the pointer.
-        assert_eq!(edge_delta(495.0, view, 0.016), 0.0, "nothing on the last line in view");
-        assert_eq!(edge_delta(105.0, view, 0.016), 0.0, "or the first");
-        assert!(edge_delta(499.5, view, 0.016) < 0.0, "the bottom edge moves the content up");
-        assert!(edge_delta(100.5, view, 0.016) > 0.0, "the top edge moves it down");
-        assert!(edge_delta(600.0, view, 0.016) < edge_delta(510.0, view, 0.016), "faster the farther past the view");
-        assert!(edge_delta(0.0, view, 0.016) > edge_delta(90.0, view, 0.016), "and above it");
+        assert_eq!(edge_delta(495.0, view, EDGE, 0.016), 0.0, "nothing on the last line in view");
+        assert_eq!(edge_delta(105.0, view, EDGE, 0.016), 0.0, "or the first");
+        assert!(edge_delta(499.5, view, EDGE, 0.016) < 0.0, "the bottom edge moves the content up");
+        assert!(edge_delta(100.5, view, EDGE, 0.016) > 0.0, "the top edge moves it down");
+        assert!(edge_delta(600.0, view, EDGE, 0.016) < edge_delta(510.0, view, EDGE, 0.016), "faster the farther past the view");
+        assert!(edge_delta(0.0, view, EDGE, 0.016) > edge_delta(90.0, view, EDGE, 0.016), "and above it");
         for junk in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
-            assert_eq!(edge_delta(junk, view, 0.016), 0.0);
-            assert_eq!(edge_delta(600.0, view, junk), 0.0);
+            assert_eq!(edge_delta(junk, view, EDGE, 0.016), 0.0);
+            assert_eq!(edge_delta(600.0, view, EDGE, junk), 0.0);
         }
-        assert!(edge_delta(f32::MAX, view, 0.016).is_finite());
-        assert!(edge_delta(600.0, view, 100.0).abs() <= edge_delta(600.0, view, 0.05).abs(), "a stalled frame doesn't jump");
+        assert!(edge_delta(f32::MAX, view, EDGE, 0.016).is_finite());
+        assert!(edge_delta(600.0, view, EDGE, 100.0).abs() <= edge_delta(600.0, view, EDGE, 0.05).abs(), "a stalled frame doesn't jump");
         let small = Rect::from_min_max(pos2(0.0, 0.0), pos2(400.0, 6.0));
-        assert_eq!(edge_delta(5.5, small, 0.016), 0.0, "a view too short to have edges");
+        assert_eq!(edge_delta(5.5, small, EDGE, 0.016), 0.0, "a view too short to have edges");
     }
 }

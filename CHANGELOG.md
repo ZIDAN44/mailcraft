@@ -115,6 +115,7 @@ on GitHub.
 - In the calendar, a screen reader says each event in the day, week, month and **Schedule** views: its title, when it is, its place and whether you haven't answered it yet, and a task as a task. The days of the small months beside it are read by their date, and so are those in the **To-Do Bar**. A day's empty time, and a day of the month, is a button that makes a new event that day, at nine unless you say otherwise, in the calendar whose column or row it is; Tab and Enter do it too. None of them had a name, and Tab stopped at each edge of an event as well.
 - An attachment's preview (a text, an Office file or a video) shows in a message opened from a file, waiting in the **Outbox**, or encrypted, where it said there was none.
 - A table whose cells span rows (a week's schedule, a signature beside a logo) keeps every cell in its column, on screen and printed: the rows beside such a cell had widths of their own, so numbers stood away from their headings (#544).
+- Mail, a folder or an account dragged to the top or bottom of the folder pane scrolls it, to reach a folder out of view (#545).
 
 ### Security
 
