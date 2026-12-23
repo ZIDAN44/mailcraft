@@ -341,14 +341,19 @@ fn theirs_kept(uid: &str, href: String, out: &mut DavSync, refetch: &mut Vec<Str
 }
 
 /// A calendar or address book read, or `None` when it couldn't be (one the user may not read,
-/// an error of the server's): said, and what's here of it kept as it is, while the others sync.
+/// an error of the server's): said, unless it was (`said`) the last time it failed, and what's here
+/// of it kept as it is, while the others sync.
 /// A refused sign-in, or no connection, is the whole sync's.
-fn unreadable<T>(read: Result<T>, name: &str, errors: &mut Vec<String>) -> Result<Option<T>> {
+fn unreadable<T>(read: Result<T>, name: &str, said: bool, errors: &mut Vec<String>) -> Result<Option<T>> {
     match read {
         Ok(t) => Ok(Some(t)),
         Err(e @ (NetError::Auth(_) | NetError::Io(_) | NetError::Tls(_) | NetError::Untrusted { .. })) => Err(e),
         Err(e) => {
-            errors.push(format!("{name} couldn't be read: {e}"));
+            if said {
+                log::info!("a calendar or address book still can't be read: {e}");
+            } else {
+                errors.push(format!("{name} couldn't be read: {e}"));
+            }
             Ok(None)
         }
     }
