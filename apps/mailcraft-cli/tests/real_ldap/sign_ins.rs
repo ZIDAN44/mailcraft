@@ -18,7 +18,7 @@ fn domain() -> Option<(u16, u16, String, String)> {
 }
 
 /// Everyone found for `query`, past the first answer.
-fn all_of(app: &mut App, query: &str) -> (usize, Value) {
+pub(super) fn all_of(app: &mut App, query: &str) -> (usize, Value) {
     let more = app.s.run("contact.searchDirectory", &json!({"query": query, "all": true})).unwrap();
     app.pump(60, query, |_, e| matches!(e, Event::Directory { query: q, .. } if q == query));
     println!("{query}: {} of all, {more}, {:?}", app.s.directory_people(query).len(), app.s.directory_errors(query));
@@ -194,7 +194,7 @@ fn a_real_server_that_takes_only_kerberos_signs_in() {
 
 /// What someone between MailCraft and the domain does to a sign-in without TLS.
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Between {
+pub(super) enum Between {
     /// Takes NTLM's sealing out for the server and puts it back for MailCraft, to go on as the
     /// user on their own.
     Unseal,
@@ -209,7 +209,7 @@ fn ntlm_at(bytes: &[u8], kind: u8) -> Option<usize> {
 
 /// A connection to `to` with someone on it, and how the server answered each last step of a
 /// sign-in (RFC 4511's result code).
-fn between(to: u16, what: Between) -> (u16, Arc<Mutex<Vec<u8>>>) {
+pub(super) fn between(to: u16, what: Between) -> (u16, Arc<Mutex<Vec<u8>>>) {
     let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let port = listener.local_addr().unwrap().port();
     let codes = Arc::new(Mutex::new(Vec::new()));

@@ -27,7 +27,13 @@
 //! `MAILCRAFT_REAL_LDAP_KERBEROS="<LDAP port> <LDAPS port> <user> <password>"` is a directory as
 //! the first is, but signed in to with MIT's Kerberos alone (SASL's GSSAPI, with GSS-SPNEGO
 //! beside it or not): run `only_kerberos` by itself, `MAILCRAFT_KDC` being its domain's.
+//!
+//! `MAILCRAFT_REAL_AD_LDS="<LDAP port> <LDAPS port> <COMPUTER\user> <password> <name> <password>"`
+//! is Microsoft's own directory server without a domain (Active Directory Lightweight Directory
+//! Services), `DC=studio,DC=example`, with Dana and 1200 `Crowd Person`s: a Windows account of its
+//! computer, and one of its own people, whose password it takes only encrypted.
 
+mod ad_lds;
 mod sign_ins;
 
 #[path = "../support/servers.rs"]
