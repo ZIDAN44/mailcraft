@@ -113,8 +113,11 @@ impl Timeouts for TcpStream {
 /// system distrusts ([`trust`]).
 fn tls_config() -> Result<Arc<ClientConfig>> {
     static CONFIG: OnceLock<std::result::Result<Arc<ClientConfig>, String>> = OnceLock::new();
-    CONFIG.get_or_init(|| trust::system_verifier().and_then(trust::client_config)).clone().map_err(NetError::Tls)
+    CONFIG.get_or_init(|| trust::system_verifier().and_then(|v| trust::client_config(v, None))).clone().map_err(NetError::Tls)
 }
+
+/// A certificate of the user's own, shown to a server that asks for one.
+pub(crate) type Shown = Arc<dyn rustls::client::ResolvesClientCert>;
 
 /// Interleave address families (RFC 8305 §4): sort by each address's rank among those of its
 /// own family, ties going to the leading family, which is the resolver's first unless
@@ -283,6 +286,15 @@ impl<S: Write> Write for Until<S> {
     }
 }
 
+/// [`tls`], showing the server the user's own certificate when it asks (an LDAP directory signed
+/// in to with one, issue #536).
+pub(crate) fn tls_showing(sock: TcpStream, host: &str, shown: Option<Shown>) -> Result<Stream> {
+    let Some(shown) = shown else { return tls(sock, host) };
+    // A configuration of its own: no session signed in to with it is taken up by another.
+    let config = trust::system_verifier().and_then(|v| trust::client_config(v, Some(shown))).map_err(NetError::Tls)?;
+    secure(sock, host, config, None)
+}
+
 /// Whether a connection is to this computer itself (a loopback address, whatever name led there).
 pub(crate) fn on_this_computer(ip: std::net::IpAddr) -> bool {
     ip.to_canonical().is_loopback()
@@ -322,8 +334,15 @@ fn handshake(sock: TcpStream, host: &str, trusted: Option<Trusted<'_>>) -> Resul
 pub(crate) fn tls_checked(sock: TcpStream, host: &str, usual: Arc<trust::Distrusting>, trusted: Trusted<'_>) -> Result<Stream> {
     let here = sock.peer_addr().is_ok_and(|a| on_this_computer(a.ip()));
     let check = trust::Own::new(usual, trusted, host, here);
-    let config = trust::client_config(Arc::clone(&check)).map_err(NetError::Tls)?;
+    let config = trust::client_config(Arc::clone(&check), None).map_err(NetError::Tls)?;
     secure(sock, host, config, Some(check))
+}
+
+/// [`tls_showing`], with only the certificates `trusted` names by fingerprint: a test server's.
+#[cfg(test)]
+pub(crate) fn tls_showing_trusted(sock: TcpStream, host: &str, trusted: Trusted<'_>, shown: Option<Shown>) -> Result<Stream> {
+    let check = trust::Own::new(trust::system_verifier().map_err(NetError::Tls)?, trusted, host, true);
+    secure(sock, host, trust::client_config(check, shown).map_err(NetError::Tls)?, None)
 }
 
 /// The handshake itself, `config` checking the server's certificates; `local`, the account's

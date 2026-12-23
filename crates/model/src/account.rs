@@ -11,7 +11,9 @@ mod ldap;
 pub mod signature;
 
 pub use help::{MAX_PROVIDER_HELP, ProviderHelp};
-pub use ldap::LdapDirectory;
+pub use ldap::{
+    FILTER_BRACKETS, FILTER_CONDITION, FILTER_MAX, FILTER_TOO_DEEP, FILTER_TOO_LONG, LdapCertificate, LdapDirectory, LdapFilter, LdapSignIn,
+};
 
 /// How an address's servers are looked for (issue #245: an organisation can turn each way off,
 /// and name its own autoconfig file, asked first). Every way, by default.

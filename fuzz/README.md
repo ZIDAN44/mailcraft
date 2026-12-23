@@ -72,7 +72,7 @@ The fuzzer keeps what it finds in `corpus/` and `artifacts/`. Git ignores both f
 | `imap` | A whole IMAP session, including a folder sync |
 | `smtp` | A whole SMTP submission: replies of one line or several, in any character set, each sign-in, the message sent |
 | `jmap` | JMAP sign-in, sync, push events and URLs |
-| `ldap` | An LDAP directory's side of a session: sign-in, its root entry, searches |
+| `ldap` | A search filter as it's typed, then an LDAP directory's side of a session: its sign-ins, its root entry, searches and their pages, the servers it names |
 | `ews` | Exchange Web Services answers: an Exchange mailbox's Inbox rules, read, written and read back; colleagues' free/busy times; which folders changed; the work time Outlook keeps for a mailbox (and Microsoft Graph's), read and written back |
 | `search` | The query language, dates, the **Advanced** form, JMAP filters, modified UTF-7 |
 | `data_file` | A damaged account data file |

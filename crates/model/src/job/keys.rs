@@ -14,6 +14,23 @@ pub struct HeldKey {
     pub at: String,
 }
 
+/// A certificate with its key, as the keychain keeps them: the key itself, or where it's held.
+/// Never in the settings, nor shown.
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CertificateKey {
+    /// PKCS #8, as hex; empty for one held elsewhere.
+    #[serde(default)]
+    pub key: String,
+    /// The certificate first, then the ones that issued it (DER), as hex.
+    pub chain: Vec<String>,
+    /// Where the key is, when it's held elsewhere ([`HeldKey::at`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<serde_json::Value>,
+    /// The PIN of the card it's on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pin: Option<super::Secret>,
+}
+
 /// Whether a certificate's authority withdrew it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "camelCase")]

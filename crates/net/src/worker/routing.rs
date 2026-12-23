@@ -45,9 +45,9 @@ impl Pool {
             Job::AllowDirectory { account } => self.allow_directory(account),
             Job::Discover { email, rules } => self.discover(email, rules),
             Job::CheckAccount { check, account, password, smtp_password } => self.check_account(check, account, password, smtp_password),
-            Job::SearchLdap { directory, query } => self.search_ldap(directory, query),
+            Job::SearchLdap { directory, query, all } => self.search_ldap(directory, query, all),
             Job::CheckLdap { check, directory, password } => self.check_ldap(check, directory, password),
-            Job::LdapPassword { directory, password } => self.keep_ldap_password(&directory, &password),
+            Job::LdapPassword { directory, password, remember } => self.keep_ldap_password(&directory, password, remember),
             Job::FindProviderServers { account, email, host, names, rules } => self.find_provider_servers(account, email, host, names, rules),
             Job::ImportPst { account, path, resume } => self.import_pst(account, path, resume),
             Job::RereadDataFile { account, path } => self.reread_data_file(account, path),
@@ -60,6 +60,12 @@ impl Pool {
             Job::CancelCompact { account } => self.cancel_compact(&account),
             // The desktop keeps keys in the system's keychain: nothing to keep unlocked.
             Job::KeepUnlocked { .. } => {}
+            Job::FindHeldKeys { module, pin, sign_in } => {
+                if let Some(pin) = &pin {
+                    self.pin_typed(pin);
+                }
+                self.smime(Job::FindHeldKeys { module, pin, sign_in });
+            }
             j @ (Job::ImportIdentity { .. }
             | Job::ForgetIdentity { .. }
             | Job::ForgetOlderIdentity { .. }
@@ -67,7 +73,6 @@ impl Pool {
             | Job::Protect { .. }
             | Job::Decrypt { .. }
             | Job::CheckRevocation { .. }
-            | Job::FindHeldKeys { .. }
             | Job::UseHeldKey { .. }) => self.smime(j),
             Job::Pgp { account, work } => self.pgp(account, work),
             // Not encrypted: not saved (said as its save), never filed as it is.

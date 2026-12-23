@@ -1,7 +1,9 @@
 //! People looked up in an LDAP directory (issue #536): a small client of MailCraft's own for
-//! LDAPv3 (RFC 4511), of only what that takes: a simple sign-in or none, TLS from the first byte
-//! or by STARTTLS, and one search for people by the start of their names or address. It never
-//! writes to a directory, and follows no referral to another server.
+//! LDAPv3 (RFC 4511), of only what that takes: a sign-in with a password, a Windows account or a
+//! certificate, or none ([`sign_in`]); TLS from the first byte or by STARTTLS; and one search for
+//! people by the start of their names or address, read in pages when all are wanted. It never
+//! writes to a directory, and asks another server it names only when the user has allowed that one
+//! ([`servers`]).
 //!
 //! What a server sends is hostile: each message, what one search takes in all, the entries, their
 //! fields and the time it has to answer are capped, and nothing it nests is walked into by
@@ -11,19 +13,31 @@
 use std::io::{self, Read, Write};
 use std::net::TcpStream;
 
-use mailcraft_model::{DirectoryPerson, LdapDirectory, Security};
+use mailcraft_model::{DirectoryPerson, LdapDirectory, LdapFilter, LdapSignIn, Security};
 
 use crate::stream::{self, Stream};
 use crate::{NetError, Result};
 
 pub(crate) mod ber;
+mod certificate;
+mod layer;
 mod limit;
 mod search;
+mod servers;
+mod sign_in;
+pub(crate) mod spnego;
 #[cfg(test)]
 mod tests;
 
+pub use certificate::Identity;
+pub use layer::Layered;
+#[cfg(test)]
+pub(crate) use layer::Seal;
 pub use limit::Limits;
 use search::Found;
+pub use search::Wanted;
+pub use servers::{Answered, Directory, Watch};
+pub use sign_in::Member;
 
 /// The longest message taken from a server: people's names, addresses and jobs are asked for,
 /// never their pictures.
@@ -42,6 +56,8 @@ mod op {
     pub const SEARCH: u8 = 0x63;
     pub const ENTRY: u8 = 0x64;
     pub const DONE: u8 = 0x65;
+    /// Other servers to go on asking.
+    pub const ELSEWHERE: u8 = 0x73;
     pub const EXTENDED: u8 = 0x77;
     pub const EXTENDED_ANSWER: u8 = 0x78;
 }
@@ -53,6 +69,47 @@ const STARTTLS: &[u8] = b"1.3.6.1.4.1.1466.20037";
 struct Outcome {
     code: i32,
     words: String,
+    /// The other servers it names to ask instead.
+    named: Vec<String>,
+    /// What an extended request was answered with, or a sign-in's next step.
+    value: Vec<u8>,
+}
+
+/// A message, by its parts.
+struct Message {
+    id: i32,
+    tag: u8,
+    contents: Vec<u8>,
+    /// What came beside it (RFC 4511 §4.1.11), unread.
+    controls: Vec<u8>,
+}
+
+/// How a search ended.
+#[derive(Default)]
+struct Ended {
+    /// It was read to its end.
+    whole: bool,
+    /// The server stopped at a limit: there's more than it gave.
+    more: bool,
+    /// Where the next page starts; empty for no more.
+    next: Vec<u8>,
+    /// The other servers it named.
+    named: Vec<String>,
+    /// It had nothing itself, only other servers to name.
+    elsewhere: Option<NetError>,
+}
+
+/// What a search found on one server.
+#[derive(Default)]
+pub struct Page {
+    pub people: Vec<DirectoryPerson>,
+    pub more: bool,
+    /// The addresses of other servers it named to go on asking.
+    pub named: Vec<String>,
+    /// It has no one there itself, as an error to tell when no other server is asked.
+    pub elsewhere: Option<NetError>,
+    /// The conversation can go on: not when the server went past what it was asked for.
+    whole: bool,
 }
 
 /// An LDAP conversation over any stream (a connection, or a test's or a fuzzer's bytes).
@@ -69,16 +126,20 @@ impl<S: Read + Write> Session<S> {
 
     /// Send a request, and the number its answers come with.
     fn send(&mut self, request: Vec<u8>) -> Result<i32> {
+        self.send_with(request, Vec::new())
+    }
+
+    /// [`Session::send`], with `control` beside it when there's one.
+    fn send_with(&mut self, request: Vec<u8>, control: Vec<u8>) -> Result<i32> {
         self.last = self.last.checked_add(1).unwrap_or(1);
-        let message = ber::group(ber::SEQUENCE, &[ber::number(ber::INTEGER, self.last), request]);
+        let message = ber::group(ber::SEQUENCE, &[ber::number(ber::INTEGER, self.last), request, control]);
         self.stream.write_all(&message)?;
         self.stream.flush()?;
         Ok(self.last)
     }
 
-    /// The next message, whole: its number, its operation's tag and contents. No byte past it is
-    /// read, so nothing a network slipped in before TLS is taken for the server's after it.
-    fn message(&mut self) -> Result<(i32, u8, Vec<u8>)> {
+    /// The next message, whole. No byte past it is read, so nothing a network slipped in before TLS is taken for the server's after it.
+    fn message(&mut self) -> Result<Message> {
         let odd = |what: &str| NetError::Protocol(format!("the directory sent {what}"));
         let mut head = [0u8; 2];
         self.exact(&mut head)?;
@@ -103,7 +164,7 @@ impl<S: Read + Write> Session<S> {
             let said = outcome(contents).map(|o| o.words).unwrap_or_default();
             return Err(NetError::Closed(if said.is_empty() { "no reason given".into() } else { said }));
         }
-        Ok((id, tag, contents.to_vec()))
+        Ok(Message { id, tag, contents: contents.to_vec(), controls: r.take(0xa0).unwrap_or_default().to_vec() })
     }
 
     fn exact(&mut self, buf: &mut [u8]) -> Result<()> {
@@ -116,9 +177,9 @@ impl<S: Read + Write> Session<S> {
     /// The one answer to request `id`, an `answer`; answers to others (one given up on) are left.
     fn answer(&mut self, id: i32, answer: u8) -> Result<Outcome> {
         for _ in 0..MESSAGES_MAX {
-            let (n, tag, contents) = self.message()?;
-            if n == id && tag == answer {
-                return outcome(&contents);
+            let m = self.message()?;
+            if m.id == id && m.tag == answer {
+                return outcome(&m.contents);
             }
         }
         Err(NetError::Protocol("the directory didn't answer what it was asked".into()))
@@ -164,23 +225,46 @@ impl<S: Read + Write> Session<S> {
         found.best().ok_or_else(|| NetError::Refused("The directory doesn't say where its people are: fill in the search base".into()))
     }
 
-    /// The people under `base` whose names or address start as `query` does, up to
-    /// [`search::PEOPLE_MAX`]; with no `query`, anyone at all. Whether the conversation can go on
-    /// after it comes too: not when the server went past what it was asked for.
-    pub fn people(&mut self, base: &str, query: Option<&str>) -> Result<(Vec<DirectoryPerson>, bool)> {
-        let Some(request) = search::people(base, query) else { return Ok((Vec::new(), true)) };
-        let id = self.send(request)?;
-        let mut found = Found::default();
-        let whole = self.entries(id, |entry| found.take(entry))?;
-        Ok((found.people(), whole))
+    /// The people wanted, up to [`search::PEOPLE_MAX`], or all up to [`search::PEOPLE_ALL`], read
+    /// in pages (RFC 2696) so a server that gives only so many at once gives them.
+    pub fn people(&mut self, wanted: &Wanted<'_>) -> Result<Page> {
+        let mut page = Page { whole: true, ..Page::default() };
+        let Some(request) = wanted.request() else { return Ok(page) };
+        let mut found = Found::up_to(wanted.most());
+        let mut next = Vec::new();
+        for _ in 0..search::PAGES_MAX {
+            let first = next.is_empty();
+            let asked = self.send_with(request.clone(), if wanted.all { search::page(&next) } else { Vec::new() });
+            let ended = match asked.and_then(|id| self.entries(id, |entry| found.take(entry))) {
+                Ok(e) => e,
+                Err(e) if first => return Err(e),
+                // A later page refused, or not come in time: those found before it stay found.
+                Err(e) => {
+                    log::info!("LDAP: a page wasn't given ({})", e.to_string().split(" (").next().unwrap_or_default());
+                    (page.more, page.whole) = (true, false);
+                    break;
+                }
+            };
+            page.named.extend(ended.named.into_iter().take(search::NAMED_MAX.saturating_sub(page.named.len())));
+            page.whole = ended.whole;
+            page.more = ended.more || !ended.next.is_empty() || !ended.whole;
+            page.elsewhere = ended.elsewhere;
+            next = ended.next;
+            if !wanted.all || next.is_empty() || !page.whole || found.full() {
+                break;
+            }
+        }
+        page.people = found.people();
+        Ok(page)
     }
 
-    /// Request `id`'s entries, each given to `take`, which says whether it wants more; whether the
-    /// answer was read to its end. A search the server stopped at a limit gave what it had.
-    fn entries(&mut self, id: i32, mut take: impl FnMut(&[u8]) -> bool) -> Result<bool> {
+    /// Request `id`'s entries, each given to `take`, which says whether it wants more, and how
+    /// that ended. A search the server stopped at a limit gave what it had.
+    fn entries(&mut self, id: i32, mut take: impl FnMut(&[u8]) -> bool) -> Result<Ended> {
         let (mut bytes, mut any) = (0usize, false);
+        let mut ended = Ended::default();
         for _ in 0..MESSAGES_MAX {
-            let (n, tag, contents) = self.message()?;
+            let Message { id: n, tag, contents, controls } = self.message()?;
             bytes = bytes.saturating_add(contents.len());
             if bytes > SEARCH_MAX {
                 break;
@@ -190,19 +274,27 @@ impl<S: Read + Write> Session<S> {
                 op::ENTRY => {
                     any = true;
                     if !take(&contents) {
-                        return Ok(false);
+                        return Ok(ended);
                     }
                 }
+                op::ELSEWHERE => ended.named.extend(search::addresses(&contents, ended.named.len())),
                 op::DONE => {
                     let o = outcome(&contents)?;
+                    ended.whole = true;
                     // 4, 3, 11: more than the size, the time or the administrator allow.
-                    return if o.code == 0 || o.code == 4 || any && matches!(o.code, 3 | 11) { Ok(true) } else { Err(refused(&o)) };
+                    ended.more = matches!(o.code, 3 | 4 | 11);
+                    ended.next = search::next_page(&controls);
+                    if o.code == 10 {
+                        ended.elsewhere = Some(refused(&o));
+                        ended.named.extend(o.named);
+                        return Ok(ended);
+                    }
+                    return if o.code == 0 || o.code == 4 || any && ended.more { Ok(ended) } else { Err(refused(&o)) };
                 }
-                // Another server named to ask instead: not asked.
                 _ => {}
             }
         }
-        if any { Ok(false) } else { Err(NetError::Protocol("the directory sent far more than it was asked for".into())) }
+        if any { Ok(ended) } else { Err(NetError::Protocol("the directory sent far more than it was asked for".into())) }
     }
 
     /// Say goodbye (nothing answers it).
@@ -216,7 +308,16 @@ fn outcome(contents: &[u8]) -> Result<Outcome> {
     let mut r = ber::Reader::new(contents);
     let read = r.number(ber::ENUMERATED).and_then(|code| {
         r.take(ber::OCTETS)?;
-        Some(Outcome { code, words: plain(r.take(ber::OCTETS)?, WORDS_MAX) })
+        let mut o = Outcome { code, words: plain(r.take(ber::OCTETS)?, WORDS_MAX), named: Vec::new(), value: Vec::new() };
+        while let Some((tag, contents)) = r.next() {
+            match tag {
+                0xa3 => o.named = search::addresses(contents, 0),
+                // A sign-in's, or an extended answer's.
+                0x87 | 0x8b => o.value = contents.to_vec(),
+                _ => {}
+            }
+        }
+        Some(o)
     });
     read.ok_or_else(|| NetError::Protocol("the directory's answer couldn't be read".into()))
 }
@@ -235,13 +336,26 @@ fn said(what: &str, o: &Outcome) -> String {
     if o.words.is_empty() { format!("{what} (error {})", o.code) } else { format!("{what} ({})", o.words) }
 }
 
+/// What the refusal of a user name or password begins with.
+const WRONG: &str = "the directory refused the user name or password";
+
+/// Whether `e` refuses the password itself, which counts against the account, and not only the
+/// kind of sign-in or the moment.
+fn wrong_password(e: &NetError) -> bool {
+    use crate::exchange::kerberos::{WRONG_PASSWORD, WRONG_USER};
+    matches!(e, NetError::Auth(words) if [WRONG, WRONG_PASSWORD, WRONG_USER].iter().any(|w| words.starts_with(w)))
+}
+
 /// Why the server refused (RFC 4511 appendix A), by where the fix is.
 fn refused(o: &Outcome) -> NetError {
     match o.code {
-        49 => NetError::Auth(said("the directory refused the user name or password", o)),
+        49 => NetError::Auth(said(WRONG, o)),
         1 | 48 | 50 | 53 => NetError::Auth(said("the directory asks for another sign-in, or lets this one look no one up", o)),
         8 | 13 => NetError::Tls(said("the directory asks for an encrypted connection", o)),
-        10 => NetError::Refused(said("The directory has no one there: it names another server to ask, which MailCraft doesn't follow", o)),
+        10 => NetError::Refused(said(
+            "The directory has no one there: it names another server to ask. Allow that one in the directory's settings, or give it as the server",
+            o,
+        )),
         32 => NetError::Refused(said("The directory has nothing at that search base", o)),
         34 => NetError::Refused(said("The directory can't read that search base", o)),
         3 | 11 => NetError::No(said("the search took longer than the directory allows", o)),
@@ -250,45 +364,59 @@ fn refused(o: &Outcome) -> NetError {
     }
 }
 
-/// A connection to a directory, signed in where it has a user name.
-pub struct Client {
-    session: Session<Stream>,
+/// What proves who signs in to a directory.
+#[derive(Clone)]
+pub enum Proof {
+    /// Nothing: it's asked without a sign-in.
+    None,
+    Password(String),
+    Certificate(Identity),
+}
+
+/// How a connection is encrypted: a server's name checked, and the user's certificate shown.
+pub(crate) type Secure = fn(TcpStream, &str, Option<stream::Shown>) -> Result<Stream>;
+
+/// A connection to one of a directory's servers, signed in to.
+struct Client {
+    session: Session<Layered<Stream>>,
     /// The same connection, to end it when the server takes too long.
     sock: TcpStream,
-    /// Where it's searched.
+    /// Where it's searched, and which of its people for.
     base: String,
+    filter: Option<LdapFilter>,
     limits: Limits,
     /// A search wasn't answered to its end: it isn't asked another.
     spent: bool,
 }
 
 impl Client {
-    /// Connect to `d`, as it says, and sign in. The certificate is checked as any website's:
-    /// what a mail account may trust beside that is no directory's.
-    pub fn open(d: &LdapDirectory, password: Option<&str>) -> Result<Client> {
-        Client::open_with(d, password, Limits::default(), stream::tls)
-    }
-
-    /// [`Client::open`] within `limits`, the connection encrypted by `secure` (the tests' own
-    /// check of a certificate).
-    pub(crate) fn open_with(
-        d: &LdapDirectory,
-        password: Option<&str>,
-        limits: Limits,
-        secure: impl FnOnce(TcpStream, &str) -> Result<Stream>,
-    ) -> Result<Client> {
+    /// Connect to `d`'s server, as it says, and sign in, within `limits`; the connection encrypted
+    /// by `secure`.
+    fn open_with(d: &LdapDirectory, proof: &Proof, limits: Limits, secure: Secure) -> Result<Client> {
         let host = d.server.host.trim();
         if host.is_empty() {
             return Err(NetError::Io(io::Error::new(io::ErrorKind::InvalidInput, "no server called \u{201c}\u{201d} could be found")));
         }
+        // One that can't be read isn't left out: it would find people the user asked not to see.
+        let filter = Some(d.filter.trim()).filter(|f| !f.is_empty()).map(LdapFilter::parse).transpose();
+        let filter = filter.map_err(|e| NetError::Refused(e.replacen("the search", "The search", 1)))?;
         let plain = limit::connected(host, d.server.port, limits.connect).map_err(|e| in_a_directorys_words(e, host))?;
         // Longer than either limit: `within` ends what's late, and says so.
-        let longest = limits.sign_in.max(limits.answer).saturating_add(std::time::Duration::from_secs(2));
+        // A card's PIN pad, or the system's question whether its key may be used, waits for the user.
+        let sign_in = if matches!(proof, Proof::Certificate(_)) { limits.sign_in.saturating_mul(4) } else { limits.sign_in };
+        let longest = sign_in.max(limits.answer).saturating_add(std::time::Duration::from_secs(2));
         plain.set_read_timeout(Some(longest))?;
         plain.set_write_timeout(Some(longest))?;
         let sock = plain.try_clone()?;
-        let session = limit::within(&sock, limits.sign_in, || {
-            let secure = |s: TcpStream| secure(s, host).map_err(|e| in_a_directorys_words(e, host));
+        let (shown, asked) = match proof {
+            Proof::Certificate(me) => {
+                let (shown, asked) = me.shown();
+                (Some(shown), asked)
+            }
+            _ => (None, std::sync::Arc::default()),
+        };
+        let signed_in = limit::within(&sock, sign_in, || {
+            let secure = |s: TcpStream| secure(s, host, shown).map_err(|e| in_a_directorys_words(e, host));
             let stream = match d.server.security {
                 // SSL/TLS asked of the port that takes STARTTLS: nothing there says so but its hanging up.
                 Security::Tls => secure(plain).map_err(|e| match e {
@@ -305,32 +433,46 @@ impl Client {
                     secure(s.stream)?
                 }
             };
-            let mut session = Session::over(stream);
-            if !d.anonymous() {
-                session.sign_in(d.user.trim(), password.unwrap_or_default())?;
+            let channel = stream.binding();
+            let mut session = Session::over(Layered::over(stream));
+            match (d.sign_in, proof) {
+                (LdapSignIn::Password, _) if d.anonymous() => {}
+                (LdapSignIn::Password, Proof::Password(p)) => session.sign_in(d.user.trim(), p)?,
+                (LdapSignIn::Domain, Proof::Password(p)) => {
+                    session.sign_in_domain(&Member { user: d.user.trim(), password: p, host, base: &d.base, channel: channel.as_deref() })?;
+                }
+                (LdapSignIn::Certificate, Proof::Certificate(_)) if channel.is_none() => {
+                    return Err(NetError::Tls("a certificate signs in only over an encrypted connection: use SSL/TLS or STARTTLS".into()));
+                }
+                (LdapSignIn::Certificate, Proof::Certificate(_)) => session.sign_in_certificate(d.server.security == Security::Tls, &asked)?,
+                _ => return Err(NetError::Auth("there's nothing kept to sign in to it with".into())),
             }
             Ok(session)
-        })?;
-        Ok(Client { session, sock, base: d.base.trim().to_string(), limits, spent: false })
+        });
+        let session = signed_in.map_err(|e| certificate::said(e, &asked))?;
+        Ok(Client { session, sock, base: d.base.trim().to_string(), filter, limits, spent: false })
     }
 
-    /// Who's found for `query` (`None`: anyone at all, for a check).
-    pub fn search(&mut self, query: Option<&str>) -> Result<Vec<DirectoryPerson>> {
+    /// Who's found for `query` (`None`: anyone at all, for a check) under `at`, or where the
+    /// directory says; `all`, as many as MailCraft shows.
+    fn search(&mut self, at: Option<&str>, query: Option<&str>, all: bool) -> Result<Page> {
         // Until it's answered to the end: what's late would come as the next one's answer.
         self.spent = true;
-        let (session, base) = (&mut self.session, &mut self.base);
-        let (people, whole) = limit::within(&self.sock, self.limits.answer, || {
-            if base.is_empty() {
+        let (session, base, filter) = (&mut self.session, &mut self.base, self.filter.as_ref());
+        // Every page has its turn.
+        let limit = if all { self.limits.answer.saturating_mul(3) } else { self.limits.answer };
+        let page = limit::within(&self.sock, limit, || {
+            if at.is_none() && base.is_empty() {
                 *base = session.base()?;
             }
-            session.people(base, query)
+            session.people(&Wanted { base: at.unwrap_or(base), query, filter, all })
         })?;
-        self.spent = !whole;
-        Ok(people)
+        self.spent = !page.whole;
+        Ok(page)
     }
 
     /// Whether another search can be asked on this connection.
-    pub fn usable(&mut self) -> bool {
+    fn usable(&mut self) -> bool {
         !self.spent && self.session.stream.quiet()
     }
 }

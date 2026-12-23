@@ -273,12 +273,14 @@ impl Pool {
 
     /// Stop every account's threads, and pause the imports, waiting a few seconds at most for
     /// them to write what they hold (MailCraft closing). The changes to mail made so far are on
-    /// disk first (a message marked read just before closing stays read).
+    /// disk first (a message marked read just before closing stays read), and so are the
+    /// directories' passwords in the keychain: MailCraft may end right after, dropping nothing.
     pub fn shutdown(&mut self) {
         self.cancel_compacts();
         self.edits.finish();
         self.indexer.shutdown();
         self.stop_all();
+        self.ldap.finish();
         self.pause_imports(Some(IMPORT_STOP_WAIT));
     }
 

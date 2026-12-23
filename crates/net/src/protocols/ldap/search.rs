@@ -1,11 +1,20 @@
 //! What's asked of a directory about people, and who its answers name.
 
-use mailcraft_model::DirectoryPerson;
+use mailcraft_model::{DirectoryPerson, LdapFilter};
 
 use super::{ber, op, plain};
 
-/// Most people one search returns, as Exchange's directory does.
+/// Most people one search returns, as Exchange's directory does, and when all are asked for.
 pub const PEOPLE_MAX: usize = 100;
+pub const PEOPLE_ALL: usize = 1_000;
+/// The most pages read of one search: some people in them may have no address to show.
+pub const PAGES_MAX: usize = 20;
+/// A page's place in a search, at its longest.
+const PLACE_MAX: usize = 8 * 1024;
+/// The most addresses of other servers read from one answer.
+pub const NAMED_MAX: usize = 64;
+/// The paging control's name (RFC 2696).
+const PAGED: &[u8] = b"1.2.840.113556.1.4.319";
 /// How long the server may look, in seconds: less than it's waited for.
 const SECONDS: i32 = 10;
 /// The longest search sent, in characters, and the most words of it.
@@ -23,7 +32,21 @@ const ADDRESSES: usize = 5;
 /// Where someone's names and address are (RFC 4519, RFC 4524, RFC 2798).
 const NAMED: [&str; 5] = ["cn", "sn", "givenName", "displayName", "mail"];
 /// What's asked for of each person.
-const WANTED: [&str; 8] = ["displayName", "cn", "givenName", "sn", "mail", "title", "department", "ou"];
+const FIELDS: [&str; 13] = [
+    "displayName",
+    "cn",
+    "givenName",
+    "sn",
+    "mail",
+    "title",
+    "department",
+    "ou",
+    "telephoneNumber",
+    "mobile",
+    "physicalDeliveryOfficeName",
+    "company",
+    "o",
+];
 
 fn octets(s: &str) -> Vec<u8> {
     ber::element(ber::OCTETS, s.as_bytes())
@@ -60,22 +83,107 @@ fn request(base: &str, everything: bool, most: i32, filter: Vec<u8>, fields: &[&
     )
 }
 
-/// The search for people named or addressed as `query` starts, all of it or each of its words
-/// ("Lee, Morgan" finds Morgan Lee); `None` when it has no word. With no `query`: for anyone.
-pub fn people(base: &str, query: Option<&str>) -> Option<Vec<u8>> {
-    let Some(query) = query else { return Some(request(base, true, 1, present("mail"), &WANTED)) };
+/// The people looked for.
+#[derive(Clone, Copy, Debug)]
+pub struct Wanted<'a> {
+    /// Where.
+    pub base: &'a str,
+    /// Named or addressed as this starts, all of it or each of its words ("Lee, Morgan" finds
+    /// Morgan Lee); `None`: anyone at all.
+    pub query: Option<&'a str>,
+    /// Only those the user's own filter takes.
+    pub filter: Option<&'a LdapFilter>,
+    /// As many as are shown, not only the first.
+    pub all: bool,
+}
+
+impl Wanted<'_> {
+    pub fn most(&self) -> usize {
+        if self.all { PEOPLE_ALL } else { PEOPLE_MAX }
+    }
+
+    /// The search for them; `None` when `query` has no word.
+    pub fn request(&self) -> Option<Vec<u8>> {
+        // With an address, and the user's own condition beside what was typed, never inside it.
+        let mut parts = vec![present("mail")];
+        parts.extend(self.filter.map(encoded));
+        let mut most = 1;
+        if let Some(query) = self.query {
+            parts.push(named(query)?);
+            most = i32::try_from(self.most()).unwrap_or(i32::MAX);
+        }
+        Some(request(self.base, true, most, ber::group(0xa0, &parts), &FIELDS))
+    }
+}
+
+/// A filter as it's sent (RFC 4511 §4.5.1.7). How deep it nests was capped as it was read.
+fn encoded(filter: &LdapFilter) -> Vec<u8> {
+    let each = |all: &[LdapFilter]| all.iter().map(encoded).collect::<Vec<_>>();
+    let compared = |tag: u8, field: &str, value: &[u8]| ber::group(tag, &[octets(field), ber::element(ber::OCTETS, value)]);
+    match filter {
+        LdapFilter::And(all) => ber::group(0xa0, &each(all)),
+        LdapFilter::Or(all) => ber::group(0xa1, &each(all)),
+        LdapFilter::Not(one) => ber::group(0xa2, &[encoded(one)]),
+        LdapFilter::Equal(field, value) => compared(0xa3, field, value),
+        LdapFilter::Parts(field, start, middle, end) => {
+            let start = start.iter().map(|v| ber::element(0x80, v));
+            let middle = middle.iter().map(|v| ber::element(0x81, v));
+            let end = end.iter().map(|v| ber::element(0x82, v));
+            ber::group(0xa4, &[octets(field), ber::group(ber::SEQUENCE, &start.chain(middle).chain(end).collect::<Vec<_>>())])
+        }
+        LdapFilter::AtLeast(field, value) => compared(0xa5, field, value),
+        LdapFilter::AtMost(field, value) => compared(0xa6, field, value),
+        LdapFilter::Present(field) => present(field),
+        LdapFilter::Like(field, value) => compared(0xa8, field, value),
+        LdapFilter::Rule { field, rule, dn, value } => {
+            let named = |tag: u8, s: &str| if s.is_empty() { Vec::new() } else { ber::element(tag, s.as_bytes()) };
+            let dn = if *dn { ber::element(0x84, &[0xff]) } else { Vec::new() };
+            ber::group(0xa9, &[named(0x81, rule), named(0x82, field), ber::element(0x83, value), dn])
+        }
+    }
+}
+
+/// What asks for one page, from `place` on (empty: the first).
+pub fn page(place: &[u8]) -> Vec<u8> {
+    let size = ber::number(ber::INTEGER, i32::try_from(PEOPLE_MAX).unwrap_or(i32::MAX));
+    let value = ber::group(ber::SEQUENCE, &[size, ber::element(ber::OCTETS, place)]);
+    ber::group(0xa0, &[ber::group(ber::SEQUENCE, &[ber::element(ber::OCTETS, PAGED), ber::element(ber::OCTETS, &value)])])
+}
+
+/// Where the next page starts, from what came beside a page's end; empty: that was the last.
+pub fn next_page(controls: &[u8]) -> Vec<u8> {
+    let mut all = ber::Reader::new(controls);
+    while let Some(control) = all.take(ber::SEQUENCE) {
+        let mut control = ber::Reader::new(control);
+        if control.take(ber::OCTETS) != Some(PAGED) {
+            continue;
+        }
+        // Whether it has to be understood may come before its value.
+        let value = std::iter::from_fn(|| control.next()).find(|(tag, _)| *tag == ber::OCTETS).map(|(_, v)| v).unwrap_or_default();
+        let mut value = ber::Reader::new(ber::Reader::new(value).take(ber::SEQUENCE).unwrap_or_default());
+        return value.number(ber::INTEGER).and_then(|_| value.take(ber::OCTETS)).filter(|p| p.len() <= PLACE_MAX).unwrap_or_default().to_vec();
+    }
+    Vec::new()
+}
+
+/// The other servers' addresses in an answer, beside the `had` read before.
+pub fn addresses(contents: &[u8], had: usize) -> Vec<String> {
+    let mut r = ber::Reader::new(contents);
+    std::iter::from_fn(|| r.take(ber::OCTETS)).take(NAMED_MAX.saturating_sub(had)).map(|a| plain(a, 1024)).collect()
+}
+
+/// The filter's part for people named or addressed as `query` starts.
+fn named(query: &str) -> Option<Vec<u8>> {
     let text: String = query.chars().map(|c| if c.is_control() { ' ' } else { c }).take(QUERY_MAX).collect();
     let words: Vec<&str> = text.split(|c: char| c.is_whitespace() || matches!(c, ',' | ';' | '"')).filter(|w| !w.is_empty()).take(WORDS).collect();
-    let named = match words.as_slice() {
+    Some(match words.as_slice() {
         [] => return None,
         [one] => starts(one),
         several => {
             let each: Vec<Vec<u8>> = several.iter().map(|w| starts(w)).collect();
             ber::group(0xa1, &[starts(text.trim()), ber::group(0xa0, &each)])
         }
-    };
-    let most = i32::try_from(PEOPLE_MAX).unwrap_or(i32::MAX);
-    Some(request(base, true, most, ber::group(0xa0, &[present("mail"), named]), &WANTED))
+    })
 }
 
 /// What the server says of itself (its root entry), for where its entries are.
@@ -104,15 +212,27 @@ fn fields(entry: &[u8]) -> Vec<(String, Vec<&[u8]>)> {
 }
 
 /// The people an answer names, each address once.
-#[derive(Default)]
 pub struct Found {
     people: Vec<DirectoryPerson>,
     addresses: std::collections::HashSet<String>,
+    most: usize,
 }
 
 impl Found {
-    /// Add an entry's person, if it has an address; whether there's room for more.
+    pub fn up_to(most: usize) -> Found {
+        Found { people: Vec::new(), addresses: std::collections::HashSet::new(), most }
+    }
+
+    pub fn full(&self) -> bool {
+        self.people.len() >= self.most
+    }
+
+    /// Add an entry's person, if it has an address; `false`, and not read, when there's no room
+    /// for it.
     pub fn take(&mut self, entry: &[u8]) -> bool {
+        if self.full() {
+            return false;
+        }
         let fields = fields(entry);
         let first = |name: &str| -> String {
             let values = fields.iter().filter(|(n, _)| n == name).flat_map(|(_, v)| v);
@@ -123,19 +243,28 @@ impl Found {
             .find(|n| !n.is_empty())
             .unwrap_or_default();
         let department = Some(first("department")).filter(|d| !d.is_empty()).unwrap_or_else(|| first("ou"));
-        let title = first("title");
+        let company = Some(first("company")).filter(|c| !c.is_empty()).unwrap_or_else(|| first("o"));
+        let person = DirectoryPerson {
+            name,
+            email: String::new(),
+            title: first("title"),
+            department,
+            phone: first("telephonenumber"),
+            mobile: first("mobile"),
+            office: first("physicaldeliveryofficename"),
+            company,
+        };
         let addresses = fields.iter().filter(|(n, _)| n == "mail").flat_map(|(_, v)| v);
         let addresses = addresses.filter(|v| v.len() <= ADDRESS_MAX).filter_map(|v| std::str::from_utf8(v).ok()).map(str::trim);
         for email in addresses.filter(|a| is_address(a)).take(ADDRESSES) {
-            if self.people.len() >= PEOPLE_MAX {
+            if self.full() {
                 break;
             }
             if self.addresses.insert(email.to_lowercase()) {
-                let (name, title, department) = (name.clone(), title.clone(), department.clone());
-                self.people.push(DirectoryPerson { name, email: email.to_string(), title, department });
+                self.people.push(DirectoryPerson { email: email.to_string(), ..person.clone() });
             }
         }
-        self.people.len() < PEOPLE_MAX
+        true
     }
 
     pub fn people(self) -> Vec<DirectoryPerson> {

@@ -56,7 +56,7 @@ pub(crate) fn check(store: Vec<CertificateDer<'static>>, distrusted: &[Certifica
 
 /// The configuration IMAP, POP, Sieve and HTTPS use, given this system store and distrust list.
 fn config(store: Vec<CertificateDer<'static>>, distrusted: &[CertificateDer<'static>]) -> Arc<ClientConfig> {
-    client_config(check(store, distrusted)).unwrap()
+    client_config(check(store, distrusted), None).unwrap()
 }
 
 /// No protocol is offered by ALPN, so a server or proxy that speaks HTTP/2 when offered it (Envoy)

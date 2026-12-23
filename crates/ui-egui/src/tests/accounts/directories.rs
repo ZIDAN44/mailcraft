@@ -39,7 +39,7 @@ fn form(a: &mut crate::MailApp) -> &mut LdapForm {
 
 fn answer(a: &mut crate::MailApp, result: Checked, found: bool) {
     let check = a.session.ldap_check().unwrap().check;
-    a.session.apply(MailEvent::LdapChecked { check, result, found });
+    a.session.apply(MailEvent::LdapChecked { check, result, found, others: Vec::new() });
 }
 
 fn failed(at: CheckedAt, error: &str) -> Checked {

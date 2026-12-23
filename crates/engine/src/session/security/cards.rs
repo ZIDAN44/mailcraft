@@ -59,7 +59,7 @@ impl Session {
         }
         let pin = pin.filter(|p| !p.is_empty()).map(mailcraft_model::Secret);
         self.cards = CardSearch { modules: std::mem::take(&mut self.cards.modules), searching: true, pin: pin.clone(), ..Default::default() };
-        self.jobs.push(Job::FindHeldKeys { module, pin });
+        self.jobs.push(Job::FindHeldKeys { module, pin, sign_in: false });
         Ok(serde_json::json!({ "searching": true }))
     }
 

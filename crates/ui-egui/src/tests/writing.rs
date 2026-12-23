@@ -699,6 +699,7 @@ fn the_address_book_shows_job_titles() {
         email: email.into(),
         title: title.into(),
         department: department.into(),
+        ..Default::default()
     };
     let shown = answer(
         &mut a,

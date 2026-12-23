@@ -402,7 +402,9 @@ fn a_certificate_on_a_smart_card_becomes_the_accounts() {
     s.run("security.findKeys", &json!({"module": "/usr/lib/opensc-pkcs11.so", "pin": "123456"})).unwrap();
     assert!(s.card_search().searching);
     let job = s.take_jobs().into_iter().find(|j| matches!(j, Job::FindHeldKeys { .. })).unwrap();
-    assert!(matches!(&job, Job::FindHeldKeys { module: Some(m), pin: Some(p) } if m == "/usr/lib/opensc-pkcs11.so" && p.0 == "123456"));
+    assert!(
+        matches!(&job, Job::FindHeldKeys { module: Some(m), pin: Some(p), sign_in: false } if m == "/usr/lib/opensc-pkcs11.so" && p.0 == "123456")
+    );
     // Kept for the key chosen, never written out (in a log, or what's shown of the search).
     assert!(!format!("{:?}", s.card_search()).contains("123456"), "{:?}", s.card_search());
     // Nothing used before anything's found.
@@ -422,7 +424,7 @@ fn a_certificate_on_a_smart_card_becomes_the_accounts() {
     assert_eq!(s.identity("sample").unwrap().emails, ["riley@studio.example"]);
     // Nothing found says so.
     s.run("security.findKeys", &json!({"keychain": true})).unwrap();
-    assert!(s.take_jobs().iter().any(|j| matches!(j, Job::FindHeldKeys { module: None, pin: None })));
+    assert!(s.take_jobs().iter().any(|j| matches!(j, Job::FindHeldKeys { module: None, pin: None, sign_in: false })));
     s.apply(Event::HeldKeys { keys: Vec::new(), error: None });
     assert!(s.card_search().error.is_some());
     assert!(s.card_search().info(0).is_none(), "the last search's certificates are gone");

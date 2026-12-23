@@ -90,6 +90,7 @@ fn later(a: &MailApp) -> Vec<Dialog> {
         },
         base: "ou=people,dc=studio,dc=example".into(),
         user: "uid=riley,ou=people,dc=studio,dc=example".into(),
+        ..Default::default()
     }));
     directory.error = Some("give the server's name alone, such as ldap.example.org".into());
     out.push(Dialog::Directory(Box::new(directory)));

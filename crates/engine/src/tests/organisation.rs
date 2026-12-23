@@ -352,6 +352,7 @@ fn the_directory_fills_the_details_once_online() {
         email: "Ana@studio.example".into(),
         title: "Sound editor".into(),
         department: "Post production".into(),
+        ..Default::default()
     };
     s.apply(Event::Directory { account: id.clone(), query: "ana@studio.example".into(), people: vec![ana], error: None, consent: false });
     let text = s.account(&id).and_then(|a| a.config.signature_named("Studio")).map(|g| g.text.clone());

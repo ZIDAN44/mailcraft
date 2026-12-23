@@ -140,7 +140,7 @@ impl Session {
             self.directory.answers.insert(k, Answer { people: keep, error: None, at: None });
             let query = q.clone();
             self.jobs.push(match self.ldap_directories().iter().find(|d| d.id == account) {
-                Some(d) => Job::SearchLdap { directory: d.clone(), query },
+                Some(d) => Job::SearchLdap { directory: d.clone(), query, all: false },
                 None => Job::SearchDirectory { account, query },
             });
         }

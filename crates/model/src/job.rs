@@ -26,7 +26,7 @@ pub use compact::*;
 pub use eta::Eta;
 pub use event::{DRAFT_KEY_NOT_READY, DRAFT_NO_KEY, DRAFT_NOT_ENCRYPTED, DRAFT_NOT_KEPT, DRAFTS_HELD, Event};
 pub use import::*;
-pub use keys::{HeldKey, Revocation};
+pub use keys::{CertificateKey, HeldKey, Revocation};
 pub use op::{FollowUpDay, Op};
 pub use progress::Work;
 pub use status::{FailureKind, LOCAL_CERTIFICATE, OTHER_NAMES_CERTIFICATE, REMOTE_CERTIFICATE, SyncProgress, SyncStatus, UntrustedCertificate};
@@ -216,15 +216,17 @@ pub enum Job {
     /// issue #9), asked of the server each time; answered by [`Event::Directory`].
     SearchDirectory { account: String, query: String },
     /// Look people up in an LDAP directory of the user's (issue #536), on a connection of its own;
-    /// answered by [`Event::Directory`] with the directory's id as its account.
-    SearchLdap { directory: LdapDirectory, query: String },
+    /// answered by [`Event::LdapFound`], then [`Event::Directory`] with the directory's id as its
+    /// account. `all`: as many as MailCraft shows, not only the first.
+    SearchLdap { directory: LdapDirectory, query: String, all: bool },
     /// Check an LDAP directory before it's added or changed: connected to, signed in to and
-    /// searched once. `password` is what was typed; `None` takes the one kept for it. Answered by
-    /// [`Event::LdapChecked`] with the same `check`.
+    /// searched once. `password` is what was typed, or for a certificate its [`CertificateKey`];
+    /// `None` takes the one kept for it. Answered by [`Event::LdapChecked`] with the same `check`.
     CheckLdap { check: u64, directory: LdapDirectory, password: Option<Secret> },
-    /// Keep the password an LDAP directory is signed in to with in the keychain; an empty one
-    /// forgets it.
-    LdapPassword { directory: LdapDirectory, password: Secret },
+    /// Keep the password (or [`CertificateKey`]) an LDAP directory is signed in to with in the
+    /// keychain; an empty one forgets it, `None` is the one kept already. `remember`, on a portable copy: whether it's kept on this
+    /// computer past MailCraft's closing (`None`: as it was).
+    LdapPassword { directory: LdapDirectory, password: Option<Secret>, remember: Option<bool> },
     /// Ask the account's server for the photo the organisation has for someone (issue #223,
     /// Exchange's `GetUserPhoto`); answered by [`Event::Photo`].
     FetchPhoto { account: String, email: String },
@@ -363,8 +365,10 @@ pub enum Job {
     CheckRevocation { chain: Vec<Vec<u8>> },
     /// The certificates whose private keys are held where MailCraft can't read them: on the smart
     /// cards the PKCS #11 module at `module` sees (logging in with `pin`), or with no module in
-    /// the system's keychain (macOS). Answered by [`Event::HeldKeys`].
-    FindHeldKeys { module: Option<String>, pin: Option<Secret> },
+    /// the system's keychain (macOS, Windows). `sign_in`: those that sign in to a server, not
+    /// email's (a card gives all it has: whether one can is asked as it's chosen).
+    /// Answered by [`Event::HeldKeys`].
+    FindHeldKeys { module: Option<String>, pin: Option<Secret>, sign_in: bool },
     /// Sign and decrypt the account's mail with a key [`Job::FindHeldKeys`] found (`at`, its
     /// [`HeldKey::at`]; `pin` kept in the system's keychain for it). Answered by
     /// [`Event::Identity`].
@@ -527,4 +531,13 @@ pub struct DirectoryPerson {
     pub title: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub department: String,
+    /// What else a signature takes, where an LDAP directory says it (issue #536).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub phone: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub mobile: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub office: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub company: String,
 }

@@ -112,11 +112,16 @@ pub(crate) fn fingerprint(der: &[u8]) -> String {
     crate::hex(ring::digest::digest(&ring::digest::SHA256, der).as_ref())
 }
 
-/// A client configuration whose server certificates `verifier` checks.
-pub(super) fn client_config<V: ServerCertVerifier + 'static>(verifier: Arc<V>) -> Result<Arc<ClientConfig>, String> {
+/// A client configuration whose server certificates `verifier` checks; `shown`, the user's own
+/// certificate for a server that asks for one.
+pub(super) fn client_config<V: ServerCertVerifier + 'static>(verifier: Arc<V>, shown: Option<super::Shown>) -> Result<Arc<ClientConfig>, String> {
     let provider = ring_provider();
     let builder = ClientConfig::builder_with_provider(provider).with_safe_default_protocol_versions().map_err(|e| e.to_string())?;
-    Ok(Arc::new(builder.dangerous().with_custom_certificate_verifier(verifier).with_no_client_auth()))
+    let builder = builder.dangerous().with_custom_certificate_verifier(verifier);
+    Ok(Arc::new(match shown {
+        Some(shown) => builder.with_client_cert_resolver(shown),
+        None => builder.with_no_client_auth(),
+    }))
 }
 
 /// Checks a chain as `verifier` checks a connection's: the server's certificate first, then the

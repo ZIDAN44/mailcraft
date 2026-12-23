@@ -169,10 +169,10 @@ impl Session {
             None => all.push(d.clone()),
         }
         if let Some(old) = before.filter(|b| b.secret_name() != d.secret_name()) {
-            self.jobs.push(Job::LdapPassword { directory: old, password: Secret::default() });
+            self.jobs.push(Job::LdapPassword { directory: old, password: Some(Secret::default()), remember: None });
         }
         if let Some(p) = password {
-            self.jobs.push(Job::LdapPassword { directory: d.clone(), password: Secret(p.to_string()) });
+            self.jobs.push(Job::LdapPassword { directory: d.clone(), password: Some(Secret(p.to_string())), remember: None });
         }
         self.forget_answers(&d.id);
         Ok(serde_json::json!({"directory": d.id}))
@@ -194,7 +194,7 @@ impl Session {
             self.prefs.address_book = "all".into();
         }
         self.forget_answers(&d.id);
-        self.jobs.push(Job::LdapPassword { directory: d.clone(), password: Secret::default() });
+        self.jobs.push(Job::LdapPassword { directory: d.clone(), password: Some(Secret::default()), remember: None });
         Ok(serde_json::json!({"removed": d.id}))
     }
 

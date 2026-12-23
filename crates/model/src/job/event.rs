@@ -174,6 +174,19 @@ pub enum Event {
         check: u64,
         result: Checked,
         found: bool,
+        /// The other servers it sends MailCraft on to that the user hasn't allowed.
+        others: Vec<ServerConfig>,
+    },
+    /// More on what an LDAP directory answered to `query`, before its [`Event::Directory`].
+    LdapFound {
+        directory: String,
+        query: String,
+        /// There are more people than it gave.
+        more: bool,
+        /// The other servers it named that weren't asked: the user hasn't allowed them.
+        others: Vec<ServerConfig>,
+        /// Why servers the user allowed couldn't be asked, each with its name.
+        unreached: Vec<String>,
     },
     /// Show this page in the browser (an OAuth sign-in page).
     OpenUrl {

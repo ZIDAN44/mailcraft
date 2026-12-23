@@ -14,14 +14,14 @@ fn studio(s: &mut Session) -> String {
 
 fn searched(s: &mut Session) -> Vec<(String, String)> {
     let jobs = s.take_jobs().into_iter();
-    jobs.filter_map(|j| if let Job::SearchLdap { directory, query } = j { Some((directory.id, query)) } else { None }).collect()
+    jobs.filter_map(|j| if let Job::SearchLdap { directory, query, .. } = j { Some((directory.id, query)) } else { None }).collect()
 }
 
 /// The password jobs taken: whose (its server and user), and what is kept (empty: forgotten).
 fn passwords(s: &mut Session) -> Vec<(String, String, String)> {
     let jobs = s.take_jobs().into_iter();
     jobs.filter_map(|j| match j {
-        Job::LdapPassword { directory: d, password } => Some((d.server.host, d.user, password.0)),
+        Job::LdapPassword { directory: d, password: Some(p), .. } => Some((d.server.host, d.user, p.0)),
         _ => None,
     })
     .collect()
@@ -42,6 +42,7 @@ fn its_people_are_found_wherever_people_are_looked_up() {
         email: "dana@studio.example".into(),
         title: "Colourist".into(),
         department: "Post-production".into(),
+        ..Default::default()
     };
     s.apply(Event::Directory { account: id.clone(), query: "dana".into(), people: vec![dana], error: None, consent: false });
     assert_eq!(s.suggest_contacts("dana", 10)[0].address.email, "dana@studio.example");
@@ -96,7 +97,7 @@ fn its_password_is_kept_nowhere_here() {
     let new = json!({"host": "ldap.studio.example", "user": "uid=riley,dc=studio", "password": "hunter2"});
     let id = s.run("ldap.add", &new).unwrap()["directory"].as_str().unwrap().to_string();
     let jobs = s.take_jobs();
-    assert!(jobs.iter().any(|j| matches!(j, Job::LdapPassword { password, .. } if password.0 == "hunter2")));
+    assert!(jobs.iter().any(|j| matches!(j, Job::LdapPassword { password: Some(p), .. } if p.0 == "hunter2")));
     assert!(!format!("{jobs:?}").contains("hunter2"), "redacted");
     assert!(!serde_json::to_string(&s.prefs).unwrap().contains("hunter2"));
     assert!(!s.run("ldap.list", &json!({})).unwrap().to_string().contains("hunter2"));
@@ -233,10 +234,10 @@ fn only_the_latest_check_is_heard() {
     assert!(matches!(jobs.as_slice(), [Job::CheckLdap { password: Some(p), .. }] if p.0 == "pw"), "{jobs:?}");
     assert!(s.ldap_directories().is_empty(), "nothing kept by a check");
     let second = s.run("ldap.check", &v).unwrap()["check"].as_u64().unwrap();
-    s.apply(Event::LdapChecked { check: first, result: Checked::Ok, found: true });
+    s.apply(Event::LdapChecked { check: first, result: Checked::Ok, found: true, others: Vec::new() });
     assert_eq!(s.ldap_check().unwrap().result, None);
     let refused = Checked::Failed { error: "no".into(), at: CheckedAt::Password, certificate: None };
-    s.apply(Event::LdapChecked { check: second, result: refused.clone(), found: false });
+    s.apply(Event::LdapChecked { check: second, result: refused.clone(), found: false, others: Vec::new() });
     assert_eq!(s.ldap_check().unwrap().result, Some(refused));
 }
 

@@ -5,9 +5,8 @@
 //! the card's PIN), and signing and decrypting happen there ([`mailcraft_keys`]).
 
 use mailcraft_keys::KeyRef;
-use mailcraft_model::{Private, Revocation};
+use mailcraft_model::{CertificateKey, Private, Revocation};
 use mailcraft_smime as smime;
-use serde::{Deserialize, Serialize};
 use smime::revocation::{self as rev, Status};
 
 use super::*;
@@ -86,6 +85,28 @@ impl Me {
     }
 }
 
+/// The identity `kept` for signing in to a server (issue #536: an LDAP directory), its key asked
+/// wherever it is. A kept PIN its card refuses is tried once, and `refused` told, to forget it.
+pub(crate) fn signs_in(kept: &CertificateKey, refused: impl Fn() + Send + Sync + 'static) -> std::result::Result<crate::ldap::Identity, String> {
+    let me = kept::opened(kept).ok_or("the certificate's key can't be read: choose the certificate again")?;
+    let chain = me.chain.clone();
+    let wrong = std::sync::atomic::AtomicBool::new(false);
+    let sign = move |how, digest: &[u8]| {
+        if wrong.load(Ordering::Relaxed) {
+            return Err(SIGN_IN_PIN_WRONG.to_string());
+        }
+        me.with_key(|k| k.sign(how, digest)).map_err(|e| match e {
+            KeyError::WrongKeptPin => {
+                wrong.store(true, Ordering::Relaxed);
+                refused();
+                SIGN_IN_PIN_WRONG.to_string()
+            }
+            KeyError::Other(e) => e,
+        })
+    };
+    Ok(crate::ldap::Identity { chain, sign: Arc::new(sign) })
+}
+
 fn with_held<T>(
     at: &KeyRef,
     pin: Option<&str>,
@@ -140,15 +161,19 @@ fn open_card(
 /// at once, so it's never tried again: a card locks after a few wrong ones.
 const PIN_WRONG: &str = "the card refused its PIN, so MailCraft forgot it: the card would lock if it were tried again (give it again in File › Info › Security › Use a smart card…)";
 
+/// The same, of a certificate that signs in to a directory.
+const SIGN_IN_PIN_WRONG: &str =
+    "the card refused its PIN, so MailCraft forgot it: the card would lock if it were tried again. Choose the certificate again, with its PIN";
+
 /// The certificates whose keys are held elsewhere: on the cards `module` sees, or in the
 /// system's own store (the macOS Keychain, the Windows certificate store).
-fn find_held(module: Option<&str>, pin: Option<&str>) -> std::result::Result<Vec<mailcraft_model::HeldKey>, String> {
+fn find_held(module: Option<&str>, pin: Option<&str>, used: mailcraft_keys::Use) -> std::result::Result<Vec<mailcraft_model::HeldKey>, String> {
     let found = match module {
         Some(m) => mailcraft_keys::pkcs11::certificates(m, pin).map_err(|e| e.to_string())?,
         #[cfg(target_os = "macos")]
-        None => mailcraft_keys::macos::certificates(mailcraft_keys::Use::Mail).map_err(|e| e.to_string())?,
+        None => mailcraft_keys::macos::certificates(used).map_err(|e| e.to_string())?,
         #[cfg(windows)]
-        None => mailcraft_keys::windows::certificates(mailcraft_keys::Use::Mail).map_err(|e| e.to_string())?,
+        None => mailcraft_keys::windows::certificates(used).map_err(|e| e.to_string())?,
         #[cfg(not(any(target_os = "macos", windows)))]
         None => return Err("this system's keychain can't sign for MailCraft: use a smart card's module, or import a .p12 file".into()),
     };
@@ -251,8 +276,9 @@ impl Pool {
                 };
                 sink.emit(event);
             }
-            Job::FindHeldKeys { module, pin } => {
-                let (keys, error) = match find_held(module.as_deref(), pin.as_ref().map(|p| p.0.as_str())) {
+            Job::FindHeldKeys { module, pin, sign_in } => {
+                let used = if sign_in { mailcraft_keys::Use::SignIn } else { mailcraft_keys::Use::Mail };
+                let (keys, error) = match find_held(module.as_deref(), pin.as_ref().map(|p| p.0.as_str()), used) {
                     Ok(k) => (k, None),
                     Err(e) => (Vec::new(), Some(e)),
                 };
@@ -492,7 +518,7 @@ X-Mailer: MailCraft 0.26.0\r\nUser-Agent: MailCraft\r\nMIME-Version: 1.0\r\nCont
     #[test]
     #[ignore = "needs the test identities imported into Current User › Personal"]
     fn a_windows_store_certificate_signs_encrypts_and_decrypts() {
-        let found = find_held(None, None).unwrap();
+        let found = find_held(None, None, mailcraft_keys::Use::Mail).unwrap();
         let account = AccountConfig { id: "store".into(), ..Default::default() };
         for who in ["riley@studio.example", "zoe@posteo.example"] {
             let held = found.iter().find(|h| h.label.contains(who)).unwrap_or_else(|| panic!("{who}: {found:?}"));

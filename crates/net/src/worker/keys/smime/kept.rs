@@ -32,24 +32,24 @@ pub(super) fn fingerprint(cert: &[u8]) -> String {
     smime::cert::info(cert).map(|i| i.fingerprint).unwrap_or_default()
 }
 
-/// What the keychain keeps: the key (PKCS #8) and the chain, as hex; or, for a key held
-/// elsewhere, where it is and the card's PIN.
-#[derive(Serialize, Deserialize)]
-struct Kept {
-    #[serde(default)]
-    key: String,
-    chain: Vec<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    held: Option<KeyRef>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pin: Option<Secret>,
+/// A certificate as the keychain keeps it, with its key or where that is; `None` for one that
+/// can't be read.
+pub(super) fn opened(k: &CertificateKey) -> Option<Me> {
+    let chain = k.chain.iter().map(|c| unhex(c)).collect::<Option<Vec<_>>>()?;
+    let key = match &k.held {
+        Some(at) => MyKey::Held { at: serde_json::from_value(at.clone()).ok()?, pin: k.pin.clone() },
+        None => MyKey::Software(unhex(&k.key)?),
+    };
+    Some(Me { chain, key })
 }
 
 fn write(creds: &dyn Credentials, account: &AccountConfig, entry: &str, me: &Me) -> std::result::Result<(), String> {
     let chain = me.chain.iter().map(|c| hex(c)).collect();
     let kept = match &me.key {
-        MyKey::Software(key) => Kept { key: hex(key), chain, held: None, pin: None },
-        MyKey::Held { at, pin } => Kept { key: String::new(), chain, held: Some(at.clone()), pin: pin.clone() },
+        MyKey::Software(key) => CertificateKey { key: hex(key), chain, held: None, pin: None },
+        MyKey::Held { at, pin } => {
+            CertificateKey { key: String::new(), chain, held: Some(serde_json::to_value(at).map_err(|e| e.to_string())?), pin: pin.clone() }
+        }
     };
     let json = serde_json::to_string(&kept).map_err(|e| e.to_string())?;
     creds.set_secret(account, entry, &json)
@@ -58,13 +58,7 @@ fn write(creds: &dyn Credentials, account: &AccountConfig, entry: &str, me: &Me)
 fn read(creds: &dyn Credentials, account: &AccountConfig, entry: &str) -> std::result::Result<Me, String> {
     let gone = || "the certificate's key isn't in the keychain: import the certificate again (File › Info › Security)".to_string();
     let json = creds.get_secret(account, entry).ok_or_else(gone)?;
-    let k: Kept = serde_json::from_str(&json).map_err(|_| gone())?;
-    let chain = k.chain.iter().map(|c| unhex(c)).collect::<Option<Vec<_>>>().ok_or_else(gone)?;
-    let key = match k.held {
-        Some(at) => MyKey::Held { at, pin: k.pin },
-        None => MyKey::Software(unhex(&k.key).ok_or_else(gone)?),
-    };
-    Ok(Me { chain, key })
+    serde_json::from_str(&json).ok().and_then(|k| opened(&k)).ok_or_else(gone)
 }
 
 /// Keep `me` as the account's certificate that signs and encrypts.
@@ -227,7 +221,7 @@ pub(super) fn forget_wrong_pin<T>(creds: &dyn Credentials, account: &AccountConf
     let _changing = changing();
     let entry = older.map(older_entry).unwrap_or_else(|| SECRET.to_string());
     let Some(json) = creds.get_secret(account, &entry) else { return };
-    let Ok(mut k) = serde_json::from_str::<Kept>(&json) else { return };
+    let Ok(mut k) = serde_json::from_str::<CertificateKey>(&json) else { return };
     k.pin = None;
     if let Ok(json) = serde_json::to_string(&k) {
         let _ = creds.set_secret(account, &entry, &json);

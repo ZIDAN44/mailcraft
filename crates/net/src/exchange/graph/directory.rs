@@ -99,6 +99,7 @@ fn people_of(v: &Value, address: impl Fn(&Value) -> Option<String>) -> Vec<mailc
             email: a,
             title: field("jobTitle"),
             department: field("department"),
+            ..Default::default()
         });
         if out.len() >= DIRECTORY_TOP {
             break;

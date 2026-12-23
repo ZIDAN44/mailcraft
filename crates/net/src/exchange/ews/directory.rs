@@ -57,6 +57,7 @@ impl Client {
                 email: address.to_string(),
                 title: field("JobTitle"),
                 department: field("Department"),
+                ..Default::default()
             });
             if out.len() >= DIRECTORY_MAX {
                 break;

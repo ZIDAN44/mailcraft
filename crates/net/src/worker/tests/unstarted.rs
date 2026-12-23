@@ -36,7 +36,7 @@ fn signing_decrypting_and_keys_are_answered() {
         Job::Protect { account: account(), id: 6, raw, sign: true, encrypt_to: Vec::new(), gcm: true, hide_subject: false, signer: None },
         Job::Decrypt { account: account(), key: key.clone(), cms: Vec::new() },
         Job::ImportIdentity { account: account(), data: Vec::new(), password: Secret(String::new()) },
-        Job::FindHeldKeys { module: None, pin: None },
+        Job::FindHeldKeys { module: None, pin: None, sign_in: false },
         Job::CheckRevocation { chain: vec![vec![1, 2, 3]] },
         Job::ForgetIdentity { account: account() },
     ]);

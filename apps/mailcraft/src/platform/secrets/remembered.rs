@@ -8,7 +8,8 @@
 //!
 //! What's chosen is the account's sign-in (its password, or a browser sign-in's token). Its other
 //! secrets (an outgoing or calendar server's own password, its certificates' keys) stay in
-//! memory, as before.
+//! memory, as before. An LDAP directory's sign-in is a secret under the directory's own id
+//! (issue #536), and the same choice is made for it.
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -36,6 +37,13 @@ impl Remembering {
     fn ids(&self) -> MutexGuard<'_, HashSet<String>> {
         self.remembered.lock().unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+/// Whether the secret `what` is a directory's sign-in ([`LdapDirectory::secret_name`]).
+///
+/// [`LdapDirectory::secret_name`]: mailcraft_engine::model::LdapDirectory::secret_name
+fn sign_in(what: &str) -> bool {
+    what.starts_with("ldap|")
 }
 
 impl Credentials for Remembering {
@@ -72,13 +80,37 @@ impl Credentials for Remembering {
         self.memory.delete_smtp(account);
     }
     fn get_secret(&self, account: &AccountConfig, what: &str) -> Option<String> {
-        self.memory.get_secret(account, what)
+        if let Some(s) = self.memory.get_secret(account, what) {
+            return Some(s);
+        }
+        if !sign_in(what) {
+            return None;
+        }
+        let mut ids = self.ids();
+        let s = self.kept.get_secret(account, what)?;
+        ids.insert(account.id.clone());
+        let _ = self.memory.set_secret(account, what, &s);
+        Some(s)
     }
     fn set_secret(&self, account: &AccountConfig, what: &str, secret: &str) -> Result<(), String> {
-        self.memory.set_secret(account, what, secret)
+        self.memory.set_secret(account, what, secret)?;
+        if !sign_in(what) {
+            return Ok(());
+        }
+        let ids = self.ids();
+        if ids.contains(&account.id) {
+            return self.kept.set_secret(account, what, secret);
+        }
+        // Not to be kept, or no longer.
+        self.kept.delete_secret(account, what);
+        Ok(())
     }
     fn delete_secret(&self, account: &AccountConfig, what: &str) {
         self.memory.delete_secret(account, what);
+        if sign_in(what) {
+            let _ids = self.ids();
+            self.kept.delete_secret(account, what);
+        }
     }
     fn remember(&self, account: &AccountConfig, on: bool) {
         let mut ids = self.ids();
@@ -155,6 +187,30 @@ mod tests {
         keychain.set(&b, "old").unwrap();
         Remembering::new(keychain.clone()).delete(&b);
         assert_eq!(keychain.get(&b), None);
+    }
+
+    /// Issue #536: a directory's sign-in, the same choice as an account's; with the choice
+    /// unmade, memory only.
+    #[test]
+    fn a_directorys_sign_in_goes_to_the_keychain_only_when_asked() {
+        let keychain = Arc::new(MemoryCredentials::default());
+        let (d, what) = (account("ldap-1"), "ldap|tls|ldap.studio.example|riley");
+        let run = Remembering::new(keychain.clone());
+        run.set_secret(&d, what, "pw").unwrap();
+        assert_eq!((run.get_secret(&d, what).as_deref(), keychain.get_secret(&d, what)), (Some("pw"), None));
+        run.remember(&d, true);
+        run.set_secret(&d, what, "pw").unwrap();
+        let run = Remembering::new(keychain.clone());
+        assert_eq!(run.get_secret(&d, what).as_deref(), Some("pw"), "found at the next start");
+        assert_eq!(run.remembered(&d), Some(true));
+        // No longer kept: memory only, and the keychain's copy forgotten.
+        run.remember(&d, false);
+        run.set_secret(&d, what, "pw").unwrap();
+        assert_eq!((run.get_secret(&d, what).as_deref(), keychain.get_secret(&d, what)), (Some("pw"), None));
+        // Removed, though this run never looked: gone.
+        keychain.set_secret(&d, what, "old").unwrap();
+        Remembering::new(keychain.clone()).delete_secret(&d, what);
+        assert_eq!(keychain.get_secret(&d, what), None);
     }
 
     /// Issue #260, on the real keychain: a portable copy's entry and an installed copy's for the
