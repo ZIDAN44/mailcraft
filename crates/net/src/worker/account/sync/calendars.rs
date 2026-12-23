@@ -236,6 +236,10 @@ impl Worker {
         let (caldav, _) = self.dav_addresses();
         let at = crate::dav::Where { email: &self.acc.email, imap_host: host, ..Default::default() };
         let home = pim.caldav_home.filter(|h| !h.is_empty())?;
+        // Google's home lists the calendars (#546); what else is asked is asked of the account's own.
+        if self.acc.oauth.as_deref() == Some("google") && self.acc.dav.as_ref().is_none_or(|d| d.username.is_none()) {
+            return caldav;
+        }
         crate::dav::stored(Some(&home), &at, caldav.as_deref(), pim.caldav_found_at.as_deref()).0
     }
 

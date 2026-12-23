@@ -865,6 +865,7 @@ mod bearer;
 pub(crate) use crate::http::digest;
 mod free_busy;
 pub use free_busy::schedule_answers;
+mod google;
 pub(crate) mod guard;
 mod multistatus;
 pub use multistatus::multistatus;

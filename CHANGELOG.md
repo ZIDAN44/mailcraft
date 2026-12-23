@@ -116,6 +116,7 @@ on GitHub.
 - An attachment's preview (a text, an Office file or a video) shows in a message opened from a file, waiting in the **Outbox**, or encrypted, where it said there was none.
 - A table whose cells span rows (a week's schedule, a signature beside a logo) keeps every cell in its column, on screen and printed: the rows beside such a cell had widths of their own, so numbers stood away from their headings (#544).
 - Mail, a folder or an account dragged to the top or bottom of the folder pane scrolls it, to reach a folder out of view (#545).
+- A Google account signed in with Google syncs the other calendars Google gives it too, those shared with it and subscribed to among them, where only its own was there; one that's missing is ticked on Google's own page (see [Microsoft and Google sign-in](docs/oauth.md)) (#546).
 
 ### Security
 

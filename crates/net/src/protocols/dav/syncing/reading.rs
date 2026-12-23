@@ -18,7 +18,11 @@ impl Run<'_> {
         let refetching: HashSet<&str> = refetch.iter().map(String::as_str).collect();
         let (mut calendars, mut lists) = (Vec::new(), Vec::new());
         let mut n = 0;
-        for c in self.dav.all_collections(Kind::Calendars, &home)? {
+        let (all, listed) = match self.google {
+            Some(own) => self.dav.google_calendars(&home, own, self.pim)?,
+            None => (self.dav.all_collections(Kind::Calendars, &home)?, true),
+        };
+        for c in all {
             let (events, tasks) = (holds_events(&c), holds_tasks(&c));
             if !events && !tasks {
                 continue;
@@ -71,7 +75,12 @@ impl Run<'_> {
             if tasks {
                 have.extend(self.pim.tasks.iter().filter(|t| t.list == c.href).map(|t| (t.href.as_str(), t.etag.as_str())));
             }
-            match unreadable(self.changed(Kind::Calendars, &c.href, &have, &refetching), &name, &mut out.errors)? {
+            // One of Google's others that can't be read (its owner shows only when they're busy) is
+            // said the first time, not at every sync.
+            let said = self.google.is_some() && known.is_some() && calendars.len() > 1;
+            let mut unsaid = Vec::new();
+            let errors = if said { &mut unsaid } else { &mut out.errors };
+            match unreadable(self.changed(Kind::Calendars, &c.href, &have, &refetching), &name, errors)? {
                 Some((kept, got)) => {
                     // Unchanged: the engine keeps what it has.
                     out.kept.extend(kept);
@@ -88,6 +97,15 @@ impl Run<'_> {
                     out.synced_task_lists.extend(tasks.then(|| c.href.clone()));
                 }
                 None => out.unchanged_calendars.extend(events.then(|| c.href.clone())),
+            }
+        }
+        // Google's others when it doesn't list them: as they were.
+        if !listed {
+            for k in self.pim.calendars.iter().filter(|k| google::is_listed(&k.id)) {
+                if !calendars.iter().any(|c| c.id == k.id) {
+                    out.unchanged_calendars.push(k.id.clone());
+                    calendars.push(k.clone());
+                }
             }
         }
         out.calendars = Some(calendars);

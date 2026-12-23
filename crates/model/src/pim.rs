@@ -572,6 +572,10 @@ pub struct DavSync {
     /// when it names none; `None`: not asked this time, what was known stays.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_calendar: Option<String>,
+    /// The calendar that's the user's before any other, the server's own ones among them
+    /// (Google's, issue #546): a meeting in it and in others under one uid is this one's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own_calendar: Option<String>,
     /// Asking for it failed: what was known is forgotten, so it's asked again at the next sync,
     /// though the calendars are the same then (they changed this time, or it was never known).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]

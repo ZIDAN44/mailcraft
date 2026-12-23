@@ -256,7 +256,11 @@ impl Session {
             // A colleague's is one listed as theirs, or one of the server's the user may only
             // read (a server that doesn't say whose it is), as where an invitation is put takes
             // it (`Pim::is_theirs`): taken out there, it would come back here.
-            let theirs = |c: &mailcraft_model::pim::CalendarInfo| (c.foreign || c.read_only) && !mailcraft_model::pim::is_web_calendar(&c.id);
+            // Where one calendar is the user's before the others (Google's), all the others are so.
+            let theirs = |c: &mailcraft_model::pim::CalendarInfo| {
+                let after = sync.own_calendar.as_ref().is_some_and(|own| *own != c.id && c.id != LOCAL);
+                (c.foreign || c.read_only || after) && !mailcraft_model::pim::is_web_calendar(&c.id)
+            };
             let foreign_ids: HashSet<&str> = list.iter().filter(|c| theirs(c)).map(|c| c.id.as_str()).collect();
             let foreign = |id: &str| foreign_ids.contains(id);
             let mine = |e: &StoredEvent| !foreign(&e.calendar) && !web(e);
