@@ -271,7 +271,7 @@ fn length_text(secs: i64) -> String {
 /// under when they're due.
 fn tasks(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     let t = st.tokens;
-    let can_add = !s.accounts.is_empty();
+    let can_add = s.has_mail_account();
     let typed = ui.add_enabled(
         can_add,
         crate::widgets::line_edit(&mut st.todo_new)

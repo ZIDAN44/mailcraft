@@ -28,7 +28,7 @@ In the browser (`apps/mailcraft-web`), the same `ui-egui` and engine run over JM
 |---|---|---|---|
 | L0 | `mailcraft-model` | — | Pure data and algorithms. `Job` and `Event` live here, so `net` and `engine` agree without depending on each other |
 | L0 | `mailcraft-mapi` | — | The DLL Word, Excel and other Windows programs load to send a file with MailCraft (Simple MAPI): starts `mailcraft --attach` with the message; native only |
-| L1 | `mailcraft-mime` | model | Parse and build MIME (`mail-parser`, `mail-builder`); turn HTML into text (`html2text`, `html5ever`) |
+| L1 | `mailcraft-mime` | model | Parse and build MIME (`mail-parser`, `mail-builder`); turn HTML into text (`html2text`, `html5ever`); read news feeds (`quick-xml`) |
 | L1 | `mailcraft-store` | model | The local cache: one redb data file per account, or plain files plus JSON; atomic writes; the search index |
 | L1 | `mailcraft-print` | — | Messages as PDF pages, laid out as they're read (tables, backgrounds, pictures, links), with an embedded TrueType font |
 | L1 | `mailcraft-pst` | — | Outlook data files (MS-PST): read them (wasm-safe), add to them and write new ones |
@@ -55,6 +55,10 @@ In the browser (`apps/mailcraft-web`), the same `ui-egui` and engine run over JM
   after its own handshake.
 - `keys` is the one crate with `unsafe` code. The crate denies it, and only `windows/cng.rs` and
   `macos/sec.rs` allow it. `mapi` has only its two exported names marked so, and no `unsafe` block.
+- News feeds are read by MailCraft's own small parser (`mime/src/feed.rs`) over `quick-xml`, not
+  `feed-rs`: a feed is hostile input, and `feed-rs` has no limits on items, text or nesting to set,
+  reads into its own model that would be copied into messages, and brings `jiff`, `uuid`,
+  `siphasher`, `mediatype` and an older `quick-xml`, where MailCraft keeps its own dates.
 - `.pst` files (Outlook data files) go through MailCraft's own crate, `pst`, written from
   Microsoft's published [MS-PST](https://learn.microsoft.com/en-us/openspecs/office_file_formats/ms-pst/)
   specification. It reads both formats (Unicode and the older ANSI), adds to files and makes new
@@ -90,8 +94,9 @@ and `cargo xtask sizes` enforces them.
   same lookup as Exchange's and Microsoft 365's directories (`session/pim/directory.rs`). Its
   client is MailCraft's own (`net/src/protocols/ldap.rs`): `ldap3` brings an async runtime and a
   TLS set-up of its own, and panics on some malformed answers.
-- Some accounts have no server, such as the sample mailbox or an opened `.pst` file. These are
-  *local* accounts: the pool applies their changes straight to the local cache.
+- Some accounts have no server, such as the sample mailbox, an opened `.pst` file or the news
+  feeds followed. These are *local* accounts: the pool applies their changes straight to the
+  local cache.
 
 ## The session
 

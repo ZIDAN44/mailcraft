@@ -504,7 +504,10 @@ impl MessageRow<'_> {
 
     /// The buttons chosen for a row (File › Options; issue #274), as many as it has room for.
     fn buttons(&self) -> impl Iterator<Item = RowAction> + '_ {
-        self.s.prefs.row_actions.iter().copied().take(mailcraft_engine::ROW_ACTIONS_MAX)
+        // (On a row selected with others, a button is for them all: none is for a mix with a feed's item.)
+        let archives = crate::feeds::for_message(self.s, "mail.archive", &self.m.key)
+            && (!self.s.selection.contains(&self.m.key) || crate::feeds::for_the_selection(self.s, "mail.archive"));
+        self.s.prefs.row_actions.iter().copied().take(mailcraft_engine::ROW_ACTIONS_MAX).filter(move |a| archives || *a != RowAction::Archive)
     }
 
     /// How wide the buttons are, from the line's end.
@@ -641,6 +644,12 @@ impl MessageRow<'_> {
                 (Icon::Archive, tl!("Archive"), true, "mail.archive"),
                 (Icon::Delete, tl!("Delete"), true, "mail.delete"),
             ];
+            // (An item of a news feed is from nobody: what answers a sender or judges them is for mail.)
+            let feed = s.is_feed_item(key) || (selected && crate::feeds::any_selected(s));
+            let most: Vec<_> = most
+                .into_iter()
+                .filter(|(.., id)| !feed || crate::feeds::for_message(s, id, key) && (!selected || crate::feeds::for_the_selection(s, id)))
+                .collect();
             let row: Vec<(Icon, &str, bool)> = most.iter().map(|(icon, label, on, _)| (*icon, *label, *on)).collect();
             if let Some(i) = crate::menus::icon_row(ui, t, &row)
                 && let Some((.., id)) = most.get(i)
@@ -665,9 +674,11 @@ impl MessageRow<'_> {
             ui.separator();
             item(ui, acts, tl!("Move to…"), Action::Dialog(Dialog::move_to()));
             item(ui, acts, tl!("Copy to…"), Action::Dialog(Dialog::copy_to()));
-            item(ui, acts, tl!("Report junk"), Action::Run("mail.junk", json!({})));
-            crate::menus::submenu(ui, tl!("Junk"), |ui| crate::junk_menu(ui, s, acts));
-            item(ui, acts, tl!("Ignore"), Action::Run("mail.ignore", json!({})));
+            if !feed {
+                item(ui, acts, tl!("Report junk"), Action::Run("mail.junk", json!({})));
+                crate::menus::submenu(ui, tl!("Junk"), |ui| crate::junk_menu(ui, s, acts));
+                item(ui, acts, tl!("Ignore"), Action::Run("mail.ignore", json!({})));
+            }
             ui.separator();
             // Find related, as Outlook's: the conversation, or everything from the sender.
             crate::menus::submenu(ui, tl!("Find related"), |ui| {
@@ -683,7 +694,7 @@ impl MessageRow<'_> {
                     }
                 }
                 // Everything with the sender, of every kind (issue #178).
-                if ui.button(tl!("Everything with sender…")).clicked() {
+                if !feed && ui.button(tl!("Everything with sender…")).clicked() {
                     acts.push(Action::Person(m.from.email.clone()));
                     ui.close();
                 }
@@ -735,6 +746,9 @@ fn cut_middle(name: &str, most: usize) -> String {
 /// it's the whole address.
 fn account_short(s: &Session, id: &str) -> Option<String> {
     let a = s.account(id)?;
+    if let Some(feeds) = crate::feeds::heading(a) {
+        return Some(feeds);
+    }
     if !a.config.account_name.trim().is_empty() {
         return Some(a.shown_name().to_string());
     }

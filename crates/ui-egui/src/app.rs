@@ -434,6 +434,11 @@ impl MailApp {
                 self.session.notice(tf!("The sign-in page couldn't be opened: {error}", error = e), true);
             }
         }
+        for url in std::mem::take(&mut self.session.open_pages) {
+            if let Err(e) = self.services.open_url(&url) {
+                self.session.notice(tf!("The link couldn't be opened: {error}", error = e), true);
+            }
+        }
         // Files chosen in the browser's picker.
         for (purpose, name, data) in self.services.take_picked() {
             match purpose {

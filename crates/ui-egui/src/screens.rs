@@ -94,6 +94,13 @@ fn later(a: &MailApp) -> Vec<Dialog> {
     directory.error = Some("give the server's name alone, such as ldap.example.org".into());
     out.push(Dialog::Directory(Box::new(directory)));
     out.push(Dialog::RemoveDirectory { id: "ldap-1".into(), name: "Studio Lantern".into() });
+    // A news feed followed, and left (issue #543).
+    out.push(Dialog::AddFeed {
+        url: "https://news.example/feed.xml".into(),
+        name: String::new(),
+        error: Some("you follow that feed already".into()),
+    });
+    out.push(Dialog::RemoveFeeds { feed: Some("1".into()), name: "Harbour News".into() });
     out
 }
 

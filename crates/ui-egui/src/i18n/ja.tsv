@@ -2982,3 +2982,32 @@ count	occurrences	回
 	Refresh feeds	フィードを更新
 	Remove feed	フィードを削除
 	Rename feed	フィードの名前を変更
+	Add feed…	フィードを追加…
+	Remove all feeds…	すべてのフィードを削除…
+	Remove all feeds?	すべてのフィードを削除しますか？
+	Remove feed…	フィードを削除…
+	Remove feed?	フィードを削除しますか？
+	Rename feed…	フィードの名前を変更…
+	Open website	Web サイトを開く
+	Copy feed address	フィードのアドレスをコピー
+	The last refresh failed: {error}	前回の更新に失敗しました: {error}
+	Reading the feed…	フィードを読み込んでいます…
+	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	新しい記事は専用のフォルダーに届き、このコンピューターに保存されます。フィードは 1 時間ごとに、またはフィードの指定に応じてそれより長い間隔で読み込まれます。
+	Address of an RSS or Atom feed	RSS または Atom フィードのアドレス
+	“{name}” and its items will be removed from MailCraft. This can't be undone.	「{name}」とその記事が MailCraft から削除されます。この操作は元に戻せません。
+	Every feed and its items will be removed from MailCraft. This can't be undone.	すべてのフィードとその記事が MailCraft から削除されます。この操作は元に戻せません。
+	News feed…	ニュース フィード…
+	News feed	ニュース フィード
+	You follow no feed.	購読しているフィードはありません。
+	Feeds you follow: {n}	購読中のフィード: {n}
+	you follow that feed already	そのフィードは既に購読しています
+	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	そのアドレスはフィードではなく Web ページです。ページ内で RSS、Atom、フィードという名前のリンクを探してください
+	that address doesn't give an RSS or Atom feed	そのアドレスは RSS または Atom フィードではありません
+	the feed is damaged: it can't be read	フィードが破損しているため読み込めません
+	the feed is damaged: only the items before that were read	フィードが破損しています。破損箇所より前の記事だけを読み込みました
+	there's no feed at that address	そのアドレスにフィードはありません
+	the feed's server wants a sign-in, which MailCraft can't give	フィードのサーバーがサインインを求めていますが、MailCraft は対応していません
+	the feed's server is busy: MailCraft tries again later	フィードのサーバーが混み合っています。MailCraft は後でもう一度試します
+	RSS feeds	RSS フィード
+	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Web サイトの RSS フィードや Atom フィードを購読できます。新しい記事は、メールの横にある [RSS フィード] のフォルダーに届きます。
+	Feed name	フィード名

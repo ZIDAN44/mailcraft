@@ -2985,3 +2985,32 @@ count	occurrences	ripetizioni
 	Refresh feeds	Aggiorna i feed
 	Remove feed	Rimuovi feed
 	Rename feed	Rinomina feed
+	Add feed…	Aggiungi feed…
+	Remove all feeds…	Rimuovi tutti i feed…
+	Remove all feeds?	Rimuovere tutti i feed?
+	Remove feed…	Rimuovi feed…
+	Remove feed?	Rimuovere il feed?
+	Rename feed…	Rinomina feed…
+	Open website	Apri sito web
+	Copy feed address	Copia indirizzo del feed
+	The last refresh failed: {error}	L’ultimo aggiornamento non è riuscito: {error}
+	Reading the feed…	Lettura del feed…
+	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	I nuovi articoli arrivano in una cartella propria, conservata su questo computer. Il feed viene riletto ogni ora, o meno spesso se lo richiede.
+	Address of an RSS or Atom feed	Indirizzo di un feed RSS o Atom
+	“{name}” and its items will be removed from MailCraft. This can't be undone.	«{name}» e i suoi articoli verranno rimossi da MailCraft. L’operazione non può essere annullata.
+	Every feed and its items will be removed from MailCraft. This can't be undone.	Tutti i feed e i loro articoli verranno rimossi da MailCraft. L’operazione non può essere annullata.
+	News feed…	Feed di notizie…
+	News feed	Feed di notizie
+	You follow no feed.	Non segui alcun feed.
+	Feeds you follow: {n}	Feed seguiti: {n}
+	you follow that feed already	segui già questo feed
+	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	questo indirizzo porta a una pagina web, non a un feed: cerca nella pagina un link chiamato RSS, Atom o feed
+	that address doesn't give an RSS or Atom feed	questo indirizzo non fornisce un feed RSS o Atom
+	the feed is damaged: it can't be read	il feed è danneggiato: non può essere letto
+	the feed is damaged: only the items before that were read	il feed è danneggiato: sono stati letti solo gli articoli precedenti
+	there's no feed at that address	non c’è alcun feed a questo indirizzo
+	the feed's server wants a sign-in, which MailCraft can't give	il server del feed richiede un accesso, che MailCraft non può fornire
+	the feed's server is busy: MailCraft tries again later	il server del feed è occupato: MailCraft riproverà più tardi
+	RSS feeds	Feed RSS
+	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Segui i feed RSS e Atom dei siti web: ogni nuovo articolo arriva in una cartella accanto alla posta, sotto Feed RSS.
+	Feed name	Nome del feed

@@ -16,7 +16,7 @@ pub(super) fn info(
 ) {
     heading(ui, t, "Account information");
     ui.set_max_width(ui.available_width().min(760.0));
-    let Some(a) = b.account.as_deref().and_then(|id| s.account(id)).or_else(|| s.accounts.first()) else {
+    let Some(a) = b.account.as_deref().and_then(|id| s.account(id)).filter(|a| !a.is_feeds()).or_else(|| s.mail_accounts().next()) else {
         ui.label(RichText::new(tl!("Add an email account")).color(t.dim));
         if ui.button(tl!("Add account…")).clicked() {
             acts.push(Action::Dialog(Dialog::add_account()));
@@ -79,7 +79,7 @@ fn account_picker(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, b: &mu
             .selected_text(current)
             .truncate()
             .show_choices(ui, |ui| {
-                for x in &s.accounts {
+                for x in s.mail_accounts() {
                     if ui.selectable_label(&x.config.id == id, account_label(x)).clicked() {
                         b.account = Some(x.config.id.clone());
                     }
@@ -87,7 +87,7 @@ fn account_picker(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, b: &mu
             })
             .response
             .accessible_name(tl!("Account"));
-        let ids: Vec<&String> = s.accounts.iter().map(|x| &x.config.id).collect();
+        let ids: Vec<&String> = s.mail_accounts().map(|x| &x.config.id).collect();
         let mut at = id;
         crate::drop_down::keys(ui, &r, &mut at, &ids);
         if at != id {

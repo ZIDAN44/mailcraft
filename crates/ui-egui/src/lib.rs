@@ -41,7 +41,7 @@ pub use look::thumbs::VideoFrame;
 pub use look::{bidi, craft_fonts, faces, icons, mail_fonts, menus, motion, sizes, theme};
 use look::{drop_down, photos, progress, thumbs, widgets};
 pub use panes::backstage;
-use panes::{calendar, list, nav, notes, organize, people, reminders, shown, tasks, todo_bar};
+use panes::{calendar, feeds, list, nav, notes, organize, people, reminders, shown, tasks, todo_bar};
 
 use std::collections::HashMap;
 use std::path::PathBuf;

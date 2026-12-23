@@ -2981,3 +2981,32 @@ count	occurrences	פעמים
 	Refresh feeds	רענון העדכונים
 	Remove feed	הסרת העדכון
 	Rename feed	שינוי שם העדכון
+	Add feed…	הוספת עדכון…
+	Remove all feeds…	הסרת כל העדכונים…
+	Remove all feeds?	להסיר את כל העדכונים?
+	Remove feed…	הסרת העדכון…
+	Remove feed?	להסיר את העדכון?
+	Rename feed…	שינוי שם העדכון…
+	Open website	פתיחת האתר
+	Copy feed address	העתקת כתובת העדכון
+	The last refresh failed: {error}	הרענון האחרון נכשל: {error}
+	Reading the feed…	קורא את העדכון…
+	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	פריטים חדשים מגיעים לתיקייה משלהם, השמורה במחשב זה. העדכון נקרא שוב בכל שעה, או לעיתים רחוקות יותר אם הוא מבקש זאת.
+	Address of an RSS or Atom feed	כתובת של עדכון RSS או Atom
+	“{name}” and its items will be removed from MailCraft. This can't be undone.	„{name}” והפריטים שלו יוסרו מ-MailCraft. לא ניתן לבטל פעולה זו.
+	Every feed and its items will be removed from MailCraft. This can't be undone.	כל העדכונים והפריטים שלהם יוסרו מ-MailCraft. לא ניתן לבטל פעולה זו.
+	News feed…	עדכון חדשות…
+	News feed	עדכון חדשות
+	You follow no feed.	אינך עוקב אחר אף עדכון.
+	Feeds you follow: {n}	עדכונים במעקב: {n}
+	you follow that feed already	העדכון הזה כבר במעקב
+	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	הכתובת הזאת מובילה לדף אינטרנט ולא לעדכון: חפשו בו קישור בשם RSS, Atom או feed
+	that address doesn't give an RSS or Atom feed	הכתובת הזאת אינה מספקת עדכון RSS או Atom
+	the feed is damaged: it can't be read	העדכון פגום ולא ניתן לקרוא אותו
+	the feed is damaged: only the items before that were read	העדכון פגום: נקראו רק הפריטים שלפני הפגם
+	there's no feed at that address	אין עדכון בכתובת הזאת
+	the feed's server wants a sign-in, which MailCraft can't give	שרת העדכון דורש כניסה, ש-MailCraft אינו תומך בה
+	the feed's server is busy: MailCraft tries again later	שרת העדכון עמוס: MailCraft ינסה שוב מאוחר יותר
+	RSS feeds	עדכוני RSS
+	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	עקבו אחר עדכוני RSS ו-Atom של אתרים: כל כתבה חדשה מגיעה לתיקייה לצד הדואר, תחת עדכוני RSS.
+	Feed name	שם העדכון

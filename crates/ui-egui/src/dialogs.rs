@@ -37,7 +37,7 @@ pub(crate) use writing::has_web_pictures;
 mod writing;
 
 pub use accounts::*;
-use accounts::{addresses, dav, ldap, trust};
+use accounts::{addresses, dav, feeds, ldap, trust};
 pub use addresses::AddressForm;
 pub use archiving::{ArchiveForm, AutoArchiveForm, FolderArchiveForm, FolderMode};
 pub use backup::RestoreForm;
@@ -230,6 +230,18 @@ pub enum Dialog {
         /// The account it's added to, the one on screen as it opened ([`Dialog::opened_on`]).
         account: Option<String>,
         error: Option<String>,
+    },
+    /// Follow a news feed (issue #543), its folder called `name`, else as the feed is.
+    AddFeed {
+        url: String,
+        name: String,
+        error: Option<String>,
+    },
+    /// Stop following a news feed (`None`: every one), its items with it: asked first, for it
+    /// can't be undone.
+    RemoveFeeds {
+        feed: Option<String>,
+        name: String,
     },
     /// Microsoft Graph offered for the calendar of an Outlook.com account read over IMAP (issue
     /// #420).
@@ -445,6 +457,7 @@ fn body(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::reading::Pic
         | Dialog::EditAccount(..)
         | Dialog::AddSharedMailbox { .. } => accounts::draw(ui, d, s, t, acts),
         Dialog::TrustCertificate { .. } => trust::draw(ui, d, s, t, acts),
+        Dialog::AddFeed { .. } | Dialog::RemoveFeeds { .. } => feeds::draw(ui, d, t, acts),
         Dialog::Signature(..) | Dialog::Vacation(..) => mailbox::draw(ui, d, s, t, acts),
         Dialog::Dav(f) => dav::draw(ui, f, t, acts),
         Dialog::Directory(f) => ldap::draw(ui, f, s, t, acts),

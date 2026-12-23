@@ -360,7 +360,7 @@ fn more(s: &Session, ui: &mut Ui, acts: &mut Vec<Action>) {
         }
     }
     // Outlook's Add Calendar › From Internet (issue #7).
-    if !s.accounts.is_empty() {
+    if s.has_mail_account() {
         ui.add_space(4.0);
         if ui.link(RichText::new(tl!("Subscribe to a calendar…")).small()).clicked() {
             acts.push(Action::Dialog(Dialog::SubscribeCalendar {

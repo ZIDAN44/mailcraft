@@ -34,8 +34,7 @@ pub struct QuickStepForm {
 impl QuickStepForm {
     pub(crate) fn folders(s: &Session) -> Vec<String> {
         let mut v: Vec<String> = s
-            .accounts
-            .iter()
+            .mail_accounts()
             .flat_map(|a| a.folders.iter())
             .filter(|f| matches!(f.role, FolderRole::Other | FolderRole::Inbox) && f.mailbox.is_none())
             .map(|f| f.path.clone())

@@ -2981,3 +2981,32 @@ count	occurrences	keer
 	Refresh feeds	Feeds vernieuwen
 	Remove feed	Feed verwijderen
 	Rename feed	Feed hernoemen
+	Add feed…	Feed toevoegen…
+	Remove all feeds…	Alle feeds verwijderen…
+	Remove all feeds?	Alle feeds verwijderen?
+	Remove feed…	Feed verwijderen…
+	Remove feed?	Feed verwijderen?
+	Rename feed…	Feed hernoemen…
+	Open website	Website openen
+	Copy feed address	Adres van feed kopiëren
+	The last refresh failed: {error}	De laatste vernieuwing is mislukt: {error}
+	Reading the feed…	De feed wordt gelezen…
+	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	Nieuwe items komen in een eigen map op deze computer. De feed wordt elk uur opnieuw gelezen, of minder vaak als de feed daarom vraagt.
+	Address of an RSS or Atom feed	Adres van een RSS- of Atom-feed
+	“{name}” and its items will be removed from MailCraft. This can't be undone.	“{name}” en de items ervan worden uit MailCraft verwijderd. Dit kan niet ongedaan worden gemaakt.
+	Every feed and its items will be removed from MailCraft. This can't be undone.	Alle feeds en hun items worden uit MailCraft verwijderd. Dit kan niet ongedaan worden gemaakt.
+	News feed…	Nieuwsfeed…
+	News feed	Nieuwsfeed
+	You follow no feed.	U volgt geen feeds.
+	Feeds you follow: {n}	Feeds die u volgt: {n}
+	you follow that feed already	u volgt deze feed al
+	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	dit adres geeft een webpagina, geen feed: zoek daar een link met de naam RSS, Atom of feed
+	that address doesn't give an RSS or Atom feed	dit adres geeft geen RSS- of Atom-feed
+	the feed is damaged: it can't be read	de feed is beschadigd en kan niet worden gelezen
+	the feed is damaged: only the items before that were read	de feed is beschadigd: alleen de items daarvoor zijn gelezen
+	there's no feed at that address	er is geen feed op dit adres
+	the feed's server wants a sign-in, which MailCraft can't give	de server van de feed vraagt om aanmelding, wat MailCraft niet kan
+	the feed's server is busy: MailCraft tries again later	de server van de feed is bezet: MailCraft probeert het later opnieuw
+	RSS feeds	RSS-feeds
+	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Volg de RSS- en Atom-feeds van websites: elk nieuw artikel komt in een map naast uw e-mail, onder RSS-feeds.
+	Feed name	Naam van feed

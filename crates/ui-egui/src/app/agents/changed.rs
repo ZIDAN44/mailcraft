@@ -30,7 +30,7 @@ impl MailApp {
     pub(super) fn described_restart(&self, params: &Value) -> Vec<String> {
         let s = self.session.as_agent();
         let text = |k: &str| params.get(k).and_then(Value::as_str);
-        let account = text("account").map(str::to_string).or_else(|| s.current_account().map(|a| a.config.id.clone())).unwrap_or_default();
+        let account = text("account").map(str::to_string).or_else(|| s.account_for("account.").map(|a| a.config.id.clone())).unwrap_or_default();
         let mut out = vec![
             tl!("Everything in this account now is deleted: its mail, contacts, calendar, notes and tasks, with what was changed since they came in")
                 .to_string(),
@@ -70,6 +70,34 @@ impl MailApp {
         };
         out.push(tl!("Deleted for good: it can't be undone").to_string());
         out
+    }
+
+    /// A news feed followed or left, by its address, and the page of an item opened: each whole,
+    /// for a site hears of whoever reads it.
+    pub(super) fn described_feed(&self, command: &str, params: &Value) -> Vec<String> {
+        let s = self.session.as_agent();
+        let text = |k: &str| params.get(k).and_then(Value::as_str);
+        let feed = |f: &mailcraft_engine::model::feed::FeedSubscription| {
+            let name = mailcraft_engine::model::utf7::decode(&f.folder);
+            [tf!("{name}: {value}", name = tl!("News feed"), value = whole(&name)), tf!("Link: {link}", link = whole(&f.url))]
+        };
+        match command {
+            "feed.add" => vec![tf!("Link: {link}", link = whole(text("url").unwrap_or_default()))],
+            "feed.openPage" => {
+                let page = text("key").and_then(MessageKey::from_id).and_then(|k| s.feed_page(&k)).unwrap_or_default();
+                vec![tf!("Link: {link}", link = whole(&page))]
+            }
+            "feed.remove" => {
+                let mut out: Vec<String> = if params.get("all").and_then(Value::as_bool) == Some(true) {
+                    s.feeds().iter().flat_map(feed).collect()
+                } else {
+                    text("feed").and_then(|f| s.feed_named(f).ok()).into_iter().flat_map(feed).collect()
+                };
+                out.push(tl!("Deleted for good: it can't be undone").to_string());
+                out
+            }
+            _ => Vec::new(),
+        }
     }
 
     /// A Quick Step edited: what it does as it is, then as it would.

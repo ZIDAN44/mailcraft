@@ -2994,3 +2994,32 @@ count	occurrences	次
 	Refresh feeds	重新整理摘要
 	Remove feed	移除摘要
 	Rename feed	重新命名摘要
+	Add feed…	新增摘要…
+	Remove all feeds…	移除所有摘要…
+	Remove all feeds?	要移除所有摘要嗎？
+	Remove feed…	移除摘要…
+	Remove feed?	要移除摘要嗎？
+	Rename feed…	重新命名摘要…
+	Open website	開啟網站
+	Copy feed address	複製摘要位址
+	The last refresh failed: {error}	上次重新整理失敗：{error}
+	Reading the feed…	正在讀取摘要…
+	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	新項目會進入各自的資料夾，保存在這部電腦上。摘要每小時重新讀取一次，如果摘要有要求則間隔更長。
+	Address of an RSS or Atom feed	RSS 或 Atom 摘要的位址
+	“{name}” and its items will be removed from MailCraft. This can't be undone.	「{name}」及其項目將從 MailCraft 中移除。此動作無法復原。
+	Every feed and its items will be removed from MailCraft. This can't be undone.	所有摘要及其項目都將從 MailCraft 中移除。此動作無法復原。
+	News feed…	新聞摘要…
+	News feed	新聞摘要
+	You follow no feed.	你沒有追蹤任何摘要。
+	Feeds you follow: {n}	已追蹤的摘要：{n}
+	you follow that feed already	你已追蹤該摘要
+	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	該位址是網頁而不是摘要：請在網頁上尋找名為 RSS、Atom 或 feed 的連結
+	that address doesn't give an RSS or Atom feed	該位址不提供 RSS 或 Atom 摘要
+	the feed is damaged: it can't be read	摘要已損毀，無法讀取
+	the feed is damaged: only the items before that were read	摘要已損毀：只讀取了損毀處之前的項目
+	there's no feed at that address	該位址沒有摘要
+	the feed's server wants a sign-in, which MailCraft can't give	摘要的伺服器要求登入，MailCraft 不支援
+	the feed's server is busy: MailCraft tries again later	摘要的伺服器忙碌：MailCraft 稍後會重試
+	RSS feeds	RSS 摘要
+	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	追蹤網站的 RSS 和 Atom 摘要：每篇新文章都會進入郵件旁「RSS 摘要」下的資料夾。
+	Feed name	摘要名稱

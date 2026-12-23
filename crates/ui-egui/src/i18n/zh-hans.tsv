@@ -2991,3 +2991,32 @@ count	occurrences	次
 	Refresh feeds	刷新源
 	Remove feed	移除源
 	Rename feed	重命名源
+	Add feed…	添加源…
+	Remove all feeds…	移除所有源…
+	Remove all feeds?	移除所有源？
+	Remove feed…	移除源…
+	Remove feed?	移除源？
+	Rename feed…	重命名源…
+	Open website	打开网站
+	Copy feed address	复制源地址
+	The last refresh failed: {error}	上次刷新失败：{error}
+	Reading the feed…	正在读取源…
+	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	新条目会进入各自的文件夹，保存在这台计算机上。源每小时重新读取一次，如果源有要求则间隔更长。
+	Address of an RSS or Atom feed	RSS 或 Atom 源的地址
+	“{name}” and its items will be removed from MailCraft. This can't be undone.	“{name}”及其条目将从 MailCraft 中移除。此操作无法撤消。
+	Every feed and its items will be removed from MailCraft. This can't be undone.	所有源及其条目都将从 MailCraft 中移除。此操作无法撤消。
+	News feed…	新闻源…
+	News feed	新闻源
+	You follow no feed.	你没有关注任何源。
+	Feeds you follow: {n}	已关注的源：{n}
+	you follow that feed already	你已关注该源
+	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	该地址是网页而不是源：请在网页上查找名为 RSS、Atom 或 feed 的链接
+	that address doesn't give an RSS or Atom feed	该地址不提供 RSS 或 Atom 源
+	the feed is damaged: it can't be read	源已损坏，无法读取
+	the feed is damaged: only the items before that were read	源已损坏：只读取了损坏处之前的条目
+	there's no feed at that address	该地址没有源
+	the feed's server wants a sign-in, which MailCraft can't give	源的服务器要求登录，MailCraft 不支持
+	the feed's server is busy: MailCraft tries again later	源的服务器繁忙：MailCraft 稍后会重试
+	RSS feeds	RSS 源
+	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	关注网站的 RSS 和 Atom 源：每篇新文章都会进入邮件旁边“RSS 源”下的文件夹。
+	Feed name	源名称

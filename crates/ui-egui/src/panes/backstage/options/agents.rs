@@ -65,7 +65,9 @@ pub(super) fn agents(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action
                 );
                 for a in &s.accounts {
                     let id = a.config.id.as_str();
+                    let feeds = crate::feeds::heading(a);
                     let name = if a.config.email.is_empty() { a.config.name.as_str() } else { a.config.email.as_str() };
+                    let name = feeds.as_deref().unwrap_or(name);
                     setting_by(s, "options.agentsAccount", ui, t, false, name, None, |ui| {
                         let mut on = s.agent_sees(id);
                         if widgets::switch(ui, t, &mut on, name).changed() {

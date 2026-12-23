@@ -442,9 +442,13 @@ fn list_body(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>)
         ui.vertical_centered(|ui| {
             ui.add_space(60.0);
             let (r, _) = ui.allocate_exact_size(vec2(44.0, 44.0), Sense::hover());
-            icons::paint(ui.painter(), r, if s.search.is_some() { Icon::Search } else { Icon::Inbox }, t.faint);
+            let feed = crate::feeds::empty_says(s).filter(|_| s.filter == ListFilter::All);
+            let icon = feed.as_ref().map_or(if s.search.is_some() { Icon::Search } else { Icon::Inbox }, |f| f.0);
+            icons::paint(ui.painter(), r, icon, t.faint);
             ui.add_space(8.0);
-            let msg = if s.search_progress().is_some_and(|p| !p.done) {
+            let msg = if let Some((_, says)) = &feed {
+                says.as_str()
+            } else if s.search_progress().is_some_and(|p| !p.done) {
                 tl!("Searching…")
             } else if s.search.as_ref().is_some_and(|(_, scope)| *scope == SearchScope::All) {
                 tl!("No results. Try fewer words.")

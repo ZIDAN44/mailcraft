@@ -2986,3 +2986,32 @@ count	occurrences	occurrences
 	Refresh feeds	Actualiser les flux
 	Remove feed	Supprimer le flux
 	Rename feed	Renommer le flux
+	Add feed…	Ajouter un flux…
+	Remove all feeds…	Supprimer tous les flux…
+	Remove all feeds?	Supprimer tous les flux ?
+	Remove feed…	Supprimer le flux…
+	Remove feed?	Supprimer le flux ?
+	Rename feed…	Renommer le flux…
+	Open website	Ouvrir le site web
+	Copy feed address	Copier l’adresse du flux
+	The last refresh failed: {error}	La dernière actualisation a échoué : {error}
+	Reading the feed…	Lecture du flux…
+	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	Les nouveaux articles arrivent dans leur propre dossier, conservé sur cet ordinateur. Le flux est relu toutes les heures, ou moins souvent s’il le demande.
+	Address of an RSS or Atom feed	Adresse d’un flux RSS ou Atom
+	“{name}” and its items will be removed from MailCraft. This can't be undone.	« {name} » et ses articles seront supprimés de MailCraft. Cette action est irréversible.
+	Every feed and its items will be removed from MailCraft. This can't be undone.	Tous les flux et leurs articles seront supprimés de MailCraft. Cette action est irréversible.
+	News feed…	Flux d’actualités…
+	News feed	Flux d’actualités
+	You follow no feed.	Vous ne suivez aucun flux.
+	Feeds you follow: {n}	Flux suivis : {n}
+	you follow that feed already	vous suivez déjà ce flux
+	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	cette adresse mène à une page web, pas à un flux : cherchez-y un lien nommé RSS, Atom ou flux
+	that address doesn't give an RSS or Atom feed	cette adresse ne donne pas de flux RSS ou Atom
+	the feed is damaged: it can't be read	le flux est endommagé : il est illisible
+	the feed is damaged: only the items before that were read	le flux est endommagé : seuls les articles qui précèdent ont été lus
+	there's no feed at that address	il n’y a pas de flux à cette adresse
+	the feed's server wants a sign-in, which MailCraft can't give	le serveur du flux demande une connexion, que MailCraft ne permet pas
+	the feed's server is busy: MailCraft tries again later	le serveur du flux est occupé : MailCraft réessaiera plus tard
+	RSS feeds	Flux RSS
+	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Suivez les flux RSS et Atom des sites web : chaque nouvel article arrive dans un dossier à côté de vos e-mails, sous Flux RSS.
+	Feed name	Nom du flux

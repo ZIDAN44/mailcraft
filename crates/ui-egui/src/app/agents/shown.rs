@@ -803,7 +803,7 @@ impl MailApp {
             out.push(tf!("Folder on this computer: {dir}", dir = whole(dir)));
         }
         if command.starts_with("folder.") {
-            let account = text("account").map(str::to_string).or_else(|| s.current_account().map(|a| a.config.id.clone())).unwrap_or_default();
+            let account = text("account").map(str::to_string).or_else(|| s.account_for(command).map(|a| a.config.id.clone())).unwrap_or_default();
             let role = text("role").and_then(mailcraft_engine::model::FolderRole::from_code);
             let folder = text("folder").map(str::to_string).or_else(|| role.and_then(|r| s.account(&account)?.folder(r)).map(|f| f.path.clone()));
             if let Some(f) = &folder {

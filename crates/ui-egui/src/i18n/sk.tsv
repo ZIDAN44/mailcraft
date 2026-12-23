@@ -3000,3 +3000,32 @@ count	occurrences	opakovaní
 	Refresh feeds	Obnoviť kanály
 	Remove feed	Odstrániť kanál
 	Rename feed	Premenovať kanál
+	Add feed…	Pridať kanál…
+	Remove all feeds…	Odstrániť všetky kanály…
+	Remove all feeds?	Odstrániť všetky kanály?
+	Remove feed…	Odstrániť kanál…
+	Remove feed?	Odstrániť kanál?
+	Rename feed…	Premenovať kanál…
+	Open website	Otvoriť webovú lokalitu
+	Copy feed address	Kopírovať adresu kanála
+	The last refresh failed: {error}	Posledné obnovenie zlyhalo: {error}
+	Reading the feed…	Kanál sa číta…
+	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	Nové položky prichádzajú do vlastného priečinka v tomto počítači. Kanál sa znova číta každú hodinu alebo zriedkavejšie, ak o to požiada.
+	Address of an RSS or Atom feed	Adresa kanála RSS alebo Atom
+	“{name}” and its items will be removed from MailCraft. This can't be undone.	„{name}“ a jeho položky sa odstránia z MailCraftu. Túto akciu nemožno vrátiť späť.
+	Every feed and its items will be removed from MailCraft. This can't be undone.	Všetky kanály a ich položky sa odstránia z MailCraftu. Túto akciu nemožno vrátiť späť.
+	News feed…	Spravodajský kanál…
+	News feed	Spravodajský kanál
+	You follow no feed.	Nesledujete žiadny kanál.
+	Feeds you follow: {n}	Sledované kanály: {n}
+	you follow that feed already	tento kanál už sledujete
+	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	táto adresa vedie na webovú stránku, nie na kanál: hľadajte na nej odkaz s názvom RSS, Atom alebo kanál
+	that address doesn't give an RSS or Atom feed	táto adresa neposkytuje kanál RSS ani Atom
+	the feed is damaged: it can't be read	kanál je poškodený a nedá sa prečítať
+	the feed is damaged: only the items before that were read	kanál je poškodený: prečítali sa iba predchádzajúce položky
+	there's no feed at that address	na tejto adrese nie je žiadny kanál
+	the feed's server wants a sign-in, which MailCraft can't give	server kanála vyžaduje prihlásenie, ktoré MailCraft nepodporuje
+	the feed's server is busy: MailCraft tries again later	server kanála je zaneprázdnený: MailCraft to skúsi neskôr
+	RSS feeds	Kanály RSS
+	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Sledujte kanály RSS a Atom webových lokalít: každý nový článok príde do priečinka vedľa vašej pošty v časti Kanály RSS.
+	Feed name	Názov kanála

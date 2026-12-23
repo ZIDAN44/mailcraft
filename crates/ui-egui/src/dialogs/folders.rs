@@ -55,10 +55,14 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             // The messages' own account's folders, then every other account's, each under its
             // name: mail goes into any of them (issue #82).
             let own = account.config.id.clone();
-            let others = s.accounts.iter().filter(|a| a.config.id != own);
+            // (Not the feeds' folders: nothing of the user's is kept there.)
+            let others = s.mail_accounts().filter(|a| a.config.id != own);
+            // (An item of a feed's goes back into its feed's folder, or into Deleted Items.)
+            let of_feeds = s.feed_folders_for(keys);
             let folders: Vec<&Folder> = std::iter::once(account)
                 .chain(others)
                 .flat_map(|a| a.folders.iter())
+                .filter(|f| s.feeds_account() != Some(f.account.as_str()) || of_feeds.contains(&f.path.as_str()))
                 .filter(|f| f.selectable && folder_matches(f, &needle))
                 .collect();
             // A click picks the folder and Move moves the mail there, as Move folder (issue #182):
@@ -110,7 +114,18 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
         }
         Dialog::FolderName { account, parent, rename, name, error } => {
             ui.set_width(crate::sizes::DIALOG_S);
-            title(ui, t, if rename.is_some() { "Rename folder" } else { "New folder" });
+            let feed = rename.as_deref().is_some_and(|path| s.feed_of(account, path).is_some());
+            title(
+                ui,
+                t,
+                if feed {
+                    "Rename feed"
+                } else if rename.is_some() {
+                    "Rename folder"
+                } else {
+                    "New folder"
+                },
+            );
             if rename.is_none() {
                 let place = parent.as_deref().and_then(|p| s.folder(account, p)).map(Folder::display_name);
                 let who = s.account(account).map(|a| a.shown_name().to_string()).unwrap_or_default();
@@ -121,8 +136,8 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                 ui.label(RichText::new(text).color(t.dim).small());
                 ui.add_space(4.0);
             }
-            label_over(ui, t, "Folder name");
-            let r = ui.add(crate::widgets::line_edit(name).desired_width(f32::INFINITY));
+            let label = label_over(ui, t, if feed { "Feed name" } else { "Folder name" });
+            let r = ui.add(crate::widgets::line_edit(name).desired_width(f32::INFINITY)).labelled_by(label);
             // As it opens: renaming, the name it has selected, so what's typed replaces it.
             let mut opening = ui.memory(|m| m.focused().is_none());
             crate::look::fields::focus_selecting_all(ui, &r, name, &mut opening);

@@ -447,7 +447,9 @@ fn start_in(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
     let folder_name = |account: &str, folder: &str| -> Option<String> {
         let a = s.account(account)?;
         let f = a.folders.iter().find(|f| f.path == folder)?;
+        let feeds = crate::feeds::heading(a);
         let who = if a.config.email.is_empty() { a.config.name.as_str() } else { a.config.email.as_str() };
+        let who = feeds.as_deref().unwrap_or(who);
         Some(format!("{who} › {}", crate::i18n::folder(f)))
     };
     let shown = match &s.prefs.start_in {

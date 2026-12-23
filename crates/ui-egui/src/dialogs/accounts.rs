@@ -10,6 +10,7 @@ pub(super) mod addresses;
 mod checking;
 pub(super) mod dav;
 mod editing;
+pub(super) mod feeds;
 mod forms;
 pub(super) mod ldap;
 pub(super) mod trust;

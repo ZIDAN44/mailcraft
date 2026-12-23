@@ -85,7 +85,11 @@ pub(super) fn html_bar(s: &Session, t: &Tokens, ui: &mut Ui, key: &MessageKey, p
                     // Shown by themselves elsewhere: why not on this one (every message's but Junk's
                     // and blocked senders', issue #276; a message file's sender is never taken on
                     // its word).
-                    let why = if s.prefs.auto_pictures && s.prefs.all_pictures && s.opened_file_name(key).is_none() {
+                    // (A news feed's items' never are: nobody sent them.)
+                    let of_feed = s.is_feed_item(key);
+                    let why = if of_feed {
+                        tl!("Pictures from the web are hidden to protect your privacy.")
+                    } else if s.prefs.auto_pictures && s.prefs.all_pictures && s.opened_file_name(key).is_none() {
                         tl!("This message is in Junk Email or its sender is blocked, so its pictures stay hidden.")
                     } else if s.prefs.auto_pictures {
                         tl!("This message looks suspicious or its sender couldn't be confirmed, so its pictures stay hidden.")
@@ -98,7 +102,7 @@ pub(super) fn html_bar(s: &Session, t: &Tokens, ui: &mut Ui, key: &MessageKey, p
                     }
                     // Not for a message file opened to be looked at: who it says it's from may be
                     // anyone, so nothing is trusted on its word.
-                    let who = if s.opened_file_name(key).is_some() { String::new() } else { p.from.email.clone() };
+                    let who = if of_feed || s.opened_file_name(key).is_some() { String::new() } else { p.from.email.clone() };
                     if !who.is_empty() && ui.link(tf!("Always show from {sender}", sender = who)).clicked() {
                         acts.push(Action::Run("message.showPictures", json!({"always": true})));
                     }

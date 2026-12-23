@@ -261,7 +261,7 @@ pub(crate) fn quick_steps_menu(ui: &mut egui::Ui, s: &Session, acts: &mut Vec<Ac
         if i < 9 {
             b = b.shortcut_text(tf!("Ctrl+Shift+{n}", n = i + 1));
         }
-        if ui.add_enabled(has, b).clicked() {
+        if ui.add_enabled(has && feeds::quick_step(s, q), b).clicked() {
             acts.push(Action::Run("quickStep.run", json!({"index": i})));
             ui.close();
         }
@@ -286,7 +286,7 @@ pub(crate) fn quick_steps_menu(ui: &mut egui::Ui, s: &Session, acts: &mut Vec<Ac
 /// The Junk menu: block the selection's senders, or never block them (or their domain), and
 /// the lists themselves (File › Options).
 pub(crate) fn junk_menu(ui: &mut egui::Ui, s: &Session, acts: &mut Vec<Action>) {
-    let has = !s.selection.is_empty();
+    let has = !s.selection.is_empty() && !feeds::any_selected(s);
     for (id, label, tip) in [
         ("junk.blockSender", "Block sender", "Their mail goes to Junk Email from now on"),
         ("junk.neverBlockSender", "Never block sender", "Their mail is never treated as junk"),

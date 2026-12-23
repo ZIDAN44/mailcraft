@@ -463,7 +463,7 @@ fn open(s: &Session, t: &Tokens, ui: &mut Ui, b: &mut Backstage, acts: &mut Vec<
                 "Bring in an Outlook data file (.pst, .ost) or a MailCraft one (.mailcraft). It opens as a mailbox of its own, with its folders, kept on this computer."
             )),
             |ui| {
-                let files: Vec<&str> = s.accounts.iter().filter(|a| a.is_data_file()).map(|a| a.config.email.as_str()).collect();
+                let files: Vec<&str> = s.accounts.iter().filter(|a| a.is_data_file() && !a.is_feeds()).map(|a| a.config.email.as_str()).collect();
                 let open_now = (!files.is_empty()).then(|| tf!("Open now: {files}", files = files.join(", ")));
                 // A row named for what it opens, what's open now under it (the faint status was its
                 // only label, beside a second "Open…").
@@ -516,7 +516,7 @@ fn open(s: &Session, t: &Tokens, ui: &mut Ui, b: &mut Backstage, acts: &mut Vec<
             .as_deref()
             .and_then(|id| s.account(id))
             .or_else(|| s.current_account())
-            .or_else(|| s.accounts.first())
+            .or_else(|| s.mail_accounts().next())
             .map(|a| (a.config.id.clone(), account_label(a)));
         card(
             ui,
@@ -539,7 +539,7 @@ fn open(s: &Session, t: &Tokens, ui: &mut Ui, b: &mut Backstage, acts: &mut Vec<
                             .width(300.0)
                             .selected_text(label)
                             .show_choices(ui, |ui| {
-                                for a in &s.accounts {
+                                for a in s.mail_accounts() {
                                     if ui.selectable_label(&a.config.id == id, account_label(a)).clicked() {
                                         b.export = Some(a.config.id.clone());
                                     }
@@ -547,7 +547,7 @@ fn open(s: &Session, t: &Tokens, ui: &mut Ui, b: &mut Backstage, acts: &mut Vec<
                             })
                             .response
                             .accessible_name(tl!("Account"));
-                        let ids: Vec<&String> = s.accounts.iter().map(|a| &a.config.id).collect();
+                        let ids: Vec<&String> = s.mail_accounts().map(|a| &a.config.id).collect();
                         let mut at = id;
                         crate::drop_down::keys(ui, &r, &mut at, &ids);
                         if at != id {
@@ -558,6 +558,22 @@ fn open(s: &Session, t: &Tokens, ui: &mut Ui, b: &mut Backstage, acts: &mut Vec<
             },
         );
     }
+    // News feeds (issue #543): the way to the first one that says what they are.
+    card(
+        ui,
+        t,
+        tl!("News feeds"),
+        Some(tl!("Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.")),
+        |ui| {
+            let n = s.feeds().len();
+            let now = if n == 0 { tl!("You follow no feed.").to_string() } else { tf!("Feeds you follow: {n}", n = crate::i18n::number(n as u64)) };
+            setting_row(ui, t, true, name(t, tl!("News feed")), Some(note(t, &now)), |ui| {
+                if ui.add_enabled(!s.prefs.work_offline, egui::Button::new(tl!("Add feed…"))).clicked() {
+                    acts.push(Action::Dialog(Dialog::add_feed()));
+                }
+            });
+        },
+    );
     // Rules to a file and back, as Outlook's Import and Export Rules.
     card(ui, t, tl!("Rules"), None, |ui| {
         setting_row(

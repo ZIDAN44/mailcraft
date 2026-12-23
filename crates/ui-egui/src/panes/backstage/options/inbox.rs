@@ -77,7 +77,7 @@ fn answered_invites(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>
         },
     );
     if s.prefs.answered_invites == AnsweredInvites::Move {
-        for a in &s.accounts {
+        for a in s.mail_accounts() {
             let label = tf!("Folder for {email}", email = a.config.email);
             setting_by(s, "options.answeredInvites", ui, t, false, &label, None, |ui| {
                 let chosen = s.prefs.answered_folders.get(&a.config.id);

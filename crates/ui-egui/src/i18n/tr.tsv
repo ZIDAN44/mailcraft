@@ -2986,3 +2986,32 @@ count	occurrences	kez
 	Refresh feeds	Akışları yenile
 	Remove feed	Akışı kaldır
 	Rename feed	Akışı yeniden adlandır
+	Add feed…	Akış ekle…
+	Remove all feeds…	Tüm akışları kaldır…
+	Remove all feeds?	Tüm akışlar kaldırılsın mı?
+	Remove feed…	Akışı kaldır…
+	Remove feed?	Akış kaldırılsın mı?
+	Rename feed…	Akışı yeniden adlandır…
+	Open website	Web sitesini aç
+	Copy feed address	Akış adresini kopyala
+	The last refresh failed: {error}	Son yenileme başarısız oldu: {error}
+	Reading the feed…	Akış okunuyor…
+	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	Yeni öğeler bu bilgisayarda tutulan kendi klasörlerine gelir. Akış her saat, isterse daha seyrek yeniden okunur.
+	Address of an RSS or Atom feed	Bir RSS veya Atom akışının adresi
+	“{name}” and its items will be removed from MailCraft. This can't be undone.	“{name}” ve öğeleri MailCraft’tan kaldırılacak. Bu geri alınamaz.
+	Every feed and its items will be removed from MailCraft. This can't be undone.	Tüm akışlar ve öğeleri MailCraft’tan kaldırılacak. Bu geri alınamaz.
+	News feed…	Haber akışı…
+	News feed	Haber akışı
+	You follow no feed.	Hiçbir akışı takip etmiyorsunuz.
+	Feeds you follow: {n}	Takip ettiğiniz akışlar: {n}
+	you follow that feed already	bu akışı zaten takip ediyorsunuz
+	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	bu adres bir akış değil, web sayfası veriyor: sayfada RSS, Atom veya akış adlı bir bağlantı arayın
+	that address doesn't give an RSS or Atom feed	bu adres bir RSS veya Atom akışı vermiyor
+	the feed is damaged: it can't be read	akış bozuk: okunamıyor
+	the feed is damaged: only the items before that were read	akış bozuk: yalnızca öncesindeki öğeler okundu
+	there's no feed at that address	bu adreste akış yok
+	the feed's server wants a sign-in, which MailCraft can't give	akışın sunucusu oturum açmayı istiyor, MailCraft bunu yapamıyor
+	the feed's server is busy: MailCraft tries again later	akışın sunucusu meşgul: MailCraft daha sonra yeniden dener
+	RSS feeds	RSS akışları
+	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Web sitelerinin RSS ve Atom akışlarını takip edin: her yeni makale, postalarınızın yanında, RSS akışları altındaki bir klasöre gelir.
+	Feed name	Akış adı

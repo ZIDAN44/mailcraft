@@ -480,11 +480,18 @@ fn toolbar_row(ui: &mut Ui, s: &Session, st: &UiState, key: &MessageKey, acts: &
         // does, the main window left as it was (it opened the message, and wrote the answer in
         // the list's place with the reading pane off). This one stays, to read while answering,
         // unless chosen otherwise in the options, as Outlook's.
+        // An item of a news feed (issue #543) has nobody to answer: its page on the web instead.
+        if s.is_feed_item(key) && feeds::has_page(ui.ctx(), s, key) && widgets::tool_button(ui, Icon::Globe, "Open web page", t, true).clicked() {
+            acts.push(here(feeds::open_page()));
+        }
         for (id, icon, label) in [
             ("message.reply", Icon::Reply, "Reply"),
             ("message.replyAll", Icon::ReplyAll, "Reply all"),
             ("message.forward", Icon::Forward, "Forward"),
         ] {
+            if !feeds::for_message(s, id, key) {
+                continue;
+            }
             if widgets::tool_button(ui, icon, label, t, true).clicked() {
                 let answer = Action::Run(id, json!({"key": key.to_id()}));
                 acts.push(if s.prefs.reply_closes_window { Action::InTurn(vec![answer, close()]) } else { answer });
@@ -492,6 +499,9 @@ fn toolbar_row(ui: &mut Ui, s: &Session, st: &UiState, key: &MessageKey, acts: &
         }
         widgets::group_sep(ui, t);
         for (id, icon, label) in [("mail.delete", Icon::Delete, "Delete"), ("mail.archive", Icon::Archive, "Archive")] {
+            if !feeds::for_message(s, id, key) {
+                continue;
+            }
             if widgets::tool_button(ui, icon, label, t, true).clicked() {
                 // The window closes once the message is gone.
                 // (The keys held are this window's, not the main one's.)

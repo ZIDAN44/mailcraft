@@ -2985,3 +2985,32 @@ count	occurrences	apariții
 	Refresh feeds	Reîmprospătează fluxurile
 	Remove feed	Elimină fluxul
 	Rename feed	Redenumește fluxul
+	Add feed…	Adaugă un flux…
+	Remove all feeds…	Elimină toate fluxurile…
+	Remove all feeds?	Elimini toate fluxurile?
+	Remove feed…	Elimină fluxul…
+	Remove feed?	Elimini fluxul?
+	Rename feed…	Redenumește fluxul…
+	Open website	Deschide site-ul web
+	Copy feed address	Copiază adresa fluxului
+	The last refresh failed: {error}	Ultima reîmprospătare nu a reușit: {error}
+	Reading the feed…	Se citește fluxul…
+	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	Articolele noi ajung într-un folder propriu, păstrat pe acest computer. Fluxul este citit din nou la fiecare oră sau mai rar, dacă solicită acest lucru.
+	Address of an RSS or Atom feed	Adresa unui flux RSS sau Atom
+	“{name}” and its items will be removed from MailCraft. This can't be undone.	„{name}” și articolele sale vor fi eliminate din MailCraft. Acțiunea nu poate fi anulată.
+	Every feed and its items will be removed from MailCraft. This can't be undone.	Toate fluxurile și articolele lor vor fi eliminate din MailCraft. Acțiunea nu poate fi anulată.
+	News feed…	Flux de știri…
+	News feed	Flux de știri
+	You follow no feed.	Nu urmărești niciun flux.
+	Feeds you follow: {n}	Fluxuri urmărite: {n}
+	you follow that feed already	urmărești deja acest flux
+	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	această adresă duce la o pagină web, nu la un flux: caută în ea un link numit RSS, Atom sau flux
+	that address doesn't give an RSS or Atom feed	această adresă nu oferă un flux RSS sau Atom
+	the feed is damaged: it can't be read	fluxul este deteriorat: nu poate fi citit
+	the feed is damaged: only the items before that were read	fluxul este deteriorat: au fost citite doar articolele dinainte
+	there's no feed at that address	nu există niciun flux la această adresă
+	the feed's server wants a sign-in, which MailCraft can't give	serverul fluxului cere o conectare, pe care MailCraft nu o poate oferi
+	the feed's server is busy: MailCraft tries again later	serverul fluxului este ocupat: MailCraft încearcă din nou mai târziu
+	RSS feeds	Fluxuri RSS
+	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Urmărește fluxurile RSS și Atom ale site-urilor web: fiecare articol nou ajunge într-un folder lângă e-mailurile tale, sub Fluxuri RSS.
+	Feed name	Numele fluxului

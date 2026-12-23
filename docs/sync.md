@@ -188,6 +188,24 @@ messages with strings get stable numbers in their place, used as UIDs under UIDV
   server too. SOGo mails the organizer itself for any answer changed in a copy it has, so
   MailCraft stores the copy there without its guests first, then with the answer it mails.
 
+## News feeds
+
+A feed followed (RSS or Atom) is read by `crates/net/src/protocols/web_feed.rs` and filed by
+`crates/engine/src/session/accounts/feeds.rs`.
+
+- The feeds are folders of one account of their own, "RSS feeds", which has no server: it's made
+  with the first feed and goes with the last. Nothing in it is sent, synced or moved by rules.
+- A feed is read when it's added, then every hour, or as seldom as it asks for (`ttl`,
+  `sy:updatePeriod`) up to a day. The request carries the `ETag` and `Last-Modified` the site gave
+  last time, no cookie, and nothing of who reads. A read is over within 90 seconds of reaching
+  the site, and takes 10 MB at most. One that fails is tried again in an hour.
+- An item becomes a message once, known by its id (`guid`, `atom:id`), else its link, else its
+  words. One that changed takes the place of the old, with its flags and its date; one deleted
+  stays deleted.
+- The newest 1,000 items of each feed are kept, and any flagged, pinned, in a category or open.
+- An address on the user's own network is read when the user gave it. A site that sends MailCraft
+  on to another server can only send it to the internet.
+
 ## Automatic replies on IMAP
 
 `crates/net/src/protocols/sieve.rs` sets automatic replies through ManageSieve. It writes a Sieve

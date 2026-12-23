@@ -76,7 +76,7 @@ pub(crate) fn subject_box_holds(ctx: &egui::Context, in_window: bool, key: &Mess
 
 /// Whether message `o`'s subject can be changed here (issue #392).
 fn subject_editable(s: &Session, o: &Open<'_>) -> bool {
-    o.summary.is_some_and(|m| s.subject_refused_for(&o.r.key, m).is_none())
+    !s.is_feed_item(&o.r.key) && o.summary.is_some_and(|m| s.subject_refused_for(&o.r.key, m).is_none())
 }
 
 /// The subject made a box to type a new one in, the one it has in it, all of it selected.
@@ -196,6 +196,8 @@ fn sender_card(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, acts: &mut 
     let t = &st.tokens;
     let p = o.p;
     let actions = has_actions(s, o);
+    let of_feed = s.is_feed_item(&o.r.key);
+    let actions_w = actions_w(of_feed);
     let mut drawn = false;
     ui.horizontal_top(|ui| {
         let (ar, _) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::hover());
@@ -214,11 +216,11 @@ fn sender_card(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, acts: &mut 
         );
         // The date on the name's line, before the actions, when there's room for both (under
         // them, it sat on the To and Cc lines, off the name's).
-        let inline = actions && ui.available_width() - ACTIONS_W - date.size().x - 12.0 - 16.0 >= 260.0;
+        let inline = actions && ui.available_width() - actions_w - date.size().x - 12.0 - 16.0 >= 260.0;
         let end = if inline {
-            ACTIONS_W + 12.0 + date.size().x
+            actions_w + 12.0 + date.size().x
         } else if actions {
-            date.size().x.max(ACTIONS_W)
+            date.size().x.max(actions_w)
         } else {
             date.size().x
         };
@@ -231,17 +233,23 @@ fn sender_card(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, acts: &mut 
             ui.spacing_mut().item_spacing.y = 2.0;
             ui.spacing_mut().interact_size.y = 16.0;
             ui.horizontal_wrapped(|ui| {
-                let name = person_link(ui, t, RichText::new(p.from.display()).font(theme::semibold(crate::sizes::BODY)).color(t.text));
-                person_menus(s, t, &name, &p.from, acts);
+                let from = RichText::new(p.from.display()).font(theme::semibold(crate::sizes::BODY)).color(t.text);
+                // (A news feed's item is from a web site: nobody to write to, or to keep.)
+                if of_feed {
+                    ui.label(from);
+                } else {
+                    let name = person_link(ui, t, from);
+                    person_menus(s, t, &name, &p.from, acts);
+                }
                 if !p.from.name.is_empty() {
                     ui.label(RichText::new(format!("<{}>", p.from.email)).color(t.dim));
                 }
                 // From outside the organisation (issue #29, with the tag on).
-                if s.is_external(&p.from.email) {
+                if !of_feed && s.is_external(&p.from.email) {
                     let _ = external_tag(ui, t);
                 }
                 let known = known_contact(s, &p.from.email).is_some();
-                if !known && !p.from.email.is_empty() && widgets::tiny_icon_button(ui, Icon::PersonAdd, "Add to contacts", t).clicked() {
+                if !known && !of_feed && !p.from.email.is_empty() && widgets::tiny_icon_button(ui, Icon::PersonAdd, "Add to contacts", t).clicked() {
                     acts.push(Action::Dialog(crate::Dialog::contact_from(&p.from)));
                 }
             });
@@ -303,7 +311,7 @@ fn sender_card(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, acts: &mut 
                 // At the row's end, the date under the actions' end.
                 let end = if crate::i18n::current().rtl() { egui::Align::Min } else { egui::Align::Max };
                 if inline {
-                    ui.allocate_ui_with_layout(vec2(ACTIONS_W, 32.0), crate::bidi::row_from_start(egui::Align::Center), |ui| {
+                    ui.allocate_ui_with_layout(vec2(actions_w, 32.0), crate::bidi::row_from_start(egui::Align::Center), |ui| {
                         message_actions(s, st, ui, o, acts);
                     });
                     drawn = true;
@@ -315,7 +323,7 @@ fn sender_card(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, acts: &mut 
                 }
                 ui.with_layout(egui::Layout::top_down(end), |ui| {
                     if actions {
-                        ui.allocate_ui_with_layout(vec2(ACTIONS_W, 32.0), crate::bidi::row_from_start(egui::Align::Center), |ui| {
+                        ui.allocate_ui_with_layout(vec2(actions_w, 32.0), crate::bidi::row_from_start(egui::Align::Center), |ui| {
                             message_actions(s, st, ui, o, acts);
                         });
                         drawn = true;
@@ -367,8 +375,11 @@ fn fold_link(ui: &mut Ui, t: &Tokens, text: String) -> egui::Response {
     ui.add(egui::Button::new(RichText::new(text).color(t.accent).small()).frame(false))
 }
 
-/// The width of a message's actions: five buttons, two points apart.
-const ACTIONS_W: f32 = 5.0 * 32.0 + 4.0 * 2.0;
+/// The width of a message's actions: five buttons, two points apart; of a feed's item, three.
+fn actions_w(of_feed: bool) -> f32 {
+    let n = if of_feed { 3.0 } else { 5.0 };
+    n * 32.0 + (n - 1.0) * 2.0
+}
 
 /// Whether the message has Reply, Forward and the rest over it (not an Outbox item or a draft,
 /// which have their own; not in a window of its own, whose ribbon has them).
@@ -386,17 +397,25 @@ fn message_actions(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, acts: &
     let t = st.tokens;
     let (r, p) = (o.r, o.p);
     ui.spacing_mut().item_spacing.x = 2.0;
-    if widgets::icon_action(ui, Icon::Reply, "Reply", &t).clicked() {
-        acts.push(Action::Run("mail.reply", json!({})));
-    }
-    if widgets::icon_action(ui, Icon::ReplyAll, "Reply all", &t).clicked() {
-        acts.push(Action::Run("mail.replyAll", json!({})));
+    // An item of a news feed (issue #543) is from nobody to answer: the page it's of instead.
+    let of_feed = s.is_feed_item(&r.key);
+    if of_feed {
+        if crate::feeds::has_page(ui.ctx(), s, &r.key) && widgets::icon_action(ui, Icon::Globe, "Open web page", &t).clicked() {
+            acts.push(crate::feeds::open_page());
+        }
+    } else {
+        if widgets::icon_action(ui, Icon::Reply, "Reply", &t).clicked() {
+            acts.push(Action::Run("mail.reply", json!({})));
+        }
+        if widgets::icon_action(ui, Icon::ReplyAll, "Reply all", &t).clicked() {
+            acts.push(Action::Run("mail.replyAll", json!({})));
+        }
     }
     if widgets::icon_action(ui, Icon::Forward, "Forward", &t).clicked() {
         acts.push(Action::Run("mail.forward", json!({})));
     }
     // Not to a reaction itself, a list's mail, or encrypted mail (it would go unencrypted).
-    if o.summary.is_none_or(|m| m.reaction.is_empty() && !m.bulk) && !p.bulk && r.security.as_ref().is_none_or(|sec| sec.lock.is_none()) {
+    if !of_feed && o.summary.is_none_or(|m| m.reaction.is_empty() && !m.bulk) && !p.bulk && r.security.as_ref().is_none_or(|sec| sec.lock.is_none()) {
         reactions::react_button(ui, &t, acts);
     }
     // More, as Outlook's ⋯: Snooze, Print, Save and the rest.
@@ -404,7 +423,7 @@ fn message_actions(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, acts: &
     crate::menus::drop_down(&more).show(|ui| {
         // Issue #274: Snooze beside the message, as the ribbon's (what's selected: the message
         // open).
-        if !s.selection.is_empty() {
+        if !s.selection.is_empty() && !of_feed {
             crate::menus::submenu(ui, tl!("Snooze"), |ui| crate::organize::snooze_menu(ui, s, &t, acts));
         }
         if ui.button(tl!("Print")).on_hover_text(tl!("Print, or open as a PDF to print from the viewer")).clicked() {
@@ -425,7 +444,7 @@ fn message_actions(s: &Session, st: &UiState, ui: &mut Ui, o: &Open<'_>, acts: &
             ui.close();
         }
         ui.separator();
-        if ui.button(tl!("Reply with meeting")).clicked() {
+        if !of_feed && ui.button(tl!("Reply with meeting")).clicked() {
             acts.push(Action::Dialog(crate::Dialog::meeting_from(s, p)));
             ui.close();
         }

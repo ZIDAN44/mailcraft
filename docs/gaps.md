@@ -527,6 +527,20 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   trusted by choice are for an account's mail servers alone, and a portable copy leaves nothing
   in the computer's keychain.
 
+### 39. News feeds: what isn't done yet
+
+- **Impact:** A feed is followed by its own address (#543): given a page's, MailCraft says it's a
+  web page and doesn't look for the feed on it. A list of feeds from another reader (OPML) isn't
+  imported or exported, feeds can't be put in groups, and a feed that wants a sign-in, or one in
+  JSON Feed's format, isn't read. A podcast's sound is a link in its item, not a download. Rules
+  and **Focused** don't sort items, and an item can't be snoozed. In the browser, only a feed
+  whose site lets other sites' pages read it comes in.
+- **Workaround:** Copy the address of the link called RSS, Atom or feed on the site's page, and
+  add the feeds of another reader one by one.
+- **Cause:** The first version follows RSS and Atom as they're used most. Reading a page to find
+  its feed means asking a site for more than the address given. The browser's rule is the web's
+  own (CORS), as for calendars subscribed to.
+
 ## Not planned
 
 These are outside MailCraft's control, or accepted as they are.

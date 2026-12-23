@@ -2999,3 +2999,32 @@ count	occurrences	wystąpieniach
 	Refresh feeds	Odśwież kanały
 	Remove feed	Usuń kanał
 	Rename feed	Zmień nazwę kanału
+	Add feed…	Dodaj kanał…
+	Remove all feeds…	Usuń wszystkie kanały…
+	Remove all feeds?	Usunąć wszystkie kanały?
+	Remove feed…	Usuń kanał…
+	Remove feed?	Usunąć kanał?
+	Rename feed…	Zmień nazwę kanału…
+	Open website	Otwórz witrynę
+	Copy feed address	Kopiuj adres kanału
+	The last refresh failed: {error}	Ostatnie odświeżanie nie powiodło się: {error}
+	Reading the feed…	Odczytywanie kanału…
+	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	Nowe wpisy trafiają do własnego folderu na tym komputerze. Kanał jest odczytywany ponownie co godzinę lub rzadziej, jeśli o to prosi.
+	Address of an RSS or Atom feed	Adres kanału RSS lub Atom
+	“{name}” and its items will be removed from MailCraft. This can't be undone.	„{name}” i jego wpisy zostaną usunięte z MailCraft. Tego nie można cofnąć.
+	Every feed and its items will be removed from MailCraft. This can't be undone.	Wszystkie kanały i ich wpisy zostaną usunięte z MailCraft. Tego nie można cofnąć.
+	News feed…	Kanał wiadomości…
+	News feed	Kanał wiadomości
+	You follow no feed.	Nie obserwujesz żadnego kanału.
+	Feeds you follow: {n}	Obserwowane kanały: {n}
+	you follow that feed already	już obserwujesz ten kanał
+	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	ten adres prowadzi do strony internetowej, a nie do kanału: poszukaj na niej łącza o nazwie RSS, Atom lub kanał
+	that address doesn't give an RSS or Atom feed	ten adres nie udostępnia kanału RSS ani Atom
+	the feed is damaged: it can't be read	kanał jest uszkodzony i nie można go odczytać
+	the feed is damaged: only the items before that were read	kanał jest uszkodzony: odczytano tylko wcześniejsze wpisy
+	there's no feed at that address	pod tym adresem nie ma kanału
+	the feed's server wants a sign-in, which MailCraft can't give	serwer kanału wymaga logowania, którego MailCraft nie obsługuje
+	the feed's server is busy: MailCraft tries again later	serwer kanału jest zajęty: MailCraft spróbuje ponownie później
+	RSS feeds	Kanały RSS
+	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Obserwuj kanały RSS i Atom witryn: każdy nowy artykuł trafia do folderu obok poczty, w sekcji Kanały RSS.
+	Feed name	Nazwa kanału

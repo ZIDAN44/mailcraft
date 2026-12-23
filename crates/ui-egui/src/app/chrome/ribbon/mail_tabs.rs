@@ -5,7 +5,7 @@ use crate::*;
 
 /// Whether a command can run now (its button is greyed out when it can't).
 pub(super) fn enabled(s: &Session, id: &str) -> bool {
-    s.registry().get(id).is_some_and(|c| (c.enabled)(s).is_none()) && s.command_locked(id).is_none()
+    s.registry().get(id).is_some_and(|c| (c.enabled)(s).is_none()) && s.command_locked(id).is_none() && feeds::for_the_selection(s, id)
 }
 
 /// Home: the toolbar as the user made it (issue #380), Outlook's Home unless changed: new items,
@@ -47,6 +47,12 @@ fn mail_item(ui: &mut Ui, s: &Session, t: Tokens, id: &'static str, acts: &mut V
                 }
                 if ui.button(tl!("Contact")).clicked() {
                     acts.push(Action::Dialog(Dialog::new_contact()));
+                    ui.close();
+                }
+                // Not something to write: a site's news to follow, beside mail (issue #543).
+                ui.separator();
+                if ui.add_enabled(!s.prefs.work_offline, egui::Button::new(tl!("News feed…"))).clicked() {
+                    acts.push(Action::Dialog(Dialog::add_feed()));
                     ui.close();
                 }
             });
@@ -115,7 +121,7 @@ fn mail_item(ui: &mut Ui, s: &Session, t: Tokens, id: &'static str, acts: &mut V
             // Rules (issue #243: Home had no way to them): one made from the message, or all of them.
             let r = widgets::menu_tool_button(ui, Icon::Rules, "Rules", &t, true);
             crate::menus::drop_down(&r).show(|ui| {
-                let sender = s.first_selected().map(|m| m.from.email.clone()).filter(|e| !e.is_empty());
+                let sender = s.first_selected().filter(|m| !s.is_feed_item(&m.key)).map(|m| m.from.email.clone()).filter(|e| !e.is_empty());
                 if ui.add_enabled(sender.is_some(), egui::Button::new(tl!("Create rule…"))).clicked() {
                     let account = s.first_selected().map(|m| m.key.account.as_str());
                     acts.push(Action::Dialog(Dialog::rule_from(sender.as_deref().unwrap_or_default(), account)));
@@ -179,7 +185,7 @@ fn mail_item(ui: &mut Ui, s: &Session, t: Tokens, id: &'static str, acts: &mut V
             }
         }
         "mail.snooze" => {
-            let r = widgets::menu_tool_button(ui, Icon::Clock, "Snooze", &t, !s.selection.is_empty());
+            let r = widgets::menu_tool_button(ui, Icon::Clock, "Snooze", &t, !s.selection.is_empty() && !feeds::any_selected(s));
             crate::menus::drop_down(&r).show(|ui| organize::snooze_menu(ui, s, &t, acts));
         }
         "list.filter" => {

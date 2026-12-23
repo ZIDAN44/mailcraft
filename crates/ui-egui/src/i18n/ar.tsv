@@ -2990,3 +2990,32 @@ count	occurrences	مرات
 	Refresh feeds	تحديث الخلاصات
 	Remove feed	إزالة الخلاصة
 	Rename feed	إعادة تسمية الخلاصة
+	Add feed…	إضافة خلاصة…
+	Remove all feeds…	إزالة كل الخلاصات…
+	Remove all feeds?	هل تريد إزالة كل الخلاصات؟
+	Remove feed…	إزالة الخلاصة…
+	Remove feed?	هل تريد إزالة الخلاصة؟
+	Rename feed…	إعادة تسمية الخلاصة…
+	Open website	فتح موقع الويب
+	Copy feed address	نسخ عنوان الخلاصة
+	The last refresh failed: {error}	فشل آخر تحديث: {error}
+	Reading the feed…	جارٍ قراءة الخلاصة…
+	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	تصل العناصر الجديدة إلى مجلد خاص بها محفوظ على هذا الكمبيوتر. تُقرأ الخلاصة مجددًا كل ساعة، أو أقل من ذلك إذا طلبت.
+	Address of an RSS or Atom feed	عنوان خلاصة RSS أو Atom
+	“{name}” and its items will be removed from MailCraft. This can't be undone.	ستُزال «{name}» وعناصرها من MailCraft. لا يمكن التراجع عن ذلك.
+	Every feed and its items will be removed from MailCraft. This can't be undone.	ستُزال كل الخلاصات وعناصرها من MailCraft. لا يمكن التراجع عن ذلك.
+	News feed…	خلاصة أخبار…
+	News feed	خلاصة أخبار
+	You follow no feed.	لا تتابع أي خلاصة.
+	Feeds you follow: {n}	الخلاصات التي تتابعها: {n}
+	you follow that feed already	أنت تتابع هذه الخلاصة بالفعل
+	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	يؤدي هذا العنوان إلى صفحة ويب وليس إلى خلاصة: ابحث فيها عن رابط باسم RSS أو Atom أو خلاصة
+	that address doesn't give an RSS or Atom feed	لا يقدّم هذا العنوان خلاصة RSS أو Atom
+	the feed is damaged: it can't be read	الخلاصة تالفة ولا يمكن قراءتها
+	the feed is damaged: only the items before that were read	الخلاصة تالفة: قُرئت العناصر السابقة للتلف فقط
+	there's no feed at that address	لا توجد خلاصة في هذا العنوان
+	the feed's server wants a sign-in, which MailCraft can't give	يطلب خادم الخلاصة تسجيل الدخول، وهذا ما لا يدعمه MailCraft
+	the feed's server is busy: MailCraft tries again later	خادم الخلاصة مشغول: سيحاول MailCraft مجددًا لاحقًا
+	RSS feeds	خلاصات RSS
+	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	تابع خلاصات RSS وAtom لمواقع الويب: يصل كل مقال جديد إلى مجلد بجانب بريدك، ضمن خلاصات RSS.
+	Feed name	اسم الخلاصة

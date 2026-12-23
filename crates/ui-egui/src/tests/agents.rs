@@ -260,6 +260,7 @@ fn every_command_allowed_but_some_still_ask() {
         ("account.add", json!({"email": "x@elsewhere.example", "password": "made-up"})),
         ("account.setVacation", json!({"enabled": true, "text": "Away"})),
         ("calendar.subscribe", json!({"url": "https://elsewhere.example/c.ics"})),
+        ("feed.add", json!({"url": "https://elsewhere.example/f.xml"})),
         ("message.showPictures", json!({"key": "sample:1:1:INBOX"})),
         ("view.autoPictures", json!({"on": true})),
         ("security.defaults", json!({"encrypt": false})),

@@ -48,7 +48,7 @@ pub(super) fn row(
 /// What any module's toolbar can have, drawn: another module's New (as a button, the module's
 /// own being the filled one) and Send / Receive. False for what isn't one of them.
 pub(super) fn shared_item(ui: &mut Ui, s: &Session, t: &Tokens, id: &'static str, acts: &mut Vec<Action>) -> bool {
-    let any = !s.accounts.is_empty();
+    let any = s.has_mail_account();
     match id {
         "mail.new" => {
             if widgets::tool_button(ui, Icon::NewMail, "New mail", t, enabled(s, id)).on_hover_text(tl!("New mail (Ctrl+N)")).clicked() {

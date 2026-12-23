@@ -2986,3 +2986,32 @@ count	occurrences	előfordulás
 	Refresh feeds	Hírcsatornák frissítése
 	Remove feed	Hírcsatorna eltávolítása
 	Rename feed	Hírcsatorna átnevezése
+	Add feed…	Hírcsatorna hozzáadása…
+	Remove all feeds…	Összes hírcsatorna eltávolítása…
+	Remove all feeds?	Eltávolítja az összes hírcsatornát?
+	Remove feed…	Hírcsatorna eltávolítása…
+	Remove feed?	Eltávolítja a hírcsatornát?
+	Rename feed…	Hírcsatorna átnevezése…
+	Open website	Webhely megnyitása
+	Copy feed address	Hírcsatorna címének másolása
+	The last refresh failed: {error}	A legutóbbi frissítés nem sikerült: {error}
+	Reading the feed…	A hírcsatorna olvasása…
+	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	Az új elemek saját mappába kerülnek ezen a számítógépen. A hírcsatornát óránként újraolvassa, vagy ritkábban, ha a hírcsatorna azt kéri.
+	Address of an RSS or Atom feed	RSS- vagy Atom-hírcsatorna címe
+	“{name}” and its items will be removed from MailCraft. This can't be undone.	„{name}” és elemei törlődnek a MailCraftból. Ez nem vonható vissza.
+	Every feed and its items will be removed from MailCraft. This can't be undone.	Minden hírcsatorna és azok elemei törlődnek a MailCraftból. Ez nem vonható vissza.
+	News feed…	Hírcsatorna…
+	News feed	Hírcsatorna
+	You follow no feed.	Nem követ egyetlen hírcsatornát sem.
+	Feeds you follow: {n}	Követett hírcsatornák: {n}
+	you follow that feed already	már követi ezt a hírcsatornát
+	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	ez a cím weblapot ad, nem hírcsatornát: keressen rajta RSS, Atom vagy hírcsatorna nevű hivatkozást
+	that address doesn't give an RSS or Atom feed	ez a cím nem ad RSS- vagy Atom-hírcsatornát
+	the feed is damaged: it can't be read	a hírcsatorna sérült, nem olvasható
+	the feed is damaged: only the items before that were read	a hírcsatorna sérült: csak az az előtti elemeket sikerült beolvasni
+	there's no feed at that address	ezen a címen nincs hírcsatorna
+	the feed's server wants a sign-in, which MailCraft can't give	a hírcsatorna kiszolgálója bejelentkezést kér, amit a MailCraft nem tud megadni
+	the feed's server is busy: MailCraft tries again later	a hírcsatorna kiszolgálója foglalt: a MailCraft később újra próbálja
+	RSS feeds	RSS-hírcsatornák
+	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Kövesse webhelyek RSS- és Atom-hírcsatornáit: minden új cikk egy mappába érkezik a levelei mellé, az RSS-hírcsatornák alá.
+	Feed name	Hírcsatorna neve

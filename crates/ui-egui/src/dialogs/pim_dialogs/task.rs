@@ -83,7 +83,7 @@ impl TaskForm {
     /// A new task, due on `due` (a day) when given; in the account on screen, or in the task list
     /// shown alone (issue #201), as Outlook puts a new item in the folder it shows.
     pub fn new(s: &Session, due: Option<i64>) -> TaskForm {
-        let accounts: Vec<(String, String)> = s.accounts.iter().map(|a| (a.config.id.clone(), a.config.email.clone())).collect();
+        let accounts: Vec<(String, String)> = s.mail_accounts().map(|a| (a.config.id.clone(), a.config.email.clone())).collect();
         let lists = writable_lists(s);
         let shown = s.shown_task_list().and_then(|l| lists.iter().find(|x| x.1 == l));
         let current = match shown {

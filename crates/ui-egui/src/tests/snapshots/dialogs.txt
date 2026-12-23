@@ -3500,3 +3500,65 @@ JW
 Two weeks ago
 SO
 
+## 103 AddFeed
+Home | Send / Receive | View
+New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
+Favorites | Inbox | Re: Storyboard review on Thursday
+Inbox | 2 | 7 items · 2 unread
+Sam Okafor | <sam@studio.example>
+SO | Wed Oct 14 11:48
+All | Unread | Flagged | Has files | To: | Zoe Park | ; | Riley Moreno
+Today
+riley@studio.example (sample)
+Works for me. I'll book the small screening room from 2 pm and set up the projector. /  / Sam
+SO
+Inbox | 2
+Zoe Park | Add feed
+ZP
+Storyboard review on Thursday
+New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.
+Junk Email | 1
+PS | Address of an RSS or Atom feed
+https://news.example/feed.xml
+Yesterday | You follow that feed already
+Ana Lima
+AL | Name (optional)
+Search Folders | Sound mix, version 3
+Last week
+Add | Cancel
+CG
+JW
+Two weeks ago
+SO
+
+## 104 RemoveFeeds
+Home | Send / Receive | View
+New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
+Favorites | Inbox | Re: Storyboard review on Thursday
+Inbox | 2 | 7 items · 2 unread
+Sam Okafor | <sam@studio.example>
+SO | Wed Oct 14 11:48
+All | Unread | Flagged | Has files | To: | Zoe Park | ; | Riley Moreno
+Today
+riley@studio.example (sample)
+Works for me. I'll book the small screening room from 2 pm and set up the projector. /  / Sam
+SO
+Inbox | 2
+Zoe Park
+ZP
+Storyboard review on Thursday
+Junk Email | 1
+PS
+Remove feed?
+“Harbour News” and its items will be removed from MailCraft. This can't be undone.
+Yesterday
+Remove | Cancel
+Ana Lima
+AL
+Search Folders | Sound mix, version 3
+Last week
+CG
+JW
+Two weeks ago
+SO
+

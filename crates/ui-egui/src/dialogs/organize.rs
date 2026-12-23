@@ -49,10 +49,10 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                         f.test = RuleTest::To;
                     }
                 }
-                if f.server.is_none() && s.accounts.len() > 1 {
+                if f.server.is_none() && s.mail_accounts().count() > 1 {
                     let l = g.cell(|ui| ui.label(tl!("For mail to")));
                     let mut scopes: Vec<Option<String>> = vec![None];
-                    scopes.extend(s.accounts.iter().map(|a| Some(a.config.id.clone())));
+                    scopes.extend(s.mail_accounts().map(|a| Some(a.config.id.clone())));
                     let said = |x: &Option<String>| match x {
                         None => tl!("Every account").to_string(),
                         Some(id) => s.account(id).map_or_else(|| id.clone(), |a| a.config.email.clone()),
@@ -129,7 +129,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                             .unwrap_or_else(|| tl!("Choose…").into());
                         // A rule on a server moves (or copies) mail to that mailbox's folders alone.
                         let server = f.server.as_ref().map(|x| x.account.clone());
-                        let accounts: Vec<_> = s.accounts.iter().filter(|a| server.as_ref().is_none_or(|x| *x == a.config.id)).collect();
+                        let accounts: Vec<_> = s.mail_accounts().filter(|a| server.as_ref().is_none_or(|x| *x == a.config.id)).collect();
                         g.cell(|ui| {
                             let r = egui::ComboBox::from_id_salt("rule-folder")
                                 .width(ui.available_width())

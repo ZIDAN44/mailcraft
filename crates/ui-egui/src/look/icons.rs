@@ -126,6 +126,10 @@ pub enum Icon {
     Source,
     /// Two rows of squares (the classic ribbon's big buttons).
     Ribbon,
+    /// A globe (a page on the web: a feed's item in the browser).
+    Globe,
+    /// A newspaper: its picture, and columns of lines (a news feed).
+    News,
     /// A plus in a small square, as a tree's (a group opened into its people, issue #321).
     Expand,
 }
@@ -326,6 +330,20 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
         Icon::File => {
             pen.closed(&[(3.0, 1.5), (10.0, 1.5), (13.0, 4.5), (13.0, 14.5), (3.0, 14.5)]);
             pen.line(&[(10.0, 1.5), (10.0, 4.5), (13.0, 4.5)]);
+        }
+        Icon::Globe => {
+            pen.circle(8.0, 8.0, 6.5);
+            pen.line(&[(1.5, 8.0), (14.5, 8.0)]);
+            // The meridian: two arcs from pole to pole.
+            pen.arc(4.4, 8.0, 7.4, -1.07, 1.07);
+            pen.arc(11.6, 8.0, 7.4, PI - 1.07, PI + 1.07);
+        }
+        Icon::News => {
+            pen.rect(1.5, 2.5, 14.5, 13.5);
+            pen.rect(4.0, 5.0, 7.5, 8.5);
+            pen.line(&[(9.8, 5.2), (12.2, 5.2)]);
+            pen.line(&[(9.8, 8.2), (12.2, 8.2)]);
+            pen.line(&[(4.0, 11.0), (12.2, 11.0)]);
         }
         Icon::Plus => {
             pen.line(&[(8.0, 2.5), (8.0, 13.5)]);

@@ -2985,3 +2985,32 @@ count	occurrences	회
 	Refresh feeds	피드 새로 고침
 	Remove feed	피드 제거
 	Rename feed	피드 이름 바꾸기
+	Add feed…	피드 추가…
+	Remove all feeds…	모든 피드 제거…
+	Remove all feeds?	모든 피드를 제거하시겠습니까?
+	Remove feed…	피드 제거…
+	Remove feed?	피드를 제거하시겠습니까?
+	Rename feed…	피드 이름 바꾸기…
+	Open website	웹 사이트 열기
+	Copy feed address	피드 주소 복사
+	The last refresh failed: {error}	마지막 새로 고침에 실패했습니다: {error}
+	Reading the feed…	피드를 읽는 중…
+	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	새 항목은 이 컴퓨터에 보관되는 별도의 폴더로 들어옵니다. 피드는 한 시간마다, 또는 피드가 요청하면 더 드물게 다시 읽습니다.
+	Address of an RSS or Atom feed	RSS 또는 Atom 피드의 주소
+	“{name}” and its items will be removed from MailCraft. This can't be undone.	“{name}” 및 해당 항목이 MailCraft에서 제거됩니다. 이 작업은 실행 취소할 수 없습니다.
+	Every feed and its items will be removed from MailCraft. This can't be undone.	모든 피드와 해당 항목이 MailCraft에서 제거됩니다. 이 작업은 실행 취소할 수 없습니다.
+	News feed…	뉴스 피드…
+	News feed	뉴스 피드
+	You follow no feed.	구독 중인 피드가 없습니다.
+	Feeds you follow: {n}	구독 중인 피드: {n}
+	you follow that feed already	이미 구독 중인 피드입니다
+	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	이 주소는 피드가 아니라 웹 페이지입니다. 페이지에서 RSS, Atom 또는 피드라는 링크를 찾아보세요
+	that address doesn't give an RSS or Atom feed	이 주소는 RSS 또는 Atom 피드를 제공하지 않습니다
+	the feed is damaged: it can't be read	피드가 손상되어 읽을 수 없습니다
+	the feed is damaged: only the items before that were read	피드가 손상되어 그 앞의 항목만 읽었습니다
+	there's no feed at that address	이 주소에 피드가 없습니다
+	the feed's server wants a sign-in, which MailCraft can't give	피드 서버가 로그인을 요구하지만 MailCraft에서는 지원하지 않습니다
+	the feed's server is busy: MailCraft tries again later	피드 서버가 사용 중입니다. MailCraft가 나중에 다시 시도합니다
+	RSS feeds	RSS 피드
+	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	웹 사이트의 RSS 및 Atom 피드를 구독하세요. 새 글이 메일 옆의 RSS 피드 아래 폴더로 들어옵니다.
+	Feed name	피드 이름

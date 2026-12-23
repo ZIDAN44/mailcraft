@@ -149,13 +149,14 @@ impl MailApp {
         }
         no_files_wanted(ctx);
         // Somewhere else to put them first: the File page, a dialog, no account yet.
-        if self.session.module != Module::Mail || self.ui.backstage.is_some() || self.ui.dialog.is_some() || self.session.accounts.is_empty() {
+        if self.session.module != Module::Mail || self.ui.backstage.is_some() || self.ui.dialog.is_some() || !self.session.has_mail_account() {
             return;
         }
         let (held, dropped) = ctx.input(|i| (i.raw.hovered_files.clone(), i.raw.dropped_files.clone()));
         // Message files go into the folder open, as Outlook files them; others are attached.
         let open = match &self.session.view {
-            mailcraft_engine::View::Folder { account, folder } => {
+            // (A news feed's holds its items alone.)
+            mailcraft_engine::View::Folder { account, folder } if self.session.feeds_account() != Some(account.as_str()) => {
                 self.session.folder(account, folder).map(|f| (f.path.clone(), crate::i18n::folder(f)))
             }
             _ => None,

@@ -2986,3 +2986,32 @@ count	occurrences	repeticiones
 	Refresh feeds	Actualizar fuentes
 	Remove feed	Quitar fuente
 	Rename feed	Cambiar el nombre de la fuente
+	Add feed…	Agregar fuente…
+	Remove all feeds…	Quitar todas las fuentes…
+	Remove all feeds?	¿Quitar todas las fuentes?
+	Remove feed…	Quitar fuente…
+	Remove feed?	¿Quitar la fuente?
+	Rename feed…	Cambiar el nombre de la fuente…
+	Open website	Abrir sitio web
+	Copy feed address	Copiar dirección de la fuente
+	The last refresh failed: {error}	La última actualización falló: {error}
+	Reading the feed…	Leyendo la fuente…
+	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	Los artículos nuevos llegan a una carpeta propia, guardada en este equipo. La fuente se vuelve a leer cada hora, o con menos frecuencia si así lo pide.
+	Address of an RSS or Atom feed	Dirección de una fuente RSS o Atom
+	“{name}” and its items will be removed from MailCraft. This can't be undone.	«{name}» y sus artículos se quitarán de MailCraft. Esto no se puede deshacer.
+	Every feed and its items will be removed from MailCraft. This can't be undone.	Todas las fuentes y sus artículos se quitarán de MailCraft. Esto no se puede deshacer.
+	News feed…	Fuente de noticias…
+	News feed	Fuente de noticias
+	You follow no feed.	No sigues ninguna fuente.
+	Feeds you follow: {n}	Fuentes que sigues: {n}
+	you follow that feed already	ya sigues esa fuente
+	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	esa dirección lleva a una página web, no a una fuente: busca en ella un enlace llamado RSS, Atom o feed
+	that address doesn't give an RSS or Atom feed	esa dirección no ofrece una fuente RSS o Atom
+	the feed is damaged: it can't be read	la fuente está dañada: no se puede leer
+	the feed is damaged: only the items before that were read	la fuente está dañada: solo se leyeron los artículos anteriores al daño
+	there's no feed at that address	no hay ninguna fuente en esa dirección
+	the feed's server wants a sign-in, which MailCraft can't give	el servidor de la fuente pide iniciar sesión, algo que MailCraft no puede hacer
+	the feed's server is busy: MailCraft tries again later	el servidor de la fuente está ocupado: MailCraft lo intentará más tarde
+	RSS feeds	Fuentes RSS
+	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Sigue las fuentes RSS y Atom de los sitios web: cada artículo nuevo llega a una carpeta junto a tu correo, en Fuentes RSS.
+	Feed name	Nombre de la fuente

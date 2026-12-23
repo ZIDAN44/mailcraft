@@ -51,7 +51,7 @@ impl MailApp {
                 let done = picked.as_ref().is_some_and(|r| r.task.is_done());
                 match item.id {
                     "task.create" => {
-                        if widgets::accent_button(ui, Icon::Task, "New task", &t, !s.accounts.is_empty()).clicked() {
+                        if widgets::accent_button(ui, Icon::Task, "New task", &t, s.has_mail_account()).clicked() {
                             acts.push(Action::Dialog(Dialog::new_task(s, None)));
                         }
                     }
@@ -111,7 +111,7 @@ impl MailApp {
             |_| true,
             |ui, item, acts| match item.id {
                 "note.create" => {
-                    new_note |= widgets::accent_button(ui, Icon::Note, "New note", &t, !s.accounts.is_empty()).clicked();
+                    new_note |= widgets::accent_button(ui, Icon::Note, "New note", &t, s.has_mail_account()).clicked();
                 }
                 "note.delete" => {
                     if widgets::tool_button(ui, Icon::Delete, "Delete", &t, editing.is_some()).clicked()
@@ -169,7 +169,7 @@ impl MailApp {
             |_| true,
             |ui, item, acts| match item.id {
                 "contact.create" => {
-                    if widgets::accent_button(ui, Icon::PersonAdd, "New contact", &t, !s.accounts.is_empty()).clicked() {
+                    if widgets::accent_button(ui, Icon::PersonAdd, "New contact", &t, s.has_mail_account()).clicked() {
                         acts.push(Action::Dialog(Dialog::new_contact()));
                     }
                 }
@@ -234,7 +234,7 @@ fn free_time(ui: &mut Ui, s: &Session, t: Tokens, acts: &mut Vec<Action>) {
 fn calendar_item(ui: &mut Ui, s: &Session, t: Tokens, id: &'static str, acts: &mut Vec<Action>) {
     match id {
         "event.create" => {
-            if widgets::accent_button(ui, Icon::Calendar, "New event", &t, !s.accounts.is_empty()).clicked() {
+            if widgets::accent_button(ui, Icon::Calendar, "New event", &t, s.has_mail_account()).clicked() {
                 acts.push(Action::Dialog(Dialog::new_event(s, None)));
             }
         }

@@ -322,7 +322,7 @@ impl MailApp {
                 // review: Add to folder took the account shown by the time it was allowed).
                 Some(f) if a_name(&f) => {
                     if given(o, "account").is_none()
-                        && let Some(a) = s.current_account()
+                        && let Some(a) = s.account_for(command)
                     {
                         o.insert("account".into(), json!(a.config.id));
                     }
@@ -333,7 +333,7 @@ impl MailApp {
         if on_shown_account {
             match given(o, "account") {
                 None => {
-                    if let Some(a) = s.current_account() {
+                    if let Some(a) = s.account_for(command) {
                         o.insert("account".into(), json!(a.config.id));
                     }
                 }
@@ -855,6 +855,7 @@ impl MailApp {
             "calendar.moveLocal" => self.described_move_local(params),
             "account.restartImport" => self.described_restart(params),
             "calendar.unsubscribe" | "calendar.closeShared" | "calendar.groupDelete" => self.described_calendar_gone(command, params),
+            c if c.starts_with("feed.") => self.described_feed(command, params),
             "compose.hideRecipients" | "compose.expandGroup" | "compose.checkNames" => self.described_recipients(command, params),
             "quickStep.edit" => self.described_quick_edit(params),
             "account.readReceipt"

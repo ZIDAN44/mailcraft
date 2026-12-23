@@ -2981,3 +2981,32 @@ count	occurrences	tillfällen
 	Refresh feeds	Uppdatera flöden
 	Remove feed	Ta bort flöde
 	Rename feed	Byt namn på flöde
+	Add feed…	Lägg till flöde…
+	Remove all feeds…	Ta bort alla flöden…
+	Remove all feeds?	Ta bort alla flöden?
+	Remove feed…	Ta bort flöde…
+	Remove feed?	Ta bort flödet?
+	Rename feed…	Byt namn på flöde…
+	Open website	Öppna webbplats
+	Copy feed address	Kopiera flödets adress
+	The last refresh failed: {error}	Den senaste uppdateringen misslyckades: {error}
+	Reading the feed…	Läser flödet…
+	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	Nya poster hamnar i en egen mapp på den här datorn. Flödet läses igen varje timme, eller mer sällan om det ber om det.
+	Address of an RSS or Atom feed	Adress till ett RSS- eller Atom-flöde
+	“{name}” and its items will be removed from MailCraft. This can't be undone.	”{name}” och dess poster tas bort från MailCraft. Det går inte att ångra.
+	Every feed and its items will be removed from MailCraft. This can't be undone.	Alla flöden och deras poster tas bort från MailCraft. Det går inte att ångra.
+	News feed…	Nyhetsflöde…
+	News feed	Nyhetsflöde
+	You follow no feed.	Du följer inga flöden.
+	Feeds you follow: {n}	Flöden du följer: {n}
+	you follow that feed already	du följer redan det flödet
+	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	den adressen ger en webbsida, inte ett flöde: leta på sidan efter en länk som heter RSS, Atom eller flöde
+	that address doesn't give an RSS or Atom feed	den adressen ger inget RSS- eller Atom-flöde
+	the feed is damaged: it can't be read	flödet är skadat och kan inte läsas
+	the feed is damaged: only the items before that were read	flödet är skadat: bara posterna före skadan lästes
+	there's no feed at that address	det finns inget flöde på den adressen
+	the feed's server wants a sign-in, which MailCraft can't give	flödets server kräver inloggning, vilket MailCraft inte kan ge
+	the feed's server is busy: MailCraft tries again later	flödets server är upptagen: MailCraft försöker igen senare
+	RSS feeds	RSS-flöden
+	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Följ webbplatsers RSS- och Atom-flöden: varje ny artikel hamnar i en mapp bredvid din e-post, under RSS-flöden.
+	Feed name	Flödets namn

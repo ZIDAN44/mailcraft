@@ -141,6 +141,10 @@ pub fn context_items(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Action
         acts.push(Action::Run("mail.pin", json!({"on": !pinned})));
         ui.close();
     }
+    // A feed's item isn't put off, sorted by who sent it, or met by rules.
+    if crate::feeds::any_selected(s) {
+        return;
+    }
     crate::menus::submenu(ui, tl!("Snooze"), |ui| snooze_menu(ui, s, t, acts));
     if s.focus_split() {
         let (id, label) = if s.focus_other { ("mail.moveToFocused", "Always move to Focused") } else { ("mail.moveToOther", "Always move to Other") };

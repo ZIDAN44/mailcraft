@@ -34,6 +34,7 @@ on GitHub.
 - On Windows, MailCraft's taskbar button counts the new mail that came since you last used it, while new mail is announced (#542).
 - A folder can show how many messages it has in all, instead of how many are unread, as Outlook's folders can: right-click it, **Properties…** (#527).
 - People in an **LDAP directory**, such as an organisation's, are found as you address mail, in **Select Names** and by **Check Names**, beside your contacts: **File › Options › Mail › Directories › Add directory…**, with its server, encryption, search base and sign-in (none, or a user name and password), and **Test** to try them. MailCraft only reads it (#536).
+- News feeds, RSS and Atom, beside your mail (#543): **News feed…** in the drop-down beside **New mail**, or **File › Open & Export › News feeds**, follows one by its address. Each has a folder under **RSS feeds**, with its unread count, and its items open in the reading pane, to flag, categorise, search and read offline as mail, with **Open web page** where mail has **Reply**. A feed is read again every hour, or less often if it asks for that, and its newest 1,000 items are kept, with any you flag, pin or categorise. The site is told nothing of who reads, and pictures wait for you to show them, as a stranger's mail's do.
 
 ### Changed
 

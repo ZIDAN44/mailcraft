@@ -107,7 +107,7 @@ fn updating(s: &Session, a: &mailcraft_engine::AccountState) -> Option<(String, 
 /// Whether more than one account has mail: one with calendars and contacts only has none to
 /// gather with another's, nor a folder to tell from another's (issue #86).
 fn several_mailboxes(s: &Session) -> bool {
-    s.accounts.iter().filter(|a| !a.config.is_calendar_only()).count() > 1
+    s.mail_accounts().filter(|a| !a.config.is_calendar_only()).count() > 1
 }
 
 /// Where the folder pane keeps its current folder's row for the frame (F6 puts the keyboard there).
@@ -215,6 +215,7 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, minimize: bool, acts: &mut Vec
             ui.painter().circle_filled(m.pos(egui::pos2(rect.min.x + 26.0, rect.center().y)), 4.0, theme::account_color(a.config.color));
             // By the name given to it (issue #450), else its address.
             let label = match a.config.account_name.trim() {
+                _ if let Some(feeds) = crate::feeds::heading(a) => feeds,
                 "" if a.is_local() && !a.is_data_file() => tf!("{email} (sample)", email = a.config.email),
                 _ => a.shown_name().to_string(),
             };
@@ -255,7 +256,7 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, minimize: bool, acts: &mut Vec
             }
             let g = crate::widgets::one_line(ui, &label, theme::semibold(size.heading), t.text, rect.width() - 44.0 - inset - ring);
             // Shown by a name of its own, its address is said when it's pointed at.
-            let resp = match (g.elided, a.config.account_name.trim().is_empty()) {
+            let resp = match (g.elided, a.config.account_name.trim().is_empty() || a.is_feeds()) {
                 (true, true) => resp.on_hover_text(&label),
                 (true, false) => resp.on_hover_text(format!("{label}\n{}", a.config.email)),
                 (false, false) => resp.on_hover_text(&a.config.email),
@@ -267,6 +268,10 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, minimize: bool, acts: &mut Vec
             }
             let config = &a.config;
             crate::menus::right_click(&resp, |ui| {
+                if a.is_feeds() {
+                    crate::feeds::heading_menu(ui, s, t, &config.id, acts, |ui, acts| move_items(ui, &sections, at, acts));
+                    return;
+                }
                 // This account's mail (issue #104: it was every account's).
                 if ui.button(tl!("Send / Receive")).clicked() {
                     acts.push(Action::Run("mail.sync", json!({"account": config.id})));
@@ -418,6 +423,10 @@ fn all_accounts(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>, he
 fn search_folders(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
     if s.accounts.is_empty() {
         return;
+    }
+    // News feeds and no mailbox: the way to one, which the welcome had until a feed was followed.
+    if !s.has_mail_account() && row(ui, t, Icon::Plus, tl!("Add account…"), Count::Unread(0), 0, RowIs::default()).clicked() {
+        acts.push(Action::Dialog(Dialog::add_account()));
     }
     let open = !s.prefs.collapsed.contains("searchFolders");
     ui.add_space(2.0);

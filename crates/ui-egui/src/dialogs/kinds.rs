@@ -117,6 +117,7 @@ impl Dialog {
                     | Dialog::ConfirmEmpty { .. }
                     | Dialog::DeleteFolder { .. }
                     | Dialog::RemoveAccount { .. }
+                    | Dialog::RemoveFeeds { .. }
                     | Dialog::StopImport { .. }
                     | Dialog::MailboxClosed { .. }
                     | Dialog::TrustCertificate { .. }
@@ -288,7 +289,7 @@ impl Dialog {
         let kept = s.store.as_ref().and_then(|st| st.load_folder(&f.account, &f.path).ok()).unwrap_or_default();
         let total = if kept.messages.is_empty() { f.total as usize } else { kept.messages.len() };
         let unread = if kept.messages.is_empty() { f.unread as usize } else { kept.messages.iter().filter(|m| !m.flags.seen).count() };
-        let email = s.account(&f.account).map(|a| a.config.email.clone()).unwrap_or_default();
+        let email = s.account(&f.account).map(|a| crate::feeds::heading(a).unwrap_or_else(|| a.config.email.clone())).unwrap_or_default();
         Dialog::FolderProperties {
             name: crate::i18n::folder(f),
             location: {
@@ -338,7 +339,7 @@ impl Dialog {
 
     /// The signature editor for the first account (`--cmd ui.signature`).
     pub fn signature(s: &Session) -> Option<Dialog> {
-        let account = s.accounts.first()?.config.id.clone();
+        let account = s.mail_accounts().next()?.config.id.clone();
         Some(Dialog::Signature(Box::new(SignatureForm::new(s, &account, false))))
     }
 
@@ -492,6 +493,7 @@ impl Dialog {
             Dialog::OpenSharedCalendar { error, .. }
             | Dialog::SubscribeCalendar { error, .. }
             | Dialog::AddRoom { error, .. }
+            | Dialog::AddFeed { error, .. }
             | Dialog::AddSharedMailbox { error, .. } => *error = Some(e),
             _ => return false,
         }

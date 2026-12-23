@@ -7,6 +7,7 @@ mod categories;
 mod counts;
 mod data_file_names;
 mod deleting;
+mod feeds;
 mod folder_pane;
 mod row_buttons;
 mod row_marks;

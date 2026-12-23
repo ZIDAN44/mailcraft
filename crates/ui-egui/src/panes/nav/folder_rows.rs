@@ -86,6 +86,8 @@ pub(super) fn folder_row(
     });
     let name = match s.account(&f.account) {
         _ if favorite && let Some(top) = shared_top => format!("{} · {top}", crate::i18n::folder(f)),
+        // (Said even beside one mailbox: a feed may be called as one of its folders is.)
+        Some(a) if favorite && let Some(feeds) = crate::feeds::heading(a) => format!("{} · {feeds}", crate::i18n::folder(f)),
         Some(a) if favorite && several_mailboxes(s) => {
             format!("{} · {}", crate::i18n::folder(f), a.short_name())
         }
@@ -97,9 +99,24 @@ pub(super) fn folder_row(
     // Drafts says how many it holds, as Outlook's (a saved draft is never unread), and so does
     // a folder chosen to in its properties (issue #527).
     let count = if s.counts_all(f) { Count::Items(f.total) } else { Count::Unread(unread) };
-    let resp = row(ui, t, role_icon(f.look()), &name, count, depth, RowIs { selected, drop_ok: f.selectable, draggable: user_folder && !favorite });
+    // A news feed's folder (issue #543): nothing of the user's is dropped there, and one whose
+    // last read failed says so by its icon, and why when it's pointed at.
+    let feed = s.feed_of(&f.account, &f.path);
+    let trouble = feed.and_then(crate::feeds::trouble);
+    let of_feeds = s.account(&f.account).is_some_and(mailcraft_engine::AccountState::is_feeds);
+    let takes_mail = if of_feeds { crate::feeds::takes_drop(ui, s, f) } else { f.selectable };
+    let icon = match feed {
+        Some(_) if trouble.is_some() => Icon::Warning,
+        Some(_) => Icon::News,
+        None => role_icon(f.look()),
+    };
+    let resp = row(ui, t, icon, &name, count, depth, RowIs { selected, drop_ok: takes_mail, draggable: user_folder && !favorite });
+    if let Some(why) = &trouble {
+        ui.ctx().accesskit_node_builder(resp.id, |n| n.set_description(why.as_str()));
+    }
     // All its mail and its unread, on hover (issue #441), as new Outlook says them.
-    let resp = if f.total > 0 { resp.on_hover_text(crate::list::items(f.total, unread)) } else { resp };
+    let hint: Vec<String> = (f.total > 0).then(|| crate::list::items(f.total, unread)).into_iter().chain(trouble).collect();
+    let resp = if hint.is_empty() { resp } else { resp.on_hover_text(hint.join("\n")) };
     if let Some(collapsed) = collapse {
         let indent = super::rows::sizes(ui).indent;
         let x = resp.rect.min.x + 10.0 + depth as f32 * indent - 14.0;
@@ -124,13 +141,18 @@ pub(super) fn folder_row(
         });
         acts.push(Action::Run("folder.open", json!({"account": f.account, "folder": f.path})));
     }
-    if f.selectable && dropped::<DragKeys>(&resp).is_some() {
+    if takes_mail && dropped::<DragKeys>(&resp).is_some() {
         acts.push(dropped_mail(ui, &f.account, &f.path));
     }
     // A folder over one of the user's: at its edges, put beside it (a line says where); over
     // the middle, inside it.
     let orderable = mailcraft_engine::model::is_orderable(f) && !favorite;
-    let beside = if orderable { place(ui, resp.rect) } else { None };
+    // (A feed's folder has nothing inside it: over its middle is beside it too.)
+    let beside = match place(ui, resp.rect) {
+        _ if !orderable => None,
+        None if feed.is_some() => ui.ctx().pointer_interact_pos().map(|p| p.y > resp.rect.center().y),
+        at => at,
+    };
     if let Some(after) = beside
         && resp.dnd_hover_payload::<DragFolder>().is_some_and(|p| p.account == f.account && p.path != f.path)
     {
@@ -146,6 +168,8 @@ pub(super) fn folder_row(
                 let side = if after { "after" } else { "before" };
                 Action::Run("folder.order", json!({"account": f.account, "folder": p.path, side: f.path}))
             }
+            // Nothing goes inside a folder of the feeds.
+            None if of_feeds => return,
             None => Action::Run("folder.move", json!({"account": f.account, "folder": p.path, "parent": f.path})),
         });
     }
@@ -159,7 +183,9 @@ pub(super) fn folder_row(
             acts.push(Action::Run("folder.open", json!({"account": account, "folder": path})));
             ui.close();
         }
-        if ui.button(tl!("Update folder")).clicked() {
+        if let Some(feed) = feed {
+            crate::feeds::refresh_item(ui, s, feed, acts);
+        } else if !of_feeds && ui.button(tl!("Update folder")).clicked() {
             acts.push(Action::Run("folder.open", json!({"account": account, "folder": path})));
             acts.push(Action::Run("folder.sync", json!({})));
             ui.close();
@@ -194,11 +220,13 @@ pub(super) fn folder_row(
             ui.close();
         }
         ui.separator();
-        if ui.button(tl!("New folder…")).clicked() {
+        if let Some(feed) = feed {
+            crate::feeds::folder_items(ui, t, f, feed, acts);
+        } else if !of_feeds && ui.button(tl!("New folder…")).clicked() {
             acts.push(Action::Dialog(Dialog::new_folder(account, Some(path))));
             ui.close();
         }
-        if user_folder {
+        if user_folder && feed.is_none() {
             if ui.button(tl!("Rename folder…")).clicked() {
                 acts.push(Action::Dialog(Dialog::rename_folder(f)));
                 ui.close();

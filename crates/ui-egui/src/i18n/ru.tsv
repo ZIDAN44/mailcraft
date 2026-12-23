@@ -2999,3 +2999,32 @@ count	occurrences	повторений
 	Refresh feeds	Обновить каналы
 	Remove feed	Удалить канал
 	Rename feed	Переименовать канал
+	Add feed…	Добавить канал…
+	Remove all feeds…	Удалить все каналы…
+	Remove all feeds?	Удалить все каналы?
+	Remove feed…	Удалить канал…
+	Remove feed?	Удалить канал?
+	Rename feed…	Переименовать канал…
+	Open website	Открыть сайт
+	Copy feed address	Копировать адрес канала
+	The last refresh failed: {error}	Последнее обновление не удалось: {error}
+	Reading the feed…	Чтение канала…
+	New items come into a folder of their own, kept on this computer. The feed is read again every hour, or less often if it asks for that.	Новые записи попадают в отдельную папку на этом компьютере. Канал перечитывается каждый час или реже, если он об этом просит.
+	Address of an RSS or Atom feed	Адрес канала RSS или Atom
+	“{name}” and its items will be removed from MailCraft. This can't be undone.	«{name}» и его записи будут удалены из MailCraft. Это нельзя отменить.
+	Every feed and its items will be removed from MailCraft. This can't be undone.	Все каналы и их записи будут удалены из MailCraft. Это нельзя отменить.
+	News feed…	Новостной канал…
+	News feed	Новостной канал
+	You follow no feed.	Вы не подписаны ни на один канал.
+	Feeds you follow: {n}	Ваши каналы: {n}
+	you follow that feed already	вы уже подписаны на этот канал
+	that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed	по этому адресу находится веб-страница, а не канал: найдите на ней ссылку с названием RSS, Atom или feed
+	that address doesn't give an RSS or Atom feed	по этому адресу нет канала RSS или Atom
+	the feed is damaged: it can't be read	канал повреждён, его невозможно прочитать
+	the feed is damaged: only the items before that were read	канал повреждён: прочитаны только записи до повреждения
+	there's no feed at that address	по этому адресу нет канала
+	the feed's server wants a sign-in, which MailCraft can't give	сервер канала требует входа, который MailCraft не поддерживает
+	the feed's server is busy: MailCraft tries again later	сервер канала занят: MailCraft повторит попытку позже
+	RSS feeds	RSS-каналы
+	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Подпишитесь на каналы RSS и Atom сайтов: каждая новая статья попадает в папку рядом с почтой, в разделе «RSS-каналы».
+	Feed name	Название канала
