@@ -150,6 +150,8 @@ fn a_held_draft_is_never_filed() {
     let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
     pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
     eventually("the other filed", || on_the_server(&st).len() == 1);
+    // Its kept copy goes once the server has said it has it, however long that takes.
+    eventually("the other kept no more", || kept_texts(&store).len() == 1);
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!(on_the_server(&st), texts[1..], "the held one isn't");
     assert_eq!(kept_texts(&store), texts[..1], "it stays kept");
