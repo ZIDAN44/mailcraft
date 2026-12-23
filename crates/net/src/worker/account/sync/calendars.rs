@@ -228,6 +228,9 @@ impl Worker {
         let sync = crate::dav::sync(&dav, &at, &pim, now(), system_zone());
         self.dav_digest = dav.digest();
         let mut sync = sync?;
+        for certificate in std::mem::take(&mut sync.certificate_refused) {
+            self.sink.emit(Event::CertificateRefused { account: self.id(), certificate: Box::new(certificate) });
+        }
         self.stamp(&mut sync, &pim);
         self.sink.emit(Event::DavSynced { account: self.id(), sync: Box::new(sync) });
         Ok(())

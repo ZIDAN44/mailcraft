@@ -20,6 +20,7 @@ pub mod site;
 pub mod written_links;
 
 mod account;
+mod certificate;
 mod folder;
 
 pub use account::{

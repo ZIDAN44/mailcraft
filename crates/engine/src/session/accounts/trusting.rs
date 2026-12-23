@@ -34,7 +34,7 @@ impl ProviderServers {
     /// The account as it is with each of its servers named `host` changed to the mail
     /// service's own of that kind, or `None` when there's none to change to.
     pub fn applied(&self, config: &AccountConfig, host: &str) -> Option<AccountConfig> {
-        let named = |s: &ServerConfig| s.host.trim().eq_ignore_ascii_case(host.trim());
+        let named = |s: &ServerConfig| s.host.trim().trim_end_matches('.').eq_ignore_ascii_case(host.trim().trim_end_matches('.'));
         let mut changed = config.clone();
         let mut any = false;
         if let Some(to) = self.imap.as_ref().filter(|_| named(&config.imap)) {

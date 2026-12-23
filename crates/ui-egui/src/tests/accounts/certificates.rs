@@ -49,7 +49,7 @@ fn a_long_account_address_wraps_without_clipping_in_the_trust_dialog() {
         email = drawn_text(&ctx, &mut a, size).into_iter().find(|d| d.text == email_address);
     }
     let email = email.expect("the full account address is drawn");
-    assert!(email.rect.height() > crate::sizes::BODY as f32, "{email:?}");
+    assert!(email.rect.height() > crate::sizes::BODY, "{email:?}");
     assert!(email.ink.left() >= email.clip.left() && email.ink.right() <= email.clip.right(), "{email:?}");
 }
 

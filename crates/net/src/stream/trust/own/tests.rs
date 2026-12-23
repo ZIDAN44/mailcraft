@@ -17,7 +17,7 @@ fn chain(certs: &[CertificateDer<'static>]) -> Vec<Vec<u8>> {
 }
 
 fn unsupported_version_error() -> rustls::Error {
-    let cause = std::io::Error::new(std::io::ErrorKind::Other, "UnsupportedCertVersion");
+    let cause = std::io::Error::other("UnsupportedCertVersion");
     rustls::Error::InvalidCertificate(CertificateError::Other(rustls::OtherError(std::sync::Arc::new(cause))))
 }
 

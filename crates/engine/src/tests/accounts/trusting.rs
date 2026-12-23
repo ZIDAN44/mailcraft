@@ -227,7 +227,7 @@ fn a_certificate_for_other_names_finds_the_mail_service_s_servers() {
     let mut s = Session::open(Some(temp("trust-other-names")), mailcraft_model::dates::Clock::new(NOW, 0));
     let id = s.run("account.add", &json!({"email": "riley@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
     let mut config = s.account(&id).unwrap().config.clone();
-    config.imap = ServerConfig { host: "imap.studio.example".into(), port: 143, security: Security::StartTls };
+    config.imap = ServerConfig { host: "imap.studio.example.".into(), port: 143, security: Security::StartTls };
     config.smtp = ServerConfig { host: "smtp.studio.example".into(), port: 587, security: Security::StartTls };
     s.update_account(config, None).unwrap();
     s.take_jobs();
