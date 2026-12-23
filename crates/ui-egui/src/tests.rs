@@ -563,6 +563,7 @@ pub(crate) fn tour() {
                     not_before: 1_700_000_000,
                     not_after: 1_900_000_000,
                     other_names: false,
+                    ..Default::default()
                 }),
             },
             Dialog::add_account_with("zoe@hotmail.com", true),

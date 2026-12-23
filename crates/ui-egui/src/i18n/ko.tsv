@@ -1760,6 +1760,9 @@ count	occurrences	회
 	Send / Receive on the account looks; Send / Receive for all leaves it out	계정에서 보내기/받기를 하면 확인하고, 모두 보내기/받기에서는 제외합니다
 	There's no folder to put the PDF in for the viewer	뷰어용 PDF를 넣을 폴더가 없습니다
 	Trust this mail server's certificate?	이 메일 서버의 인증서를 신뢰하시겠습니까?
+	Trust this calendar or address book server's certificate?	이 일정 또는 주소록 서버의 인증서를 신뢰하시겠습니까?
+	No authority this computer trusts vouches for {host}'s calendar or address book certificate. Trust it only if you control this server and have confirmed its SHA-256 fingerprint.	이 컴퓨터가 신뢰하는 인증 기관 중 {host}의 일정 또는 주소록 인증서를 보증하는 곳이 없습니다. 이 서버를 직접 관리하고 SHA-256 지문을 확인한 경우에만 신뢰하세요.
+	This certificate uses a version this TLS client cannot verify. Trust it only after confirming its fingerprint with the server operator.	이 인증서는 이 TLS 클라이언트가 확인할 수 없는 버전을 사용합니다. 서버 관리자에게 지문을 확인한 후에만 신뢰하세요.
 	No authority this computer trusts vouches for the certificate {host} shows. A company's or a home mail server may make its own, but someone between you and the server could show one too. Trust it only if whoever runs the server confirms this fingerprint.	이 컴퓨터가 신뢰하는 인증 기관 중 어느 곳도 {host}이(가) 보여 주는 인증서를 보증하지 않습니다. 회사나 집의 메일 서버는 자체 인증서를 만들 수 있지만, 사용자와 서버 사이에 있는 누군가도 그런 인증서를 보여 줄 수 있습니다. 서버 관리자가 이 지문을 확인해 준 경우에만 신뢰하세요.
 	Issued to	발급 대상
 	Issued by	발급자

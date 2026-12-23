@@ -1756,6 +1756,9 @@ count	occurrences	forekomster
 	Send / Receive on the account looks; Send / Receive for all leaves it out	Send / modtag på kontoen ser efter; Send / modtag for alle springer den over
 	There's no folder to put the PDF in for the viewer	Der er ingen mappe at lægge PDF-filen i til PDF-læseren
 	Trust this mail server's certificate?	Stol på denne mailservers certifikat?
+	Trust this calendar or address book server's certificate?	Stol på denne kalender- eller adressebogsservers certifikat?
+	No authority this computer trusts vouches for {host}'s calendar or address book certificate. Trust it only if you control this server and have confirmed its SHA-256 fingerprint.	Ingen myndighed, som denne computer har tillid til, står inde for {host}s kalender- eller adressebogscertifikat. Stol kun på det, hvis du kontrollerer serveren og har bekræftet dens SHA-256-fingeraftryk.
+	This certificate uses a version this TLS client cannot verify. Trust it only after confirming its fingerprint with the server operator.	Certifikatet bruger en version, som denne TLS-klient ikke kan kontrollere. Stol kun på det, når fingeraftrykket er bekræftet af serverens administrator.
 	No authority this computer trusts vouches for the certificate {host} shows. A company's or a home mail server may make its own, but someone between you and the server could show one too. Trust it only if whoever runs the server confirms this fingerprint.	Ingen myndighed, som denne computer stoler på, står inde for det certifikat, {host} viser. En virksomheds eller en privat mailserver kan have lavet sit eget, men nogen mellem dig og serveren kunne også vise et. Stol kun på det, hvis den, der driver serveren, bekræfter dette fingeraftryk.
 	Issued to	Udstedt til
 	Issued by	Udstedt af

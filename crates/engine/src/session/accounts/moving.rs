@@ -152,6 +152,7 @@ pub(super) fn on_graph(c: AccountConfig) -> AccountConfig {
         sign_in: _,
         smtp_sign_in: _,
         trusted_certificates: _,
+        trusted_dav_certificates: _,
         trusted_authorities: _,
         // The folder its IMAP server keeps the others in: Graph says where each is.
         root_folder: _,

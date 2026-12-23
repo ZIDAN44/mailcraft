@@ -137,7 +137,7 @@ impl Dav {
                 Some(_) => {}
             }
         }
-        let resp = http::send(req)?;
+        let resp = self.http_send(req)?;
         let mut held = self.guard.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         match held.as_mut() {
             Some(g) if resp.status == 401 && g.own(&host) && asks_for_password(&resp.headers) => {

@@ -132,6 +132,10 @@ pub struct UntrustedCertificate {
     /// It isn't made out to the server's name (`names` are others), on a server elsewhere
     /// (issue #402): trusting it trusts a certificate for other names there.
     pub other_names: bool,
+    /// The connection is for CalDAV or CardDAV, not mail.
+    pub dav: bool,
+    /// The certificate version isn't supported by the normal verifier.
+    pub unsupported_version: bool,
 }
 
 impl UntrustedCertificate {

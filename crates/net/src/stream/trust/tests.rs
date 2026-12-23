@@ -8,17 +8,37 @@ use super::{Distrusted, Distrusting, check_chain, client_config, root_store, usa
 
 type Identity = (Vec<CertificateDer<'static>>, PrivateKeyDer<'static>);
 
+#[derive(Debug)]
+struct TestCertResolver(Arc<rustls::sign::CertifiedKey>);
+
+impl rustls::server::ResolvesServerCert for TestCertResolver {
+    fn resolve(&self, _: rustls::server::ClientHello<'_>) -> Option<Arc<rustls::sign::CertifiedKey>> {
+        Some(Arc::clone(&self.0))
+    }
+}
+
 /// A TLS handshake, in memory, between `client` and `mail.corp.test` presenting `identity`.
 /// The client's verdict on the server's certificates, as the error it gives.
 fn handshake(client: Arc<ClientConfig>, identity: Identity) -> Result<(), String> {
+    handshake_with_versions(client, identity, None)
+}
+
+fn handshake_with_versions(
+    client: Arc<ClientConfig>,
+    identity: Identity,
+    versions: Option<&[&'static rustls::SupportedProtocolVersion]>,
+) -> Result<(), String> {
     let provider = super::ring_provider();
     let (chain, key) = identity;
-    let config = ServerConfig::builder_with_provider(provider)
-        .with_safe_default_protocol_versions()
-        .unwrap()
-        .with_no_client_auth()
-        .with_single_cert(chain, key)
-        .unwrap();
+    let builder = ServerConfig::builder_with_provider(Arc::clone(&provider));
+    let builder = match versions {
+        Some(versions) => builder.with_protocol_versions(versions),
+        None => builder.with_safe_default_protocol_versions(),
+    }
+    .map_err(|e| e.to_string())?;
+    let signing_key = provider.key_provider.load_private_key(key).map_err(|e| e.to_string())?;
+    let certified_key = Arc::new(rustls::sign::CertifiedKey::new(chain, signing_key));
+    let config = builder.with_no_client_auth().with_cert_resolver(Arc::new(TestCertResolver(certified_key)));
     let mut c = ClientConnection::new(client, ServerName::try_from("mail.corp.test").unwrap()).unwrap();
     let mut s = ServerConnection::new(Arc::new(config)).unwrap();
     for _ in 0..8 {
@@ -45,6 +65,16 @@ fn handshake(client: Arc<ClientConfig>, identity: Identity) -> Result<(), String
         }
     }
     Err("the handshake didn't finish".into())
+}
+
+fn unsupported_version_identity() -> Identity {
+    let (mut chain, key) = super::test_certs::server_identity();
+    let cert = chain.get_mut(0).expect("server identity has a certificate");
+    let version = cert.windows(5).position(|bytes| bytes == [0xa0, 0x03, 0x02, 0x01, 0x02]).expect("server certificate has a v3 version field");
+    let mut der = cert.to_vec();
+    der[version + 4] = 1;
+    *cert = CertificateDer::from(der);
+    (chain, key)
 }
 
 /// The check connections make, given this system store and distrust list.
@@ -116,6 +146,28 @@ fn connections_use_the_trusting_configuration() {
     let used = super::super::tls_config().unwrap();
     let refused = handshake(used, server_identity()).unwrap_err();
     assert!(refused.contains("UnknownIssuer"), "{refused}");
+}
+
+#[test]
+fn a_pinned_dav_certificate_with_an_unsupported_version_completes_the_handshake() {
+    let identity = unsupported_version_identity();
+    let cert = identity.0.first().expect("server identity has a certificate");
+    let pin = super::fingerprint(cert);
+    let usual = check(vec![], &[]);
+    let config = |pins: &[String]| {
+        let verifier = super::Own::new(Arc::clone(&usual), super::Trusted::pinned(pins), "mail.corp.test", false, true);
+        super::client_config(verifier, None).unwrap()
+    };
+
+    assert!(handshake(config(&[]), unsupported_version_identity()).unwrap_err().contains("UnsupportedCertVersion"));
+    assert_eq!(handshake(config(std::slice::from_ref(&pin)), unsupported_version_identity()), Ok(()));
+    assert_eq!(handshake_with_versions(config(std::slice::from_ref(&pin)), unsupported_version_identity(), Some(&[&rustls::version::TLS12])), Ok(()));
+    let (chain, _) = unsupported_version_identity();
+    let (_, unrelated_key) = super::test_certs::via_issuing_identity();
+    let wrong_key = (chain, unrelated_key);
+    let wrong_key_pin = super::fingerprint(wrong_key.0.first().expect("server identity has a certificate"));
+    let failure = handshake(config(std::slice::from_ref(&wrong_key_pin)), wrong_key).unwrap_err();
+    assert!(failure.contains("BadSignature"), "{failure}");
 }
 
 /// A certificate rustls can't read, or one the system distrusts, is left out of the system's

@@ -1775,6 +1775,9 @@ count	occurrences	opakovaní
 	Send / Receive on the account looks; Send / Receive for all leaves it out	Odoslať / prijať pre konto ho skontroluje; Odoslať / prijať pre všetky ho vynechá
 	There's no folder to put the PDF in for the viewer	Nie je k dispozícii priečinok, do ktorého by sa PDF uložilo pre prehliadač
 	Trust this mail server's certificate?	Dôverovať certifikátu tohto poštového servera?
+	Trust this calendar or address book server's certificate?	Dôverovať certifikátu tohto servera kalendárov alebo adresára?
+	No authority this computer trusts vouches for {host}'s calendar or address book certificate. Trust it only if you control this server and have confirmed its SHA-256 fingerprint.	Žiadna autorita, ktorej tento počítač dôveruje, nepotvrdzuje certifikát kalendára alebo adresára servera {host}. Dôverujte mu, len ak tento server spravujete a overili ste jeho odtlačok SHA-256.
+	This certificate uses a version this TLS client cannot verify. Trust it only after confirming its fingerprint with the server operator.	Tento certifikát používa verziu, ktorú tento TLS klient nedokáže overiť. Dôverujte mu až po potvrdení odtlačku správcom servera.
 	No authority this computer trusts vouches for the certificate {host} shows. A company's or a home mail server may make its own, but someone between you and the server could show one too. Trust it only if whoever runs the server confirms this fingerprint.	Za certifikát, ktorý zobrazuje {host}, neručí žiadna autorita, ktorej tento počítač dôveruje. Firemný alebo domáci poštový server si môže vytvoriť vlastný, ale taký môže zobraziť aj niekto medzi vami a serverom. Dôverujte mu, len ak tento odtlačok potvrdí ten, kto server spravuje.
 	Issued to	Vydaný pre
 	Issued by	Vydal

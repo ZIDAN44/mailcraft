@@ -1766,6 +1766,9 @@ count	occurrences	次
 	Send / Receive on the account looks; Send / Receive for all leaves it out	在该账户上“发送/接收”会检查它；对所有账户“发送/接收”时跳过它
 	There's no folder to put the PDF in for the viewer	没有可放置 PDF 供查看器使用的文件夹
 	Trust this mail server's certificate?	信任此邮件服务器的证书吗？
+	Trust this calendar or address book server's certificate?	信任此日历或通讯簿服务器的证书吗？
+	No authority this computer trusts vouches for {host}'s calendar or address book certificate. Trust it only if you control this server and have confirmed its SHA-256 fingerprint.	此电脑信任的机构均未为 {host} 的日历或通讯簿证书背书。仅当你管理此服务器且已确认其 SHA-256 指纹时才信任它。
+	This certificate uses a version this TLS client cannot verify. Trust it only after confirming its fingerprint with the server operator.	此证书使用了此 TLS 客户端无法验证的版本。请先与服务器管理员确认其指纹，再决定是否信任。
 	No authority this computer trusts vouches for the certificate {host} shows. A company's or a home mail server may make its own, but someone between you and the server could show one too. Trust it only if whoever runs the server confirms this fingerprint.	此电脑信任的任何颁发机构都没有为 {host} 出示的证书担保。公司或家庭的邮件服务器可能会自己制作证书，但你与服务器之间的人也可能出示这样的证书。只有在服务器管理员确认此指纹后才信任它。
 	Issued to	颁发给
 	Issued by	颁发者

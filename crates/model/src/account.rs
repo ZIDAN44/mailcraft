@@ -254,6 +254,9 @@ pub struct AccountConfig {
     /// addresses, nor a major mail service's servers (`net/src/stream/trust.rs`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub trusted_certificates: Vec<String>,
+    /// CalDAV and CardDAV server certificates trusted by fingerprint for their host.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trusted_dav_certificates: Vec<TrustedDavCertificate>,
     /// Certificates the user imported from files for this account's mail servers (issue #105): an
     /// authority their organisation runs, or a server's own certificate, in base64 (DER). As
     /// limited as [`Self::trusted_certificates`].
@@ -348,21 +351,30 @@ impl AccountConfig {
             feeds,
             user_agent,
             trusted_certificates,
+            trusted_dav_certificates,
             trusted_authorities,
         } = self;
         (
             (email, username, imap, smtp, pop),
             (jmap, graph, ews, smtp_username, oauth, oauth_user, (sign_in, smtp_sign_in)),
             (pop_delete, pop_keep_days, pop_delete_with_trash, shared_mailboxes, online_only, (check_every, check_by_hand)),
-            (dav, feeds, user_agent, trusted_certificates, trusted_authorities),
+            (dav, feeds, user_agent, trusted_certificates, trusted_dav_certificates, trusted_authorities),
         )
     }
 }
 
 /// The most certificates an account trusts by hand, and imports from files (and how big one is).
 pub const MAX_TRUSTED_CERTIFICATES: usize = 8;
+pub const MAX_TRUSTED_DAV_CERTIFICATES: usize = 8;
 pub const MAX_TRUSTED_AUTHORITIES: usize = 4;
 pub const MAX_AUTHORITY_BYTES: usize = 16 << 10;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct TrustedDavCertificate {
+    pub host: String,
+    pub fingerprint: String,
+}
 
 /// Whether `s` is a SHA-256 fingerprint in hex.
 pub fn is_certificate_fingerprint(s: &str) -> bool {

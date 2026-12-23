@@ -70,6 +70,37 @@ fn a_local_server_s_certificate_is_asked_about_once_then_trusted() {
     }
 }
 
+#[test]
+fn a_dav_certificate_is_asked_about_and_kept_for_its_host_only() {
+    let mut s = Session::open(Some(temp("trust-dav-certificate")), mailcraft_model::dates::Clock::new(NOW, 0));
+    let id = s.run("account.add", &json!({"email": "riley@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let mut config = s.account(&id).unwrap().config.clone();
+    config.dav = Some(mailcraft_model::DavSettings { caldav: "https://calendar.home.lan/".into(), ..Default::default() });
+    s.update_account(config, None).unwrap();
+    s.take_jobs();
+
+    let print = "ab".repeat(32);
+    let mut certificate = shown("calendar.home.lan", &print);
+    certificate.dav = true;
+    certificate.remote = true;
+    s.apply(Event::CertificateRefused { account: id.clone(), certificate: Box::new(certificate.clone()) });
+    assert_eq!(s.ask_certificate, [(id.clone(), certificate)]);
+
+    s.run("account.trustCertificate", &json!({"account": id, "fingerprint": print, "dav": true, "host": "Calendar.Home.Lan."})).unwrap();
+    let account = &s.account(&id).unwrap().config;
+    assert!(account.trusted_certificates.is_empty());
+    assert_eq!(
+        account.trusted_dav_certificates,
+        [mailcraft_model::TrustedDavCertificate { host: "calendar.home.lan".into(), fingerprint: print.clone() }]
+    );
+    assert!(
+        s.take_jobs().iter().any(|job| matches!(job, Job::Start { account, .. } if account.id == id && account.trusted_dav_certificates.len() == 1))
+    );
+
+    s.run("account.forgetCertificate", &json!({"account": id, "fingerprint": print, "dav": true, "host": "calendar.home.lan"})).unwrap();
+    assert!(s.account(&id).unwrap().config.trusted_dav_certificates.is_empty());
+}
+
 /// A company's own authority, as its IT hands it out (MailCraft's test one; its key was thrown
 /// away), and a server's certificate made by hand for `home.lan`.
 const AUTHORITY: &str = "-----BEGIN CERTIFICATE-----

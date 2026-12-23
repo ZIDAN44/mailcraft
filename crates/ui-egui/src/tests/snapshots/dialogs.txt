@@ -2832,7 +2832,8 @@ All | Unread | Flagged | Has files | To: | Zoe Park | ; | Riley Moreno
 Today
 riley@studio.example (sample)
 Works for me. I'll book the small screening room from 2 pm and set up the projector. /  / Sam
-SO | Trust a certificate made out to other names?
+SO
+Trust a certificate made out to other names?
 Inbox | 2
 riley@studio.example
 Zoe Park
@@ -2847,8 +2848,7 @@ Yesterday
 Valid | Tue 2023-11-14 to Sun 2030-03-17
 Ana Lima
 AL
-Search Folders | Sound mix, version 3
-Certificate fingerprint (SHA-256)
+Search Folders | Sound mix, version 3 | Certificate fingerprint (SHA-256)
 0A1B 2C3D 0A1B 2C3D 0A1B 2C3D 0A1B 2C3D / 0A1B 2C3D 0A1B 2C3D 0A1B 2C3D 0A1B 2C3D
 Last week
 Trust it only if your mail service confirms its servers go by these names, or putting the name it gives in Server settings doesn't work.

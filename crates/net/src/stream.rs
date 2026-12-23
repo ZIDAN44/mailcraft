@@ -234,7 +234,7 @@ fn connect(host: &str, port: u16, public_only: bool) -> Result<TcpStream> {
 
 /// Wrap a TCP connection in TLS, verifying the certificate against `host`.
 pub fn tls(sock: TcpStream, host: &str) -> Result<Stream> {
-    handshake(sock, host, None)
+    handshake(sock, host, None, false)
 }
 
 /// TLS over a connection that's over by its end ([`Until`]), however slowly the server answers.
@@ -321,7 +321,13 @@ pub(crate) fn on_this_computer(ip: std::net::IpAddr) -> bool {
 /// when the account trusts it (`trusted`, [`trust::Own`] says how far), and otherwise refused
 /// saying which it was ([`NetError::Untrusted`]), so the user can be asked.
 pub fn tls_trusting(sock: TcpStream, host: &str, trusted: Trusted<'_>) -> Result<Stream> {
-    handshake(sock, host, Some(trusted))
+    handshake(sock, host, Some(trusted), false)
+}
+
+/// A CalDAV or CardDAV TLS connection: the account may trust a server's exact certificate
+/// fingerprint, including a certificate version this verifier cannot parse.
+pub(crate) fn tls_dav_trusting(sock: TcpStream, host: &str, trusted: Trusted<'_>) -> Result<Stream> {
+    handshake(sock, host, Some(trusted), true)
 }
 
 /// The STARTTLS upgrade (IMAP, POP's STLS, ManageSieve) once the server has agreed: `plain`'s
@@ -340,17 +346,23 @@ pub fn starttls(plain: Stream, unread: usize, host: &str, trusted: Trusted<'_>) 
 
 /// The handshake of [`tls`] (`trusted` is `None`: a web address, checked as ever, wherever it
 /// is) and of [`tls_trusting`].
-fn handshake(sock: TcpStream, host: &str, trusted: Option<Trusted<'_>>) -> Result<Stream> {
+fn handshake(sock: TcpStream, host: &str, trusted: Option<Trusted<'_>>, allow_unsupported_version: bool) -> Result<Stream> {
     match trusted {
-        Some(trusted) => tls_checked(sock, host, trust::system_verifier().map_err(NetError::Tls)?, trusted),
+        Some(trusted) => tls_checked(sock, host, trust::system_verifier().map_err(NetError::Tls)?, trusted, allow_unsupported_version),
         None => secure(sock, host, tls_config()?, None),
     }
 }
 
 /// [`tls_trusting`], the usual check being `usual` (the system's, or a test's stand-in for it).
-pub(crate) fn tls_checked(sock: TcpStream, host: &str, usual: Arc<trust::Distrusting>, trusted: Trusted<'_>) -> Result<Stream> {
+pub(crate) fn tls_checked(
+    sock: TcpStream,
+    host: &str,
+    usual: Arc<trust::Distrusting>,
+    trusted: Trusted<'_>,
+    allow_unsupported_version: bool,
+) -> Result<Stream> {
     let here = sock.peer_addr().is_ok_and(|a| on_this_computer(a.ip()));
-    let check = trust::Own::new(usual, trusted, host, here);
+    let check = trust::Own::new(usual, trusted, host, here, allow_unsupported_version);
     let config = trust::client_config(Arc::clone(&check), None).map_err(NetError::Tls)?;
     secure(sock, host, config, Some(check))
 }
@@ -358,7 +370,7 @@ pub(crate) fn tls_checked(sock: TcpStream, host: &str, usual: Arc<trust::Distrus
 /// [`tls_showing`], with only the certificates `trusted` names by fingerprint: a test server's.
 #[cfg(test)]
 pub(crate) fn tls_showing_trusted(sock: TcpStream, host: &str, trusted: Trusted<'_>, shown: Option<Shown>) -> Result<Stream> {
-    let check = trust::Own::new(trust::system_verifier().map_err(NetError::Tls)?, trusted, host, true);
+    let check = trust::Own::new(trust::system_verifier().map_err(NetError::Tls)?, trusted, host, true, false);
     secure(sock, host, trust::client_config(check, shown).map_err(NetError::Tls)?, None)
 }
 

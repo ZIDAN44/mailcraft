@@ -115,6 +115,7 @@ enum Auth {
 /// A signed-in DAV session: Basic sign-in, or Digest once the server asks for it, or Bearer token.
 pub struct Dav {
     auth: Auth,
+    trusted_certificates: Vec<mailcraft_model::TrustedDavCertificate>,
     /// The server's Digest challenge once it gave one (Baïkal's default): every request after
     /// answers it, rather than being refused first. Only for Password auth.
     digest: std::sync::Mutex<Option<digest::Challenge>>,
@@ -131,6 +132,7 @@ impl Dav {
         let basic = format!("Basic {}", mailcraft_model::base64::encode(format!("{user}:{password}").as_bytes()));
         Dav {
             auth: Auth::Password { user: user.into(), password: password.into(), basic },
+            trusted_certificates: Vec::new(),
             digest: std::sync::Mutex::default(),
             guard: std::sync::Mutex::default(),
             account: None,
@@ -140,7 +142,18 @@ impl Dav {
     /// A session that signs in with an OAuth access token (Google's CalDAV and CardDAV), sent
     /// over https to `hosts` alone.
     pub fn bearer(token: &str, hosts: &[&str]) -> Dav {
-        Dav { auth: Auth::Bearer(bearer::Bearer::new(token, hosts)), digest: Default::default(), guard: Default::default(), account: None }
+        Dav {
+            auth: Auth::Bearer(bearer::Bearer::new(token, hosts)),
+            trusted_certificates: Vec::new(),
+            digest: Default::default(),
+            guard: Default::default(),
+            account: None,
+        }
+    }
+
+    pub(crate) fn with_trusted_certificates(mut self, certificates: &[mailcraft_model::TrustedDavCertificate]) -> Dav {
+        self.trusted_certificates = certificates.iter().take(mailcraft_model::MAX_TRUSTED_DAV_CERTIFICATES).cloned().collect();
+        self
     }
 
     /// Whether it signs in with an access token, not a password.
@@ -185,11 +198,15 @@ impl Dav {
     fn send(&self, req: &Request) -> Result<Response> {
         match &self.auth {
             Auth::Bearer(b) => match b.for_url(&req.url) {
-                Some(token) => http::send(&req.clone().header("Authorization", token)),
-                None => http::send(req),
+                Some(token) => self.http_send(&req.clone().header("Authorization", token)),
+                None => self.http_send(req),
             },
             Auth::Password { user, password, basic } => self.send_with_password(req, user, password, basic),
         }
+    }
+
+    pub(super) fn http_send(&self, req: &Request) -> Result<Response> {
+        http::send_dav(req, &self.trusted_certificates)
     }
 
     /// Send with password auth: check guard, try Basic or Digest.
@@ -207,7 +224,7 @@ impl Dav {
                     None => (basic.to_string(), None),
                 }
             };
-            let resp = http::send(&req.clone().header("Authorization", &auth))?;
+            let resp = self.http_send(&req.clone().header("Authorization", &auth))?;
             if resp.status != 401 || tries >= 2 {
                 return Ok(resp);
             }

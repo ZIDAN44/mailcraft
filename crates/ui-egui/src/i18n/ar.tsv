@@ -1765,6 +1765,9 @@ count	occurrences	مرات
 	Send / Receive on the account looks; Send / Receive for all leaves it out	إرسال/تلقي على الحساب يتحقق منه؛ وإرسال/تلقي للكل يستثنيه
 	There's no folder to put the PDF in for the viewer	لا يوجد مجلد لوضع ملف PDF فيه للعارض
 	Trust this mail server's certificate?	هل تثق بشهادة خادم البريد هذا؟
+	Trust this calendar or address book server's certificate?	هل تثق بشهادة خادم التقويم أو دفتر العناوين هذا؟
+	No authority this computer trusts vouches for {host}'s calendar or address book certificate. Trust it only if you control this server and have confirmed its SHA-256 fingerprint.	لا توجد جهة يثق بها هذا الحاسوب تصادق على شهادة التقويم أو دفتر العناوين لدى {host}. لا تثق بها إلا إذا كنت تدير هذا الخادم وتحققت من بصمة SHA-256 الخاصة بها.
+	This certificate uses a version this TLS client cannot verify. Trust it only after confirming its fingerprint with the server operator.	تستخدم هذه الشهادة إصدارًا لا يستطيع عميل TLS هذا التحقق منه. لا تثق بها إلا بعد تأكيد بصمتها مع مسؤول الخادم.
 	No authority this computer trusts vouches for the certificate {host} shows. A company's or a home mail server may make its own, but someone between you and the server could show one too. Trust it only if whoever runs the server confirms this fingerprint.	لا تضمن أي جهة يثق بها هذا الحاسوب الشهادة التي يعرضها {host}. قد يُنشئ خادم بريد لشركة أو خادم منزلي شهادته الخاصة، لكن قد يعرض شخص ما بينك وبين الخادم شهادة مثلها أيضًا. لا تثق بها إلا إذا أكّد لك من يدير الخادم هذه البصمة.
 	Issued to	صادرة إلى
 	Issued by	صادرة عن

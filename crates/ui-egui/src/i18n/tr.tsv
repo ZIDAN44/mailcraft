@@ -1761,6 +1761,9 @@ count	occurrences	kez
 	Send / Receive on the account looks; Send / Receive for all leaves it out	Hesapta Gönder/Al denetler; tümü için Gönder/Al onu atlar
 	There's no folder to put the PDF in for the viewer	PDF'yi görüntüleyici için koyacak bir klasör yok
 	Trust this mail server's certificate?	Bu posta sunucusunun sertifikasına güvenilsin mi?
+	Trust this calendar or address book server's certificate?	Bu takvim veya adres defteri sunucusunun sertifikasına güvenilsin mi?
+	No authority this computer trusts vouches for {host}'s calendar or address book certificate. Trust it only if you control this server and have confirmed its SHA-256 fingerprint.	Bu bilgisayarın güvendiği hiçbir yetkili, {host} takvim veya adres defteri sertifikasını doğrulamıyor. Yalnızca bu sunucuyu yönetiyorsanız ve SHA-256 parmak izini doğruladıysanız güvenin.
+	This certificate uses a version this TLS client cannot verify. Trust it only after confirming its fingerprint with the server operator.	Bu sertifika, bu TLS istemcisinin doğrulayamadığı bir sürüm kullanıyor. Yalnızca parmak izini sunucu yöneticisiyle doğruladıktan sonra güvenin.
 	No authority this computer trusts vouches for the certificate {host} shows. A company's or a home mail server may make its own, but someone between you and the server could show one too. Trust it only if whoever runs the server confirms this fingerprint.	Bu bilgisayarın güvendiği hiçbir yetkili, {host} sunucusunun gösterdiği sertifikaya kefil değil. Bir şirketin ya da evdeki bir posta sunucusu kendi sertifikasını oluşturabilir, ancak sizinle sunucu arasındaki biri de böyle bir sertifika gösterebilir. Yalnızca sunucuyu yöneten kişi bu parmak izini onaylarsa güvenin.
 	Issued to	Verildiği
 	Issued by	Veren

@@ -22,6 +22,7 @@ fn refused(a: &mut crate::MailApp, ctx: &egui::Context) -> (String, String) {
         not_before: 1_700_000_000,
         not_after: 1_900_000_000,
         other_names: true,
+        ..Default::default()
     };
     let status = SyncStatus::Error { error: shown.refusal(), kind: FailureKind::UntrustedCertificate(Box::new(shown)) };
     a.session.apply(MailEvent::Status { account: id.clone(), status });
@@ -29,6 +30,27 @@ fn refused(a: &mut crate::MailApp, ctx: &egui::Context) -> (String, String) {
     a.announce(ctx);
     assert!(matches!(&a.ui.dialog, Some(Dialog::TrustCertificate { shown, .. }) if shown.other_names), "asked at once");
     (id, print)
+}
+
+#[test]
+fn a_long_account_address_wraps_without_clipping_in_the_trust_dialog() {
+    let (mut a, _) = app("trust-long-address");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let (id, _) = refused(&mut a, &ctx);
+    let mut config = a.session.account(&id).map(|a| a.config.clone()).unwrap();
+    let email_address = format!("{}@example.test", "long.mailbox.segment.".repeat(3));
+    config.email = email_address.clone();
+    a.session.update_account(config, None).unwrap();
+
+    let size = egui::vec2(580.0, 800.0);
+    let mut email = None;
+    for _ in 0..3 {
+        email = drawn_text(&ctx, &mut a, size).into_iter().find(|d| d.text == email_address);
+    }
+    let email = email.expect("the full account address is drawn");
+    assert!(email.rect.height() > crate::sizes::BODY as f32, "{email:?}");
+    assert!(email.ink.left() >= email.clip.left() && email.ink.right() <= email.clip.right(), "{email:?}");
 }
 
 /// What the dialog draws once it has faded in, and its buttons that can be clicked.

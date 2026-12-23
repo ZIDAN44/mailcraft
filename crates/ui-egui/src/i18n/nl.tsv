@@ -1756,6 +1756,9 @@ count	occurrences	keer
 	Send / Receive on the account looks; Send / Receive for all leaves it out	Verzenden/ontvangen op het account kijkt; verzenden/ontvangen voor alle accounts slaat het over
 	There's no folder to put the PDF in for the viewer	Er is geen map om de pdf in te zetten voor de viewer
 	Trust this mail server's certificate?	Het certificaat van deze mailserver vertrouwen?
+	Trust this calendar or address book server's certificate?	Het certificaat van deze agenda- of adresboekserver vertrouwen?
+	No authority this computer trusts vouches for {host}'s calendar or address book certificate. Trust it only if you control this server and have confirmed its SHA-256 fingerprint.	Geen instantie die deze computer vertrouwt, staat in voor het agenda- of adresboekcertificaat van {host}. Vertrouw het alleen als u deze server beheert en de SHA-256-vingerafdruk hebt bevestigd.
+	This certificate uses a version this TLS client cannot verify. Trust it only after confirming its fingerprint with the server operator.	Dit certificaat gebruikt een versie die deze TLS-client niet kan verifiëren. Vertrouw het pas nadat u de vingerafdruk bij de serverbeheerder hebt bevestigd.
 	No authority this computer trusts vouches for the certificate {host} shows. A company's or a home mail server may make its own, but someone between you and the server could show one too. Trust it only if whoever runs the server confirms this fingerprint.	Geen instantie die deze computer vertrouwt, staat in voor het certificaat dat {host} toont. De mailserver van een bedrijf of een thuisserver kan er zelf een maken, maar iemand tussen u en de server kan er ook een tonen. Vertrouw het alleen als degene die de server beheert deze vingerafdruk bevestigt.
 	Issued to	Uitgegeven aan
 	Issued by	Uitgegeven door
