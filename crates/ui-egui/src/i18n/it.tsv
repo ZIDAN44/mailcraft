@@ -2043,7 +2043,6 @@ count	occurrences	ripetizioni
 	What AI agents did	Cosa hanno fatto gli agenti IA
 	{n} more waiting	Altri {n} in attesa
 	Looked, changed nothing	Consultato, nulla modificato
-	Ran	Eseguito
 	You didn't allow it	Non l'hai consentito
 	Didn't run: {why}	Non eseguito: {why}
 	Let AI agents ask to run commands	Consenti agli agenti IA di chiedere di eseguire comandi
@@ -3109,3 +3108,8 @@ count	occurrences	ripetizioni
 	A feed you no longer follow	Un feed che non segui più
 	An address made for you alone, as a paid podcast's, is in it too.	Contiene anche gli indirizzi creati solo per te, come quello di un podcast a pagamento.
 	Its sign-in from the browser goes to {server}	Il suo accesso dal browser va a {server}
+	Ran, you allowed it	Eseguito, consentito da te
+	Ran without asking you	Eseguito senza chiederti
+	Kept for 30 days on this computer, without the text they wrote or read	Conservato per 30 giorni su questo computer, senza il testo che hanno scritto o letto
+	Since MailCraft started, {when}	Dall’avvio di MailCraft, {when}
+	{when}, with MailCraft closed	{when}, con MailCraft chiuso

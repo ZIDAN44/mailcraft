@@ -21,6 +21,7 @@ use craft_control::Effect;
 use craft_control::agents::find_window;
 use craft_control::client::{CallError, Connection, Request, Waits};
 use craft_mcp_server::{Info, Server, Tools, text_result};
+use mailcraft_engine::agents::record;
 use mailcraft_engine::store::Store;
 use mailcraft_engine::{Prefs, Session};
 use serde_json::{Value, json};
@@ -65,6 +66,20 @@ fn agents_prefs(root: &Path) -> Result<Prefs, String> {
     match Prefs::from_saved(saved) {
         Some((p, unread)) if !unread.iter().any(|n| n.starts_with("agents")) => Ok(p),
         _ => Err("MailCraft's settings for AI agents couldn't be read: the user sets them again in File › Options › AI agents".into()),
+    }
+}
+
+/// Note a read with MailCraft closed beside what agents did in its window (issue #553), while the
+/// data folder is this call's alone. One that can't be written fails nothing: it was only read.
+fn note(store: &Store, now: i64, tool: &str, args: &Value, read: &Result<Value, String>) {
+    let noted = store.load_doc_at_most::<record::Record>(record::DOC, record::DOC_MAX).and_then(|mut r| {
+        let outcome = read.as_ref().map_or_else(|e| record::Outcome::Failed(e.clone()), |_| record::Outcome::Read);
+        let line = record::Line { at: now, what: tool.into(), params: record::params_kept(args), outcome };
+        r.note((now, true), line, mailcraft_engine::agents::AGENT_TOOLS.iter().any(|t| t.name == tool));
+        store.save_doc(record::DOC, &r)
+    });
+    if let Err(e) = noted {
+        eprintln!("what this read couldn't be noted: {e}");
     }
 }
 
@@ -142,6 +157,7 @@ impl MailTools {
             return Err(NOT_LET_IN.into());
         }
         let read = s.agent_read(tool, args);
+        note(&store, s.clock.now, tool, args, &read);
         // The session and the store close here: the files are MailCraft's again.
         drop((s, store));
         read

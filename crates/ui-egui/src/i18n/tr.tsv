@@ -2044,7 +2044,6 @@ count	occurrences	kez
 	What AI agents did	Yapay zekâ aracılarının yaptıkları
 	{n} more waiting	{n} tane daha bekliyor
 	Looked, changed nothing	Baktı, hiçbir şey değiştirmedi
-	Ran	Çalıştırıldı
 	You didn't allow it	İzin vermediniz
 	Didn't run: {why}	Çalıştırılmadı: {why}
 	Let AI agents ask to run commands	Yapay zekâ ajanlarının komut çalıştırmayı istemesine izin ver
@@ -3110,3 +3109,8 @@ count	occurrences	kez
 	A feed you no longer follow	Artık takip etmediğiniz bir akış
 	An address made for you alone, as a paid podcast's, is in it too.	Ücretli bir podcast'inki gibi yalnızca sizin için oluşturulan adresler de içindedir.
 	Its sign-in from the browser goes to {server}	Tarayıcıdaki oturumu şuraya gider: {server}
+	Ran, you allowed it	Çalıştırıldı, siz izin verdiniz
+	Ran without asking you	Size sorulmadan çalıştırıldı
+	Kept for 30 days on this computer, without the text they wrote or read	Bu bilgisayarda 30 gün saklanır; yazdıkları veya okudukları metin dahil değildir
+	Since MailCraft started, {when}	MailCraft başladığından beri, {when}
+	{when}, with MailCraft closed	{when}, MailCraft kapalıyken

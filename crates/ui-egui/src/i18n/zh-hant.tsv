@@ -2052,7 +2052,6 @@ count	occurrences	次
 	What AI agents did	AI 代理做過的事
 	{n} more waiting	還有 {n} 個在等待
 	Looked, changed nothing	已檢視，未做變更
-	Ran	已執行
 	You didn't allow it	你未允許
 	Didn't run: {why}	未執行：{why}
 	Let AI agents ask to run commands	允許 AI 代理程式要求執行命令
@@ -3118,3 +3117,8 @@ count	occurrences	次
 	A feed you no longer follow	您已不再追蹤的摘要
 	An address made for you alone, as a paid podcast's, is in it too.	其中也包含專為您建立的位址，例如付費 Podcast 的位址。
 	Its sign-in from the browser goes to {server}	瀏覽器中的登入資訊會傳送到 {server}
+	Ran, you allowed it	已執行，經你允許
+	Ran without asking you	未詢問你即已執行
+	Kept for 30 days on this computer, without the text they wrote or read	在此電腦上保留 30 天，不含其寫入或讀取的文字
+	Since MailCraft started, {when}	自 MailCraft 啟動以來，{when}
+	{when}, with MailCraft closed	{when}，MailCraft 已關閉

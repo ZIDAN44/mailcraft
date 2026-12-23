@@ -2039,7 +2039,6 @@ count	occurrences	פעמים
 	What AI agents did	מה סוכני הבינה המלאכותית עשו
 	{n} more waiting	עוד {n} ממתינות
 	Looked, changed nothing	צפה, לא שינה דבר
-	Ran	בוצע
 	You didn't allow it	לא אישרת זאת
 	Didn't run: {why}	לא בוצע: {why}
 	Let AI agents ask to run commands	לאפשר לסוכני בינה מלאכותית לבקש להריץ פקודות
@@ -3105,3 +3104,8 @@ count	occurrences	פעמים
 	A feed you no longer follow	עדכון שכבר אין מעקב אחריו
 	An address made for you alone, as a paid podcast's, is in it too.	גם כתובת שנוצרה רק עבורך, כמו זו של פודקאסט בתשלום, נמצאת בו.
 	Its sign-in from the browser goes to {server}	הכניסה שלו מהדפדפן נשלחת אל {server}
+	Ran, you allowed it	בוצע, באישורך
+	Ran without asking you	בוצע בלי לשאול אותך
+	Kept for 30 days on this computer, without the text they wrote or read	נשמר 30 יום במחשב הזה, בלי הטקסט שכתבו או קראו
+	Since MailCraft started, {when}	מאז ש-MailCraft הופעל, {when}
+	{when}, with MailCraft closed	{when}, כש-MailCraft סגור

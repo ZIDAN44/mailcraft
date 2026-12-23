@@ -2058,7 +2058,6 @@ count	occurrences	opakovaní
 	What AI agents did	Čo urobili agenti AI
 	{n} more waiting	Ďalšie čakajúce: {n}
 	Looked, changed nothing	Len čítanie, bez zmien
-	Ran	Spustené
 	You didn't allow it	Nepovolili ste to
 	Didn't run: {why}	Nespustené: {why}
 	Let AI agents ask to run commands	Povoliť agentom AI žiadať o spustenie príkazov
@@ -3124,3 +3123,8 @@ count	occurrences	opakovaní
 	A feed you no longer follow	Kanál, ktorý už nesledujete
 	An address made for you alone, as a paid podcast's, is in it too.	Je v ňom aj adresa vytvorená len pre vás, napríklad adresa plateného podcastu.
 	Its sign-in from the browser goes to {server}	Prihlásenie z prehliadača ide na {server}
+	Ran, you allowed it	Spustené, povolili ste to
+	Ran without asking you	Spustené bez opýtania
+	Kept for 30 days on this computer, without the text they wrote or read	Uchované 30 dní v tomto počítači, bez textu, ktorý napísali alebo prečítali
+	Since MailCraft started, {when}	Od spustenia MailCraftu, {when}
+	{when}, with MailCraft closed	{when}, so zatvoreným MailCraftom
