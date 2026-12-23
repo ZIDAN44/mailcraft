@@ -113,6 +113,7 @@ on GitHub.
 - A calendar server that offers no way to sign in that MailCraft has says so, instead of that the password was refused; a calendar password missing from the system's keychain is said too; and iCloud's contacts are found when only its calendar server is given, and the other way round (#535).
 - **Not an email address** under a recipient box, and a message's attachments and encryption line, start where the box does; and **Marked as read** in **File › Options › Mail** has no stray speck under it.
 - In the calendar, a screen reader says each event in the day, week, month and **Schedule** views: its title, when it is, its place and whether you haven't answered it yet, and a task as a task. The days of the small months beside it are read by their date, and so are those in the **To-Do Bar**. A day's empty time, and a day of the month, is a button that makes a new event that day, at nine unless you say otherwise, in the calendar whose column or row it is; Tab and Enter do it too. None of them had a name, and Tab stopped at each edge of an event as well.
+- An attachment's preview (a text, an Office file or a video) shows in a message opened from a file, waiting in the **Outbox**, or encrypted, where it said there was none.
 
 ### Security
 

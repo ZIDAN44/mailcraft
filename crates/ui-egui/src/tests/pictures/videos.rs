@@ -143,6 +143,34 @@ fn videos_of_one_name_each_have_their_own_thumbnail() {
     assert_ne!(file(&b), file(&a), "each data folder's own file");
 }
 
+/// A message opened from a file is in no cache: its files are previewed from the file's own
+/// bytes, a text and a video alike (both said there was no preview).
+#[test]
+fn a_message_files_attachments_are_previewed() {
+    let ctx = egui::Context::default();
+    let (mut a, _) = app("video-message-file");
+    a.services = Box::new(OwnFrames);
+    frame(&ctx, &mut a, vec![]);
+    let raw = b"From: Pat <pat@studio.example>\r\nSubject: Clip\r\nMIME-Version: 1.0\r\n\
+        Content-Type: multipart/mixed; boundary=\"b1\"\r\n\r\n--b1\r\nContent-Type: text/plain\r\n\r\nHere.\r\n\
+        --b1\r\nContent-Type: video/mp4\r\nContent-Disposition: attachment; filename=\"clip.mp4\"\r\n\r\nABCD\r\n\
+        --b1\r\nContent-Type: text/plain\r\nContent-Disposition: attachment; filename=\"notes.txt\"\r\n\r\nThe first line.\r\n--b1--\r\n";
+    let file = a.session.store.as_ref().unwrap().root().join("clip.eml");
+    std::fs::write(&file, raw).unwrap();
+    a.session.run("file.open", &json!({"path": file.to_string_lossy()})).unwrap();
+    let w = a.session.windows.last().unwrap();
+    let key = w.key.clone();
+    pump(&ctx, &mut a, WINDOW, 5, |_| false);
+    let raw_index = |name: &str| mailcraft_engine::mime::parse(raw).unwrap().attachments.iter().find(|x| x.name == name).unwrap().index;
+    a.ui.attachment_view = Some((key.clone(), raw_index("notes.txt")));
+    pump(&ctx, &mut a, WINDOW, 5, |_| false);
+    assert!(drawn_text(&ctx, &mut a, WINDOW).iter().any(|d| d.text.contains("The first line.")), "the text file");
+    a.ui.attachment_view = Some((key.clone(), raw_index("clip.mp4")));
+    pump(&ctx, &mut a, WINDOW, 10, |_| false);
+    let widths: Vec<usize> = a.ui.video_thumbs.iter().filter_map(|(_, t)| Some(t.as_ref()?.size()[0])).collect();
+    assert_eq!(widths, vec![8 + usize::from(b'A')], "a frame of the video in the file");
+}
+
 /// More videos clicked in a message than video thumbnails are kept: each has its frame while the
 /// message is shown, and no frame makes a texture once they do (one past them was decoded again
 /// every frame).

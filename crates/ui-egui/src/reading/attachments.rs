@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use super::videos::Source;
 use super::*;
 
 pub(super) mod feed_files;
@@ -37,7 +38,7 @@ fn video_frame(s: &Session, st: &mut UiState, ctx: &egui::Context, key: &Message
         Some(p) => p.clone(),
         // The platform's decoder reads files: the attachment is put in one, on the pictures
         // lane.
-        None => match st.videos.file(key, a.index, &a.name, s.store.as_ref()) {
+        None => match st.videos.file(key, a.index, &a.name, || video_source(s, key)) {
             None => return Got::Pending,
             Some(None) => {
                 st.video_thumbs.keep_anyway(id, None, now);
@@ -70,6 +71,13 @@ fn video_frame(s: &Session, st: &mut UiState, ctx: &egui::Context, key: &Message
         st.video_frames.remove(&path);
     }
     got(tex)
+}
+
+/// Where a video of the message `key` is taken from: the cache, read on the pictures lane, or for
+/// one that isn't there as it reads (a file opened, the Outbox, a signed or encrypted message)
+/// its bytes as they read.
+fn video_source(s: &Session, key: &MessageKey) -> Option<Source> {
+    if s.reads_as_cached(key) { s.store.clone().map(Source::Cache) } else { s.readable_raw(key).map(Source::Read) }
 }
 
 /// Most video thumbnails kept (those shown least recently go first, never one shown in this
@@ -409,7 +417,7 @@ pub(super) fn attachment_preview(
             // to a file (`Videos`), not here.
             let data = match a.kind() {
                 AttachmentKind::Image | AttachmentKind::Pdf | AttachmentKind::Video => None,
-                _ => s.store.as_ref().and_then(|st| st.read_body(key)).and_then(|raw| shown_data(&raw, a)),
+                _ => s.readable_raw(key).and_then(|raw| shown_data(&raw, a)),
             };
             let shown = Arc::new(read_shown(a, data.as_deref()));
             st.attachment_shown = Some(ShownAttachment { key: key.clone(), index: a.index, parsed: parsed.clone(), shown: shown.clone() });

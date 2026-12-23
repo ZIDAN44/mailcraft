@@ -37,9 +37,17 @@ enum Stage {
     Frame,
 }
 
+/// Where a video's message is read from.
+pub(super) enum Source {
+    /// The cache, on the lane.
+    Cache(Store),
+    /// Its bytes, read already.
+    Read(Vec<u8>),
+}
+
 /// Work asked for in a frame, not handed to a lane yet.
 enum Job {
-    File { store: Store, name: String },
+    File { source: Source, name: String },
     Frame { png: Vec<u8>, limit: u32 },
 }
 
@@ -66,7 +74,7 @@ impl Videos {
     /// Attachment `index` of the message `key`, written out to a file for the platform's
     /// decoder: `None` while it's being written (asked for now, the first time), `Some(None)`
     /// when it can't be.
-    pub(crate) fn file(&mut self, key: &MessageKey, index: usize, name: &str, store: Option<&Store>) -> Option<Option<PathBuf>> {
+    pub(super) fn file(&mut self, key: &MessageKey, index: usize, name: &str, source: impl FnOnce() -> Option<Source>) -> Option<Option<PathBuf>> {
         let id = ((key.clone(), index), Stage::File);
         if let Some(made) = self.take(&id) {
             return Some(match made {
@@ -74,8 +82,13 @@ impl Videos {
                 Made::Frame(_) => None,
             });
         }
-        let Some(store) = store else { return Some(None) };
-        self.ask(id, || Job::File { store: store.clone(), name: name.to_string() });
+        // Asked for already, it isn't read again while it's waited for.
+        if self.asked.contains_key(&id) {
+            self.touched.insert(id);
+            return None;
+        }
+        let Some(source) = source() else { return Some(None) };
+        self.ask(id, || Job::File { source, name: name.to_string() });
         None
     }
 
@@ -156,8 +169,12 @@ impl Videos {
 /// file taken out of its message at most as big as the cache holds).
 fn make((key, index): &Id, job: Job) -> Made {
     match job {
-        Job::File { store, name } => Made::File((|| {
-            let raw = store.read_body(key)?;
+        Job::File { source, name } => Made::File((|| {
+            // (One read already is no data folder's, and its key may be this run's alone.)
+            let (root, raw) = match source {
+                Source::Cache(store) => (store.root().to_string_lossy().into_owned(), store.read_body(key)?),
+                Source::Read(raw) => (std::process::id().to_string(), raw),
+            };
             let data = mime::attachment_data(&raw, *index)?;
             // Named for the attachment, so that two of one name have each its own (and the
             // decoder its own frame of each): of this data folder (the scratch folder is the
@@ -165,7 +182,7 @@ fn make((key, index): &Id, job: Job) -> Made {
             // ending is a video's, never the sender's own: the system's thumbnailers go by it, and
             // a shortcut or a document sent as `video/mp4` would go to whatever reads those.
             let dir = crate::scratch_dir("thumbs")?;
-            let whose = mailcraft_engine::store::fnv64(&format!("{}\n{}", store.root().to_string_lossy(), key.to_id()));
+            let whose = mailcraft_engine::store::fnv64(&format!("{}\n{}", root, key.to_id()));
             let path = dir.join(format!("{whose:016x}-{index}.{}", mime::video_extension(&name)));
             std::fs::write(&path, &data).ok()?;
             Some(path)
