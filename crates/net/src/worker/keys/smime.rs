@@ -175,7 +175,11 @@ fn find_held(module: Option<&str>, pin: Option<&str>, used: mailcraft_keys::Use)
         #[cfg(windows)]
         None => mailcraft_keys::windows::certificates(used).map_err(|e| e.to_string())?,
         #[cfg(not(any(target_os = "macos", windows)))]
-        None => return Err("this system's keychain can't sign for MailCraft: use a smart card's module, or import a .p12 file".into()),
+        None => {
+            // Only a system's own store is looked through for a use.
+            let _ = used;
+            return Err("this system's keychain can't sign for MailCraft: use a smart card's module, or import a .p12 file".into());
+        }
     };
     Ok(found
         .into_iter()
