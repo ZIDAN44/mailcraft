@@ -229,11 +229,8 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 ### 16. An organisation's profile: what isn't done yet
 
 - **Impact:** A profile can't set the interface's font, nor point updates at a mirror of the
-  organisation's own; the browser build reads none. A signature's details come from Exchange's
-  or Microsoft 365's directory, else from what the person gives in File › Info: an LDAP
-  directory, which finds people as mail is addressed, isn't asked for them. Nor can a profile
-  add an LDAP directory: each person does. Locks hold in MailCraft on this computer, not for
-  someone with an administrator's rights or another mail program.
+  organisation's own; the browser build reads none. Locks hold in MailCraft on this computer,
+  not for someone with an administrator's rights or another mail program.
 - **Workaround:** Updates can be turned off for the organisation to deploy each version itself.
   What must hold everywhere (a disclaimer, encryption) is set on the mail server too.
 - **Cause:** MailCraft has a setting for the font mail is written in (#166), none for the
@@ -511,22 +508,6 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   than it need the room left over kept beside, between or after them
   (`crates/mime/src/layout/box_row.rs`).
 
-### 38. LDAP directories: what isn't done yet
-
-- **Impact:** A directory (**File › Options › Mail › Directories**) is signed in to with a user
-  name and password or not at all: not with Kerberos, NTLM or a certificate of your own. People
-  are looked for by name and address, with no search filter of your own, and only on the server
-  given: another it refers to isn't asked. Up to a hundred are shown for what's typed. A server
-  whose certificate this computer doesn't trust can't be used. A portable copy forgets its
-  password when it's closed: it's typed again in the directory's settings. None of it works in
-  the browser.
-- **Workaround:** Type more of a name to find someone among many. Have the computer trust the
-  organisation's certificate authority, which MailCraft then does too.
-- **Cause:** MailCraft's LDAP client doesn't do those sign-ins yet (SASL and client certificates).
-  Following a referral would send the password to a server the user never named. The certificates
-  trusted by choice are for an account's mail servers alone, and a portable copy leaves nothing
-  in the computer's keychain.
-
 ### 39. News feeds: what isn't done yet
 
 - **Impact:** A feed is followed by its own address (#543): given a page's, MailCraft says it's a
@@ -547,6 +528,10 @@ These are outside MailCraft's control, or accepted as they are.
 
 - **IMAP and SMTP accounts in the browser.** A browser can't open those connections. It would
   take a separate relay server.
+- **LDAP directories in the browser.** A browser can't open those connections either.
+- **An LDAP server whose certificate the computer doesn't trust.** The certificates trusted by
+  choice are for an account's mail servers alone. An organisation's own authority goes into the
+  computer's trust store, which MailCraft uses.
 - **Public folders on Exchange Online.** They can only be reached through EWS (Exchange Web
   Services), which Microsoft is retiring.
 - **S/MIME revocation checks, smart cards and the system certificate store in the browser.**

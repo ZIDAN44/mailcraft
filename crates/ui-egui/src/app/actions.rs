@@ -139,6 +139,8 @@ pub enum Action {
     ImportPublicKey(String),
     /// Choose a certificate on a smart card (or in the system's keychain) for an account.
     UseSmartCard(String),
+    /// Pick the certificate file an LDAP directory is signed in to with, for its window.
+    PickDirectoryCertificate,
     /// Choose one of the system's own certificates (Windows' store, the macOS Keychain).
     UseSystemCertificate(String),
     /// Sign an account in again: the browser for OAuth accounts, else the password dialog.
@@ -500,6 +502,7 @@ impl MailApp {
             Action::ImportPgpKey(account) => self.import_pgp_key(account),
             Action::ImportPublicKey(account) => self.import_public_key(&account),
             Action::UseSmartCard(account) => self.use_smart_card(account),
+            Action::PickDirectoryCertificate => self.pick_directory_certificate(),
             Action::UseSystemCertificate(account) => self.use_system_certificate(account),
             // The message and its attachments to files (`actions/saving.rs`).
             Action::Print => self.print(PrintTo::Dialog),
@@ -628,6 +631,11 @@ impl MailApp {
                 // the answer.
                 if item {
                     self.ui.item = None;
+                } else if id == "ldap.certificate" {
+                    let chosen = self.session.ldap_chosen().cloned();
+                    if let Some(Dialog::Directory(f)) = &mut self.ui.dialog {
+                        f.chosen(chosen);
+                    }
                 } else if !matches!(id, "account.check" | "ldap.check") {
                     self.ui.dialog = None;
                 }

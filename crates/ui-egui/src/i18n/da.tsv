@@ -2951,7 +2951,6 @@ count	occurrences	forekomster
 	Search base (optional)	Søgebase (valgfri)
 	Search base: {base}	Søgebase: {base}
 	Left empty: where the server says people are	Hvis tom: der, hvor serveren siger, at personerne er
-	The directory asks for a user name and password	Adressekartoteket beder om et brugernavn og en adgangskode
 	Directory server (LDAP)	Adressekartotekets server (LDAP)
 	Without encryption, others on the network can see whom you look up and change what the directory answers.	Uden kryptering kan andre på netværket se, hvem du slår op, og ændre adressekartotekets svar.
 	The directory answered, and people were found in it.	Adressekartoteket svarede, og der blev fundet personer i det.
@@ -3010,4 +3009,39 @@ count	occurrences	forekomster
 	RSS feeds	RSS-feeds
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Følg websteders RSS- og Atom-feeds: hver ny artikel kommer i en mappe ved siden af din mail, under RSS-feeds.
 	Feed name	Feednavn
+	Search filter (optional)	Søgefilter (valgfrit)
+	Only the people it fits are found	Kun de personer, det passer på, findes
+	Sign-in	Login
+	Signed in with Kerberos, or NTLM where there's none: your password itself is never sent.	Du logges på med Kerberos, eller med NTLM hvor det ikke findes: selve din adgangskode sendes aldrig.
+	User name and password	Brugernavn og adgangskode
+	Windows account	Windows-konto
+	Enter the password for {file}.	Skriv adgangskoden til {file}.
+	File password	Filens adgangskode
+	Other servers	Andre servere
+	The directory is kept on these too. MailCraft asks only those you tick, and signs in to them as it does here.	Adressekartoteket ligger også på disse servere. MailCraft spørger kun dem, du markerer, og logger på dem som her.
+	part of it is on other servers, not searched	en del ligger på andre servere, som ikke gennemsøges
+	not searched until you sign in	gennemsøges ikke, før du logger på
+	searched	gennemsøges
+	Sign out	Log af
+	Sign in…	Log på…
+	The directory has more people for this.	Adressekartoteket har flere personer til denne søgning.
+	The directory has more people than can be shown: type more of the name.	Adressekartoteket har flere personer, end der kan vises: skriv mere af navnet.
+	Search filter: {filter}	Søgefilter: {filter}
+	Other servers it asks and signs in to: {servers}	Andre servere, det spørger og logger på: {servers}
+	Reads the certificate and its key in {file}, to sign in to a directory with	Læser certifikatet og dets nøgle i {file} for at logge på et adressekartotek
+	Certificate: {name}	Certifikat: {name}
+	No certificate for signing in was found on this computer.	Der blev ikke fundet noget certifikat til login på denne computer.
+	Install the one your organisation or certificate authority gave you, or choose its file.	Installér det, du har fået af din organisation eller dit nøglecenter, eller vælg filen med det.
 	Choose a certificate to sign in with	Vælg et certifikat til login
+	choose the certificate the directory is signed in to with	vælg det certifikat, der logges på adressekartoteket med
+	a certificate signs in only over an encrypted connection: choose SSL/TLS or STARTTLS	et certifikat kan kun bruges til login over en krypteret forbindelse: vælg SSL/TLS eller STARTTLS
+	type the user name of your Windows account	skriv brugernavnet til din Windows-konto
+	that certificate isn't one for signing in to servers	det certifikat er ikke til at logge på servere med
+	the search filter is too long	søgefilteret er for langt
+	the search filter has too many brackets inside one another	søgefilteret har for mange parenteser inden i hinanden
+	the search filter's brackets don't match	søgefilterets parenteser passer ikke sammen
+	the search filter can't be read: each part of it is like (department=Sales)	søgefilteret kan ikke læses: hver del ser ud som (department=Sales)
+	The directory has no one there: it names another server to ask. Allow that one in the directory's settings, or give it as the server	Adressekartoteket har ingen der: det nævner en anden server. Tillad den i adressekartotekets indstillinger, eller angiv den som server
+	The certificate {name} is shown to {server}	Certifikatet {name} vises til {server}
+	Signs out of the directory, and forgets its password	Logger af adressekartoteket og glemmer dets adgangskode
+	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	nøglen til certifikatet er ikke gemt på denne computer: vælg certifikatet igen i Filer › Indstillinger › Mail

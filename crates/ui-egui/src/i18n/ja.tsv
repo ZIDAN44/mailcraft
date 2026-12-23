@@ -2952,7 +2952,6 @@ count	occurrences	回
 	Search base (optional)	検索ベース (省略可)
 	Search base: {base}	検索ベース: {base}
 	Left empty: where the server says people are	空の場合: サーバーが示す人の場所
-	The directory asks for a user name and password	ディレクトリにユーザー名とパスワードが必要
 	Directory server (LDAP)	ディレクトリ サーバー (LDAP)
 	Without encryption, others on the network can see whom you look up and change what the directory answers.	暗号化しないと、ネットワーク上の他の人が検索した相手を見たり、ディレクトリの応答を変えたりできます。
 	The directory answered, and people were found in it.	ディレクトリが応答し、人が見つかりました。
@@ -3011,4 +3010,39 @@ count	occurrences	回
 	RSS feeds	RSS フィード
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Web サイトの RSS フィードや Atom フィードを購読できます。新しい記事は、メールの横にある [RSS フィード] のフォルダーに届きます。
 	Feed name	フィード名
+	Search filter (optional)	検索フィルター (省略可)
+	Only the people it fits are found	これに当てはまる人だけが見つかります
+	Sign-in	サインイン
+	Signed in with Kerberos, or NTLM where there's none: your password itself is never sent.	Kerberos でサインインします。使えない場合は NTLM を使います。パスワードそのものが送られることはありません。
+	User name and password	ユーザー名とパスワード
+	Windows account	Windows アカウント
+	Enter the password for {file}.	{file} のパスワードを入力してください。
+	File password	ファイルのパスワード
+	Other servers	その他のサーバー
+	The directory is kept on these too. MailCraft asks only those you tick, and signs in to them as it does here.	このディレクトリは次のサーバーにもあります。MailCraft はチェックを入れたサーバーだけに問い合わせ、ここと同じ方法でサインインします。
+	part of it is on other servers, not searched	一部は検索されない別のサーバーにあります
+	not searched until you sign in	サインインするまで検索されません
+	searched	検索されます
+	Sign out	サインアウト
+	Sign in…	サインイン…
+	The directory has more people for this.	ディレクトリにはこの検索に当てはまる人がほかにもいます。
+	The directory has more people than can be shown: type more of the name.	ディレクトリには表示しきれない人数がいます。名前をもう少し入力してください。
+	Search filter: {filter}	検索フィルター: {filter}
+	Other servers it asks and signs in to: {servers}	ほかに問い合わせてサインインするサーバー: {servers}
+	Reads the certificate and its key in {file}, to sign in to a directory with	ディレクトリへのサインインに使うため、{file} の証明書とそのキーを読み取ります
+	Certificate: {name}	証明書: {name}
+	No certificate for signing in was found on this computer.	このコンピューターにサインイン用の証明書が見つかりませんでした。
+	Install the one your organisation or certificate authority gave you, or choose its file.	組織または証明機関から渡された証明書をインストールするか、そのファイルを選択してください。
 	Choose a certificate to sign in with	サインインに使う証明書を選択
+	choose the certificate the directory is signed in to with	ディレクトリへのサインインに使う証明書を選択してください
+	a certificate signs in only over an encrypted connection: choose SSL/TLS or STARTTLS	証明書でのサインインには暗号化された接続が必要です。SSL/TLS または STARTTLS を選択してください
+	type the user name of your Windows account	Windows アカウントのユーザー名を入力してください
+	that certificate isn't one for signing in to servers	その証明書はサーバーへのサインイン用ではありません
+	the search filter is too long	検索フィルターが長すぎます
+	the search filter has too many brackets inside one another	検索フィルターのかっこの入れ子が多すぎます
+	the search filter's brackets don't match	検索フィルターのかっこが対応していません
+	the search filter can't be read: each part of it is like (department=Sales)	検索フィルターを読み取れません。各部分は (department=Sales) のように書きます
+	The directory has no one there: it names another server to ask. Allow that one in the directory's settings, or give it as the server	そこにはだれもいません。ディレクトリは別のサーバーを示しています。ディレクトリの設定でそのサーバーを許可するか、サーバーとして指定してください
+	The certificate {name} is shown to {server}	証明書 {name} が {server} に提示されます
+	Signs out of the directory, and forgets its password	ディレクトリからサインアウトし、そのパスワードを破棄します
+	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	証明書のキーがこのコンピューターに保存されていません。ファイル › オプション › メール で証明書を選び直してください

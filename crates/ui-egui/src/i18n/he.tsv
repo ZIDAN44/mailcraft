@@ -2951,7 +2951,6 @@ count	occurrences	פעמים
 	Search base (optional)	בסיס החיפוש (אופציונלי)
 	Search base: {base}	בסיס החיפוש: {base}
 	Left empty: where the server says people are	אם ריק: היכן שהשרת אומר שהאנשים נמצאים
-	The directory asks for a user name and password	הספרייה דורשת שם משתמש וסיסמה
 	Directory server (LDAP)	שרת הספרייה (LDAP)
 	Without encryption, others on the network can see whom you look up and change what the directory answers.	ללא הצפנה, אחרים ברשת יכולים לראות את מי חיפשת ולשנות את תשובות הספרייה.
 	The directory answered, and people were found in it.	הספרייה השיבה, ונמצאו בה אנשים.
@@ -3010,4 +3009,39 @@ count	occurrences	פעמים
 	RSS feeds	עדכוני RSS
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	עקבו אחר עדכוני RSS ו-Atom של אתרים: כל כתבה חדשה מגיעה לתיקייה לצד הדואר, תחת עדכוני RSS.
 	Feed name	שם העדכון
+	Search filter (optional)	מסנן חיפוש (אופציונלי)
+	Only the people it fits are found	נמצאים רק אנשים שמתאימים לו
+	Sign-in	כניסה
+	Signed in with Kerberos, or NTLM where there's none: your password itself is never sent.	הכניסה נעשית באמצעות Kerberos, או NTLM כשהוא אינו זמין: הסיסמה עצמה לעולם אינה נשלחת.
+	User name and password	שם משתמש וסיסמה
+	Windows account	חשבון Windows
+	Enter the password for {file}.	הקלד את הסיסמה של {file}.
+	File password	סיסמת הקובץ
+	Other servers	שרתים נוספים
+	The directory is kept on these too. MailCraft asks only those you tick, and signs in to them as it does here.	הספרייה נמצאת גם בשרתים האלה. MailCraft פונה רק לאלה שתסמן, ונכנס אליהם כמו כאן.
+	part of it is on other servers, not searched	חלק ממנה נמצא בשרתים אחרים, שאין בהם חיפוש
+	not searched until you sign in	אין בה חיפוש עד שתיכנס
+	searched	יש בה חיפוש
+	Sign out	יציאה מהחשבון
+	Sign in…	כניסה…
+	The directory has more people for this.	יש בספרייה עוד אנשים לחיפוש הזה.
+	The directory has more people than can be shown: type more of the name.	יש בספרייה יותר אנשים משאפשר להציג: הקלד עוד מהשם.
+	Search filter: {filter}	מסנן חיפוש: {filter}
+	Other servers it asks and signs in to: {servers}	שרתים נוספים שהיא פונה ונכנסת אליהם: {servers}
+	Reads the certificate and its key in {file}, to sign in to a directory with	קורא את האישור ואת המפתח שלו מתוך {file}, כדי להיכנס איתו לספרייה
+	Certificate: {name}	אישור: {name}
+	No certificate for signing in was found on this computer.	לא נמצא במחשב הזה אישור לכניסה.
+	Install the one your organisation or certificate authority gave you, or choose its file.	התקן את האישור שקיבלת מהארגון או מרשות האישורים, או בחר את הקובץ שלו.
 	Choose a certificate to sign in with	בחירת אישור לכניסה
+	choose the certificate the directory is signed in to with	בחר את האישור שנכנסים איתו לספרייה
+	a certificate signs in only over an encrypted connection: choose SSL/TLS or STARTTLS	אפשר להיכנס עם אישור רק בחיבור מוצפן: בחר SSL/TLS או STARTTLS
+	type the user name of your Windows account	הקלד את שם המשתמש של חשבון Windows שלך
+	that certificate isn't one for signing in to servers	האישור הזה אינו מיועד לכניסה לשרתים
+	the search filter is too long	מסנן החיפוש ארוך מדי
+	the search filter has too many brackets inside one another	במסנן החיפוש יש יותר מדי סוגריים זה בתוך זה
+	the search filter's brackets don't match	הסוגריים במסנן החיפוש אינם תואמים
+	the search filter can't be read: each part of it is like (department=Sales)	לא ניתן לקרוא את מסנן החיפוש: כל חלק בו נראה כמו (department=Sales)
+	The directory has no one there: it names another server to ask. Allow that one in the directory's settings, or give it as the server	אין שם אף אחד בספרייה: היא מפנה לשרת אחר. אפשר אותו בהגדרות הספרייה, או ציין אותו כשרת
+	The certificate {name} is shown to {server}	האישור {name} מוצג אל {server}
+	Signs out of the directory, and forgets its password	יוצא מהחשבון בספרייה ושוכח את הסיסמה שלה
+	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	המפתח של האישור אינו שמור במחשב הזה: בחר את האישור שוב בקובץ › אפשרויות › דואר

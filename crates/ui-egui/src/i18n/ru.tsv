@@ -2969,7 +2969,6 @@ count	occurrences	повторений
 	Search base (optional)	База поиска (необязательно)
 	Search base: {base}	База поиска: {base}
 	Left empty: where the server says people are	Если пусто: там, где люди находятся по данным сервера
-	The directory asks for a user name and password	Каталог запрашивает имя пользователя и пароль
 	Directory server (LDAP)	Сервер каталога (LDAP)
 	Without encryption, others on the network can see whom you look up and change what the directory answers.	Без шифрования другие в сети могут видеть, кого вы ищете, и изменять ответы каталога.
 	The directory answered, and people were found in it.	Каталог ответил, и в нём нашлись люди.
@@ -3028,4 +3027,39 @@ count	occurrences	повторений
 	RSS feeds	RSS-каналы
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Подпишитесь на каналы RSS и Atom сайтов: каждая новая статья попадает в папку рядом с почтой, в разделе «RSS-каналы».
 	Feed name	Название канала
+	Search filter (optional)	Фильтр поиска (необязательно)
+	Only the people it fits are found	Находятся только люди, которые ему соответствуют
+	Sign-in	Вход
+	Signed in with Kerberos, or NTLM where there's none: your password itself is never sent.	Вход выполняется через Kerberos, а где его нет — через NTLM: сам пароль никогда не отправляется.
+	User name and password	Имя пользователя и пароль
+	Windows account	Учётная запись Windows
+	Enter the password for {file}.	Введите пароль файла {file}.
+	File password	Пароль файла
+	Other servers	Другие серверы
+	The directory is kept on these too. MailCraft asks only those you tick, and signs in to them as it does here.	Каталог есть и на этих серверах. MailCraft обращается только к отмеченным и входит на них так же, как здесь.
+	part of it is on other servers, not searched	часть находится на других серверах, поиск там не ведётся
+	not searched until you sign in	поиск не ведётся, пока вы не войдёте
+	searched	поиск ведётся
+	Sign out	Выйти
+	Sign in…	Войти…
+	The directory has more people for this.	В каталоге есть и другие люди по этому запросу.
+	The directory has more people than can be shown: type more of the name.	В каталоге больше людей, чем можно показать: введите имя подробнее.
+	Search filter: {filter}	Фильтр поиска: {filter}
+	Other servers it asks and signs in to: {servers}	Другие серверы, к которым он обращается и на которые входит: {servers}
+	Reads the certificate and its key in {file}, to sign in to a directory with	Читает сертификат и его ключ из файла {file} для входа в каталог
+	Certificate: {name}	Сертификат: {name}
+	No certificate for signing in was found on this computer.	На этом компьютере не найден сертификат для входа.
+	Install the one your organisation or certificate authority gave you, or choose its file.	Установите сертификат, выданный организацией или центром сертификации, или выберите его файл.
 	Choose a certificate to sign in with	Выбрать сертификат для входа
+	choose the certificate the directory is signed in to with	выберите сертификат для входа в каталог
+	a certificate signs in only over an encrypted connection: choose SSL/TLS or STARTTLS	вход по сертификату возможен только через шифрованное подключение: выберите SSL/TLS или STARTTLS
+	type the user name of your Windows account	введите имя пользователя вашей учётной записи Windows
+	that certificate isn't one for signing in to servers	этот сертификат не предназначен для входа на серверы
+	the search filter is too long	фильтр поиска слишком длинный
+	the search filter has too many brackets inside one another	в фильтре поиска слишком много вложенных скобок
+	the search filter's brackets don't match	скобки в фильтре поиска не совпадают
+	the search filter can't be read: each part of it is like (department=Sales)	не удаётся прочитать фильтр поиска: каждая его часть выглядит как (department=Sales)
+	The directory has no one there: it names another server to ask. Allow that one in the directory's settings, or give it as the server	В каталоге там никого нет: он указывает другой сервер. Разрешите его в настройках каталога или укажите его как сервер
+	The certificate {name} is shown to {server}	Сертификат {name} предъявляется серверу {server}
+	Signs out of the directory, and forgets its password	Выходит из каталога и забывает его пароль
+	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	ключ его сертификата не сохранён на этом компьютере: выберите сертификат снова в разделе Файл › Параметры › Почта

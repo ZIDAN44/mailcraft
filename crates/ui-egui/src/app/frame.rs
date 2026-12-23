@@ -827,6 +827,7 @@ impl MailApp {
                 .collect();
             f.selected = picked.and_then(|e| f.list.iter().position(|a| a.email.eq_ignore_ascii_case(&e)));
             (f.searching, f.directory_errors) = self.session.address_book_waits(&f.source, &f.query);
+            f.more = self.session.address_book_more(&f.source, &f.query);
             f.consent = matches!(f.source.as_str(), "all" | "directory") && !self.session.directory.consent.is_empty();
             f.directory_rev = self.session.directory.rev;
             f.stale = false;

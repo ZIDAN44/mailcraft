@@ -2951,7 +2951,6 @@ count	occurrences	tillfällen
 	Search base (optional)	Sökbas (valfritt)
 	Search base: {base}	Sökbas: {base}
 	Left empty: where the server says people are	Om den är tom: där servern säger att personerna finns
-	The directory asks for a user name and password	Katalogen kräver ett användarnamn och lösenord
 	Directory server (LDAP)	Katalogserver (LDAP)
 	Without encryption, others on the network can see whom you look up and change what the directory answers.	Utan kryptering kan andra på nätverket se vem du slår upp och ändra vad katalogen svarar.
 	The directory answered, and people were found in it.	Katalogen svarade och personer hittades i den.
@@ -3010,4 +3009,39 @@ count	occurrences	tillfällen
 	RSS feeds	RSS-flöden
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Följ webbplatsers RSS- och Atom-flöden: varje ny artikel hamnar i en mapp bredvid din e-post, under RSS-flöden.
 	Feed name	Flödets namn
+	Search filter (optional)	Sökfilter (valfritt)
+	Only the people it fits are found	Bara de personer det passar på hittas
+	Sign-in	Inloggning
+	Signed in with Kerberos, or NTLM where there's none: your password itself is never sent.	Inloggningen sker med Kerberos, eller med NTLM där det saknas: själva lösenordet skickas aldrig.
+	User name and password	Användarnamn och lösenord
+	Windows account	Windows-konto
+	Enter the password for {file}.	Skriv lösenordet för {file}.
+	File password	Filens lösenord
+	Other servers	Andra servrar
+	The directory is kept on these too. MailCraft asks only those you tick, and signs in to them as it does here.	Katalogen finns även på de här servrarna. MailCraft frågar bara dem du markerar och loggar in på dem som här.
+	part of it is on other servers, not searched	en del finns på andra servrar, som inte genomsöks
+	not searched until you sign in	genomsöks inte förrän du loggar in
+	searched	genomsöks
+	Sign out	Logga ut
+	Sign in…	Logga in…
+	The directory has more people for this.	Katalogen har fler personer för den här sökningen.
+	The directory has more people than can be shown: type more of the name.	Katalogen har fler personer än vad som kan visas: skriv mer av namnet.
+	Search filter: {filter}	Sökfilter: {filter}
+	Other servers it asks and signs in to: {servers}	Andra servrar som den frågar och loggar in på: {servers}
+	Reads the certificate and its key in {file}, to sign in to a directory with	Läser certifikatet och dess nyckel i {file} för att logga in i en katalog
+	Certificate: {name}	Certifikat: {name}
+	No certificate for signing in was found on this computer.	Inget certifikat för inloggning hittades på den här datorn.
+	Install the one your organisation or certificate authority gave you, or choose its file.	Installera det du fått av din organisation eller certifikatutfärdare, eller välj dess fil.
 	Choose a certificate to sign in with	Välj ett certifikat att logga in med
+	choose the certificate the directory is signed in to with	välj certifikatet som katalogen loggas in med
+	a certificate signs in only over an encrypted connection: choose SSL/TLS or STARTTLS	ett certifikat kan bara logga in över en krypterad anslutning: välj SSL/TLS eller STARTTLS
+	type the user name of your Windows account	skriv användarnamnet för ditt Windows-konto
+	that certificate isn't one for signing in to servers	det certifikatet är inte till för att logga in på servrar
+	the search filter is too long	sökfiltret är för långt
+	the search filter has too many brackets inside one another	sökfiltret har för många parenteser inuti varandra
+	the search filter's brackets don't match	sökfiltrets parenteser stämmer inte
+	the search filter can't be read: each part of it is like (department=Sales)	sökfiltret kan inte läsas: varje del ser ut som (department=Sales)
+	The directory has no one there: it names another server to ask. Allow that one in the directory's settings, or give it as the server	Katalogen har ingen där: den anger en annan server. Tillåt den i katalogens inställningar, eller ange den som server
+	The certificate {name} is shown to {server}	Certifikatet {name} visas för {server}
+	Signs out of the directory, and forgets its password	Loggar ut från katalogen och glömmer dess lösenord
+	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	certifikatets nyckel är inte sparad på den här datorn: välj certifikatet igen i Arkiv › Inställningar › E-post

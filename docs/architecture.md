@@ -93,7 +93,10 @@ and `cargo xtask sizes` enforces them.
 - An LDAP directory is no account: people are looked up in it, never synced or kept, through the
   same lookup as Exchange's and Microsoft 365's directories (`session/pim/directory.rs`). Its
   client is MailCraft's own (`net/src/protocols/ldap.rs`): `ldap3` brings an async runtime and a
-  TLS set-up of its own, and panics on some malformed answers.
+  TLS set-up of its own, and panics on some malformed answers. It shares Kerberos and NTLM with
+  Exchange's client, tied to the TLS connection, or signing and sealing what follows where there's
+  none. The servers a directory names are asked only once the user, or the organisation's
+  profile, allows each.
 - Some accounts have no server, such as the sample mailbox, an opened `.pst` file or the news
   feeds followed. These are *local* accounts: the pool applies their changes straight to the
   local cache.

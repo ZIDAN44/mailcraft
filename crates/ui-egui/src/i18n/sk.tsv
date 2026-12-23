@@ -2970,7 +2970,6 @@ count	occurrences	opakovaní
 	Search base (optional)	Základ hľadania (voliteľné)
 	Search base: {base}	Základ hľadania: {base}
 	Left empty: where the server says people are	Ak je prázdne: tam, kde sú ľudia podľa servera
-	The directory asks for a user name and password	Adresár vyžaduje používateľské meno a heslo
 	Directory server (LDAP)	Server adresára (LDAP)
 	Without encryption, others on the network can see whom you look up and change what the directory answers.	Bez šifrovania môžu iní v sieti vidieť, koho hľadáte, a zmeniť odpovede adresára.
 	The directory answered, and people were found in it.	Adresár odpovedal a našli sa v ňom ľudia.
@@ -3029,4 +3028,39 @@ count	occurrences	opakovaní
 	RSS feeds	Kanály RSS
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Sledujte kanály RSS a Atom webových lokalít: každý nový článok príde do priečinka vedľa vašej pošty v časti Kanály RSS.
 	Feed name	Názov kanála
+	Search filter (optional)	Vyhľadávací filter (voliteľné)
+	Only the people it fits are found	Nájdu sa iba ľudia, ktorí mu vyhovujú
+	Sign-in	Prihlásenie
+	Signed in with Kerberos, or NTLM where there's none: your password itself is never sent.	Prihlasuje sa cez Kerberos, alebo cez NTLM, kde nie je: samotné heslo sa nikdy neposiela.
+	User name and password	Používateľské meno a heslo
+	Windows account	Účet Windows
+	Enter the password for {file}.	Zadajte heslo súboru {file}.
+	File password	Heslo súboru
+	Other servers	Ďalšie servery
+	The directory is kept on these too. MailCraft asks only those you tick, and signs in to them as it does here.	Adresár je aj na týchto serveroch. MailCraft sa pýta iba tých, ktoré označíte, a prihlasuje sa k nim ako tu.
+	part of it is on other servers, not searched	časť je na iných serveroch, ktoré sa neprehľadávajú
+	not searched until you sign in	neprehľadáva sa, kým sa neprihlásite
+	searched	prehľadáva sa
+	Sign out	Odhlásiť sa
+	Sign in…	Prihlásiť sa…
+	The directory has more people for this.	Adresár má pre toto hľadanie viac ľudí.
+	The directory has more people than can be shown: type more of the name.	Adresár má viac ľudí, než sa dá zobraziť: zadajte viac z mena.
+	Search filter: {filter}	Vyhľadávací filter: {filter}
+	Other servers it asks and signs in to: {servers}	Ďalšie servery, ktorých sa pýta a ku ktorým sa prihlasuje: {servers}
+	Reads the certificate and its key in {file}, to sign in to a directory with	Prečíta certifikát a jeho kľúč zo súboru {file} na prihlásenie do adresára
+	Certificate: {name}	Certifikát: {name}
+	No certificate for signing in was found on this computer.	V tomto počítači sa nenašiel žiadny certifikát na prihlásenie.
+	Install the one your organisation or certificate authority gave you, or choose its file.	Nainštalujte certifikát od svojej organizácie alebo certifikačnej autority, alebo vyberte jeho súbor.
 	Choose a certificate to sign in with	Vybrať certifikát na prihlásenie
+	choose the certificate the directory is signed in to with	vyberte certifikát, ktorým sa prihlasuje do adresára
+	a certificate signs in only over an encrypted connection: choose SSL/TLS or STARTTLS	certifikát prihlasuje iba cez šifrované pripojenie: vyberte SSL/TLS alebo STARTTLS
+	type the user name of your Windows account	zadajte používateľské meno svojho účtu Windows
+	that certificate isn't one for signing in to servers	tento certifikát nie je určený na prihlasovanie k serverom
+	the search filter is too long	vyhľadávací filter je príliš dlhý
+	the search filter has too many brackets inside one another	vyhľadávací filter má priveľa vnorených zátvoriek
+	the search filter's brackets don't match	zátvorky vyhľadávacieho filtra k sebe nepasujú
+	the search filter can't be read: each part of it is like (department=Sales)	vyhľadávací filter sa nedá prečítať: každá časť vyzerá ako (department=Sales)
+	The directory has no one there: it names another server to ask. Allow that one in the directory's settings, or give it as the server	Adresár tam nikoho nemá: uvádza iný server. Povoľte ho v nastaveniach adresára alebo ho zadajte ako server
+	The certificate {name} is shown to {server}	Certifikát {name} sa ukáže serveru {server}
+	Signs out of the directory, and forgets its password	Odhlási z adresára a zabudne jeho heslo
+	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	kľúč jeho certifikátu nie je uložený v tomto počítači: vyberte certifikát znova v Súbor › Možnosti › Pošta

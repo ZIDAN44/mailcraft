@@ -2956,7 +2956,6 @@ count	occurrences	repeticiones
 	Search base (optional)	Base de búsqueda (opcional)
 	Search base: {base}	Base de búsqueda: {base}
 	Left empty: where the server says people are	Vacío: donde el servidor indique que están las personas
-	The directory asks for a user name and password	El directorio pide un nombre de usuario y una contraseña
 	Directory server (LDAP)	Servidor de directorio (LDAP)
 	Without encryption, others on the network can see whom you look up and change what the directory answers.	Sin cifrado, otras personas en la red pueden ver a quién buscas y cambiar lo que responde el directorio.
 	The directory answered, and people were found in it.	El directorio respondió y se encontraron personas en él.
@@ -3015,4 +3014,39 @@ count	occurrences	repeticiones
 	RSS feeds	Fuentes RSS
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Sigue las fuentes RSS y Atom de los sitios web: cada artículo nuevo llega a una carpeta junto a tu correo, en Fuentes RSS.
 	Feed name	Nombre de la fuente
+	Search filter (optional)	Filtro de búsqueda (opcional)
+	Only the people it fits are found	Solo se encuentran las personas que lo cumplen
+	Sign-in	Inicio de sesión
+	Signed in with Kerberos, or NTLM where there's none: your password itself is never sent.	La sesión se inicia con Kerberos o, si no lo hay, con NTLM: tu contraseña en sí nunca se envía.
+	User name and password	Nombre de usuario y contraseña
+	Windows account	Cuenta de Windows
+	Enter the password for {file}.	Escribe la contraseña de {file}.
+	File password	Contraseña del archivo
+	Other servers	Otros servidores
+	The directory is kept on these too. MailCraft asks only those you tick, and signs in to them as it does here.	El directorio también está en estos servidores. MailCraft solo consulta los que marques, e inicia sesión en ellos igual que aquí.
+	part of it is on other servers, not searched	una parte está en otros servidores, no consultados
+	not searched until you sign in	no se consulta hasta que inicies sesión
+	searched	se consulta
+	Sign out	Cerrar sesión
+	Sign in…	Iniciar sesión…
+	The directory has more people for this.	El directorio tiene más personas para esta búsqueda.
+	The directory has more people than can be shown: type more of the name.	El directorio tiene más personas de las que se pueden mostrar: escribe más del nombre.
+	Search filter: {filter}	Filtro de búsqueda: {filter}
+	Other servers it asks and signs in to: {servers}	Otros servidores que consulta y en los que inicia sesión: {servers}
+	Reads the certificate and its key in {file}, to sign in to a directory with	Lee el certificado y su clave en {file}, para iniciar sesión en un directorio
+	Certificate: {name}	Certificado: {name}
+	No certificate for signing in was found on this computer.	No se encontró ningún certificado para iniciar sesión en este equipo.
+	Install the one your organisation or certificate authority gave you, or choose its file.	Instala el que te dio tu organización o entidad de certificación, o elige su archivo.
 	Choose a certificate to sign in with	Elegir un certificado para iniciar sesión
+	choose the certificate the directory is signed in to with	elige el certificado con el que se inicia sesión en el directorio
+	a certificate signs in only over an encrypted connection: choose SSL/TLS or STARTTLS	un certificado solo inicia sesión por una conexión cifrada: elige SSL/TLS o STARTTLS
+	type the user name of your Windows account	escribe el nombre de usuario de tu cuenta de Windows
+	that certificate isn't one for signing in to servers	ese certificado no sirve para iniciar sesión en servidores
+	the search filter is too long	el filtro de búsqueda es demasiado largo
+	the search filter has too many brackets inside one another	el filtro de búsqueda tiene demasiados paréntesis anidados
+	the search filter's brackets don't match	los paréntesis del filtro de búsqueda no coinciden
+	the search filter can't be read: each part of it is like (department=Sales)	no se puede leer el filtro de búsqueda: cada parte es como (department=Sales)
+	The directory has no one there: it names another server to ask. Allow that one in the directory's settings, or give it as the server	El directorio no tiene a nadie ahí: indica otro servidor. Permítelo en la configuración del directorio, o indícalo como servidor
+	The certificate {name} is shown to {server}	El certificado {name} se muestra a {server}
+	Signs out of the directory, and forgets its password	Cierra la sesión en el directorio y olvida su contraseña
+	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	la clave de su certificado no está guardada en este equipo: elígelo de nuevo en Archivo › Opciones › Correo

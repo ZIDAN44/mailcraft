@@ -2956,7 +2956,6 @@ count	occurrences	előfordulás
 	Search base (optional)	Keresési alap (nem kötelező)
 	Search base: {base}	Keresési alap: {base}
 	Left empty: where the server says people are	Üresen hagyva: ahol a kiszolgáló szerint a személyek vannak
-	The directory asks for a user name and password	A címtár felhasználónevet és jelszót kér
 	Directory server (LDAP)	Címtárkiszolgáló (LDAP)
 	Without encryption, others on the network can see whom you look up and change what the directory answers.	Titkosítás nélkül mások a hálózaton láthatják, kit keresel, és módosíthatják a címtár válaszait.
 	The directory answered, and people were found in it.	A címtár válaszolt, és személyeket is talált benne.
@@ -3015,4 +3014,39 @@ count	occurrences	előfordulás
 	RSS feeds	RSS-hírcsatornák
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Kövesse webhelyek RSS- és Atom-hírcsatornáit: minden új cikk egy mappába érkezik a levelei mellé, az RSS-hírcsatornák alá.
 	Feed name	Hírcsatorna neve
+	Search filter (optional)	Keresési szűrő (nem kötelező)
+	Only the people it fits are found	Csak az ennek megfelelő személyek jelennek meg
+	Sign-in	Bejelentkezés
+	Signed in with Kerberos, or NTLM where there's none: your password itself is never sent.	A bejelentkezés Kerberosszal, ennek hiányában NTLM-mel történik: magát a jelszavadat soha nem küldi el.
+	User name and password	Felhasználónév és jelszó
+	Windows account	Windows-fiók
+	Enter the password for {file}.	Írd be a(z) {file} jelszavát.
+	File password	A fájl jelszava
+	Other servers	További kiszolgálók
+	The directory is kept on these too. MailCraft asks only those you tick, and signs in to them as it does here.	A címtár ezeken a kiszolgálókon is megtalálható. A MailCraft csak a bejelölteket kérdezi le, és ugyanúgy jelentkezik be rájuk, mint itt.
+	part of it is on other servers, not searched	egy része más kiszolgálókon van, ezekben nem keres
+	not searched until you sign in	nem keres benne, amíg be nem jelentkezel
+	searched	keres benne
+	Sign out	Kijelentkezés
+	Sign in…	Bejelentkezés…
+	The directory has more people for this.	A címtárban több személy is van ehhez.
+	The directory has more people than can be shown: type more of the name.	A címtárban több személy van, mint amennyi megjeleníthető: írj be többet a névből.
+	Search filter: {filter}	Keresési szűrő: {filter}
+	Other servers it asks and signs in to: {servers}	További kiszolgálók, amelyeket lekérdez, és amelyekre bejelentkezik: {servers}
+	Reads the certificate and its key in {file}, to sign in to a directory with	Beolvassa a tanúsítványt és a kulcsát innen: {file}, hogy bejelentkezzen vele egy címtárba
+	Certificate: {name}	Tanúsítvány: {name}
+	No certificate for signing in was found on this computer.	Ezen a számítógépen nem található bejelentkezésre való tanúsítvány.
+	Install the one your organisation or certificate authority gave you, or choose its file.	Telepítsd a szervezetedtől vagy a hitelesítésszolgáltatótól kapott tanúsítványt, vagy válaszd ki a fájlját.
 	Choose a certificate to sign in with	Tanúsítvány választása a bejelentkezéshez
+	choose the certificate the directory is signed in to with	válaszd ki a címtárba való bejelentkezés tanúsítványát
+	a certificate signs in only over an encrypted connection: choose SSL/TLS or STARTTLS	tanúsítvánnyal csak titkosított kapcsolaton lehet bejelentkezni: válaszd az SSL/TLS vagy a STARTTLS lehetőséget
+	type the user name of your Windows account	írd be a Windows-fiókod felhasználónevét
+	that certificate isn't one for signing in to servers	ez a tanúsítvány nem kiszolgálókra való bejelentkezésre szolgál
+	the search filter is too long	a keresési szűrő túl hosszú
+	the search filter has too many brackets inside one another	a keresési szűrőben túl sok az egymásba ágyazott zárójel
+	the search filter's brackets don't match	a keresési szűrő zárójelei nem illenek össze
+	the search filter can't be read: each part of it is like (department=Sales)	a keresési szűrő nem olvasható: minden része olyan, mint (department=Sales)
+	The directory has no one there: it names another server to ask. Allow that one in the directory's settings, or give it as the server	A címtárban ott nincs senki: másik kiszolgálót nevez meg. Engedélyezd a címtár beállításaiban, vagy add meg kiszolgálóként
+	The certificate {name} is shown to {server}	A(z) {name} tanúsítványt megkapja: {server}
+	Signs out of the directory, and forgets its password	Kijelentkezik a címtárból, és elfelejti a jelszavát
+	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	a tanúsítványának kulcsa nincs elmentve ezen a számítógépen: válaszd ki újra itt: Fájl › Beállítások › Levelezés

@@ -1,10 +1,12 @@
 //! LDAP directories (issue #536): the window that adds, tests and changes one, their card in File
 //! › Options › Mail, and Select Names listing them.
 
-use mailcraft_engine::model::{Checked, CheckedAt, DirectoryPerson, LdapDirectory, Security};
+use mailcraft_engine::model::{Checked, CheckedAt, DirectoryPerson, LdapDirectory, LdapSignIn, Security};
 
 use super::*;
 use crate::dialogs::LdapForm;
+
+mod sign_ins;
 
 /// What's drawn once it has settled, and the buttons that can be clicked.
 fn settled(ctx: &egui::Context, a: &mut crate::MailApp) -> (Vec<String>, Vec<String>) {
@@ -96,7 +98,7 @@ fn a_directory_is_tried_before_it_is_added() {
 fn a_directory_that_fails_says_why_and_is_not_added() {
     let (ctx, mut a) = opened("ldap-fails", None);
     let f = form(&mut a);
-    (f.host, f.sign_in, f.user, f.password) = ("ldap.studio.example".into(), true, "uid=riley".into(), " pw ".into());
+    (f.host, f.sign_in, f.user, f.password) = ("ldap.studio.example".into(), Some(LdapSignIn::Password), "uid=riley".into(), " pw ".into());
     assert_eq!(f.params()["password"], " pw ", "as it was typed");
     settled(&ctx, &mut a);
     for (at, error, anyway) in [
@@ -131,7 +133,7 @@ fn a_directory_that_fails_says_why_and_is_not_added() {
 fn what_it_needs_is_said_and_its_fields_named() {
     let (ctx, mut a) = opened("ldap-needs", None);
     let f = form(&mut a);
-    (f.host, f.port, f.sign_in) = ("ldap.studio.example".into(), "99999".into(), true);
+    (f.host, f.port, f.sign_in) = ("ldap.studio.example".into(), "99999".into(), Some(LdapSignIn::Password));
     let (texts, buttons) = settled(&ctx, &mut a);
     assert!(has(&texts, "Give a port from 1 to 65535") && has(&texts, "Type the user name the directory asks for"), "{texts:?}");
     assert!(!has(&texts, "Type the directory's password"), "one thing at a time: {texts:?}");
@@ -151,7 +153,7 @@ fn a_directory_without_encryption_is_warned_of() {
     form(&mut a).security = Security::None;
     let (texts, _) = settled(&ctx, &mut a);
     assert!(has(&texts, "others on the network can see whom you look up") && !has(&texts, "your password travels in the clear"), "{texts:?}");
-    form(&mut a).sign_in = true;
+    form(&mut a).sign_in = Some(LdapSignIn::Password);
     let (texts, _) = settled(&ctx, &mut a);
     assert!(has(&texts, "your password travels in the clear"), "{texts:?}");
     let choices = |a: &mut crate::MailApp| {

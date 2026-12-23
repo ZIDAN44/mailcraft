@@ -102,6 +102,23 @@ fn later(a: &MailApp) -> Vec<Dialog> {
         error: Some("you follow that feed already".into()),
     });
     out.push(Dialog::RemoveFeeds { feed: Some("1".into()), name: "Harbour News".into() });
+    // One signed in to with a certificate, kept on two servers, one of them allowed; and one
+    // signed in to with a Windows account.
+    let mut directory = mailcraft_engine::model::LdapDirectory {
+        id: "ldap-2".into(),
+        name: "Studio Lantern".into(),
+        server: mailcraft_engine::model::ServerConfig { host: "ldap.studio.example".into(), port: 636, ..Default::default() },
+        filter: "(department=Sound)".into(),
+        sign_in: mailcraft_engine::model::LdapSignIn::Certificate,
+        certificate: Some(mailcraft_engine::model::LdapCertificate { name: "Riley Berg".into(), fingerprint: "3f".into() }),
+        others: vec![mailcraft_engine::model::ServerConfig { host: "ldap2.studio.example".into(), port: 636, ..Default::default() }],
+        ..Default::default()
+    };
+    let mut form = crate::dialogs::LdapForm::of(Some(&directory));
+    form.others.push((mailcraft_engine::model::ServerConfig { host: "ldap3.studio.example".into(), port: 636, ..Default::default() }, false));
+    out.push(Dialog::Directory(Box::new(form)));
+    (directory.sign_in, directory.certificate, directory.user) = (mailcraft_engine::model::LdapSignIn::Domain, None, "STUDIO\\riley".into());
+    out.push(Dialog::Directory(Box::new(crate::dialogs::LdapForm::of(Some(&directory)))));
     out
 }
 

@@ -2955,7 +2955,6 @@ count	occurrences	회
 	Search base (optional)	검색 기준(선택 사항)
 	Search base: {base}	검색 기준: {base}
 	Left empty: where the server says people are	비워 두면: 서버가 알려 주는 사람의 위치
-	The directory asks for a user name and password	디렉터리에 사용자 이름과 암호가 필요함
 	Directory server (LDAP)	디렉터리 서버(LDAP)
 	Without encryption, others on the network can see whom you look up and change what the directory answers.	암호화하지 않으면 네트워크의 다른 사람이 누구를 찾는지 보고 디렉터리의 응답을 바꿀 수 있습니다.
 	The directory answered, and people were found in it.	디렉터리가 응답했고 사람을 찾았습니다.
@@ -3014,4 +3013,39 @@ count	occurrences	회
 	RSS feeds	RSS 피드
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	웹 사이트의 RSS 및 Atom 피드를 구독하세요. 새 글이 메일 옆의 RSS 피드 아래 폴더로 들어옵니다.
 	Feed name	피드 이름
+	Search filter (optional)	검색 필터(선택 사항)
+	Only the people it fits are found	여기에 맞는 사람만 찾습니다
+	Sign-in	로그인
+	Signed in with Kerberos, or NTLM where there's none: your password itself is never sent.	Kerberos로, 없으면 NTLM으로 로그인합니다. 암호 자체는 절대 전송되지 않습니다.
+	User name and password	사용자 이름과 암호
+	Windows account	Windows 계정
+	Enter the password for {file}.	{file}의 암호를 입력하세요.
+	File password	파일 암호
+	Other servers	다른 서버
+	The directory is kept on these too. MailCraft asks only those you tick, and signs in to them as it does here.	이 디렉터리는 다음 서버에도 있습니다. MailCraft는 선택한 서버에만 묻고, 여기와 같은 방식으로 로그인합니다.
+	part of it is on other servers, not searched	일부는 검색하지 않는 다른 서버에 있음
+	not searched until you sign in	로그인할 때까지 검색하지 않음
+	searched	검색함
+	Sign out	로그아웃
+	Sign in…	로그인…
+	The directory has more people for this.	디렉터리에 이 검색에 맞는 사람이 더 있습니다.
+	The directory has more people than can be shown: type more of the name.	디렉터리에 표시할 수 있는 것보다 많은 사람이 있습니다. 이름을 더 입력하세요.
+	Search filter: {filter}	검색 필터: {filter}
+	Other servers it asks and signs in to: {servers}	함께 묻고 로그인하는 다른 서버: {servers}
+	Reads the certificate and its key in {file}, to sign in to a directory with	디렉터리에 로그인하기 위해 {file}의 인증서와 키를 읽습니다
+	Certificate: {name}	인증서: {name}
+	No certificate for signing in was found on this computer.	이 컴퓨터에서 로그인용 인증서를 찾지 못했습니다.
+	Install the one your organisation or certificate authority gave you, or choose its file.	조직이나 인증 기관에서 받은 인증서를 설치하거나 해당 파일을 선택하세요.
 	Choose a certificate to sign in with	로그인할 인증서 선택
+	choose the certificate the directory is signed in to with	디렉터리에 로그인할 인증서를 선택하세요
+	a certificate signs in only over an encrypted connection: choose SSL/TLS or STARTTLS	인증서는 암호화된 연결에서만 로그인할 수 있습니다. SSL/TLS 또는 STARTTLS를 선택하세요
+	type the user name of your Windows account	Windows 계정의 사용자 이름을 입력하세요
+	that certificate isn't one for signing in to servers	이 인증서는 서버 로그인용이 아닙니다
+	the search filter is too long	검색 필터가 너무 깁니다
+	the search filter has too many brackets inside one another	검색 필터에 중첩된 괄호가 너무 많습니다
+	the search filter's brackets don't match	검색 필터의 괄호가 맞지 않습니다
+	the search filter can't be read: each part of it is like (department=Sales)	검색 필터를 읽을 수 없습니다. 각 부분은 (department=Sales) 형식입니다
+	The directory has no one there: it names another server to ask. Allow that one in the directory's settings, or give it as the server	그곳에는 아무도 없습니다. 디렉터리가 다른 서버를 가리킵니다. 디렉터리 설정에서 그 서버를 허용하거나 서버로 지정하세요
+	The certificate {name} is shown to {server}	인증서 {name}이(가) {server}에 제시됩니다
+	Signs out of the directory, and forgets its password	디렉터리에서 로그아웃하고 암호를 지웁니다
+	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	인증서의 키가 이 컴퓨터에 저장되어 있지 않습니다. 파일 › 옵션 › 메일에서 인증서를 다시 선택하세요

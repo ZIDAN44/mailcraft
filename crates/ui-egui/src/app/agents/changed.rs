@@ -155,12 +155,11 @@ impl MailApp {
             if !emails.is_empty() {
                 out.push(tf!("Asks the directory of {emails} for the names typed", emails = emails.join(", ")));
             }
-            out.extend(
-                s.ldap_directories()
-                    .iter()
-                    .filter(|d| s.org_refuses_ldap(d).is_none())
-                    .map(|d| tf!("Asks the directory {name} at {server} for the names typed", name = whole(&d.name), server = whole(&d.server.host))),
-            );
+            out.extend(s.ldap_books().iter().filter_map(|(book, _)| s.ldap_directory(book.strip_prefix("directory:")?)).map(|d| {
+                // Its other servers, where the user allowed some, too.
+                let servers: Vec<String> = std::iter::once(&d.server).chain(&d.others).map(|o| whole(&o.host)).collect();
+                tf!("Asks the directory {name} at {server} for the names typed", name = whole(&d.name), server = servers.join(", "))
+            }));
         }
         out
     }

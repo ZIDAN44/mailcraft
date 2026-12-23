@@ -2969,7 +2969,6 @@ count	occurrences	wystąpieniach
 	Search base (optional)	Baza wyszukiwania (opcjonalnie)
 	Search base: {base}	Baza wyszukiwania: {base}
 	Left empty: where the server says people are	Puste: tam, gdzie według serwera są osoby
-	The directory asks for a user name and password	Katalog wymaga nazwy użytkownika i hasła
 	Directory server (LDAP)	Serwer katalogu (LDAP)
 	Without encryption, others on the network can see whom you look up and change what the directory answers.	Bez szyfrowania inni w sieci mogą zobaczyć, kogo szukasz, i zmienić odpowiedzi katalogu.
 	The directory answered, and people were found in it.	Katalog odpowiedział i znaleziono w nim osoby.
@@ -3028,4 +3027,39 @@ count	occurrences	wystąpieniach
 	RSS feeds	Kanały RSS
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Obserwuj kanały RSS i Atom witryn: każdy nowy artykuł trafia do folderu obok poczty, w sekcji Kanały RSS.
 	Feed name	Nazwa kanału
+	Search filter (optional)	Filtr wyszukiwania (opcjonalnie)
+	Only the people it fits are found	Znajdowane są tylko osoby, które do niego pasują
+	Sign-in	Logowanie
+	Signed in with Kerberos, or NTLM where there's none: your password itself is never sent.	Logowanie odbywa się przez Kerberos, a gdzie go nie ma, przez NTLM: samo hasło nigdy nie jest wysyłane.
+	User name and password	Nazwa użytkownika i hasło
+	Windows account	Konto Windows
+	Enter the password for {file}.	Wpisz hasło pliku {file}.
+	File password	Hasło pliku
+	Other servers	Inne serwery
+	The directory is kept on these too. MailCraft asks only those you tick, and signs in to them as it does here.	Katalog znajduje się też na tych serwerach. MailCraft pyta tylko zaznaczone i loguje się do nich tak jak tutaj.
+	part of it is on other servers, not searched	część jest na innych serwerach, które nie są przeszukiwane
+	not searched until you sign in	nieprzeszukiwany, dopóki się nie zalogujesz
+	searched	przeszukiwany
+	Sign out	Wyloguj się
+	Sign in…	Zaloguj się…
+	The directory has more people for this.	W katalogu jest więcej osób pasujących do tego wyszukiwania.
+	The directory has more people than can be shown: type more of the name.	W katalogu jest więcej osób, niż można pokazać: wpisz więcej liter nazwiska.
+	Search filter: {filter}	Filtr wyszukiwania: {filter}
+	Other servers it asks and signs in to: {servers}	Inne serwery, które pyta i na których się loguje: {servers}
+	Reads the certificate and its key in {file}, to sign in to a directory with	Odczytuje certyfikat i jego klucz z pliku {file}, aby logować się nim do katalogu
+	Certificate: {name}	Certyfikat: {name}
+	No certificate for signing in was found on this computer.	Na tym komputerze nie znaleziono certyfikatu do logowania.
+	Install the one your organisation or certificate authority gave you, or choose its file.	Zainstaluj certyfikat otrzymany od organizacji lub urzędu certyfikacji albo wybierz jego plik.
 	Choose a certificate to sign in with	Wybierz certyfikat do logowania
+	choose the certificate the directory is signed in to with	wybierz certyfikat do logowania w katalogu
+	a certificate signs in only over an encrypted connection: choose SSL/TLS or STARTTLS	certyfikat loguje tylko przez połączenie szyfrowane: wybierz SSL/TLS lub STARTTLS
+	type the user name of your Windows account	wpisz nazwę użytkownika swojego konta Windows
+	that certificate isn't one for signing in to servers	ten certyfikat nie służy do logowania na serwerach
+	the search filter is too long	filtr wyszukiwania jest za długi
+	the search filter has too many brackets inside one another	filtr wyszukiwania ma zbyt wiele zagnieżdżonych nawiasów
+	the search filter's brackets don't match	nawiasy w filtrze wyszukiwania się nie zgadzają
+	the search filter can't be read: each part of it is like (department=Sales)	nie można odczytać filtra wyszukiwania: każda część wygląda jak (department=Sales)
+	The directory has no one there: it names another server to ask. Allow that one in the directory's settings, or give it as the server	W tym miejscu katalog nikogo nie ma: wskazuje inny serwer. Zezwól na niego w ustawieniach katalogu albo podaj go jako serwer
+	The certificate {name} is shown to {server}	Certyfikat {name} jest okazywany serwerowi {server}
+	Signs out of the directory, and forgets its password	Wylogowuje z katalogu i zapomina jego hasło
+	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	klucz jego certyfikatu nie jest zapisany na tym komputerze: wybierz certyfikat ponownie w Plik › Opcje › Poczta

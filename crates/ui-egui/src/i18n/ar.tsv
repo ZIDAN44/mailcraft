@@ -2960,7 +2960,6 @@ count	occurrences	مرات
 	Search base (optional)	قاعدة البحث (اختياري)
 	Search base: {base}	قاعدة البحث: {base}
 	Left empty: where the server says people are	إن تُركت فارغة: حيث يقول الخادم إن الأشخاص موجودون
-	The directory asks for a user name and password	يطلب الدليل اسم مستخدم وكلمة مرور
 	Directory server (LDAP)	خادم الدليل (LDAP)
 	Without encryption, others on the network can see whom you look up and change what the directory answers.	بدون تشفير، يمكن لآخرين على الشبكة رؤية من تبحث عنه وتغيير ما يجيب به الدليل.
 	The directory answered, and people were found in it.	أجاب الدليل، وعُثر على أشخاص فيه.
@@ -3019,4 +3018,39 @@ count	occurrences	مرات
 	RSS feeds	خلاصات RSS
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	تابع خلاصات RSS وAtom لمواقع الويب: يصل كل مقال جديد إلى مجلد بجانب بريدك، ضمن خلاصات RSS.
 	Feed name	اسم الخلاصة
+	Search filter (optional)	عامل تصفية البحث (اختياري)
+	Only the people it fits are found	لا يُعثر إلا على من ينطبق عليهم
+	Sign-in	تسجيل الدخول
+	Signed in with Kerberos, or NTLM where there's none: your password itself is never sent.	يُسجَّل الدخول عبر Kerberos، أو عبر NTLM حيث لا يتوفر: كلمة مرورك نفسها لا تُرسل أبدًا.
+	User name and password	اسم المستخدم وكلمة المرور
+	Windows account	حساب Windows
+	Enter the password for {file}.	أدخل كلمة مرور {file}.
+	File password	كلمة مرور الملف
+	Other servers	خوادم أخرى
+	The directory is kept on these too. MailCraft asks only those you tick, and signs in to them as it does here.	الدليل محفوظ على هذه الخوادم أيضًا. لا يسأل MailCraft إلا ما تحدده منها، ويسجّل الدخول إليها كما يفعل هنا.
+	part of it is on other servers, not searched	جزء منه على خوادم أخرى لا يُبحث فيها
+	not searched until you sign in	لا يُبحث فيه حتى تسجّل الدخول
+	searched	يُبحث فيه
+	Sign out	تسجيل الخروج
+	Sign in…	تسجيل الدخول…
+	The directory has more people for this.	في الدليل أشخاص آخرون لهذا البحث.
+	The directory has more people than can be shown: type more of the name.	في الدليل أشخاص أكثر مما يمكن عرضه: اكتب المزيد من الاسم.
+	Search filter: {filter}	عامل تصفية البحث: {filter}
+	Other servers it asks and signs in to: {servers}	خوادم أخرى يسألها ويسجّل الدخول إليها: {servers}
+	Reads the certificate and its key in {file}, to sign in to a directory with	يقرأ الشهادة ومفتاحها في {file} لتسجيل الدخول بها إلى دليل
+	Certificate: {name}	الشهادة: {name}
+	No certificate for signing in was found on this computer.	لم يُعثر على شهادة لتسجيل الدخول على هذا الكمبيوتر.
+	Install the one your organisation or certificate authority gave you, or choose its file.	ثبّت الشهادة التي حصلت عليها من مؤسستك أو من المرجع المصدق، أو اختر ملفها.
 	Choose a certificate to sign in with	اختيار شهادة لتسجيل الدخول
+	choose the certificate the directory is signed in to with	اختر الشهادة التي يُسجَّل بها الدخول إلى الدليل
+	a certificate signs in only over an encrypted connection: choose SSL/TLS or STARTTLS	لا تسجّل الشهادة الدخول إلا عبر اتصال مشفّر: اختر SSL/TLS أو STARTTLS
+	type the user name of your Windows account	اكتب اسم المستخدم لحسابك على Windows
+	that certificate isn't one for signing in to servers	هذه الشهادة ليست لتسجيل الدخول إلى الخوادم
+	the search filter is too long	عامل تصفية البحث أطول من اللازم
+	the search filter has too many brackets inside one another	في عامل تصفية البحث أقواس متداخلة أكثر من اللازم
+	the search filter's brackets don't match	أقواس عامل تصفية البحث غير متطابقة
+	the search filter can't be read: each part of it is like (department=Sales)	تتعذّر قراءة عامل تصفية البحث: كل جزء منه يشبه (department=Sales)
+	The directory has no one there: it names another server to ask. Allow that one in the directory's settings, or give it as the server	لا أحد هناك في الدليل: فهو يشير إلى خادم آخر. اسمح به في إعدادات الدليل، أو أدخله بوصفه الخادم
+	The certificate {name} is shown to {server}	تُعرض الشهادة {name} على {server}
+	Signs out of the directory, and forgets its password	يسجل الخروج من الدليل وينسى كلمة مروره
+	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	مفتاح شهادته غير محفوظ على هذا الكمبيوتر: اختر الشهادة من جديد في ملف › خيارات › البريد

@@ -2955,7 +2955,6 @@ count	occurrences	ripetizioni
 	Search base (optional)	Base di ricerca (facoltativa)
 	Search base: {base}	Base di ricerca: {base}
 	Left empty: where the server says people are	Se vuota: dove il server indica che sono le persone
-	The directory asks for a user name and password	La directory chiede nome utente e password
 	Directory server (LDAP)	Server della directory (LDAP)
 	Without encryption, others on the network can see whom you look up and change what the directory answers.	Senza crittografia, altri sulla rete possono vedere chi cerchi e modificare le risposte della directory.
 	The directory answered, and people were found in it.	La directory ha risposto e vi sono state trovate persone.
@@ -3014,4 +3013,39 @@ count	occurrences	ripetizioni
 	RSS feeds	Feed RSS
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Segui i feed RSS e Atom dei siti web: ogni nuovo articolo arriva in una cartella accanto alla posta, sotto Feed RSS.
 	Feed name	Nome del feed
+	Search filter (optional)	Filtro di ricerca (facoltativo)
+	Only the people it fits are found	Vengono trovate solo le persone che vi corrispondono
+	Sign-in	Accesso
+	Signed in with Kerberos, or NTLM where there's none: your password itself is never sent.	L'accesso avviene con Kerberos o, se manca, con NTLM: la tua password non viene mai inviata.
+	User name and password	Nome utente e password
+	Windows account	Account Windows
+	Enter the password for {file}.	Digita la password di {file}.
+	File password	Password del file
+	Other servers	Altri server
+	The directory is kept on these too. MailCraft asks only those you tick, and signs in to them as it does here.	La directory si trova anche su questi server. MailCraft interroga solo quelli che selezioni, e vi accede come fa qui.
+	part of it is on other servers, not searched	una parte è su altri server, non consultati
+	not searched until you sign in	non consultata finché non accedi
+	searched	consultata
+	Sign out	Esci
+	Sign in…	Accedi…
+	The directory has more people for this.	La directory contiene altre persone per questa ricerca.
+	The directory has more people than can be shown: type more of the name.	La directory contiene più persone di quante se ne possano mostrare: digita altre lettere del nome.
+	Search filter: {filter}	Filtro di ricerca: {filter}
+	Other servers it asks and signs in to: {servers}	Altri server che interroga e a cui accede: {servers}
+	Reads the certificate and its key in {file}, to sign in to a directory with	Legge il certificato e la sua chiave in {file}, per accedere a una directory
+	Certificate: {name}	Certificato: {name}
+	No certificate for signing in was found on this computer.	Su questo computer non è stato trovato alcun certificato per l'accesso.
+	Install the one your organisation or certificate authority gave you, or choose its file.	Installa quello ricevuto dalla tua organizzazione o autorità di certificazione, oppure scegli il suo file.
 	Choose a certificate to sign in with	Scegli un certificato per l'accesso
+	choose the certificate the directory is signed in to with	scegli il certificato con cui accedere alla directory
+	a certificate signs in only over an encrypted connection: choose SSL/TLS or STARTTLS	un certificato consente l'accesso solo su una connessione crittografata: scegli SSL/TLS o STARTTLS
+	type the user name of your Windows account	digita il nome utente del tuo account Windows
+	that certificate isn't one for signing in to servers	quel certificato non serve per accedere ai server
+	the search filter is too long	il filtro di ricerca è troppo lungo
+	the search filter has too many brackets inside one another	il filtro di ricerca ha troppe parentesi annidate
+	the search filter's brackets don't match	le parentesi del filtro di ricerca non corrispondono
+	the search filter can't be read: each part of it is like (department=Sales)	il filtro di ricerca non è leggibile: ogni parte è come (department=Sales)
+	The directory has no one there: it names another server to ask. Allow that one in the directory's settings, or give it as the server	La directory non ha nessuno lì: indica un altro server. Consentilo nelle impostazioni della directory, o indicalo come server
+	The certificate {name} is shown to {server}	Il certificato {name} viene mostrato a {server}
+	Signs out of the directory, and forgets its password	Esce dalla directory e ne dimentica la password
+	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	la chiave del suo certificato non è salvata su questo computer: sceglilo di nuovo in File › Opzioni › Posta

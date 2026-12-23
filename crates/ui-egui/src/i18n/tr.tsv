@@ -2956,7 +2956,6 @@ count	occurrences	kez
 	Search base (optional)	Arama tabanı (isteğe bağlı)
 	Search base: {base}	Arama tabanı: {base}
 	Left empty: where the server says people are	Boş bırakılırsa: sunucunun kişilerin bulunduğunu söylediği yer
-	The directory asks for a user name and password	Dizin bir kullanıcı adı ve parola istiyor
 	Directory server (LDAP)	Dizin sunucusu (LDAP)
 	Without encryption, others on the network can see whom you look up and change what the directory answers.	Şifreleme olmadan ağdaki başkaları kimi aradığınızı görebilir ve dizinin yanıtlarını değiştirebilir.
 	The directory answered, and people were found in it.	Dizin yanıt verdi ve içinde kişiler bulundu.
@@ -3015,4 +3014,39 @@ count	occurrences	kez
 	RSS feeds	RSS akışları
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Web sitelerinin RSS ve Atom akışlarını takip edin: her yeni makale, postalarınızın yanında, RSS akışları altındaki bir klasöre gelir.
 	Feed name	Akış adı
+	Search filter (optional)	Arama filtresi (isteğe bağlı)
+	Only the people it fits are found	Yalnızca buna uyan kişiler bulunur
+	Sign-in	Oturum açma
+	Signed in with Kerberos, or NTLM where there's none: your password itself is never sent.	Kerberos ile, yoksa NTLM ile oturum açılır: parolanızın kendisi hiçbir zaman gönderilmez.
+	User name and password	Kullanıcı adı ve parola
+	Windows account	Windows hesabı
+	Enter the password for {file}.	{file} dosyasının parolasını girin.
+	File password	Dosyanın parolası
+	Other servers	Diğer sunucular
+	The directory is kept on these too. MailCraft asks only those you tick, and signs in to them as it does here.	Dizin bu sunucularda da bulunuyor. MailCraft yalnızca işaretlediklerinize sorar ve onlarda buradaki gibi oturum açar.
+	part of it is on other servers, not searched	bir bölümü aranmayan başka sunucularda
+	not searched until you sign in	siz oturum açana kadar aranmaz
+	searched	aranıyor
+	Sign out	Oturumu kapat
+	Sign in…	Oturum aç…
+	The directory has more people for this.	Dizinde bu arama için daha fazla kişi var.
+	The directory has more people than can be shown: type more of the name.	Dizinde gösterilebilecekten fazla kişi var: adın daha fazlasını yazın.
+	Search filter: {filter}	Arama filtresi: {filter}
+	Other servers it asks and signs in to: {servers}	Sorduğu ve oturum açtığı diğer sunucular: {servers}
+	Reads the certificate and its key in {file}, to sign in to a directory with	Bir dizinde oturum açmak için {file} içindeki sertifikayı ve anahtarını okur
+	Certificate: {name}	Sertifika: {name}
+	No certificate for signing in was found on this computer.	Bu bilgisayarda oturum açmaya yarayan bir sertifika bulunamadı.
+	Install the one your organisation or certificate authority gave you, or choose its file.	Kuruluşunuzun veya sertifika yetkilisinin verdiği sertifikayı yükleyin ya da dosyasını seçin.
 	Choose a certificate to sign in with	Oturum açmak için sertifika seç
+	choose the certificate the directory is signed in to with	dizinde oturum açılacak sertifikayı seçin
+	a certificate signs in only over an encrypted connection: choose SSL/TLS or STARTTLS	sertifikayla yalnızca şifreli bağlantı üzerinden oturum açılır: SSL/TLS veya STARTTLS seçin
+	type the user name of your Windows account	Windows hesabınızın kullanıcı adını yazın
+	that certificate isn't one for signing in to servers	bu sertifika sunucularda oturum açmak için değil
+	the search filter is too long	arama filtresi çok uzun
+	the search filter has too many brackets inside one another	arama filtresinde iç içe çok fazla parantez var
+	the search filter's brackets don't match	arama filtresinin parantezleri eşleşmiyor
+	the search filter can't be read: each part of it is like (department=Sales)	arama filtresi okunamıyor: her parçası (department=Sales) gibidir
+	The directory has no one there: it names another server to ask. Allow that one in the directory's settings, or give it as the server	Dizinde orada kimse yok: başka bir sunucu gösteriyor. Dizinin ayarlarında o sunucuya izin verin veya sunucu olarak onu girin
+	The certificate {name} is shown to {server}	{name} sertifikası şuraya gösterilir: {server}
+	Signs out of the directory, and forgets its password	Dizinde oturumu kapatır ve parolasını unutur
+	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	sertifikasının anahtarı bu bilgisayarda kayıtlı değil: Dosya › Seçenekler › Posta bölümünde sertifikayı yeniden seçin

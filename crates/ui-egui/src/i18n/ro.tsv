@@ -2955,7 +2955,6 @@ count	occurrences	apariții
 	Search base (optional)	Baza de căutare (opțional)
 	Search base: {base}	Baza de căutare: {base}
 	Left empty: where the server says people are	Lăsată goală: unde spune serverul că sunt persoanele
-	The directory asks for a user name and password	Directorul cere un nume de utilizator și o parolă
 	Directory server (LDAP)	Serverul directorului (LDAP)
 	Without encryption, others on the network can see whom you look up and change what the directory answers.	Fără criptare, alții din rețea pot vedea pe cine cauți și pot schimba ce răspunde directorul.
 	The directory answered, and people were found in it.	Directorul a răspuns și au fost găsite persoane în el.
@@ -3014,4 +3013,39 @@ count	occurrences	apariții
 	RSS feeds	Fluxuri RSS
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Urmărește fluxurile RSS și Atom ale site-urilor web: fiecare articol nou ajunge într-un folder lângă e-mailurile tale, sub Fluxuri RSS.
 	Feed name	Numele fluxului
+	Search filter (optional)	Filtru de căutare (opțional)
+	Only the people it fits are found	Sunt găsite doar persoanele care i se potrivesc
+	Sign-in	Conectare
+	Signed in with Kerberos, or NTLM where there's none: your password itself is never sent.	Conectarea se face cu Kerberos sau, unde nu există, cu NTLM: parola ta nu este trimisă niciodată.
+	User name and password	Nume de utilizator și parolă
+	Windows account	Cont Windows
+	Enter the password for {file}.	Scrie parola pentru {file}.
+	File password	Parola fișierului
+	Other servers	Alte servere
+	The directory is kept on these too. MailCraft asks only those you tick, and signs in to them as it does here.	Directorul se află și pe aceste servere. MailCraft le întreabă doar pe cele bifate și se conectează la ele la fel ca aici.
+	part of it is on other servers, not searched	o parte se află pe alte servere, în care nu se caută
+	not searched until you sign in	nu se caută în el până nu te conectezi
+	searched	se caută în el
+	Sign out	Deconectare
+	Sign in…	Conectare…
+	The directory has more people for this.	Directorul are mai multe persoane pentru această căutare.
+	The directory has more people than can be shown: type more of the name.	Directorul are mai multe persoane decât pot fi afișate: scrie mai mult din nume.
+	Search filter: {filter}	Filtru de căutare: {filter}
+	Other servers it asks and signs in to: {servers}	Alte servere pe care le întreabă și la care se conectează: {servers}
+	Reads the certificate and its key in {file}, to sign in to a directory with	Citește certificatul și cheia lui din {file}, pentru conectarea la un director
+	Certificate: {name}	Certificat: {name}
+	No certificate for signing in was found on this computer.	Pe acest computer nu s-a găsit niciun certificat pentru conectare.
+	Install the one your organisation or certificate authority gave you, or choose its file.	Instalează certificatul primit de la organizația ta sau de la autoritatea de certificare ori alege fișierul lui.
 	Choose a certificate to sign in with	Alege un certificat pentru conectare
+	choose the certificate the directory is signed in to with	alege certificatul cu care se face conectarea la director
+	a certificate signs in only over an encrypted connection: choose SSL/TLS or STARTTLS	un certificat permite conectarea doar printr-o conexiune criptată: alege SSL/TLS sau STARTTLS
+	type the user name of your Windows account	scrie numele de utilizator al contului tău Windows
+	that certificate isn't one for signing in to servers	acel certificat nu este pentru conectarea la servere
+	the search filter is too long	filtrul de căutare este prea lung
+	the search filter has too many brackets inside one another	filtrul de căutare are prea multe paranteze una în alta
+	the search filter's brackets don't match	parantezele filtrului de căutare nu se potrivesc
+	the search filter can't be read: each part of it is like (department=Sales)	filtrul de căutare nu poate fi citit: fiecare parte arată ca (department=Sales)
+	The directory has no one there: it names another server to ask. Allow that one in the directory's settings, or give it as the server	Directorul nu are pe nimeni acolo: indică alt server. Permite-l în setările directorului sau dă-l ca server
+	The certificate {name} is shown to {server}	Certificatul {name} este arătat serverului {server}
+	Signs out of the directory, and forgets its password	Se deconectează de la director și îi uită parola
+	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	cheia certificatului său nu este păstrată pe acest computer: alege-l din nou în Fișier › Opțiuni › Mail

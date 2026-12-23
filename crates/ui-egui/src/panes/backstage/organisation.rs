@@ -56,6 +56,10 @@ pub(super) fn show(s: &Session, t: &Tokens, a: &AccountState, ui: &mut Ui, acts:
         if s.organisation.disclaimer_for(&a.config.email).is_some() {
             held.push(tl!("A notice under every message sent").to_string());
         }
+        let directories: Vec<&str> = s.ldap_given().iter().map(|d| d.name.as_str()).collect();
+        if !directories.is_empty() {
+            line(ui, t, tl!("Directories"), &directories.join(", "));
+        }
         if !held.is_empty() {
             line(ui, t, tl!("Rules"), &held.join("\n"));
         }

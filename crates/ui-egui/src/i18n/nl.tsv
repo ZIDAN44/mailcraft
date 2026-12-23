@@ -2951,7 +2951,6 @@ count	occurrences	keer
 	Search base (optional)	Zoekbasis (optioneel)
 	Search base: {base}	Zoekbasis: {base}
 	Left empty: where the server says people are	Leeg gelaten: waar de mensen volgens de server staan
-	The directory asks for a user name and password	De adreslijst vraagt om een gebruikersnaam en wachtwoord
 	Directory server (LDAP)	Adreslijstserver (LDAP)
 	Without encryption, others on the network can see whom you look up and change what the directory answers.	Zonder versleuteling kunnen anderen op het netwerk zien wie je opzoekt en de antwoorden van de adreslijst veranderen.
 	The directory answered, and people were found in it.	De adreslijst antwoordde en er zijn mensen in gevonden.
@@ -3010,4 +3009,39 @@ count	occurrences	keer
 	RSS feeds	RSS-feeds
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Volg de RSS- en Atom-feeds van websites: elk nieuw artikel komt in een map naast uw e-mail, onder RSS-feeds.
 	Feed name	Naam van feed
+	Search filter (optional)	Zoekfilter (optioneel)
+	Only the people it fits are found	Alleen de mensen die eraan voldoen worden gevonden
+	Sign-in	Aanmelding
+	Signed in with Kerberos, or NTLM where there's none: your password itself is never sent.	Aanmelden gaat met Kerberos, of met NTLM als dat er niet is: je wachtwoord zelf wordt nooit verstuurd.
+	User name and password	Gebruikersnaam en wachtwoord
+	Windows account	Windows-account
+	Enter the password for {file}.	Typ het wachtwoord van {file}.
+	File password	Wachtwoord van het bestand
+	Other servers	Andere servers
+	The directory is kept on these too. MailCraft asks only those you tick, and signs in to them as it does here.	De adreslijst staat ook op deze servers. MailCraft vraagt alleen de servers die je aanvinkt, en meldt zich daar aan zoals hier.
+	part of it is on other servers, not searched	een deel staat op andere servers, die niet worden doorzocht
+	not searched until you sign in	niet doorzocht tot je je aanmeldt
+	searched	wordt doorzocht
+	Sign out	Afmelden
+	Sign in…	Aanmelden…
+	The directory has more people for this.	De adreslijst heeft hiervoor meer mensen.
+	The directory has more people than can be shown: type more of the name.	De adreslijst heeft meer mensen dan kunnen worden getoond: typ meer van de naam.
+	Search filter: {filter}	Zoekfilter: {filter}
+	Other servers it asks and signs in to: {servers}	Andere servers die worden gevraagd en waar wordt aangemeld: {servers}
+	Reads the certificate and its key in {file}, to sign in to a directory with	Leest het certificaat en de sleutel in {file}, om je bij een adreslijst aan te melden
+	Certificate: {name}	Certificaat: {name}
+	No certificate for signing in was found on this computer.	Er is op deze computer geen certificaat gevonden om mee aan te melden.
+	Install the one your organisation or certificate authority gave you, or choose its file.	Installeer het certificaat dat je van je organisatie of certificeringsinstantie kreeg, of kies het bestand ervan.
 	Choose a certificate to sign in with	Een certificaat kiezen om mee aan te melden
+	choose the certificate the directory is signed in to with	kies het certificaat waarmee je je bij de adreslijst aanmeldt
+	a certificate signs in only over an encrypted connection: choose SSL/TLS or STARTTLS	aanmelden met een certificaat kan alleen via een versleutelde verbinding: kies SSL/TLS of STARTTLS
+	type the user name of your Windows account	typ de gebruikersnaam van je Windows-account
+	that certificate isn't one for signing in to servers	dat certificaat is niet bedoeld om je bij servers aan te melden
+	the search filter is too long	het zoekfilter is te lang
+	the search filter has too many brackets inside one another	het zoekfilter heeft te veel haakjes in elkaar
+	the search filter's brackets don't match	de haakjes van het zoekfilter kloppen niet
+	the search filter can't be read: each part of it is like (department=Sales)	het zoekfilter is niet te lezen: elk deel ziet eruit als (department=Sales)
+	The directory has no one there: it names another server to ask. Allow that one in the directory's settings, or give it as the server	De adreslijst heeft daar niemand: er wordt een andere server genoemd. Sta die toe in de instellingen van de adreslijst, of geef hem op als server
+	The certificate {name} is shown to {server}	Het certificaat {name} wordt getoond aan {server}
+	Signs out of the directory, and forgets its password	Meldt af bij de adreslijst en vergeet het wachtwoord
+	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	de sleutel van het certificaat is niet op deze computer opgeslagen: kies het certificaat opnieuw in Bestand › Opties › Mail

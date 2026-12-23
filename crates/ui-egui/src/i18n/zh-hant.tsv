@@ -2964,7 +2964,6 @@ count	occurrences	次
 	Search base (optional)	搜尋基準（選填）
 	Search base: {base}	搜尋基準: {base}
 	Left empty: where the server says people are	留空: 使用伺服器指出的人員位置
-	The directory asks for a user name and password	目錄需要使用者名稱和密碼
 	Directory server (LDAP)	目錄伺服器 (LDAP)
 	Without encryption, others on the network can see whom you look up and change what the directory answers.	未加密時，網路上的其他人可以看到你查詢了誰，並能更改目錄的回答。
 	The directory answered, and people were found in it.	目錄已回應，並在其中找到人員。
@@ -3023,4 +3022,39 @@ count	occurrences	次
 	RSS feeds	RSS 摘要
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	追蹤網站的 RSS 和 Atom 摘要：每篇新文章都會進入郵件旁「RSS 摘要」下的資料夾。
 	Feed name	摘要名稱
+	Search filter (optional)	搜尋篩選條件（選填）
+	Only the people it fits are found	只會找到符合條件的人
+	Sign-in	登入
+	Signed in with Kerberos, or NTLM where there's none: your password itself is never sent.	使用 Kerberos 登入，沒有時使用 NTLM：絕不會傳送密碼本身。
+	User name and password	使用者名稱和密碼
+	Windows account	Windows 帳戶
+	Enter the password for {file}.	請輸入 {file} 的密碼。
+	File password	檔案密碼
+	Other servers	其他伺服器
+	The directory is kept on these too. MailCraft asks only those you tick, and signs in to them as it does here.	此目錄也存放在這些伺服器上。MailCraft 只查詢您勾選的伺服器，並以與此處相同的方式登入。
+	part of it is on other servers, not searched	有一部分在其他伺服器上，未搜尋
+	not searched until you sign in	登入後才會搜尋
+	searched	會搜尋
+	Sign out	登出
+	Sign in…	登入…
+	The directory has more people for this.	目錄中還有更多符合此搜尋的人。
+	The directory has more people than can be shown: type more of the name.	目錄中的人數超過可顯示的數量：請輸入更完整的姓名。
+	Search filter: {filter}	搜尋篩選條件：{filter}
+	Other servers it asks and signs in to: {servers}	還會查詢並登入的其他伺服器：{servers}
+	Reads the certificate and its key in {file}, to sign in to a directory with	讀取 {file} 中的憑證及其金鑰，用於登入目錄
+	Certificate: {name}	憑證：{name}
+	No certificate for signing in was found on this computer.	在此電腦上找不到用於登入的憑證。
+	Install the one your organisation or certificate authority gave you, or choose its file.	請安裝組織或憑證授權單位提供給您的憑證，或選擇其檔案。
 	Choose a certificate to sign in with	選擇用於登入的憑證
+	choose the certificate the directory is signed in to with	請選擇用於登入目錄的憑證
+	a certificate signs in only over an encrypted connection: choose SSL/TLS or STARTTLS	憑證只能透過加密連線登入：請選擇 SSL/TLS 或 STARTTLS
+	type the user name of your Windows account	請輸入您的 Windows 帳戶的使用者名稱
+	that certificate isn't one for signing in to servers	該憑證不是用於登入伺服器的
+	the search filter is too long	搜尋篩選條件太長
+	the search filter has too many brackets inside one another	搜尋篩選條件中巢狀的括號太多
+	the search filter's brackets don't match	搜尋篩選條件的括號不相符
+	the search filter can't be read: each part of it is like (department=Sales)	無法讀取搜尋篩選條件：每個部分都應類似 (department=Sales)
+	The directory has no one there: it names another server to ask. Allow that one in the directory's settings, or give it as the server	目錄在那裡沒有任何人：它指向另一部伺服器。請在目錄設定中允許該伺服器，或將其填寫為伺服器
+	The certificate {name} is shown to {server}	憑證 {name} 會出示給 {server}
+	Signs out of the directory, and forgets its password	從目錄登出並忘記其密碼
+	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	其憑證的金鑰未儲存在此電腦上：請在 檔案 › 選項 › 郵件 中重新選擇憑證

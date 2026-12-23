@@ -15,6 +15,15 @@ impl MailApp {
         }
     }
 
+    /// A `.p12` / `.pfx` file picked for the directory whose window is open (issue #536).
+    pub(super) fn pick_directory_certificate(&mut self) {
+        if let Some(path) = self.services.pick_certificate()
+            && let Some(Dialog::Directory(f)) = &mut self.ui.dialog
+        {
+            f.picked(path.to_string_lossy().into_owned());
+        }
+    }
+
     /// A certificate file picked for an account's mail servers to trust (issue #105): an
     /// authority the organisation runs, or a server's own.
     pub(super) fn trust_certificate_file(&mut self, account: String) {

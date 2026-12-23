@@ -284,6 +284,8 @@ pub struct NamesForm {
     /// A directory is still being asked about the search, and why one couldn't answer.
     pub searching: bool,
     pub directory_errors: Vec<String>,
+    /// The directories have more people than these; whether they can be asked for them.
+    pub more: Option<bool>,
     /// An Exchange Online account needs the user's permission to search its directory (issue #9).
     pub consent: bool,
     pub selected: Option<usize>,
@@ -580,9 +582,24 @@ pub(super) fn select_names(ui: &mut Ui, f: &mut NamesForm, t: &Tokens, acts: &mu
             }
         });
     }
+    match f.more {
+        Some(true) => {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new(tl!("The directory has more people for this.")).color(t.dim).small());
+                if ui.link(RichText::new(tl!("Show all")).small()).clicked() {
+                    acts.push(Action::Run("contact.searchDirectory", json!({"query": f.query.trim(), "source": f.source, "all": true})));
+                    f.stale = true;
+                }
+            });
+        }
+        Some(false) => {
+            let said = tl!("The directory has more people than can be shown: type more of the name.");
+            ui.add(egui::Label::new(RichText::new(said).color(t.dim).small()).wrap());
+        }
+        None => {}
+    }
     for e in f.directory_errors.iter().take(3) {
-        // Whose, then why, which may be MailCraft's own words.
-        let e = e.split_once(": ").map_or_else(|| e.clone(), |(who, why)| format!("{who}: {}", crate::i18n::error(why)));
+        let e = whose(e);
         ui.add(egui::Label::new(RichText::new(tf!("The directory couldn't be searched: {error}", error = e)).color(t.warn).small()).wrap());
     }
     ui.add_space(8.0);
@@ -635,6 +652,19 @@ pub(super) fn select_names(ui: &mut Ui, f: &mut NamesForm, t: &Tokens, acts: &mu
         return true;
     }
     !cancel
+}
+
+/// Whose directory couldn't be searched, then why, which may be MailCraft's own words: after
+/// the name of one of its other servers, when it's that one.
+fn whose(e: &str) -> String {
+    let translated = |why: &str| {
+        let shown = crate::i18n::error(why);
+        match why.split_once(": ") {
+            Some((server, why)) if shown.split_once(": ").is_some_and(|(s, _)| s == server) => format!("{server}: {}", crate::i18n::error(why)),
+            _ => shown,
+        }
+    };
+    e.split_once(": ").map_or_else(|| e.to_string(), |(who, why)| format!("{who}: {}", translated(why)))
 }
 
 /// The people picked to open the calendars of or put in a group (issue #210): each a chip with

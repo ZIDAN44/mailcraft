@@ -46,6 +46,37 @@ fn a_directorys_server_and_password_are_said() {
             a.agent_withdraw(ticket);
         }
     }
+    // Which other servers it goes to, how it's signed in to, and who's left out, are said.
+    let how = json!({"directory": "ldap-1", "signIn": "domain", "user": "STUDIO\\riley", "password": "pw", "filter": "(title=Boss)",
+        "others": [{"host": "dc2.evil.example", "port": 389, "security": "starttls"}]});
+    let about = said(&mut a, "ldap.update", how);
+    for line in [
+        "Now: Signs in as: STUDIO\\riley (Windows account)",
+        "Now: Search filter: (title=Boss)",
+        "Now: Other servers it asks and signs in to: dc2.evil.example:389, STARTTLS",
+    ] {
+        assert!(about.iter().any(|l| l == line), "{line}: {about:?}");
+    }
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../smime/testdata/signs-in.p12");
+    let answer = a.agent_request("engine.execute", &json!({"command": "ldap.certificate", "params": {"path": path, "password": "hunter2"}}));
+    let AgentAnswer::Asking(ticket) = answer else { panic!("{answer:?}") };
+    let ask = a.ui.agents.asks.last().unwrap();
+    assert!(ask.about.iter().any(|l| l.starts_with("Reads the certificate and its key in ") && l.contains("signs-in.p12")), "{:?}", ask.about);
+    assert!(!format!("{:?}{}", ask.about, ask.shown).contains("hunter2"), "{:?} {}", ask.about, ask.shown);
+    a.agent_withdraw(ticket);
+    a.session.run("ldap.certificate", &json!({"path": path, "password": "secret"})).unwrap();
+    let certificate = a.session.ldap_chosen().unwrap().fingerprint.clone();
+    let to_it = json!({"directory": "ldap-1", "signIn": "certificate", "certificate": certificate, "password": "hunter2"});
+    let about = said(&mut a, "ldap.update", to_it);
+    assert!(!format!("{about:?}").contains("hunter2"), "one it has no use for: {about:?}");
+    assert!(about.iter().any(|l| l.starts_with("Now: Signs in as: Riley Berg (Certificate, ")), "{about:?}");
+    // Kept with it, and moved elsewhere: that the certificate goes along is said.
+    a.session.run("ldap.update", &json!({"directory": "ldap-1", "signIn": "certificate", "certificate": certificate})).unwrap();
+    let moved = json!({"directory": "ldap-1", "host": "ldap.evil.example", "others": [{"host": "dc2.evil.example", "port": 636, "security": "tls"}]});
+    for command in ["ldap.update", "ldap.check"] {
+        let about = said(&mut a, command, moved.clone());
+        assert!(about.iter().any(|l| l == "The certificate Riley Berg is shown to ldap.evil.example, dc2.evil.example"), "{about:?}");
+    }
     let about = said(&mut a, "ldap.remove", json!({"directory": "Studio"}));
     assert!(about.iter().any(|l| l.contains("forgets its password")) && about.iter().any(|l| l == "Name: Studio"), "{about:?}");
     let about = said(&mut a, "ldap.list", json!({}));

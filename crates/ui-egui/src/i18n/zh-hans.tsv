@@ -2961,7 +2961,6 @@ count	occurrences	次
 	Search base (optional)	搜索基准（可选）
 	Search base: {base}	搜索基准: {base}
 	Left empty: where the server says people are	留空: 使用服务器给出的人员位置
-	The directory asks for a user name and password	目录需要用户名和密码
 	Directory server (LDAP)	目录服务器 (LDAP)
 	Without encryption, others on the network can see whom you look up and change what the directory answers.	不加密时，网络上的其他人可以看到你查找了谁，并能更改目录的回答。
 	The directory answered, and people were found in it.	目录已响应，并在其中找到了人员。
@@ -3020,4 +3019,39 @@ count	occurrences	次
 	RSS feeds	RSS 源
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	关注网站的 RSS 和 Atom 源：每篇新文章都会进入邮件旁边“RSS 源”下的文件夹。
 	Feed name	源名称
+	Search filter (optional)	搜索筛选器（可选）
+	Only the people it fits are found	只会找到符合条件的人
+	Sign-in	登录
+	Signed in with Kerberos, or NTLM where there's none: your password itself is never sent.	使用 Kerberos 登录，没有时使用 NTLM：绝不会发送密码本身。
+	User name and password	用户名和密码
+	Windows account	Windows 帐户
+	Enter the password for {file}.	请输入 {file} 的密码。
+	File password	文件密码
+	Other servers	其他服务器
+	The directory is kept on these too. MailCraft asks only those you tick, and signs in to them as it does here.	此目录也保存在这些服务器上。MailCraft 只查询你勾选的服务器，并以与此处相同的方式登录。
+	part of it is on other servers, not searched	有一部分在其他服务器上，未搜索
+	not searched until you sign in	登录后才会搜索
+	searched	会搜索
+	Sign out	注销
+	Sign in…	登录…
+	The directory has more people for this.	目录中还有更多符合此搜索的人。
+	The directory has more people than can be shown: type more of the name.	目录中的人数超过可显示的数量：请输入更完整的姓名。
+	Search filter: {filter}	搜索筛选器：{filter}
+	Other servers it asks and signs in to: {servers}	还会查询并登录的其他服务器：{servers}
+	Reads the certificate and its key in {file}, to sign in to a directory with	读取 {file} 中的证书及其密钥，用于登录目录
+	Certificate: {name}	证书：{name}
+	No certificate for signing in was found on this computer.	在此计算机上未找到用于登录的证书。
+	Install the one your organisation or certificate authority gave you, or choose its file.	请安装组织或证书颁发机构提供给你的证书，或选择其文件。
 	Choose a certificate to sign in with	选择用于登录的证书
+	choose the certificate the directory is signed in to with	请选择用于登录目录的证书
+	a certificate signs in only over an encrypted connection: choose SSL/TLS or STARTTLS	证书只能通过加密连接登录：请选择 SSL/TLS 或 STARTTLS
+	type the user name of your Windows account	请输入你的 Windows 帐户的用户名
+	that certificate isn't one for signing in to servers	该证书不是用于登录服务器的
+	the search filter is too long	搜索筛选器太长
+	the search filter has too many brackets inside one another	搜索筛选器中嵌套的括号太多
+	the search filter's brackets don't match	搜索筛选器的括号不匹配
+	the search filter can't be read: each part of it is like (department=Sales)	无法读取搜索筛选器：每个部分都应类似 (department=Sales)
+	The directory has no one there: it names another server to ask. Allow that one in the directory's settings, or give it as the server	目录在那里没有任何人：它指向另一台服务器。请在目录设置中允许该服务器，或将其填写为服务器
+	The certificate {name} is shown to {server}	证书 {name} 会出示给 {server}
+	Signs out of the directory, and forgets its password	从目录注销并忘记其密码
+	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	其证书的密钥未保存在此计算机上：请在 文件 › 选项 › 邮件 中重新选择证书

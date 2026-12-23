@@ -2956,7 +2956,6 @@ count	occurrences	occurrences
 	Search base (optional)	Base de recherche (facultatif)
 	Search base: {base}	Base de recherche : {base}
 	Left empty: where the server says people are	Laissé vide : là où le serveur situe les personnes
-	The directory asks for a user name and password	L'annuaire demande un nom d'utilisateur et un mot de passe
 	Directory server (LDAP)	Serveur d'annuaire (LDAP)
 	Without encryption, others on the network can see whom you look up and change what the directory answers.	Sans chiffrement, d'autres sur le réseau peuvent voir qui vous cherchez et modifier les réponses de l'annuaire.
 	The directory answered, and people were found in it.	L'annuaire a répondu, et des personnes y ont été trouvées.
@@ -3015,4 +3014,39 @@ count	occurrences	occurrences
 	RSS feeds	Flux RSS
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Suivez les flux RSS et Atom des sites web : chaque nouvel article arrive dans un dossier à côté de vos e-mails, sous Flux RSS.
 	Feed name	Nom du flux
+	Search filter (optional)	Filtre de recherche (facultatif)
+	Only the people it fits are found	Seules les personnes qui y correspondent sont trouvées
+	Sign-in	Connexion
+	Signed in with Kerberos, or NTLM where there's none: your password itself is never sent.	Connexion par Kerberos, ou par NTLM à défaut : votre mot de passe lui-même n'est jamais envoyé.
+	User name and password	Nom d'utilisateur et mot de passe
+	Windows account	Compte Windows
+	Enter the password for {file}.	Mot de passe à saisir pour le fichier : {file}.
+	File password	Mot de passe du fichier
+	Other servers	Autres serveurs
+	The directory is kept on these too. MailCraft asks only those you tick, and signs in to them as it does here.	L'annuaire se trouve aussi sur ces serveurs. MailCraft n'interroge que ceux que vous cochez, et s'y connecte comme ici.
+	part of it is on other servers, not searched	une partie se trouve sur d'autres serveurs, non consultés
+	not searched until you sign in	non consulté tant que vous n'êtes pas connecté
+	searched	consulté
+	Sign out	Se déconnecter
+	Sign in…	Se connecter…
+	The directory has more people for this.	L'annuaire contient d'autres personnes pour cette recherche.
+	The directory has more people than can be shown: type more of the name.	L'annuaire contient plus de personnes qu'il n'est possible d'en afficher : précisez le nom.
+	Search filter: {filter}	Filtre de recherche : {filter}
+	Other servers it asks and signs in to: {servers}	Autres serveurs interrogés, avec connexion : {servers}
+	Reads the certificate and its key in {file}, to sign in to a directory with	Lit le certificat et sa clé dans {file}, pour se connecter à un annuaire
+	Certificate: {name}	Certificat : {name}
+	No certificate for signing in was found on this computer.	Aucun certificat de connexion n'a été trouvé sur cet ordinateur.
+	Install the one your organisation or certificate authority gave you, or choose its file.	Installez celui que votre organisation ou votre autorité de certification vous a donné, ou choisissez son fichier.
 	Choose a certificate to sign in with	Choisir un certificat de connexion
+	choose the certificate the directory is signed in to with	choisissez le certificat de connexion à l'annuaire
+	a certificate signs in only over an encrypted connection: choose SSL/TLS or STARTTLS	un certificat ne sert à se connecter que par une connexion chiffrée : choisissez SSL/TLS ou STARTTLS
+	type the user name of your Windows account	saisissez le nom d'utilisateur de votre compte Windows
+	that certificate isn't one for signing in to servers	ce certificat n'est pas prévu pour se connecter à des serveurs
+	the search filter is too long	le filtre de recherche est trop long
+	the search filter has too many brackets inside one another	le filtre de recherche a trop de parenthèses imbriquées
+	the search filter's brackets don't match	les parenthèses du filtre de recherche ne correspondent pas
+	the search filter can't be read: each part of it is like (department=Sales)	le filtre de recherche est illisible : chaque partie s'écrit comme (department=Sales)
+	The directory has no one there: it names another server to ask. Allow that one in the directory's settings, or give it as the server	L'annuaire n'a personne à cet endroit : il désigne un autre serveur. Autorisez-le dans les paramètres de l'annuaire, ou indiquez-le comme serveur
+	The certificate {name} is shown to {server}	Le certificat {name} est présenté à {server}
+	Signs out of the directory, and forgets its password	Vous déconnecte de l'annuaire et oublie son mot de passe
+	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	la clé de son certificat n'est pas enregistrée sur cet ordinateur : choisissez-le à nouveau dans Fichier › Options › Courrier

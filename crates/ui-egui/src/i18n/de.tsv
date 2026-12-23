@@ -2956,7 +2956,6 @@ count	occurrences	Terminen
 	Search base (optional)	Suchbasis (optional)
 	Search base: {base}	Suchbasis: {base}
 	Left empty: where the server says people are	Leer gelassen: wo der Server die Personen angibt
-	The directory asks for a user name and password	Das Verzeichnis verlangt einen Benutzernamen und ein Kennwort
 	Directory server (LDAP)	Verzeichnisserver (LDAP)
 	Without encryption, others on the network can see whom you look up and change what the directory answers.	Ohne Verschlüsselung können andere im Netzwerk sehen, wen Sie suchen, und die Antworten des Verzeichnisses ändern.
 	The directory answered, and people were found in it.	Das Verzeichnis hat geantwortet, und es wurden Personen darin gefunden.
@@ -3015,4 +3014,39 @@ count	occurrences	Terminen
 	RSS feeds	RSS-Feeds
 	Follow the RSS and Atom feeds of websites: each new article comes into a folder beside your mail, under RSS feeds.	Folgen Sie den RSS- und Atom-Feeds von Websites: Jeder neue Artikel kommt in einen Ordner neben Ihren E-Mails, unter RSS-Feeds.
 	Feed name	Name des Feeds
+	Search filter (optional)	Suchfilter (optional)
+	Only the people it fits are found	Nur Personen, auf die er zutrifft, werden gefunden
+	Sign-in	Anmeldung
+	Signed in with Kerberos, or NTLM where there's none: your password itself is never sent.	Die Anmeldung läuft über Kerberos oder, wo es das nicht gibt, über NTLM: Ihr Kennwort selbst wird nie gesendet.
+	User name and password	Benutzername und Kennwort
+	Windows account	Windows-Konto
+	Enter the password for {file}.	Geben Sie das Kennwort für {file} ein.
+	File password	Kennwort der Datei
+	Other servers	Weitere Server
+	The directory is kept on these too. MailCraft asks only those you tick, and signs in to them as it does here.	Das Verzeichnis liegt auch auf diesen Servern. MailCraft fragt nur die ausgewählten ab und meldet sich dort wie hier an.
+	part of it is on other servers, not searched	ein Teil liegt auf anderen Servern, die nicht durchsucht werden
+	not searched until you sign in	wird erst nach der Anmeldung durchsucht
+	searched	wird durchsucht
+	Sign out	Abmelden
+	Sign in…	Anmelden…
+	The directory has more people for this.	Das Verzeichnis enthält dazu weitere Personen.
+	The directory has more people than can be shown: type more of the name.	Das Verzeichnis enthält mehr Personen, als angezeigt werden können: Geben Sie mehr vom Namen ein.
+	Search filter: {filter}	Suchfilter: {filter}
+	Other servers it asks and signs in to: {servers}	Weitere Server, die abgefragt werden und an denen es sich anmeldet: {servers}
+	Reads the certificate and its key in {file}, to sign in to a directory with	Liest das Zertifikat und seinen Schlüssel in {file}, um sich damit an einem Verzeichnis anzumelden
+	Certificate: {name}	Zertifikat: {name}
+	No certificate for signing in was found on this computer.	Auf diesem Computer wurde kein Zertifikat zum Anmelden gefunden.
+	Install the one your organisation or certificate authority gave you, or choose its file.	Installieren Sie das Zertifikat Ihrer Organisation oder Zertifizierungsstelle, oder wählen Sie seine Datei.
 	Choose a certificate to sign in with	Zertifikat zum Anmelden auswählen
+	choose the certificate the directory is signed in to with	wählen Sie das Zertifikat für die Anmeldung am Verzeichnis
+	a certificate signs in only over an encrypted connection: choose SSL/TLS or STARTTLS	ein Zertifikat meldet nur über eine verschlüsselte Verbindung an: Wählen Sie SSL/TLS oder STARTTLS
+	type the user name of your Windows account	geben Sie den Benutzernamen Ihres Windows-Kontos ein
+	that certificate isn't one for signing in to servers	dieses Zertifikat ist nicht zum Anmelden an Servern bestimmt
+	the search filter is too long	der Suchfilter ist zu lang
+	the search filter has too many brackets inside one another	der Suchfilter hat zu viele ineinander verschachtelte Klammern
+	the search filter's brackets don't match	die Klammern des Suchfilters passen nicht zusammen
+	the search filter can't be read: each part of it is like (department=Sales)	der Suchfilter ist nicht lesbar: Jeder Teil sieht aus wie (department=Sales)
+	The directory has no one there: it names another server to ask. Allow that one in the directory's settings, or give it as the server	Das Verzeichnis hat dort niemanden: Es nennt einen anderen Server. Erlauben Sie ihn in den Einstellungen des Verzeichnisses, oder geben Sie ihn als Server an
+	The certificate {name} is shown to {server}	Das Zertifikat {name} wird {server} vorgelegt
+	Signs out of the directory, and forgets its password	Meldet Sie vom Verzeichnis ab und vergisst sein Kennwort
+	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	der Schlüssel des Zertifikats ist auf diesem Computer nicht gespeichert: Wählen Sie das Zertifikat unter Datei › Optionen › E-Mail erneut aus
