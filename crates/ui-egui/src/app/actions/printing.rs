@@ -104,7 +104,7 @@ impl MailApp {
             match doc {
                 Ok(d) => {
                     let bytes = s.pdf_of(&d);
-                    self.services.download(&mailcraft_engine::mime::title_filename(&format!("{name}.pdf")), &bytes);
+                    self.services.download(&mailcraft_engine::mime::title_filename_as(&name, ".pdf"), &bytes);
                 }
                 Err(e) => self.session.notice(e.to_string(), true),
             }

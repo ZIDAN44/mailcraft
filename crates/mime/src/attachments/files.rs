@@ -16,22 +16,42 @@ const FALLBACK_NAME: &str = "attachment";
 /// refuses in names become `_`. Characters that disguise a name are dropped: a right-to-left
 /// override turns `invoice\u{202E}fdp.exe` into what looks like `invoiceexe.pdf`. A name Windows
 /// reserves for a device (`CON`, `nul.txt`, `COM1`) gets a leading `_`, since no such file can be
-/// created there. An empty result becomes `attachment`.
+/// created there. One too long is cut before its extension, which says what opens it. An empty
+/// result becomes `attachment`.
 pub fn sanitize_filename(raw: &str) -> String {
     let last_part = raw.split(['/', '\\']).next_back().unwrap_or_default();
     let mapped: String = last_part.chars().filter_map(plain_char).collect();
     // Leading and trailing spaces and dots go; Windows drops them silently anyway.
-    let mapped = mapped.trim();
-    let mapped = mapped.trim_matches('.');
-    let mapped = mapped.trim();
-    let mut name: String = mapped.chars().take(LONGEST_NAME).collect();
+    let dropped = |c: char| c.is_whitespace() || c == '.';
+    let mapped = mapped.trim_matches(dropped);
+    // Again where it's cut, so that a name made safe stays as it is when it's made safe again.
+    let cut = |most: usize| {
+        let ending = mapped.rfind('.').filter(|_| has_extension(mapped) && mapped.chars().count() > most);
+        let (name, ending) = mapped.split_at(ending.unwrap_or(mapped.len()));
+        let kept: String = name.chars().take(most.saturating_sub(ending.chars().count())).collect();
+        kept.trim_end_matches(dropped).to_string() + ending
+    };
+    let mut name = cut(LONGEST_NAME);
     if reserved_by_windows(&name) {
-        name.insert(0, '_');
+        name = format!("_{}", cut(LONGEST_NAME - 1));
     }
     if name.is_empty() {
         name.push_str(FALLBACK_NAME);
     }
     name
+}
+
+/// `name`, made safe already, with `ending` after it: within the longest a name can be, or saving
+/// it would cut the ending off again.
+pub(crate) fn with_ending(name: &str, ending: &str) -> String {
+    // With room for the `_` a name Windows reserves gets.
+    let kept: String = name.chars().take(LONGEST_NAME.saturating_sub(ending.len() + 1)).collect();
+    sanitize_filename(&(kept + ending))
+}
+
+/// [`title_filename`] with `ending` after it, however long the title is.
+pub fn title_filename_as(title: &str, ending: &str) -> String {
+    with_ending(&title_filename(title), ending)
 }
 
 /// A file name made from a title (a message's subject, an event's or a contact's name): as
@@ -145,7 +165,7 @@ pub(crate) fn attachment_name(given: Option<&str>, mime: &str, data: &[u8], inde
     match given {
         Some(g) => {
             let name = sanitize_filename(g);
-            if ext.is_empty() || has_extension(&name) { name } else { format!("{name}{ext}") }
+            if ext.is_empty() || has_extension(&name) { name } else { with_ending(&name, ext) }
         }
         None => format!("attachment-{}{ext}", index.saturating_add(1)),
     }
@@ -255,11 +275,8 @@ pub(crate) fn picture_name(name: &str, mime: &str) -> Option<String> {
     if name.trim().is_empty() {
         return None;
     }
-    let mut name = sanitize_filename(name);
-    if !has_extension(&name) {
-        name.push_str(ext_for_mime(mime));
-    }
-    Some(name)
+    let name = sanitize_filename(name);
+    Some(if has_extension(&name) { name } else { with_ending(&name, ext_for_mime(mime)) })
 }
 
 #[cfg(test)]
@@ -332,6 +349,37 @@ mod tests {
         }
         let long = "y".repeat(400) + ".txt";
         assert_eq!(sanitize_filename(&long).chars().count(), LONGEST_NAME);
+        // Made safe again, it stays as it is, wherever it was cut.
+        let odd = ["a. .".to_string(), "a . .b".into(), format!("CON.{long}"), format!("{} {long}", "y".repeat(LONGEST_NAME - 1))];
+        for raw in cases.iter().map(|(raw, _)| raw.to_string()).chain(odd) {
+            let once = sanitize_filename(&raw);
+            assert_eq!(sanitize_filename(&once), once, "{raw:?}");
+            assert!(once.chars().count() <= LONGEST_NAME, "{raw:?}");
+        }
+    }
+
+    /// The ending of what a file is stays on a name as long as can be, or longer.
+    #[test]
+    fn an_ending_stays_on_the_longest_name() {
+        for long in ["é".repeat(400), "y".repeat(LONGEST_NAME), "y. ".repeat(100), format!("CON{}x", " ".repeat(176))] {
+            let named = attachment_name(Some(&long), "image/webp", b"", 0);
+            assert!(named.ends_with(".webp") && named.chars().count() <= LONGEST_NAME, "{named}");
+            assert_eq!(sanitize_filename(&named), named);
+            assert_eq!(picture_name(&long, "image/webp").as_ref(), Some(&named));
+        }
+        // A file's own, however it's cut.
+        for (long, ending) in [
+            ("y".repeat(200) + ".docx", ".docx"),
+            (format!("CON.{}.txt", "y".repeat(172)), ".txt"),
+            (format!("CON{}x.jpg", " ".repeat(200)), ".jpg"),
+            ("y. ".repeat(100) + ".é", ".é"),
+        ] {
+            let name = sanitize_filename(&long);
+            assert!(name.ends_with(ending) && name.chars().count() <= LONGEST_NAME, "{name}");
+            assert_eq!(sanitize_filename(&name), name);
+        }
+        assert!(title_filename_as(&"a/b".repeat(100), ".pdf").ends_with(".pdf"));
+        assert_eq!(title_filename_as("Budget 2026/27", ".pdf"), "Budget 2026_27.pdf");
     }
 
     /// A title's slashes are part of its name, not a path to cut (issue #468).

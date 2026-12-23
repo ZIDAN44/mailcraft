@@ -57,7 +57,7 @@ pub use attachments::{REACTIONS, is_reaction_text, reaction};
 use attachments::{attached, fields, files_of, has_real_attachments, header_raw, reaction_of};
 use files::attachment_name;
 pub use files::disguises;
-pub use files::{harmless_to_open, mime_from_name, runs_code, sanitize_filename, title_filename};
+pub use files::{harmless_to_open, mime_from_name, runs_code, sanitize_filename, title_filename, title_filename_as};
 use html::hidden::hidden_text_where;
 pub use html::hidden::{HIDDEN_WORDS_MIN, hidden_text};
 use html::*;

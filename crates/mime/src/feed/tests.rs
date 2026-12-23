@@ -404,6 +404,10 @@ fn a_file_is_saved_under_the_name_its_address_ends_with() {
     ] {
         assert_eq!(file_name(&file(url, mime, 0)), name, "{url}");
     }
+    // One too long keeps the ending it's given, and is saved under that name (found by fuzzing).
+    let long = file_name(&file(&format!("https://a.example/{}", "é".repeat(400)), "audio/mpeg", 0));
+    assert!(long.ends_with("é.mp3"), "{long}");
+    assert_eq!(crate::sanitize_filename(&long), long);
 }
 
 const JSON: &str = r#"{"version": "https://jsonfeed.org/version/1.1", "title": "Harbour \u0026 Quay", "home_page_url": "https://harbour.example/",

@@ -121,5 +121,5 @@ pub fn file_name(f: &FeedFile) -> String {
         "image/png" => ".png",
         _ => "",
     };
-    format!("{name}{ending}")
+    crate::files::with_ending(&name, ending)
 }
