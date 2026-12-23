@@ -146,9 +146,9 @@ fn find_held(module: Option<&str>, pin: Option<&str>) -> std::result::Result<Vec
     let found = match module {
         Some(m) => mailcraft_keys::pkcs11::certificates(m, pin).map_err(|e| e.to_string())?,
         #[cfg(target_os = "macos")]
-        None => mailcraft_keys::macos::certificates().map_err(|e| e.to_string())?,
+        None => mailcraft_keys::macos::certificates(mailcraft_keys::Use::Mail).map_err(|e| e.to_string())?,
         #[cfg(windows)]
-        None => mailcraft_keys::windows::certificates().map_err(|e| e.to_string())?,
+        None => mailcraft_keys::windows::certificates(mailcraft_keys::Use::Mail).map_err(|e| e.to_string())?,
         #[cfg(not(any(target_os = "macos", windows)))]
         None => return Err("this system's keychain can't sign for MailCraft: use a smart card's module, or import a .p12 file".into()),
     };

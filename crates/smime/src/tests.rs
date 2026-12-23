@@ -602,3 +602,35 @@ fn measure_p12_key_match() {
     }
     println!("MEASURE read_p12 riley-aes.p12: {:.1} us", t.elapsed().as_secs_f64() * 1e6 / f64::from(n));
 }
+
+/// The other ways TLS has a key sign (issue #536: signing in to a directory with a certificate):
+/// RSA with PSS, checked by its public key, and P-384 with SHA-384, which reads back as DER.
+#[test]
+fn a_key_signs_as_tls_asks() {
+    use crate::key::{PrivateKey as _, Signing, Software};
+    let me = riley();
+    let digest = cert::Hash::Sha256.digest(b"a handshake");
+    let signature = Software { key: &me.key, rng: &mut rng() }.sign(Signing::PssSha256, &digest).unwrap();
+    let certificate = cert::parse(&me.chain[0]).unwrap();
+    let public = cert::public_rsa(certificate.tbs_certificate().subject_public_key_info()).unwrap();
+    assert!(public.verify(rsa::Pss::<sha2::Sha256>::new(), &digest, &signature).is_ok());
+    assert!(public.verify(rsa::Pkcs1v15Sign::new::<sha2::Sha256>(), &digest, &signature).is_err());
+
+    use p384::pkcs8::EncodePrivateKey as _;
+    use signature::hazmat::PrehashVerifier as _;
+    let secret = p384::SecretKey::from_slice(&[7; 48]).unwrap();
+    let digest = cert::Hash::Sha384.digest(b"a handshake");
+    let signature = Software { key: secret.to_pkcs8_der().unwrap().as_bytes(), rng: &mut rng() }.sign(Signing::EcSha384, &digest).unwrap();
+    let signature = p384::ecdsa::Signature::from_der(&signature).unwrap();
+    assert!(p384::ecdsa::VerifyingKey::from(&p384::ecdsa::SigningKey::from(secret)).verify_prehash(&digest, &signature).is_ok());
+}
+
+/// A certificate for signing in to servers, one for mail alone, and what isn't one.
+#[test]
+fn a_certificate_says_whether_it_signs_in() {
+    assert!(!cert::signs_in(&riley().chain[0]), "for mail alone");
+    assert!(!cert::signs_in(&pem("ca.pem")), "for signing certificates");
+    assert!(cert::signs_in(&data("signs-in.der")));
+    assert!(!cert::signs_in(&data("signs-in-ed25519.der")), "a key of a kind MailCraft can't sign with");
+    assert!(!cert::signs_in(b"junk"));
+}

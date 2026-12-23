@@ -8,11 +8,22 @@ use pkcs8::DecodePrivateKey as _;
 use crate::cert::Hash;
 use crate::{Error, oids};
 
-/// What a private key does for S/MIME. The kind of key (RSA or EC) is its certificate's.
+/// How a digest is signed. S/MIME takes the first; TLS 1.3 asks for the others (RFC 8446 §4.2.3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Signing {
+    /// A SHA-256 digest: RSA PKCS #1 v1.5 (the DigestInfo is the key's to add), or ECDSA.
+    Sha256,
+    /// A SHA-256 digest, by an RSA key with PSS (MGF1 with SHA-256, a salt of 32 bytes).
+    PssSha256,
+    /// A SHA-384 digest, by an EC key.
+    EcSha384,
+}
+
+/// What a private key does for S/MIME, and for a sign-in with its certificate. The kind of key
+/// (RSA or EC) is its certificate's.
 pub trait PrivateKey {
-    /// A signature over a SHA-256 `digest`: RSA PKCS #1 v1.5 (the DigestInfo is the key's to
-    /// add), or ECDSA as DER (`SEQUENCE { r, s }`).
-    fn sign_sha256(&mut self, digest: &[u8]) -> Result<Vec<u8>, Error>;
+    /// A signature over a `digest`, an EC key's as DER (`SEQUENCE { r, s }`).
+    fn sign(&mut self, how: Signing, digest: &[u8]) -> Result<Vec<u8>, Error>;
     /// An RSA key's `wrapped` content key, decrypted: PKCS #1 v1.5, or OAEP with this hash (its
     /// MGF1 the same).
     fn rsa_decrypt(&mut self, wrapped: &[u8], oaep: Option<Hash>) -> Result<Vec<u8>, Error>;
@@ -31,14 +42,18 @@ fn unreadable() -> Error {
 }
 
 impl<R: rand_core::CryptoRng> PrivateKey for Software<'_, R> {
-    fn sign_sha256(&mut self, digest: &[u8]) -> Result<Vec<u8>, Error> {
+    fn sign(&mut self, how: Signing, digest: &[u8]) -> Result<Vec<u8>, Error> {
         use signature::hazmat::RandomizedPrehashSigner as _;
         let info = pkcs8::PrivateKeyInfoRef::from_der(self.key).map_err(|_| unreadable())?;
         let failed = |_| Error::Malformed("can't be signed");
         if info.algorithm.oid == oids::RSA_ENCRYPTION {
             let k = rsa::PrivateKey::from_pkcs8_der(self.key).map_err(|_| unreadable())?;
             // Blinded: the time it takes says nothing about the key.
-            return k.sign_with_rng(self.rng, rsa::Pkcs1v15Sign::new::<sha2::Sha256>(), digest).map_err(|_| Error::Malformed("can't be signed"));
+            let signed = match how {
+                Signing::PssSha256 => k.sign_with_rng(self.rng, rsa::Pss::<sha2::Sha256>::new_blinded(), digest),
+                _ => k.sign_with_rng(self.rng, rsa::Pkcs1v15Sign::new::<sha2::Sha256>(), digest),
+            };
+            return signed.map_err(|_| Error::Malformed("can't be signed"));
         }
         if let Ok(k) = p256::SecretKey::from_pkcs8_der(self.key) {
             let s: p256::ecdsa::Signature = p256::ecdsa::SigningKey::from(k).sign_prehash_with_rng(self.rng, digest).map_err(failed)?;

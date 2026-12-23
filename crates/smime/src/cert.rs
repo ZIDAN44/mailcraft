@@ -398,6 +398,21 @@ pub fn check(signer: &[u8], others: &[Vec<u8>], roots: &[Vec<u8>], now: i64, fro
     check_with_path(signer, others, &roots, now, from).map(|(p, _)| p)
 }
 
+/// Whether the certificate `der` may prove who a client is to a server (RFC 5280 §4.2.1.12):
+/// one that says what it's for says so. Only one with a key MailCraft signs with (RSA, P-256 and
+/// P-384), so no other is offered and then never works.
+pub fn signs_in(der: &[u8]) -> bool {
+    let Ok(c) = parse(der) else { return false };
+    let spki = c.tbs_certificate().subject_public_key_info();
+    let curve = || spki.algorithm.parameters.as_ref().and_then(|p| p.decode_as::<ObjectIdentifier>().ok());
+    let signs = spki.algorithm.oid == oids::RSA_ENCRYPTION
+        || spki.algorithm.oid == oids::EC_PUBLIC_KEY && curve().is_some_and(|o| o == oids::P256 || o == oids::P384);
+    signs
+        && extension::<KeyUsage>(&c, oids::KEY_USAGE).is_none_or(|KeyUsage(u)| u.contains(KeyUsages::DigitalSignature))
+        && extension::<ExtendedKeyUsage>(&c, oids::EXT_KEY_USAGE)
+            .is_none_or(|ExtendedKeyUsage(u)| u.iter().any(|o| *o == oids::CLIENT_AUTH || *o == oids::ANY_EXTENDED_KEY_USAGE))
+}
+
 /// [`check`], and the chain it found: the signer first, each certificate's issuer after it, up to
 /// the trusted root when there is one (what revocation is checked along). The roots are borrowed
 /// (a system's hundred and more, and the ones the user imported, aren't copied for each message).

@@ -72,6 +72,27 @@ pub struct Found {
     pub cert: Vec<u8>,
 }
 
+/// What a certificate is looked for to do.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Use {
+    /// Mail signed and encrypted: an address in it.
+    #[default]
+    Mail,
+    /// Signing in to a server: one that may prove who a client is.
+    SignIn,
+}
+
+impl Use {
+    /// Whether the certificate `der` is one, `addressed` for one with an address in it.
+    #[cfg(any(windows, target_os = "macos"))]
+    fn takes(self, der: &[u8], addressed: bool) -> bool {
+        match self {
+            Use::Mail => addressed,
+            Use::SignIn => mailcraft_smime::cert::signs_in(der),
+        }
+    }
+}
+
 pub(crate) fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
@@ -81,4 +102,25 @@ pub(crate) fn unhex(s: &str) -> Option<Vec<u8>> {
         return None;
     }
     (0..s.len()).step_by(2).map(|i| s.get(i..i + 2).and_then(|p| u8::from_str_radix(p, 16).ok())).collect()
+}
+
+/// What a key signs as a TLS client, each way its kind can, checked as a server does.
+#[cfg(test)]
+pub(crate) fn check_signs_in(cert: &[u8], key: &mut dyn mailcraft_smime::PrivateKey) {
+    use mailcraft_smime::key::Signing;
+    let der = rustls_pki_types::CertificateDer::from(cert);
+    let shown = webpki::EndEntityCert::try_from(&der).unwrap();
+    let message = b"a handshake so far";
+    let digest = ring::digest::digest(&ring::digest::SHA256, message);
+    let rsa = mailcraft_smime::cert::info(cert).unwrap().key.starts_with("RSA");
+    let ways: &[(Signing, &dyn rustls_pki_types::SignatureVerificationAlgorithm)] = if rsa {
+        &[(Signing::Sha256, webpki::ring::RSA_PKCS1_2048_8192_SHA256), (Signing::PssSha256, webpki::ring::RSA_PSS_2048_8192_SHA256_LEGACY_KEY)]
+    } else {
+        &[(Signing::Sha256, webpki::ring::ECDSA_P256_SHA256)]
+    };
+    for (how, algorithm) in ways {
+        let signature = key.sign(*how, digest.as_ref()).unwrap_or_else(|e| panic!("{how:?}: {e}"));
+        assert!(shown.verify_signature(*algorithm, message, &signature).is_ok(), "{how:?}");
+        assert!(shown.verify_signature(*algorithm, b"another", &signature).is_err(), "{how:?}");
+    }
 }

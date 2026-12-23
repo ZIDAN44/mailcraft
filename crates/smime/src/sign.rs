@@ -103,7 +103,7 @@ pub fn sign_with(content: &[u8], chain: &[Vec<u8>], key: &mut dyn crate::Private
     } else {
         return Err(Error::Unsupported("signing with this kind of key".into()));
     };
-    let signature = key.sign_sha256(&to_sign)?;
+    let signature = key.sign(crate::key::Signing::Sha256, &to_sign)?;
     let signer = SignerInfo {
         version: CmsVersion::V1,
         sid: SignerIdentifier::IssuerAndSerialNumber(IssuerAndSerialNumber {

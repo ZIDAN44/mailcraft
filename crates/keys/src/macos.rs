@@ -10,12 +10,13 @@
 
 use mailcraft_smime::PrivateKey;
 use mailcraft_smime::cert::Hash;
+use mailcraft_smime::key::Signing;
 use security_framework::certificate::SecCertificate;
 use security_framework::identity::SecIdentity;
 use security_framework::item::{ItemClass, ItemSearchOptions, Limit, Reference, SearchResult};
 use security_framework::key::{Algorithm, SecKey};
 
-use crate::{Error, Found, KeyRef, hex};
+use crate::{Error, Found, KeyRef, Use, hex};
 
 mod sec;
 
@@ -41,13 +42,13 @@ fn sha1(der: &[u8]) -> String {
     hex(&sha1::Sha1::digest(der))
 }
 
-/// The Keychain's identities whose certificates are for email (an address in them).
-pub fn certificates() -> Result<Vec<Found>, Error> {
+/// The Keychain's identities whose certificates are `used` so.
+pub fn certificates(used: Use) -> Result<Vec<Found>, Error> {
     let mut found = Vec::new();
     for id in identities()? {
         let Ok(cert) = id.certificate() else { continue };
         let der = cert.to_der();
-        if cert.email_addresses().map(|e| e.is_empty()).unwrap_or(true) {
+        if !used.takes(&der, cert.email_addresses().is_ok_and(|e| !e.is_empty())) {
             continue;
         }
         found.push(Found { key: KeyRef::Keychain { sha1: sha1(&der) }, label: cert.subject_summary(), cert: der });
@@ -85,12 +86,14 @@ fn failed(e: impl std::fmt::Display) -> mailcraft_smime::Error {
 }
 
 impl PrivateKey for KeychainKey {
-    fn sign_sha256(&mut self, digest: &[u8]) -> Result<Vec<u8>, mailcraft_smime::Error> {
+    fn sign(&mut self, how: Signing, digest: &[u8]) -> Result<Vec<u8>, mailcraft_smime::Error> {
         if self.ec {
             // X9.62: already DER, as CMS has it.
-            return self.key.create_signature(Algorithm::ECDSASignatureDigestX962SHA256, digest).map_err(failed);
+            let with = if how == Signing::EcSha384 { Algorithm::ECDSASignatureDigestX962SHA384 } else { Algorithm::ECDSASignatureDigestX962SHA256 };
+            return self.key.create_signature(with, digest).map_err(failed);
         }
-        self.key.create_signature(Algorithm::RSASignatureDigestPKCS1v15SHA256, digest).map_err(failed)
+        let with = if how == Signing::PssSha256 { Algorithm::RSASignatureDigestPSSSHA256 } else { Algorithm::RSASignatureDigestPKCS1v15SHA256 };
+        self.key.create_signature(with, digest).map_err(failed)
     }
 
     fn rsa_decrypt(&mut self, wrapped: &[u8], oaep: Option<Hash>) -> Result<Vec<u8>, mailcraft_smime::Error> {

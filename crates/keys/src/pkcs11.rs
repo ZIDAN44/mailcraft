@@ -2,8 +2,8 @@
 //! is loaded, the certificates on it that have a private key beside them (the same `CKA_ID`) are
 //! offered, and signing and decrypting happen on the card:
 //!
-//! * signing: `CKM_RSA_PKCS` over the SHA-256 DigestInfo, or `CKM_ECDSA` over the digest (its
-//!   `r ‖ s` written as DER);
+//! * signing: `CKM_RSA_PKCS` over the SHA-256 DigestInfo (`CKM_RSA_PKCS_PSS` over the digest,
+//!   for a sign-in over TLS 1.3), or `CKM_ECDSA` over the digest (its `r ‖ s` written as DER);
 //! * an RSA recipient's key: `CKM_RSA_PKCS`, or `CKM_RSA_PKCS_OAEP` with the mail's hash;
 //! * an EC recipient's key: `CKM_ECDH1_DERIVE` with no KDF, the shared secret read back (a
 //!   session object, never kept on the card) for the X9.63 derivation done here.
@@ -11,13 +11,13 @@
 use cryptoki::context::{CInitializeArgs, CInitializeFlags, Pkcs11};
 use cryptoki::error::RvError;
 use cryptoki::mechanism::elliptic_curve::{EcKdf, Ecdh1DeriveParams};
-use cryptoki::mechanism::rsa::{PkcsMgfType, PkcsOaepParams, PkcsOaepSource};
+use cryptoki::mechanism::rsa::{PkcsMgfType, PkcsOaepParams, PkcsOaepSource, PkcsPssParams};
 use cryptoki::mechanism::{Mechanism, MechanismType};
 use cryptoki::object::{Attribute, AttributeType, KeyType, ObjectClass, ObjectHandle};
 use cryptoki::session::{Session, UserType};
 use cryptoki::types::{AuthPin, Ulong};
 use mailcraft_smime::cert::Hash;
-use mailcraft_smime::{PrivateKey, key};
+use mailcraft_smime::{PrivateKey, key, key::Signing};
 
 use crate::{Error, Found, KeyRef, hex, unhex};
 
@@ -181,10 +181,14 @@ impl CardKey {
 }
 
 impl PrivateKey for CardKey {
-    fn sign_sha256(&mut self, digest: &[u8]) -> Result<Vec<u8>, mailcraft_smime::Error> {
+    fn sign(&mut self, how: Signing, digest: &[u8]) -> Result<Vec<u8>, mailcraft_smime::Error> {
         if self.is_ec() {
             let raw = self.session.sign(&Mechanism::Ecdsa, self.key, digest).map_err(failed)?;
             return key::ecdsa_der(&raw);
+        }
+        if how == Signing::PssSha256 {
+            let pss = PkcsPssParams { hash_alg: MechanismType::SHA256, mgf: PkcsMgfType::MGF1_SHA256, s_len: Ulong::new(32) };
+            return self.session.sign(&Mechanism::RsaPkcsPss(pss), self.key, digest).map_err(failed);
         }
         self.session.sign(&Mechanism::RsaPkcs, self.key, &key::sha256_digest_info(digest)).map_err(failed)
     }

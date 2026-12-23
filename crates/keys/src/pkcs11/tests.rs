@@ -59,6 +59,7 @@ fn a_card_signs_and_decrypts_what_openssl_and_mailcraft_read() {
         let sig = mailcraft_smime::sign_with(content, &chain(&f.cert), &mut k, now).unwrap_or_else(|e| panic!("{}: {e}", f.label));
         let (signed, _) = mailcraft_smime::verify(&sig, Some(content)).unwrap();
         assert_eq!(signed.signer, f.cert, "{}", f.label);
+        crate::check_signs_in(&f.cert, &mut k);
         // Encrypted to the card's certificate, CBC and GCM, decrypted on the card.
         for cipher in [mailcraft_smime::Cipher::Aes256Cbc, mailcraft_smime::Cipher::Aes256Gcm] {
             let sealed = mailcraft_smime::encrypt(b"for the card only", std::slice::from_ref(&f.cert), cipher, &mut rng).unwrap();

@@ -53,6 +53,7 @@ fn cng_signs_what_anyone_can_check() {
         let sig = mailcraft_smime::sign_with(BODY, &chain, k, NOW).unwrap_or_else(|e| panic!("{p12}: {e}"));
         let (signed, _) = mailcraft_smime::verify(&sig, Some(BODY)).unwrap_or_else(|e| panic!("{p12}: {e}"));
         assert_eq!(signed.signer, chain[0], "{p12}");
+        crate::check_signs_in(&chain[0], k);
         // Something else signed doesn't pass for it.
         assert!(mailcraft_smime::verify(&sig, Some(b"Content-Type: text/plain\r\n\r\nOther.\r\n")).is_err(), "{p12}");
     }
@@ -146,7 +147,7 @@ fn a_certificate_thats_not_in_the_store_isnt_found() {
     assert_eq!(open(&KeyRef::WindowsStore { sha256: "not hex".into() }).err(), Some(Error::Missing));
     assert_eq!(open(&KeyRef::Keychain { sha1: "00".into() }).err(), Some(Error::Missing));
     // Listing the user's own store works, whatever it holds.
-    assert!(certificates().is_ok());
+    assert!(certificates(Use::Mail).is_ok() && certificates(Use::SignIn).is_ok());
 }
 
 #[test]
@@ -165,7 +166,9 @@ fn errors_say_what_they_mean() {
 #[test]
 #[ignore = "needs the test identities imported into Current User › Personal"]
 fn the_users_store_signs_and_decrypts_with_keys_that_cant_leave_it() {
-    let found = certificates().unwrap();
+    let found = certificates(Use::Mail).unwrap();
+    // Made for mail alone: none signs in to a server.
+    assert!(!certificates(Use::SignIn).unwrap().iter().any(|f| f.label.contains("riley@studio.example")));
     let find = |who: &str| found.iter().find(|f| f.label.contains(who)).unwrap_or_else(|| panic!("{who} isn't listed: {found:?}")).clone();
     let (riley, zoe) = (find("riley@studio.example"), find("zoe"));
     // A certificate with no key (Ana's, imported alone) isn't offered.

@@ -9,13 +9,13 @@
 //! crate that allows `unsafe` there (each block with its `SAFETY:` reasoning).
 
 use mailcraft_smime::cert::Hash;
-use mailcraft_smime::{PrivateKey, key};
+use mailcraft_smime::{PrivateKey, key, key::Signing};
 use rustls_cng::cert::CertContext;
 use rustls_cng::error::CngError;
 use rustls_cng::key::{AlgorithmGroup, SignaturePadding};
 use rustls_cng::store::{CertStore, CertStoreType};
 
-use crate::{Error, Found, KeyRef, hex};
+use crate::{Error, Found, KeyRef, Use, hex};
 
 mod cng;
 
@@ -51,13 +51,13 @@ fn has_key(context: &CertContext) -> bool {
     }
 }
 
-/// The store's certificates for email (an address in them) with a private key beside them.
-pub fn certificates() -> Result<Vec<Found>, Error> {
+/// The store's certificates `used` so, with a private key beside them.
+pub fn certificates(used: Use) -> Result<Vec<Found>, Error> {
     let mut found = Vec::new();
     for c in contexts()? {
         let der = c.as_der().to_vec();
         let Ok(info) = mailcraft_smime::cert::info(&der) else { continue };
-        if info.emails.is_empty() || !has_key(&c) {
+        if !used.takes(&der, !info.emails.is_empty()) || !has_key(&c) {
             continue;
         }
         let label = match info.emails.first() {
@@ -109,15 +109,16 @@ impl StoreKey {
 }
 
 impl PrivateKey for StoreKey {
-    fn sign_sha256(&mut self, digest: &[u8]) -> Result<Vec<u8>, mailcraft_smime::Error> {
+    fn sign(&mut self, how: Signing, digest: &[u8]) -> Result<Vec<u8>, mailcraft_smime::Error> {
         let k = self.key()?;
         if self.ec {
             // CNG gives `r ‖ s`.
             let raw = k.sign(digest, SignaturePadding::None).map_err(|e| failed(&e))?;
             return key::ecdsa_der(&raw);
         }
-        // With PKCS #1 padding CNG adds the SHA-256 DigestInfo itself.
-        k.sign(digest, SignaturePadding::Pkcs1).map_err(|e| failed(&e))
+        // With PKCS #1 padding CNG adds the SHA-256 DigestInfo itself; with PSS its salt is the
+        // digest's length.
+        k.sign(digest, if how == Signing::PssSha256 { SignaturePadding::Pss } else { SignaturePadding::Pkcs1 }).map_err(|e| failed(&e))
     }
 
     fn rsa_decrypt(&mut self, wrapped: &[u8], oaep: Option<Hash>) -> Result<Vec<u8>, mailcraft_smime::Error> {
