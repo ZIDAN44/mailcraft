@@ -326,10 +326,7 @@ impl Conn {
     /// certificate), which a sign-in over it carries for a server that checks it (EWS, issue
     /// #249); `None` in the clear.
     pub fn channel_binding(&self) -> Option<Vec<u8>> {
-        match &self.s {
-            Stream::Tls(t) => t.conn.peer_certificates()?.first().map(|c| crate::stream::binding::end_point(c)),
-            Stream::Plain(_) => None,
-        }
+        self.s.binding()
     }
 
     /// Whether another request can go on it.

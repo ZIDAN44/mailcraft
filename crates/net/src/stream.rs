@@ -37,6 +37,16 @@ pub enum Stream {
 }
 
 impl Stream {
+    /// The TLS channel's binding (RFC 5929 `tls-server-end-point`, from the server's
+    /// certificate), which a sign-in over it carries for a server that checks it (EWS, issue
+    /// #249; Active Directory's LDAP); `None` in the clear.
+    pub(crate) fn binding(&self) -> Option<Vec<u8>> {
+        match self {
+            Stream::Tls(t) => t.conn.peer_certificates()?.first().map(|c| binding::end_point(c)),
+            Stream::Plain(_) => None,
+        }
+    }
+
     /// Whether the connection is open and silent, as one kept between requests is, without
     /// waiting: the other side has neither closed it nor said anything since (a goodbye, most
     /// likely). One it closed a moment ago can still look open.
