@@ -350,6 +350,7 @@ fn wrong_password(e: &NetError) -> bool {
 fn refused(o: &Outcome) -> NetError {
     match o.code {
         49 => NetError::Auth(said(WRONG, o)),
+        sign_in::NOT_TAKEN => NetError::Auth(said("the directory doesn't take this kind of sign-in", o)),
         1 | 48 | 50 | 53 => NetError::Auth(said("the directory asks for another sign-in, or lets this one look no one up", o)),
         8 | 13 => NetError::Tls(said("the directory asks for an encrypted connection", o)),
         10 => NetError::Refused(said(

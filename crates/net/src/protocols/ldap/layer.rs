@@ -9,7 +9,7 @@ use crate::stream::Stream;
 use crate::{NetError, Result};
 
 /// The longest piece taken from a server.
-const PIECE_MAX: usize = 1 << 20;
+pub(super) const PIECE_MAX: usize = 1 << 20;
 
 /// How a connection is sealed, by which sign-in made its keys.
 pub enum Seal {
@@ -37,6 +37,8 @@ impl Seal {
 pub struct Layered<S> {
     pub inner: S,
     seal: Option<Seal>,
+    /// The most that's sealed at a time: what the server takes.
+    piece: usize,
     /// The last piece opened, and how much of it was read.
     open: Vec<u8>,
     read: usize,
@@ -44,13 +46,20 @@ pub struct Layered<S> {
 
 impl<S> Layered<S> {
     pub fn over(inner: S) -> Layered<S> {
-        Layered { inner, seal: None, open: Vec::new(), read: 0 }
+        Layered { inner, seal: None, piece: usize::MAX, open: Vec::new(), read: 0 }
     }
 
     /// From here on, both ways. Only NTLM's, whose messages are numbered from nought: Kerberos's
-    /// go through [`Session::seal_from_any_number`].
+    /// go through [`Session::seal_from_any_number`], or [`Layered::seal_pieces`].
     pub fn seal(&mut self, sealed: ntlm::Sealed) {
         self.seal = Some(Seal::Ntlm(Box::new(sealed)));
+    }
+
+    /// From here on, both ways, `piece` bytes at most in a message. Only where one of the
+    /// server's messages was opened already: the next has the next number.
+    pub(super) fn seal_pieces(&mut self, seal: Seal, piece: usize) {
+        self.seal = Some(seal);
+        self.piece = piece.max(1);
     }
 }
 
@@ -111,6 +120,8 @@ impl<S: Read> Read for Layered<S> {
 impl<S: Write> Write for Layered<S> {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         let Some(seal) = &mut self.seal else { return self.inner.write(buf) };
+        // The rest is a message of its own, asked for by whoever writes it.
+        let buf = buf.get(..self.piece).unwrap_or(buf);
         let sealed = seal.seal(buf).map_err(failed)?;
         let n = u32::try_from(sealed.len()).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
         self.inner.write_all(&[n.to_be_bytes().as_slice(), &sealed].concat())?;

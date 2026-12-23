@@ -23,6 +23,10 @@
 //! The domain's tests take `MAILCRAFT_REAL_AD="<LDAP port> <LDAPS port> <user> <password>"`, its
 //! people `Dana Whitfield <dana@studio.example>` and 250 `Crowd Person`s among them, and for
 //! Kerberos `MAILCRAFT_KDC`, with `ldap/localhost` one of the server's names.
+//!
+//! `MAILCRAFT_REAL_LDAP_KERBEROS="<LDAP port> <LDAPS port> <user> <password>"` is a directory as
+//! the first is, but signed in to with MIT's Kerberos alone (SASL's GSSAPI, with GSS-SPNEGO
+//! beside it or not): run `only_kerberos` by itself, `MAILCRAFT_KDC` being its domain's.
 
 mod sign_ins;
 

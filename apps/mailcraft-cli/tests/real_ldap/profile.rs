@@ -62,9 +62,9 @@ fn a_profiles_other_server_is_asked_where_it_was_allowed() {
         });
         found.unwrap()
     };
-    // Nothing answers there: which server and port it was, is said.
+    // Nothing answers there, or a directory of this computer's own that isn't trusted: said.
     let (others, unreached) = asked("127.0.0.1:636");
-    assert!(others.is_empty() && matches!(unreached.as_slice(), [e] if e.contains("127.0.0.1:636")), "{others:?} {unreached:?}");
+    assert!(others.is_empty() && matches!(unreached.as_slice(), [e] if e.contains("127.0.0.1")), "{others:?} {unreached:?}");
     let (others, unreached) = asked("127.0.0.1:1636");
     assert!(others.len() == 1 && unreached.is_empty(), "{others:?} {unreached:?}");
 }

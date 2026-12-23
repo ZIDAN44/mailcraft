@@ -83,6 +83,27 @@ fn sealed_from_any_number_starts_with_an_answer() {
     }
 }
 
+/// What a server takes at most in a sealed message is what's put in one, the rest in the next.
+#[test]
+fn no_more_is_sealed_at_once_than_the_server_takes() {
+    let hello = ntlm::negotiate_sealed();
+    let asked = ntlm::make_sealing_challenge([7; 8]);
+    let (m, mine) = ntlm::answer_sealed(&hello, &asked, "CORP\\riley", "pw", "ldap/dc1").unwrap();
+    let mut server = ntlm::sealed_by(&hello, &asked, &m, "riley", "CORP", "pw").unwrap();
+    let mut to = Layered::over(Vec::new());
+    to.seal_pieces(Seal::Ntlm(Box::new(mine)), 100);
+    let text: Vec<u8> = (0..250u8).collect();
+    std::io::Write::write_all(&mut to, &text).unwrap();
+    let (mut left, mut pieces) = (to.inner.as_slice(), Vec::new());
+    while let Some((n, rest)) = left.split_first_chunk::<4>() {
+        let (sealed, rest) = rest.split_at(usize::try_from(u32::from_be_bytes(*n)).unwrap());
+        pieces.push(server.open(sealed).unwrap());
+        left = rest;
+    }
+    assert_eq!(pieces.iter().map(Vec::len).collect::<Vec<_>>(), [100, 100, 50]);
+    assert_eq!(pieces.concat(), text);
+}
+
 /// Riley's (RSA) or Zoe's (P-256) certificate, with how often its key signed.
 fn identity(p12: &str) -> (Identity, Arc<AtomicUsize>) {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../smime/testdata").join(p12);

@@ -8,6 +8,7 @@ use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::time::{Duration, Instant};
 
+use secrecy::ExposeSecret;
 use sspi::{
     AuthIdentity, BufferType, ClientRequestFlags, CredentialUse, DataRepresentation, EncryptionFlags, Kerberos, KerberosConfig, SecurityBuffer,
     SecurityBufferRef, SecurityStatus, Sspi, SspiImpl, Username,
@@ -15,6 +16,8 @@ use sspi::{
 
 use crate::stream::Until;
 use crate::{NetError, Result};
+
+mod binding;
 
 /// Largest answer a KDC may send.
 const MAX_KDC_ANSWER: usize = 1 << 20;
@@ -114,7 +117,12 @@ impl Negotiation {
         let target = format!("{}/{}", service.kind, service.host.to_ascii_lowercase());
         let bindings = service.binding.map(crate::stream::binding::sec_channel_bindings);
         let mut n = Negotiation { kerberos, creds, target, bindings, asks, kdc: end };
-        let (token, _) = n.next(&[])?;
+        let (mut token, _) = n.next(&[])?;
+        if n.bindings.is_some() {
+            let key = n.kerberos.query_context_session_key().map_err(failure)?.session_key;
+            let odd = || Failure { why: Why::Other, error: NetError::Protocol("Kerberos: the sign-in couldn't be tied to its connection".into()) };
+            token = binding::whole(&token, key.expose_secret()).ok_or_else(odd)?;
+        }
         Ok((n, token))
     }
 
@@ -177,12 +185,21 @@ impl Sealed {
     /// What was sent, when it's encrypted and, after the first, the next thing the server sent
     /// (where its numbers start is its own).
     pub fn open(&mut self, sealed: &[u8]) -> Result<Vec<u8>> {
+        self.opened(sealed, true)
+    }
+
+    /// The same, of what may be signed alone (what SASL's sign-in agrees on, RFC 4752 §3.1).
+    pub fn open_signed(&mut self, signed: &[u8]) -> Result<Vec<u8>> {
+        self.opened(signed, false)
+    }
+
+    fn opened(&mut self, sealed: &[u8], encrypted: bool) -> Result<Vec<u8>> {
         let odd = || NetError::Protocol("a message was changed on its way".into());
         // A Wrap token's flags, of which the second says it's encrypted, and its number, which
         // sspi leaves to be looked at here (RFC 4121 §4.2.6.2).
         let flags = *sealed.get(2).ok_or_else(odd)?;
         let number = sealed.get(8..16).and_then(|n| n.try_into().ok()).map(u64::from_be_bytes).ok_or_else(odd)?;
-        if flags & 2 == 0 || self.last.is_some_and(|last| last.checked_add(1) != Some(number)) {
+        if encrypted && flags & 2 == 0 || self.last.is_some_and(|last| last.checked_add(1) != Some(number)) {
             return Err(odd());
         }
         let mut whole = sealed.to_vec();

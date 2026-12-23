@@ -167,6 +167,31 @@ fn a_real_domain_signs_in_a_windows_account() {
     }
 }
 
+/// A directory outside a Windows domain that signs in with Kerberos alone (SASL's GSSAPI, not
+/// Windows' own wrapping of it): with TLS and without, where what follows is sealed.
+#[test]
+#[ignore = "needs the server in MAILCRAFT_REAL_LDAP_KERBEROS"]
+fn a_real_server_that_takes_only_kerberos_signs_in() {
+    let Ok(v) = std::env::var("MAILCRAFT_REAL_LDAP_KERBEROS") else {
+        eprintln!("MAILCRAFT_REAL_LDAP_KERBEROS isn't set: skipped");
+        return;
+    };
+    let words: Vec<&str> = v.split_whitespace().collect();
+    let [ldap, ldaps, user, password] = words.as_slice() else { panic!("{v}") };
+    for (security, port) in [("none", ldap), ("starttls", ldap), ("tls", ldaps)] {
+        let mut app = App::open(&format!("ldap-kerberos-{security}"), "pw");
+        let port: u16 = port.parse().unwrap();
+        let new = json!({"host": "localhost", "port": port, "security": security, "signIn": "domain", "user": user, "password": password});
+        assert_eq!(check(&mut app, &new), (Checked::Ok, true), "{security}");
+        app.s.run("ldap.add", &new).unwrap();
+        assert_eq!(look(&mut app, "dana").0, ["dana@studio.example"], "{security}");
+        assert_eq!(all_of(&mut app, "crowd").0, 400, "{security}");
+        let mut wrong = new.clone();
+        wrong["password"] = json!("wrong");
+        assert_eq!(failed(&check(&mut app, &wrong).0).0, CheckedAt::Password, "{security}");
+    }
+}
+
 /// What someone between MailCraft and the domain does to a sign-in without TLS.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Between {
