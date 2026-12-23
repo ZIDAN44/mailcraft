@@ -62,3 +62,41 @@ fn a_checkbox_sits_beside_its_first_line() {
     let off = check.center().y - first_line;
     assert!(off.abs() <= 1.0, "the box {check:?} is {off:+.1} points from the middle of the first line ({first_line})");
 }
+
+/// Choosing no encryption leaves the window as it is, in every language: "None (unsafe)" is longer
+/// than its box in most, and the whole window grew for it (12 points in German).
+#[test]
+fn choosing_no_encryption_leaves_the_window_as_it_is() {
+    use mailcraft_engine::model::Security;
+    let (mut a, _) = app("fields-look-server-row");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let mut off = Vec::new();
+    for lang in crate::i18n::Lang::all() {
+        a.ui.language = lang.code().into();
+        crate::i18n::set_current(lang);
+        // The security's box, and the sign-in's under it, as wide as the window's fields.
+        let mut boxes = |security: Security| {
+            let mut f = crate::dialogs::LdapForm::of(None);
+            f.security = security;
+            a.ui.dialog = Some(Dialog::Directory(Box::new(f)));
+            for _ in 0..4 {
+                let _ = drawn_text(&ctx, &mut a, SIZE);
+            }
+            let all = named(&ctx, &mut a, SIZE);
+            ["Security", "Sign-in"].map(|says| {
+                let says = crate::i18n::t(says);
+                all.iter().find(|n| n.role == Role::ComboBox && n.label.as_deref() == Some(says)).and_then(|n| n.rect).expect("its box").x_range()
+            })
+        };
+        let (tls, none) = (boxes(Security::Tls), boxes(Security::None));
+        let same = tls.iter().zip(&none).all(|(x, y)| (x.min - y.min).abs() <= 0.1 && (x.max - y.max).abs() <= 0.1);
+        // The window as wide as it's meant to be, and the row within it.
+        if !same || (tls[1].span() - 440.0).abs() > 0.1 || tls[0].min < tls[1].min - 0.1 || tls[0].max > tls[1].max + 0.1 {
+            off.push(format!("{}: {tls:?}, then {none:?}", lang.code()));
+        }
+    }
+    a.ui.language = "en".into();
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+    assert!(off.is_empty(), "{}", off.join("\n"));
+}

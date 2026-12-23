@@ -283,7 +283,8 @@ fn server_row(ui: &mut Ui, w: f32, server: Server, id: &str, host: &mut String, 
     // The host takes what the port and the security leave: the row ends where the fields above
     // it do (it ended 22 to 64 points short).
     let gap = ui.spacing().item_spacing.x;
-    let host_w = (w - PORT_W - SECURITY_W - 2.0 * gap).max(140.0);
+    let security_w = security_width(ui);
+    let host_w = (w - PORT_W - security_w - 2.0 * gap).max(140.0);
     let label = field_label(ui, name);
     let mut edited = false;
     ui.horizontal(|ui| {
@@ -292,14 +293,25 @@ fn server_row(ui: &mut Ui, w: f32, server: Server, id: &str, host: &mut String, 
             .add_sized([PORT_W, crate::sizes::CONTROL_H], crate::widgets::line_edit(port).hint_text(port_hint).align(egui::Align2::CENTER_CENTER))
             .accessible_name(tl!("Port"))
             .changed();
-        security_combo(ui, &format!("{id}{security_id}"), security, plain);
+        security_combo(ui, &format!("{id}{security_id}"), security_w, security, plain);
     });
     edited
 }
 
-/// A server row's port, and its security's drop-down.
+/// A server row's port, and the least its security's drop-down takes.
 const PORT_W: f32 = 64.0;
 const SECURITY_W: f32 = 128.0;
+
+/// How wide the security's drop-down is: its longest words, whichever is chosen, so that the row
+/// fits the window in every language (longer than the box, they made the whole window grow) and
+/// the host's box stays as it is when another is chosen.
+fn security_width(ui: &Ui) -> f32 {
+    // egui draws a drop-down's words in the body's style, not a button's.
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let words = ui.painter().layout_no_wrap(tl!("None (unsafe)").to_string(), font, egui::Color32::PLACEHOLDER).size().x;
+    let s = ui.spacing();
+    (words + s.icon_spacing + s.icon_width + 2.0 * s.button_padding.x).ceil().max(SECURITY_W)
+}
 
 /// A portable copy holds a password in memory unless asked to keep it here (issue #260).
 fn remember_here(ui: &mut Ui, s: &Session, t: &Tokens, remember: &mut bool) {
@@ -361,11 +373,11 @@ pub(crate) fn online_only_about() -> &'static str {
     )
 }
 
-pub(super) fn security_combo(ui: &mut Ui, id: &str, v: &mut Security, plain: bool) {
-    // Its own width (the whole of it, arrow and all): the room it takes in a server's row is
-    // counted (`SECURITY_W`).
+pub(super) fn security_combo(ui: &mut Ui, id: &str, w: f32, v: &mut Security, plain: bool) {
+    // `w` is the whole of it, arrow and all: the room it takes in a server's row is counted
+    // (`security_width`).
     let r = egui::ComboBox::from_id_salt(id)
-        .width(SECURITY_W)
+        .width(w)
         .selected_text(match v {
             Security::Tls => "SSL/TLS",
             Security::StartTls => "STARTTLS",
