@@ -349,6 +349,14 @@ fn wrong_password(e: &NetError) -> bool {
 /// Why the server refused (RFC 4511 appendix A), by where the fix is.
 fn refused(o: &Outcome) -> NetError {
     match o.code {
+        // Microsoft's servers refuse these as they do a wrong password, and say which it is in
+        // their words alone: a password in clear (`ERROR_DS_CONFIDENTIALITY_REQUIRED`), and a
+        // sign-in tied to another connection (`SEC_E_BAD_BINDINGS`).
+        49 if o.words.contains("data 202d,") => NetError::Tls(said("the directory asks for an encrypted connection", o)),
+        49 if o.words.starts_with("80090346:") => NetError::Tls(said(
+            "the directory's encrypted connection isn't the one MailCraft made: something between them, such as a proxy or a security program, opens it",
+            o,
+        )),
         49 => NetError::Auth(said(WRONG, o)),
         sign_in::NOT_TAKEN => NetError::Auth(said("the directory doesn't take this kind of sign-in", o)),
         1 | 48 | 50 | 53 => NetError::Auth(said("the directory asks for another sign-in, or lets this one look no one up", o)),

@@ -121,6 +121,20 @@ fn a_sign_in_is_taken_or_refused() {
     assert_eq!(server.count("bind"), before, "never sent");
 }
 
+/// Microsoft's servers refuse with a wrong password's code what isn't one, and say so in their
+/// words (these are AD LDS's own): never said to be the password, nor remembered as a wrong one.
+#[test]
+fn what_microsoft_refuses_is_told_from_a_wrong_password() {
+    let of = |words: &str| refused(&Outcome { code: 49, words: words.into(), named: Vec::new(), value: Vec::new() });
+    let (error, end) = ("AcceptSecurityContext error, data", "v65f4");
+    let clear = of(&format!("8009030C: LdapErr: DSID-0C0905B4, comment: {error} 202d, {end}"));
+    assert!(matches!(&clear, NetError::Tls(w) if w.contains("asks for an encrypted connection")), "{clear}");
+    let other = of(&format!("80090346: LdapErr: DSID-0C09079C, comment: {error} 80090346, {end}"));
+    assert!(matches!(&other, NetError::Tls(w) if w.contains("isn't the one MailCraft made")), "{other}");
+    assert!(!wrong_password(&clear) && !wrong_password(&other));
+    assert!(wrong_password(&of(&format!("8009030C: LdapErr: DSID-0C09079C, comment: {error} 52e, {end}"))));
+}
+
 /// STARTTLS: the sign-in only once encrypted; without it, or with something slipped in before it,
 /// no sign-in at all, rather than one in clear.
 #[test]
