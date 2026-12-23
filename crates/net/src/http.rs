@@ -14,6 +14,7 @@ use crate::stream::{self, Stream};
 use crate::{NetError, Result};
 
 mod body;
+pub(crate) mod digest;
 mod streamed;
 pub(crate) use mailcraft_model::site::same_site;
 pub use streamed::{exchange_into, get_into};

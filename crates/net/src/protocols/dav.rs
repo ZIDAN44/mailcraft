@@ -862,7 +862,7 @@ fn path_of(url: &str) -> String {
 
 mod availability;
 mod bearer;
-pub(crate) mod digest;
+pub(crate) use crate::http::digest;
 mod free_busy;
 pub use free_busy::schedule_answers;
 pub(crate) mod guard;
