@@ -35,7 +35,10 @@ impl Pool {
         }
         match job {
             Job::FetchUrl { url } => self.fetch_url(url),
-            Job::FetchFeed { account, feed, url, etag, modified } => self.fetch_feed(feeds::Asked { account, feed, url, etag, modified }),
+            Job::FetchFeed { account, feed, etag, modified, asked } => self.fetch_feed(feeds::Asked { account, feed, etag, modified, asked }),
+            Job::FeedPassword { feed, password, remember } => self.keep_feed_password(&feed, password, remember),
+            Job::FetchFeedFile { download, feed, url, path } => self.fetch_feed_file(download, feed, url, path),
+            Job::StopFeedFile { download } => self.stop_feed_file(download),
             Job::FetchCalendar { account, calendar, url, etag, modified } => self.fetch_calendar(account, calendar, url, etag, modified),
             Job::StopSearch => self.search.store(0, Ordering::Relaxed),
             Job::Index { account, folders } => self.indexer.ask(&self.store, &self.sink, account, folders),
@@ -347,6 +350,7 @@ impl Pool {
         self.offline = on;
         if on {
             self.ldap.close();
+            self.drop_waiting_feeds();
             let ids: Vec<String> = self.workers.keys().cloned().collect();
             for id in ids {
                 self.stop(&id);

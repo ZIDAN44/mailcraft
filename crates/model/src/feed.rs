@@ -162,6 +162,10 @@ pub enum FeedRead {
     Read { feed: Box<Feed>, etag: String, modified: String },
     /// Not changed since the version asked about.
     Unchanged,
+    /// A web page, and the feeds it says its site has (none, maybe).
+    Page { found: Vec<FoundFeed> },
+    /// The server wants a user name and password; `refused`: others than those it was given.
+    SignIn { refused: bool },
     /// Why it couldn't be read. (A field of its own: serde's tagged enums take no bare text.)
     Failed { error: String },
 }
@@ -170,7 +174,8 @@ impl FeedRead {
     /// What a server that answered HTTP `status` in place of a feed is said to have done.
     pub fn refusal(status: u16) -> String {
         match status {
-            401 | 403 => "the feed's server wants a sign-in, which MailCraft can't give".into(),
+            401 => "the feed's server wants a sign-in of a kind MailCraft doesn't have".into(),
+            403 => "the feed's server doesn't let MailCraft read it".into(),
             404 | 410 => "there's no feed at that address".into(),
             429 | 503 => "the feed's server is busy: MailCraft tries again later".into(),
             s => format!("the feed's server answered HTTP {s}"),

@@ -14,34 +14,45 @@ pub struct Fetch {
     /// The origins the site's own sign-in (its cookies) goes to (issue #457): those the site's
     /// profile names, and the page's. None: no cookies go anywhere.
     cookies: Option<Rc<[String]>>,
+    /// Redirects aren't followed.
+    stays: bool,
 }
 
 impl Fetch {
     /// A client that sends the browser's cookies to `origins` (and to no other).
     pub fn with_cookies(origins: Rc<[String]>) -> Fetch {
-        Fetch { cookies: Some(origins) }
+        Fetch { cookies: Some(origins), stays: false }
+    }
+
+    /// A client that follows no redirect: for a password given for one server.
+    pub fn staying() -> Fetch {
+        Fetch { cookies: None, stays: true }
     }
 
     /// Whether the site's sign-in goes with a request to `url`.
     fn cookies_for(&self, url: &str) -> bool {
-        self.cookies.as_ref().is_some_and(|o| crate::origin::origin_of(url).is_some_and(|u| o.contains(&u)))
+        self.cookies.as_ref().is_some_and(|o| mailcraft_engine::model::site::origin_of(url).is_some_and(|u| o.contains(&u)))
     }
 }
 
 /// A request as the JMAP transport and the event stream send it: CORS, and no cookies to other
 /// sites (credentials go in the `Authorization` header only), but where `cookies` (the site's
-/// own sign-in, to the origins it names); `cache` when it's not the default.
+/// own sign-in, to the origins it names); `cache` when it's not the default; where it `stays`, a
+/// redirect is a failure.
 fn request<'a>(
     method: &str,
     url: &str,
     headers: impl IntoIterator<Item = (&'a str, &'a str)>,
     body: &[u8],
-    (cache, cookies): (Option<web_sys::RequestCache>, bool),
+    (cache, cookies, stays): (Option<web_sys::RequestCache>, bool, bool),
 ) -> Result<web_sys::Request> {
     let init = web_sys::RequestInit::new();
     init.set_method(method);
     init.set_credentials(if cookies { web_sys::RequestCredentials::Include } else { web_sys::RequestCredentials::Omit });
     init.set_mode(web_sys::RequestMode::Cors);
+    if stays {
+        init.set_redirect(web_sys::RequestRedirect::Error);
+    }
     if let Some(cache) = cache {
         init.set_cache(cache);
     }
@@ -59,7 +70,7 @@ fn request<'a>(
 impl mailcraft_jmap::Http for Fetch {
     async fn send(&self, req: Request) -> Result<Response> {
         let headers = req.headers.iter().map(|(k, v)| (k.as_str(), v.as_str()));
-        let request = request(&req.method, &req.url, headers, &req.body, (None, self.cookies_for(&req.url)))?;
+        let request = request(&req.method, &req.url, headers, &req.body, (None, self.cookies_for(&req.url), self.stays))?;
         let window = web_sys::window().ok_or_else(|| Error::Io("no window".into()))?;
         let answer = JsFuture::from(window.fetch_with_request(&request)).await.map_err(|e| {
             // The browser says no more than this when the server doesn't allow this page (CORS).
@@ -119,7 +130,7 @@ pub async fn events(url: &str, (auth, http): (&str, &Fetch), each: &mut dyn FnMu
     let accept = [("Accept", "text/event-stream")];
     let headers = accept.into_iter().chain((!auth.is_empty()).then_some(("Authorization", auth)));
     // Not a `Cache-Control` header: servers that allow pages often don't allow that one.
-    let request = request("GET", url, headers, &[], (Some(web_sys::RequestCache::NoStore), http.cookies_for(url)))?;
+    let request = request("GET", url, headers, &[], (Some(web_sys::RequestCache::NoStore), http.cookies_for(url), http.stays))?;
     let window = web_sys::window().ok_or_else(|| Error::Io("no window".into()))?;
     let resp: web_sys::Response =
         JsFuture::from(window.fetch_with_request(&request)).await.map_err(|e| Error::Io(js(&e)))?.dyn_into().map_err(|e| Error::Protocol(js(&e)))?;

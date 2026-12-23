@@ -250,7 +250,8 @@ fn fetch_links(s: &mut Session, store: &Store, links: Vec<Job>) {
     let mut waiting: Vec<String> = links
         .iter()
         .filter_map(|j| match j {
-            Job::FetchCalendar { calendar: id, .. } | Job::FetchFeed { feed: id, .. } => Some(id.clone()),
+            Job::FetchCalendar { calendar: id, .. } => Some(id.clone()),
+            Job::FetchFeed { feed, .. } => Some(feed.id.clone()),
             _ => None,
         })
         .collect();

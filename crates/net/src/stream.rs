@@ -254,11 +254,15 @@ pub(crate) fn secure_until(sock: Until<TcpStream>, host: &str, config: Arc<Clien
     Ok(s)
 }
 
-/// A connection read and written until `end`.
+/// A connection read and written until `end`, or till `stop` is set.
 pub(crate) struct Until<S> {
     pub(crate) s: S,
     pub(crate) end: Instant,
+    pub(crate) stop: Option<Arc<AtomicBool>>,
 }
+
+/// How long a read that can be stopped waits before it looks whether it is.
+const LOOKS_UP: Duration = Duration::from_millis(250);
 
 impl<S> Until<S> {
     fn left(&self) -> io::Result<Duration> {
@@ -269,10 +273,23 @@ impl<S> Until<S> {
 
 impl<S: Read + Timeouts> Read for Until<S> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        let left = self.left()?;
-        self.s.set_read_timeout(Some(left.min(IO_TIMEOUT)))?;
-        // One that waited out its last read has run out of time, whatever the system calls it.
-        self.s.read(buf).map_err(|e| self.left().err().unwrap_or(e))
+        let since = Instant::now();
+        loop {
+            let left = self.left()?;
+            let wait = left.min(IO_TIMEOUT);
+            self.s.set_read_timeout(Some(if self.stop.is_some() { wait.min(LOOKS_UP) } else { wait }))?;
+            let e = match self.s.read(buf) {
+                Ok(n) => return Ok(n),
+                Err(e) => e,
+            };
+            let waited = matches!(e.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut) && since.elapsed() < IO_TIMEOUT;
+            match &self.stop {
+                Some(stop) if stop.load(Ordering::Relaxed) => return Err(io::Error::other("stopped")),
+                Some(_) if waited && self.left().is_ok() => {}
+                // One that waited out its last read has run out of time, whatever the system calls it.
+                _ => return Err(self.left().err().unwrap_or(e)),
+            }
+        }
     }
 }
 

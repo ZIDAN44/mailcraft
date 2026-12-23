@@ -20,7 +20,12 @@ fn answered(a: &mut MailApp, read: impl Fn(&str) -> FeedRead) {
     let account = a.session.feeds_account().expect("the feeds' account").to_string();
     for f in a.session.feeds().to_vec() {
         assert!(a.session.feed_reading(&f.id), "{} was asked for", f.url);
-        a.session.apply(MailEvent::FeedFetched { account: account.clone(), feed: f.id, read: read(&f.url), url: f.url });
+        a.session.apply(MailEvent::FeedFetched {
+            account: account.clone(),
+            asked: a.session.feed_asked(&f.id).unwrap(),
+            read: read(&f.url),
+            feed: f.id,
+        });
     }
 }
 
@@ -44,7 +49,11 @@ fn following(name: &str) -> (MailApp, egui::Context) {
 }
 
 fn labels(ctx: &egui::Context, a: &mut MailApp, role: Role) -> Vec<String> {
-    named(ctx, a, SIZE).into_iter().filter(|n| n.role == role).filter_map(|n| n.label).collect()
+    let mut all = named(ctx, a, SIZE);
+    // As they are down the window.
+    all.retain(|n| n.role == role);
+    all.sort_by(|x, y| x.centre().map_or(0.0, |c| c.y).total_cmp(&y.centre().map_or(0.0, |c| c.y)));
+    all.into_iter().filter_map(|n| n.label).collect()
 }
 
 /// What a right click at `at` brought up: what's drawn that wasn't.

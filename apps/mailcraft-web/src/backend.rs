@@ -15,6 +15,7 @@ use mailcraft_ui_egui::Backend;
 
 use crate::fetch::{Fetch, events, sleep};
 
+mod feeds;
 mod indexing;
 mod jobs;
 mod site;
@@ -68,6 +69,8 @@ const WINDOWS: &str = "windows.json";
 
 struct Shared {
     store: Store,
+    /// The news feeds' passwords, by the feed's id.
+    feed_passwords: HashMap<String, feeds::Kept>,
     events: Vec<Event>,
     accounts: HashMap<String, Account>,
     ctx: egui::Context,
@@ -101,6 +104,7 @@ impl WebBackend {
         let opts = SyncOptions { window: 300, prefetch: 20, prefetch_max_bytes: 2 << 20, ..SyncOptions::default() };
         WebBackend {
             shared: Rc::new(RefCell::new(Shared {
+                feed_passwords: HashMap::new(),
                 store,
                 events: Vec::new(),
                 accounts: HashMap::new(),
@@ -628,24 +632,6 @@ async fn fetch_calendar(sh: Rcs, account: String, calendar: String, url: String)
     emit(&sh, e);
 }
 
-/// A news feed (issue #543), read by the page as [`fetch_calendar`] reads a calendar.
-async fn fetch_feed(sh: Rcs, account: String, feed: String, url: String) {
-    use mailcraft_engine::mime::feed::read_feed;
-    use mailcraft_engine::model::feed::{FeedRead, MAX_FEED_BYTES};
-    use mailcraft_jmap::Http as _;
-    let r = Fetch::default().send(mailcraft_jmap::Request::get(&url, MAX_FEED_BYTES)).await;
-    let failed = |error: String| FeedRead::Failed { error };
-    let read = match r {
-        Ok(resp) if (200..300).contains(&resp.status) => match read_feed(&resp.body, "", &url) {
-            Ok(feed) => FeedRead::Read { feed: Box::new(feed), etag: String::new(), modified: String::new() },
-            Err(e) => failed(e.why().to_string()),
-        },
-        Ok(resp) => failed(FeedRead::refusal(resp.status)),
-        Err(_) => failed("the feed's server doesn't let web pages read it; the desktop app can".to_string()),
-    };
-    emit(&sh, Event::FeedFetched { account, feed, url, read });
-}
-
 /// Largest calendar read in the browser.
 const MAX_CALENDAR: usize = 20 << 20;
 /// Why an Outlook data file isn't opened here.
@@ -661,7 +647,14 @@ impl Backend for WebBackend {
             Job::FetchCalendar { account, calendar, url, .. } => {
                 wasm_bindgen_futures::spawn_local(fetch_calendar(sh.clone(), account, calendar, url))
             }
-            Job::FetchFeed { account, feed, url, .. } => wasm_bindgen_futures::spawn_local(fetch_feed(sh.clone(), account, feed, url)),
+            Job::FetchFeed { account, feed, asked, .. } => wasm_bindgen_futures::spawn_local(feeds::fetch(sh.clone(), account, feed, asked)),
+            Job::FeedPassword { feed, password, .. } => feeds::keep_password(sh, &feed, password),
+            // (The window opens an item's file where it is on the web: nothing here has paths.)
+            Job::FetchFeedFile { download, .. } => {
+                let end = Some(Err("downloading a feed's file needs the desktop app".into()));
+                emit(sh, Event::FeedFile { download, done: 0, total: 0, end });
+            }
+            Job::StopFeedFile { .. } => {}
             // No autoconfiguration in the browser: the user gives the JMAP address.
             Job::Discover { email, .. } => emit(sh, Event::Discovered { email, config: None, source: String::new() }),
             // Nor a mail service's servers (a browser's accounts are JMAP, which trust nothing by

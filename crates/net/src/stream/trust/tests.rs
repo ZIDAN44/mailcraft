@@ -236,7 +236,7 @@ fn a_secure_connection_is_over_by_its_end() {
     });
     let start = Instant::now();
     let sock = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
-    let sock = crate::stream::Until { s: sock, end: start + Duration::from_secs(2) };
+    let sock = crate::stream::Until { s: sock, end: start + Duration::from_secs(2), stop: None };
     let mut s = crate::stream::secure_until(sock, "mail.corp.test", config(vec![internal_ca()], &[])).unwrap();
     let e = s.read(&mut [0; 100]).unwrap_err();
     assert!(e.to_string().contains("too long"), "{e}");

@@ -176,6 +176,9 @@ impl Worker {
             Job::FetchUrl { .. }
             | Job::FetchCalendar { .. }
             | Job::FetchFeed { .. }
+            | Job::FeedPassword { .. }
+            | Job::FetchFeedFile { .. }
+            | Job::StopFeedFile { .. }
             | Job::Discover { .. }
             | Job::FindProviderServers { .. }
             | Job::CheckAccount { .. }

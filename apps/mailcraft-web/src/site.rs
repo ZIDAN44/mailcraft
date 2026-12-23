@@ -12,7 +12,7 @@ use mailcraft_engine::policy::{SiteAccount, SiteAuth};
 use mailcraft_engine::store::Store;
 use serde_json::Value;
 
-use crate::origin::origin_of;
+use mailcraft_engine::model::site::origin_of;
 
 #[cfg(target_arch = "wasm32")]
 mod reading;

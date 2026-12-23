@@ -34,11 +34,12 @@ struct Line {
 /// What's looked up, and whether all the people it finds are wanted rather than the first.
 type Looked = (String, bool);
 
-type KeychainWork = Box<dyn FnOnce(&dyn Credentials) + Send>;
+pub(super) type KeychainWork = Box<dyn FnOnce(&dyn Credentials) + Send>;
 
-/// The directories' passwords in the keychain. The keychain may ask the user first (macOS), so
-/// they're kept and forgotten on a thread of its own, in the order asked, never on the window's.
-struct Keychain {
+/// The directories' passwords in the keychain, and the news feeds'. The keychain may ask the user
+/// first (macOS), so they're kept and forgotten on a thread of its own, in the order asked, never
+/// on the window's.
+pub(super) struct Keychain {
     creds: Arc<dyn Credentials>,
     sink: Sink,
     queue: Mutex<Option<Sender<KeychainWork>>>,
@@ -65,7 +66,7 @@ impl Keychain {
         serde_json::from_str(&secret).map_or(secret, |key| without_pin(&key))
     }
 
-    fn work(&self, work: KeychainWork) {
+    pub(super) fn work(&self, work: KeychainWork) {
         let mut queue = self.queue.lock().unwrap_or_else(|e| e.into_inner());
         if queue.is_none() {
             let (tx, rx) = mpsc::channel::<KeychainWork>();
@@ -173,7 +174,7 @@ impl Lines {
 }
 
 impl Pool {
-    fn ldap_keychain(&mut self) -> Arc<Keychain> {
+    pub(super) fn ldap_keychain(&mut self) -> Arc<Keychain> {
         let (creds, sink) = (&self.creds, &self.sink);
         self.ldap
             .keychain

@@ -288,7 +288,7 @@ impl sspi::network_client::NetworkClient for Kdc {
                     let exchange = || -> std::io::Result<Vec<u8>> {
                         s.set_write_timeout(Some(left().max(Duration::from_millis(1))))?;
                         // Read until then in all, however slowly it comes.
-                        let mut s = Until { s, end: self.end };
+                        let mut s = Until { s, end: self.end, stop: None };
                         s.write_all(&request.data)?;
                         let mut len = [0u8; 4];
                         s.read_exact(&mut len)?;

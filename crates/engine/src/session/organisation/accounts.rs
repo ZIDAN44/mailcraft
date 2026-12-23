@@ -115,7 +115,12 @@ impl Session {
     /// status saying why) when its connection isn't encrypted and encryption is required.
     pub(crate) fn org_job(&mut self, mut job: Job) -> Option<Job> {
         // A calendar or a feed subscribed to before the profile, in the clear: not read.
-        if let Job::FetchCalendar { url, .. } | Job::FetchFeed { url, .. } = &job
+        let read = match &job {
+            Job::FetchCalendar { url, .. } | Job::FetchFeedFile { url, .. } => Some(url),
+            Job::FetchFeed { feed, .. } => Some(&feed.url),
+            _ => None,
+        };
+        if let Some(url) = read
             && self.org.require_encryption
             && url.trim().to_ascii_lowercase().starts_with("http://")
         {

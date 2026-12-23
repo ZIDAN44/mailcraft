@@ -28,6 +28,9 @@ pub(crate) struct Feeds {
     list: Vec<FeedSubscription>,
     /// Those being read, and since when.
     reading: HashMap<String, i64>,
+    /// The number each was last asked for with, and the last one given.
+    asked: HashMap<String, u64>,
+    last_asked: u64,
     /// The list couldn't be read back: never saved over.
     unread: bool,
 }
@@ -74,6 +77,11 @@ impl Session {
     /// The page on the web the feed's item `key` is of, when it gives one.
     pub fn feed_page(&self, key: &MessageKey) -> Option<String> {
         if self.is_feed_item(key) { mime::feed::page_link(&self.body_raw(key)?) } else { None }
+    }
+
+    /// The number of a feed's last read ([`Event::FeedFetched`] has it).
+    pub fn feed_asked(&self, id: &str) -> Option<u64> {
+        self.feeds.asked.get(id).copied()
     }
 
     /// Whether a feed is being read now.
@@ -337,6 +345,8 @@ impl Session {
             return;
         }
         let encrypted_only = self.org.require_encryption;
+        self.feeds.last_asked += 1;
+        self.feeds.asked.insert(id.to_string(), self.feeds.last_asked);
         let Some(f) = self.feeds.list.iter_mut().find(|f| f.id == id) else { return };
         f.tried = now;
         // Followed before the organisation asked for encryption: not read, and it says why.
@@ -346,10 +356,10 @@ impl Session {
         }
         let job = Job::FetchFeed {
             account: account.to_string(),
-            feed: id.to_string(),
-            url: f.url.clone(),
+            feed: f.source(),
             etag: f.etag.clone(),
             modified: f.modified.clone(),
+            asked: self.feeds.last_asked,
         };
         self.feeds.reading.insert(id.to_string(), now);
         self.jobs.push(job);
@@ -357,9 +367,9 @@ impl Session {
 
     /// What reading a feed came to: its new items filed, those that changed put in place of what
     /// was kept. A failure keeps them all, and says why.
-    pub(crate) fn apply_feed(&mut self, account: &str, id: &str, url: &str, read: FeedRead) {
+    pub(crate) fn apply_feed(&mut self, account: &str, id: &str, asked: u64, read: FeedRead) {
         // One removed, or followed at another address, since it was asked for.
-        if self.feeds_account() != Some(account) || !self.feeds.list.iter().any(|f| f.id == id && f.url == url) {
+        if self.feeds_account() != Some(account) || self.feed_asked(id) != Some(asked) || !self.feeds.list.iter().any(|f| f.id == id) {
             return;
         }
         self.feeds.reading.remove(id);
@@ -369,6 +379,9 @@ impl Session {
         let failed = match read {
             FeedRead::Failed { error } => Some(error),
             FeedRead::Unchanged => None,
+            // (Neither is asked of the user yet.)
+            FeedRead::Page { .. } => Some(mime::feed::NotAFeed::WebPage.why().into()),
+            FeedRead::SignIn { .. } => Some(FeedRead::refusal(401)),
             FeedRead::Read { feed, etag, modified } => {
                 self.name_from_feed(id, &feed.title);
                 match self.file_feed(account, id, &feed) {

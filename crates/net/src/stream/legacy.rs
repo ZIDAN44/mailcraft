@@ -71,7 +71,7 @@ pub(crate) fn ask(at: SocketAddr, host: &str) -> Option<Choice> {
     sock.set_read_timeout(Some(PATIENCE)).ok()?;
     sock.set_write_timeout(Some(PATIENCE)).ok()?;
     sock.write_all(&hello(host)).ok()?;
-    answer(&mut super::Until { s: sock, end: Instant::now() + PATIENCE })
+    answer(&mut super::Until { s: sock, end: Instant::now() + PATIENCE, stop: None })
 }
 
 /// The ClientHello (RFC 5246 §7.4.1.2), in a record: TLS 1.2 at most, every suite of

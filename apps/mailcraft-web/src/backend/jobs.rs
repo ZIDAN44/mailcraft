@@ -179,6 +179,9 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         | Job::FetchUrl { .. }
         | Job::FetchCalendar { .. }
         | Job::FetchFeed { .. }
+        | Job::FeedPassword { .. }
+        | Job::FetchFeedFile { .. }
+        | Job::StopFeedFile { .. }
         | Job::Discover { .. }
         | Job::FindProviderServers { .. }
         | Job::CheckAccount { .. }

@@ -137,12 +137,21 @@ pub enum Event {
         unchanged: bool,
         error: Option<String>,
     },
-    /// What [`Job::FetchFeed`] came to, for the feed `feed` as it was at `url`.
+    /// What [`Job::FetchFeed`] came to, for the feed `feed`: the one of that number, so an answer
+    /// that was on its way as the feed was signed in to, or its address changed, isn't that one's.
     FeedFetched {
         account: String,
         feed: String,
-        url: String,
+        asked: u64,
         read: crate::feed::FeedRead,
+    },
+    /// How a [`Job::FetchFeedFile`] goes: `done` bytes of `total` (0: not said), until `end` says
+    /// how it went (an error's text; `None`: whole).
+    FeedFile {
+        download: u64,
+        done: u64,
+        total: u64,
+        end: Option<Result<(), String>>,
     },
     /// Server settings found for an address (`None`: nothing published; guess instead).
     Discovered {

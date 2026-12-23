@@ -7,6 +7,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+use crate::feed::FeedSource;
 use crate::{AccountConfig, Flags, Folder, Identity, LdapDirectory, MessageKey, ServerConfig, Summary};
 
 mod check;
@@ -161,9 +162,17 @@ pub enum Job {
     /// Read a calendar subscribed to by its link (issue #7), unless it's unchanged since the
     /// version named by `etag` / `modified`; answered by [`Event::CalendarFetched`].
     FetchCalendar { account: String, calendar: String, url: String, etag: String, modified: String },
-    /// Read the news feed whose id is `feed` (issue #543), unless it's unchanged since the version
-    /// named by `etag` / `modified`; answered by [`Event::FeedFetched`].
-    FetchFeed { account: String, feed: String, url: String, etag: String, modified: String },
+    /// Read a news feed (issue #543), unless it's unchanged since the version named by `etag` /
+    /// `modified`; answered by [`Event::FeedFetched`], which has the number it's `asked` with.
+    FetchFeed { account: String, feed: FeedSource, etag: String, modified: String, asked: u64 },
+    /// Keep the password `feed` is signed in to with; an empty one forgets it. `remember`: a
+    /// portable copy's choice, as [`Job::Remember`]'s.
+    FeedPassword { feed: FeedSource, password: Secret, remember: Option<bool> },
+    /// Download the file at `url` that an item of `feed` comes with to `path`, because the user
+    /// asked for it; `download` names it in the [`Event::FeedFile`]s that answer.
+    FetchFeedFile { download: u64, feed: FeedSource, url: String, path: String },
+    /// Stop that download: nothing of it is left.
+    StopFeedFile { download: u64 },
     /// Look up the server settings for an address (autoconfiguration), the ways `rules` allow.
     Discover { email: String, rules: crate::DiscoverRules },
     /// Look for the servers the mail service of an account's address gives, when one of its
@@ -495,6 +504,10 @@ impl Job {
             | Job::SearchLdap { .. }
             | Job::CheckLdap { .. }
             | Job::LdapPassword { .. }
+            // The feeds' account has no thread of its own.
+            | Job::FeedPassword { .. }
+            | Job::FetchFeedFile { .. }
+            | Job::StopFeedFile { .. }
             | Job::WorkOffline { .. }
             | Job::SetSync { .. }
             | Job::CheckUpdates

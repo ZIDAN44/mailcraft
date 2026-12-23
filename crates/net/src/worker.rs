@@ -186,6 +186,7 @@ pub struct Pool {
     fetcher: Option<Sender<String>>,
     /// The news feeds waiting to be read (issue #543).
     feeds: Arc<routing::feeds::Waiting>,
+    feed_files: routing::feeds::files::Downloads,
     /// Working offline: no account connects until it's turned off.
     offline: bool,
     /// The accounts with no sign-in kept ([`Pool::forget_unstarted`]), till each starts again:
@@ -268,6 +269,7 @@ impl Pool {
             sieve_port: crate::sieve::PORT,
             fetcher: None,
             feeds: Default::default(),
+            feed_files: Default::default(),
             offline: false,
             unsigned: HashSet::new(),
             search: Arc::new(AtomicU64::new(0)),

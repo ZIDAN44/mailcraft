@@ -29,13 +29,17 @@ fn feed(items: Vec<FeedItem>) -> Feed {
 /// The reads the session asked for: (feed, url, etag).
 fn asked(s: &mut Session) -> Vec<(String, String, String)> {
     let jobs = s.take_jobs().into_iter();
-    jobs.filter_map(|j| if let Job::FetchFeed { feed, url, etag, .. } = j { Some((feed, url, etag)) } else { None }).collect()
+    jobs.filter_map(|j| if let Job::FetchFeed { feed, etag, .. } = j { Some((feed.id, feed.url, etag)) } else { None }).collect()
 }
 
 fn came(s: &mut Session, id: &str, read: FeedRead) {
     let account = s.feeds_account().unwrap_or("none").to_string();
-    let url = s.feeds().iter().find(|f| f.id == id).map(|f| f.url.clone()).unwrap_or_default();
-    s.apply(Event::FeedFetched { account, feed: id.into(), url, read });
+    if s.feed_asked(id).is_none() {
+        // Not asked for since the session opened: it is now.
+        let _ = s.run("feed.refresh", &json!({"feed": id}));
+    }
+    let asked = s.feed_asked(id).unwrap_or_default();
+    s.apply(Event::FeedFetched { account, feed: id.into(), asked, read });
 }
 
 fn read(s: &mut Session, id: &str, items: Vec<FeedItem>) {
@@ -329,7 +333,7 @@ fn a_feed_is_renamed_and_removed_with_its_folder() {
     s.apply(Event::FeedFetched {
         account: feeds.clone(),
         feed: id,
-        url: URL.into(),
+        asked: 1,
         read: FeedRead::Read { feed: Box::new(feed(vec![item("a", "One", 1)])), etag: String::new(), modified: String::new() },
     });
     assert!(s.folder(&feeds, &folder).is_none());
