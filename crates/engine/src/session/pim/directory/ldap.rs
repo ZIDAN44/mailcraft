@@ -375,10 +375,12 @@ impl Session {
     }
 }
 
-/// Whether `host` is a server's name or address alone. One colon is a port's (an IPv6 address has
-/// more).
+/// Whether `host` is a server's name or address alone: with no name and password before it, nor a
+/// port after it (one colon; an IPv6 address has more).
 fn a_host(host: &str) -> bool {
-    !host.is_empty() && !host.contains(|c: char| c.is_whitespace() || c.is_control() || matches!(c, '/' | '|')) && host.matches(':').count() != 1
+    !host.is_empty()
+        && !host.contains(|c: char| c.is_whitespace() || c.is_control() || matches!(c, '/' | '|' | '@'))
+        && host.matches(':').count() != 1
 }
 
 /// The number in a directory's id.

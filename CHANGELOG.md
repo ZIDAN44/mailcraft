@@ -54,7 +54,7 @@ on GitHub.
 
 ### Fixed
 
-- A password an AI agent gives as it adds, checks or changes an account is no longer shown in the question MailCraft asks you: it says that there is one.
+- A password an AI agent gives as it adds, checks or changes an account is no longer shown in the question MailCraft asks you: it says that there is one. Nor is one inside an address (`https://name:password@server`), there or in what agents asked lately in **File › Info**.
 - The windows that add an account and change its settings stay as wide as they are when no encryption is chosen for a server: they grew in most languages.
 - In the browser, on a site that signs people in itself, someone signing in after another person on the same browser no longer finds that person's account there, asking for their password with their mail kept: it's removed with everything it kept in the browser. Only an account the site added goes: one added by hand stays, on the site's own server too (#457).
 - In **Everything with them…**, a message from a folder other than the one shown opens too, and is marked read as any other; previously this failed with "… is not in the list" (#547).

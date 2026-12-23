@@ -361,6 +361,59 @@ fn no_secret_given_is_shown() {
     assert!(taken >= 10, "{taken}: the commands' own account of their params isn't read as it's written");
 }
 
+/// A password inside an address was shown whole, in the question and, where the address was
+/// refused, in what agents asked lately. The address still is, but for that, and is run as given.
+#[test]
+fn no_password_in_an_address_is_shown() {
+    let (mut a, _) = app("agents-address-secrets");
+    a.run("options.agents", json!({"on": true}));
+    a.run("options.agentsRun", json!({"on": true}));
+    let link = "https://zoe:hunter2@own.example/x";
+    let mut refused = 0;
+    for (command, params) in [
+        ("account.dav", json!({"account": "sample", "caldav": link, "carddav": "zoe:hunter2@own.example"})),
+        ("account.check", json!({"email": "zoe@own.example", "password": "pw", "dav": link})),
+        ("account.add", json!({"email": "zoe@own.example", "password": "pw", "imapHost": "zoe:hunter2@own.example"})),
+        ("account.add", json!({"email": "zoe@own.example", "password": "pw", "jmap": link})),
+        ("account.add", json!({"email": "zoe@own.example", "password": "pw", "ews": link})),
+        ("account.add", json!({"email": "zoe@own.example", "graph": link})),
+        ("feed.add", json!({"url": link})),
+        ("calendar.subscribe", json!({"url": link})),
+        ("meetings.addRoom", json!({"name": "Mine", "url": link})),
+        ("ldap.add", json!({"host": "ldap.own.example", "others": [{"host": "zoe:hunter2@own.example", "port": 636, "security": "tls"}]})),
+    ] {
+        let answer = a.agent_request("engine.execute", &json!({"command": command, "params": params}));
+        let AgentAnswer::Asking(ticket) = answer else { panic!("{command} isn't asked about") };
+        let q = a.ui.agents.asks.last().unwrap().clone();
+        let said = format!("{:?}{}", q.about, q.shown);
+        assert!(!said.contains("hunter2") && said.contains("zoe:•••@own.example"), "{command}: {said}");
+        assert!(q.params.to_string().contains("hunter2"), "{command}: run as given");
+        a.agent_decide(ticket, true, false);
+        let log = format!("{:?}", a.agents_log().last().unwrap());
+        assert!(!log.contains("hunter2"), "{command}: {log}");
+        refused += usize::from(log.contains("•••"));
+    }
+    assert!(refused >= 2, "a refusal quotes the address: {refused}");
+    // One kept from before is covered as well.
+    let own = a.session.run("account.add", &json!({"email": "riley@own.example", "password": "pw"})).unwrap()["account"].clone();
+    a.session.run("account.dav", &json!({"account": own, "caldav": link})).unwrap();
+    let answer = a.agent_request("engine.execute", &json!({"command": "account.dav", "params": {"account": own, "username": "zoe"}}));
+    assert!(matches!(answer, AgentAnswer::Asking(_)));
+    let about = a.ui.agents.asks.last().unwrap().about.clone();
+    assert!(about.iter().any(|l| l == "Calendar server: https://zoe:•••@own.example/x"), "{about:?}");
+    let kept = json!({"email": "ana@own.example", "password": "pw", "jmap": link});
+    let kept = a.session.run("account.add", &kept).unwrap()["account"].clone();
+    let answer = a.agent_request("engine.execute", &json!({"command": "account.check", "params": {"account": kept}}));
+    assert!(matches!(answer, AgentAnswer::Asking(_)));
+    let about = a.ui.agents.asks.last().unwrap().about.clone();
+    assert!(about.iter().any(|l| l == "The password it has goes to https://zoe:•••@own.example/x"), "{about:?}");
+    // Whom a mail goes to isn't one.
+    let to = "mailto:boss@a.example,zoe@b.example";
+    let answer = a.agent_request("engine.execute", &json!({"command": "mail.mailto", "params": {"url": to}}));
+    assert!(matches!(answer, AgentAnswer::Asking(_)));
+    assert!(a.ui.agents.asks.last().unwrap().shown.contains(to));
+}
+
 /// An account that signs in in the browser has no password to send: a check of it sends nothing,
 /// and a change of its servers sends them that sign-in, said as what it is.
 #[test]

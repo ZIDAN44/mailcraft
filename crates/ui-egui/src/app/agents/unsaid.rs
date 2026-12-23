@@ -15,7 +15,7 @@ const LOOKS_MAX: usize = 400;
 /// it is (whoever stands by, or a screenshot, would have it).
 const SECRETS: [&str; 4] = ["password", "smtpPassword", "passphrase", "pin"];
 /// What's shown in a secret's place.
-const COVERED: &str = "•••";
+pub(super) const COVERED: &str = "•••";
 
 /// `params` as the question's details show them: the secrets covered, however deep. One left
 /// empty is shown as it is: none is given.

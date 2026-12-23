@@ -3,6 +3,7 @@
 //! password goes with it. Each line as it is, its hidden characters shown and cut short where
 //! it's long; and what Send sends tied to what was asked about.
 
+use super::addresses;
 use serde_json::Value;
 
 use crate::*;
@@ -91,7 +92,7 @@ pub(super) fn whole(text: &str) -> String {
 /// characters, hid where the password went past what was shown), and how it's encrypted.
 pub(super) fn server_whole(srv: &mailcraft_engine::model::ServerConfig) -> String {
     use mailcraft_engine::model::Security;
-    let server = format!("{}:{}", whole(srv.host.trim()), srv.port);
+    let server = format!("{}:{}", whole(&addresses::shown(srv.host.trim())), srv.port);
     match srv.security {
         Security::None => tf!("{server}, not encrypted", server = server),
         Security::Tls => format!("{server}, SSL/TLS"),
@@ -228,7 +229,7 @@ impl MailApp {
             IncomingServer::Ews(mailcraft_engine::model::EWS_AUTODISCOVER) => {
                 Some(format!("{} (Autodiscover)", whole(a.email.rsplit('@').next().unwrap_or_default())))
             }
-            IncomingServer::Graph(u) | IncomingServer::Ews(u) | IncomingServer::Jmap(u) => Some(whole(u)),
+            IncomingServer::Graph(u) | IncomingServer::Ews(u) | IncomingServer::Jmap(u) => Some(whole(&addresses::shown(u))),
             IncomingServer::Pop(srv) => Some(at(srv)),
             IncomingServer::Imap(srv) => (!srv.host.trim().is_empty()).then(|| at(srv)),
         };
@@ -361,10 +362,10 @@ impl MailApp {
         let user = user.map(|u| u.trim().to_string()).filter(|u| !u.is_empty());
         let mut out = Vec::new();
         if !caldav.trim().is_empty() {
-            out.push(tf!("Calendar server: {url}", url = whole(caldav.trim())));
+            out.push(tf!("Calendar server: {url}", url = whole(&addresses::shown(caldav.trim()))));
         }
         if !carddav.trim().is_empty() {
-            out.push(tf!("Contacts server: {url}", url = whole(carddav.trim())));
+            out.push(tf!("Contacts server: {url}", url = whole(&addresses::shown(carddav.trim()))));
         }
         out.push(tf!("Signs in as: {user}", user = whole(user.as_deref().unwrap_or(a.config.login_name()))));
         if user.is_none() {
@@ -443,9 +444,9 @@ impl MailApp {
             "meetings.addRoom" => text("url").map(|u| tf!("Meeting room link: {link}", link = whole(u))),
             // Found in the twenty-second review: its links shown as ways to join, unasked.
             "meetings.addHost" => text("host").map(|h| tf!("Links to {host} in invitations are shown as ways to join the meeting", host = whole(h))),
-            "meetings.defaultRoom" => {
-                text("room").and_then(|r| s.meeting_room_link(r)).map(|u| tf!("Default meeting room link: {link}", link = whole(&u)))
-            }
+            "meetings.defaultRoom" => text("room")
+                .and_then(|r| s.meeting_room_link(r))
+                .map(|u| tf!("Default meeting room link: {link}", link = whole(&addresses::shown(&u)))),
             "meetings.forAll" => {
                 let on = params.get("on").and_then(Value::as_bool).unwrap_or(!s.prefs.meeting_for_all);
                 let link = s.meeting_room_link("").map_or_else(|| tl!("None").to_string(), |u| whole(&u));

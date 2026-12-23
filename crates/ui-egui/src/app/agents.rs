@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use crate::*;
 
 mod acted_on;
+mod addresses;
 mod changed;
 mod ldap;
 mod settings;
@@ -151,7 +152,7 @@ impl MailApp {
                 let tool = text("tool");
                 let args = params.get("args").cloned().unwrap_or_else(|| json!({}));
                 let read = self.session.agent_read(&tool, &args);
-                self.agent_log(tool, read.as_ref().map_or_else(|e| AgentOutcome::Failed(e.clone()), |_| AgentOutcome::Read));
+                self.agent_log(tool, read.as_ref().map_or_else(|e| AgentOutcome::Failed(addresses::why(e, &args)), |_| AgentOutcome::Read));
                 AgentAnswer::Now(read)
             }
             "engine.commands" => AgentAnswer::Now(Ok(self.agent_commands(&text("search")))),
@@ -222,7 +223,7 @@ impl MailApp {
         }
         self.ui.agents.next = self.ui.agents.next.wrapping_add(1);
         let ticket = self.ui.agents.next;
-        let shown = shown_params(&unsaid::covered(&params));
+        let shown = shown_params(&unsaid::covered(&addresses::params(&params)));
         let (about, binds) = self.agent_question(command, &params);
         // Nothing being written: nothing to ask about (found in review: one written before Allow
         // was sent, never asked about).
@@ -353,7 +354,8 @@ impl MailApp {
         if command == "compose.checkNames" {
             self.session.ready_names();
         }
-        (self.described(command, params), self.agent_binding(command, params))
+        // Tied to what's given as it is, a password in an address covered in the words alone.
+        (self.described(command, &addresses::params(params)), self.agent_binding(command, params))
     }
 
     /// What `command` with `params` acts on that could change while the user is asked and
@@ -443,7 +445,7 @@ impl MailApp {
     /// only the reading tools leave that account out.
     fn agent_run(&mut self, command: &str, params: &Value) -> Result<Value, String> {
         let ran = self.session.run_for_agent(command, params).map_err(|e| e.to_string());
-        self.agent_log(command.to_string(), ran.as_ref().map_or_else(|e| AgentOutcome::Failed(e.clone()), |_| AgentOutcome::Ran));
+        self.agent_log(command.to_string(), ran.as_ref().map_or_else(|e| AgentOutcome::Failed(addresses::why(e, params)), |_| AgentOutcome::Ran));
         if self.session.prefs.agents_hidden.is_empty() {
             ran
         } else {
@@ -459,7 +461,7 @@ impl MailApp {
             match self.in_agents_turn(&ask.command, |app| app.agent_gate(&ask.command, &ask.params)) {
                 Ok(_) => self.ui.agents.asks.push(ask),
                 Err(e) => {
-                    self.agent_log(ask.command.clone(), AgentOutcome::Failed(e.clone()));
+                    self.agent_log(ask.command.clone(), AgentOutcome::Failed(addresses::why(&e, &ask.params)));
                     self.ui.agents.decided.push((ask.ticket, Err(e)));
                 }
             }
@@ -541,7 +543,7 @@ impl MailApp {
                     ran
                 }
                 Err(e) => {
-                    self.agent_log(ask.command.clone(), AgentOutcome::Failed(e.clone()));
+                    self.agent_log(ask.command.clone(), AgentOutcome::Failed(addresses::why(&e, &ask.params)));
                     Err(e)
                 }
             }

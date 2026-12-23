@@ -155,6 +155,7 @@ fn a_directory_is_made_as_it_is_given() {
         json!({"host": "ldaps://ldap.studio.example"}),
         json!({"host": "ldap.studio.example:636"}),
         json!({"host": "a b"}),
+        json!({"host": "zoe:hun:ter2@ldap.studio.example"}),
         json!({"host": "a\nb"}),
         json!({"host": "h".repeat(300)}),
         json!({"host": "a.example", "port": 0}),
