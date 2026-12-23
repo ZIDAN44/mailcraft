@@ -9,11 +9,40 @@ use super::*;
 /// What an account trusts: these fingerprints, and these certificates imported from files.
 fn own(host: &str, here: bool, pinned: &[String], imported: &[CertificateDer<'static>], distrusted: &[CertificateDer<'static>]) -> Arc<Own> {
     let files: Vec<String> = imported.iter().map(|c| mailcraft_model::base64::encode(c)).collect();
-    Own::new(check(vec![], distrusted), Trusted { certificates: pinned, authorities: &files }, host, here)
+    Own::new(check(vec![], distrusted), Trusted { certificates: pinned, authorities: &files }, host, here, false)
 }
 
 fn chain(certs: &[CertificateDer<'static>]) -> Vec<Vec<u8>> {
     certs.iter().map(|c| c.to_vec()).collect()
+}
+
+fn unsupported_version_error() -> rustls::Error {
+    let cause = std::io::Error::other("UnsupportedCertVersion");
+    rustls::Error::InvalidCertificate(CertificateError::Other(rustls::OtherError(std::sync::Arc::new(cause))))
+}
+
+#[test]
+fn a_dav_server_with_an_unsupported_certificate_version_can_be_pinned() {
+    let host = "mail.corp.test";
+    let leaf = server();
+    let print = fingerprint(&leaf);
+    let name = ServerName::try_from(host.to_string()).unwrap();
+    let asked = Own::new(check(vec![], &[]), Trusted::default(), host, false, true);
+    let refusal = unsupported_version_error();
+    assert!(asked.judge(&leaf, &[], &name, UnixTime::now(), Err(refusal)).is_err());
+    assert!(asked.refused().is_some_and(|shown| shown.unsupported_version));
+
+    let pinned = Own::new(check(vec![], &[]), Trusted::pinned(std::slice::from_ref(&print)), host, false, true);
+    assert_eq!(pinned.judge(&leaf, &[], &name, UnixTime::now(), Err(unsupported_version_error())), Ok(()));
+}
+
+#[test]
+fn an_imported_leaf_keeps_its_hostname_check_for_an_unsupported_intermediate() {
+    let leaf = server();
+    let name = ServerName::try_from("other.corp.test".to_string()).unwrap();
+    let check = own("other.corp.test", false, &[], std::slice::from_ref(&leaf), &[]);
+    assert!(check.judge(&leaf, &[], &name, UnixTime::now(), Err(unsupported_version_error())).is_err());
+    assert!(check.refused().is_some_and(|shown| shown.other_names));
 }
 
 /// Not trusted yet: refused, the refusal saying what the certificate is (for whom, by whom, until

@@ -330,7 +330,7 @@ pub struct Session {
     /// authority vouches for. The account, the server and the certificate's fingerprint; once
     /// each while MailCraft runs, and the window asks when nothing else is open.
     pub ask_certificate: Vec<(String, mailcraft_model::UntrustedCertificate)>,
-    asked_certificate: HashSet<(String, String)>,
+    asked_certificate: HashSet<(String, String, String, bool)>,
     /// Accounts signed in with Microsoft whose organisation turned off sending over SMTP (issue
     /// #403): Microsoft Graph, which sends without it, is offered once each while MailCraft runs,
     /// when nothing else is open.

@@ -4,7 +4,7 @@
 //! email, and naming the address the message is from.
 
 use der::asn1::ObjectIdentifier;
-use der::{Decode, Tag, Tagged};
+use der::{Decode, Encode, Tag, Tagged};
 use sha2::Digest as _;
 use std::cell::OnceCell;
 use x509_cert::Certificate;
@@ -71,6 +71,17 @@ pub fn info(cert: &[u8]) -> Result<CertInfo, Error> {
         fingerprint,
         key: key_description(&c),
     })
+}
+
+/// The public-key algorithm and key bytes used to verify a TLS handshake signature.
+pub fn tls_public_key(cert: &[u8]) -> Result<(Vec<u8>, Vec<u8>), Error> {
+    let c = parse(cert)?;
+    let spki = c.tbs_certificate().subject_public_key_info();
+    let mut algorithm = spki.algorithm.oid.to_der().map_err(|_| Error::Malformed("a certificate's public key can't be read"))?;
+    if let Some(parameters) = &spki.algorithm.parameters {
+        algorithm.extend(parameters.to_der().map_err(|_| Error::Malformed("a certificate's public key can't be read"))?);
+    }
+    Ok((algorithm, spki.subject_public_key.raw_bytes().to_vec()))
 }
 
 /// A time (a certificate's, a list's, an answer's) in Unix seconds. `der`'s times end in 9999,

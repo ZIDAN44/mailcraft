@@ -134,10 +134,15 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r#"{"account": string, "password": string, "remember"?: bool (a portable copy's: true keeps it in this computer's keychain, so the next start here doesn't ask; false holds it in memory only and forgets what this computer kept; left out, as before)}"#)
             .asks(),
         CommandSpec::new("account.trustCertificate", "Trust this certificate", "Account status", |s, v| {
-            s.trust_certificate(p::req_str(v, "account")?, p::req_str(v, "fingerprint")?)
+            s.trust_certificate(
+                p::req_str(v, "account")?,
+                p::req_str(v, "fingerprint")?,
+                p::bool(v, "dav").unwrap_or(false),
+                p::str(v, "host").unwrap_or(""),
+            )
         })
         .params(
-            r#"{"account": string, "fingerprint": string (the SHA-256, in hex, of the certificate a mail server showed that no authority vouches for: it's trusted for that account's IMAP, POP, SMTP and Sieve servers, elsewhere than this computer only while it's in date)}"#,
+            r#"{"account": string, "fingerprint": string (the SHA-256, in hex, of the certificate shown), "dav"?: bool (trust for a CalDAV or CardDAV server instead of the account's mail servers), "host"?: string (the DAV server's host, required when "dav" is true)}"#,
         )
         .asks(),
         CommandSpec::new("account.useProviderServers", "Use the mail service's servers", "Account status", |s, v| {
@@ -162,9 +167,14 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         )
         .asks(),
         CommandSpec::new("account.forgetCertificate", "Stop trusting this certificate", "File › Accounts › Server settings", |s, v| {
-            s.forget_certificate(p::req_str(v, "account")?, p::req_str(v, "fingerprint")?)
+            s.forget_certificate(
+                p::req_str(v, "account")?,
+                p::req_str(v, "fingerprint")?,
+                p::bool(v, "dav").unwrap_or(false),
+                p::str(v, "host").unwrap_or(""),
+            )
         })
-        .params(r#"{"account": string, "fingerprint": string (a certificate it trusts, when asked or from a file)}"#)
+        .params(r#"{"account": string, "fingerprint": string, "dav"?: bool, "host"?: string}"#)
         // What the user set up, gone with no Undo (found in the twenty-third review: unasked).
         .asks(),
         CommandSpec::new("account.dav", "Calendars and contacts", "File › Info › Account settings", set_dav).params(
@@ -418,6 +428,7 @@ pub(super) fn new_account(s: &Session, v: &Value) -> Result<NewAccount, CmdError
         user_agent,
         root_folder,
         trusted_certificates: Vec::new(),
+        trusted_dav_certificates: Vec::new(),
         trusted_authorities: Vec::new(),
         details: Default::default(),
         org_signature: String::new(),

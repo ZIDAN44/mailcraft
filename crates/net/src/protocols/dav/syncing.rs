@@ -7,6 +7,16 @@ mod answers;
 mod pushing;
 mod reading;
 
+fn defer_untrusted<T>(result: Result<Option<T>>, certificate_refused: &mut Vec<mailcraft_model::UntrustedCertificate>) -> Result<Option<T>> {
+    match result {
+        Err(NetError::Untrusted(certificate)) => {
+            certificate_refused.push(*certificate);
+            Ok(None)
+        }
+        other => other,
+    }
+}
+
 /// The longest uid used as a file name as it is.
 pub(super) const NAME_KEEP: usize = 100;
 
@@ -102,20 +112,32 @@ pub fn sync(dav: &Dav, at: &Where, pim: &Pim, now: i64, local: mailcraft_model::
     // Google refusing the access token a permission it lacks (an account signed in before
     // MailCraft asked for calendars) is said the same way: the rest syncs, and signing in again
     // looks again.
-    let find = |kind: Kind, given: Option<&str>, errors: &mut Vec<String>| -> Result<Option<(String, Option<String>)>> {
+    let find = |kind: Kind,
+                given: Option<&str>,
+                errors: &mut Vec<String>,
+                certificate_refused: &mut Vec<mailcraft_model::UntrustedCertificate>|
+     -> Result<Option<(String, Option<String>)>> {
         let given = given.filter(|g| !g.trim().is_empty());
         let found = match given {
             Some(g) => dav.home_given_at(kind, g).map(Some),
             None => match (dav.discover(kind, at.email, at.imap_host), others_server(kind, at)) {
-                (Ok(None), Some(other)) => Ok(dav.home_given_at(kind, &other).inspect_err(|e| log::info!("nothing at {other}: {e}")).ok()),
+                (Ok(None), Some(other)) => match dav.home_given_at(kind, &other) {
+                    Ok((home, found_at)) => Ok(Some((home, found_at))),
+                    Err(e @ NetError::Untrusted(_)) => Err(e),
+                    Err(e) => {
+                        log::info!("nothing at {other}: {e}");
+                        Ok(None)
+                    }
+                },
                 (found, _) => found.map(|h| h.map(|h| (h, None))),
             },
         };
-        match found {
+        let found = match found {
             Err(NetError::No(e)) if given.is_some() => {
                 errors.push(e);
                 Ok(None)
             }
+            Err(e @ NetError::Untrusted(_)) => Err(e),
             Err(e) => match dav.permission_refused(&e) {
                 Some(why) => {
                     errors.push(why);
@@ -124,7 +146,8 @@ pub fn sync(dav: &Dav, at: &Where, pim: &Pim, now: i64, local: mailcraft_model::
                 None => Err(e),
             },
             r => r,
-        }
+        };
+        defer_untrusted(found, certificate_refused)
     };
     let mut looked = false;
     let (caldav_home, dropped_cal) = stored(pim.caldav_home.as_deref(), at, at.caldav, pim.caldav_found_at.as_deref());
@@ -132,7 +155,7 @@ pub fn sync(dav: &Dav, at: &Where, pim: &Pim, now: i64, local: mailcraft_model::
         Some(h) => (Some(h), pim.caldav_found_at.clone()),
         _ if retry || dropped_cal => {
             looked = true;
-            find(Kind::Calendars, at.caldav, &mut out.errors)?.map_or((None, None), |(h, f)| (Some(h), f))
+            find(Kind::Calendars, at.caldav, &mut out.errors, &mut out.certificate_refused)?.map_or((None, None), |(h, f)| (Some(h), f))
         }
         _ => (None, None),
     };
@@ -141,7 +164,7 @@ pub fn sync(dav: &Dav, at: &Where, pim: &Pim, now: i64, local: mailcraft_model::
         Some(h) => (Some(h), pim.carddav_found_at.clone()),
         _ if retry || dropped_card => {
             looked = true;
-            find(Kind::Contacts, at.carddav, &mut out.errors)?.map_or((None, None), |(h, f)| (Some(h), f))
+            find(Kind::Contacts, at.carddav, &mut out.errors, &mut out.certificate_refused)?.map_or((None, None), |(h, f)| (Some(h), f))
         }
         _ => (None, None),
     };
@@ -326,5 +349,21 @@ fn unreadable<T>(read: Result<T>, name: &str, errors: &mut Vec<String>) -> Resul
             errors.push(format!("{name} couldn't be read: {e}"));
             Ok(None)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_untrusted_optional_dav_discovery_is_deferred_to_the_worker() {
+        let certificate =
+            mailcraft_model::UntrustedCertificate { host: "contacts.example".into(), fingerprint: "ab".repeat(32), dav: true, ..Default::default() };
+        let mut refused = Vec::new();
+        let found: Result<Option<String>> = Err(NetError::Untrusted(Box::new(certificate.clone())));
+
+        assert!(matches!(defer_untrusted(found, &mut refused), Ok(None)));
+        assert_eq!(refused, [certificate]);
     }
 }

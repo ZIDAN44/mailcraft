@@ -18,6 +18,7 @@ pub struct TrustedCertificate {
     /// Whom it's for, and who issued it, when it came from a file (one trusted when asked is
     /// known by its fingerprint alone).
     pub name: Option<(String, String)>,
+    pub dav_host: Option<String>,
 }
 
 /// The servers an account's mail service gives, each where the certificate its server showed is
@@ -33,7 +34,7 @@ impl ProviderServers {
     /// The account as it is with each of its servers named `host` changed to the mail
     /// service's own of that kind, or `None` when there's none to change to.
     pub fn applied(&self, config: &AccountConfig, host: &str) -> Option<AccountConfig> {
-        let named = |s: &ServerConfig| s.host.trim().eq_ignore_ascii_case(host.trim());
+        let named = |s: &ServerConfig| s.host.trim().trim_end_matches('.').eq_ignore_ascii_case(host.trim().trim_end_matches('.'));
         let mut changed = config.clone();
         let mut any = false;
         if let Some(to) = self.imap.as_ref().filter(|_| named(&config.imap)) {
@@ -64,13 +65,14 @@ impl Session {
             return;
         }
         let mut shown = (**shown).clone();
-        shown.host = shown.host.trim().to_string();
+        shown.host = shown.host.trim().trim_end_matches('.').to_ascii_lowercase();
         shown.fingerprint = shown.fingerprint.to_ascii_lowercase();
         // Made out to other names: the mail service's own servers are looked for, once.
-        if shown.other_names && shown.remote {
+        if !shown.dav && shown.other_names && shown.remote {
             self.find_provider_servers(account, &shown);
         }
-        if self.asked_certificate.len() < 64 && self.asked_certificate.insert((account.to_string(), shown.fingerprint.clone())) {
+        let key = (account.to_string(), shown.host.clone(), shown.fingerprint.clone(), shown.dav);
+        if self.asked_certificate.len() < 64 && self.asked_certificate.insert(key) {
             self.ask_certificate.push((account.to_string(), shown));
         }
     }
@@ -159,7 +161,7 @@ impl Session {
 
     /// Trust the certificate with this fingerprint for an account's mail servers, and connect
     /// again. The newest [`mailcraft_model::MAX_TRUSTED_CERTIFICATES`] are kept.
-    pub fn trust_certificate(&mut self, account: &str, fingerprint: &str) -> CmdResult {
+    pub fn trust_certificate(&mut self, account: &str, fingerprint: &str, dav: bool, host: &str) -> CmdResult {
         if self.org.no_certificate_exceptions {
             return Err(CmdError::Disabled(super::super::organisation::NO_EXCEPTIONS.into()));
         }
@@ -167,13 +169,28 @@ impl Session {
         if !mailcraft_model::is_certificate_fingerprint(&fingerprint) {
             return Err(CmdError::Params("`fingerprint` is a certificate's SHA-256 in hex: 64 characters".into()));
         }
-        let mut config = self.mail_servers_of(account)?;
-        config.trusted_certificates.retain(|t| !t.eq_ignore_ascii_case(&fingerprint));
-        config.trusted_certificates.push(fingerprint.clone());
-        let over = config.trusted_certificates.len().saturating_sub(mailcraft_model::MAX_TRUSTED_CERTIFICATES);
-        config.trusted_certificates.drain(..over);
+        let mut config = self.config_of(account)?;
+        if dav {
+            let host = host.trim().trim_end_matches('.').to_ascii_lowercase();
+            if host.is_empty() || host.len() > 253 || host.contains('/') || host.contains('@') || host.chars().any(char::is_control) {
+                return Err(CmdError::Params("`host` must be the calendar server's host name".into()));
+            }
+            let pin = mailcraft_model::TrustedDavCertificate { host: host.clone(), fingerprint: fingerprint.clone() };
+            config
+                .trusted_dav_certificates
+                .retain(|known| !(known.host.eq_ignore_ascii_case(&host) && known.fingerprint.eq_ignore_ascii_case(&fingerprint)));
+            config.trusted_dav_certificates.push(pin);
+            let over = config.trusted_dav_certificates.len().saturating_sub(mailcraft_model::MAX_TRUSTED_DAV_CERTIFICATES);
+            config.trusted_dav_certificates.drain(..over);
+        } else {
+            config = self.mail_servers_of(account)?;
+            config.trusted_certificates.retain(|t| !t.eq_ignore_ascii_case(&fingerprint));
+            config.trusted_certificates.push(fingerprint.clone());
+            let over = config.trusted_certificates.len().saturating_sub(mailcraft_model::MAX_TRUSTED_CERTIFICATES);
+            config.trusted_certificates.drain(..over);
+        }
         self.update_account(config, None)?;
-        Ok(serde_json::json!({ "account": account, "trusted": fingerprint }))
+        Ok(serde_json::json!({ "account": account, "trusted": fingerprint, "dav": dav }))
     }
 
     /// Trust the certificates in a file (`data`: PEM, one or several, or DER) for an account's
@@ -203,19 +220,29 @@ impl Session {
 
     /// Stop trusting a certificate for an account, trusted when asked or from a file, by its
     /// fingerprint; it connects again.
-    pub fn forget_certificate(&mut self, account: &str, fingerprint: &str) -> CmdResult {
+    pub fn forget_certificate(&mut self, account: &str, fingerprint: &str, dav: bool, host: &str) -> CmdResult {
         let fingerprint = fingerprint.trim().to_ascii_lowercase();
         let mut config = self.config_of(account)?;
-        let before = config.trusted_certificates.len() + config.trusted_authorities.len();
-        config.trusted_certificates.retain(|t| !t.eq_ignore_ascii_case(&fingerprint));
-        config.trusted_authorities.retain(|b| file_fingerprint(b).as_deref() != Some(fingerprint.as_str()));
-        if config.trusted_certificates.len() + config.trusted_authorities.len() == before {
+        let host = host.trim().trim_end_matches('.').to_ascii_lowercase();
+        let before = config.trusted_certificates.len() + config.trusted_authorities.len() + config.trusted_dav_certificates.len();
+        config.trusted_certificates.retain(|t| dav || !t.eq_ignore_ascii_case(&fingerprint));
+        config.trusted_authorities.retain(|b| dav || file_fingerprint(b).as_deref() != Some(fingerprint.as_str()));
+        config
+            .trusted_dav_certificates
+            .retain(|pin| !dav || !pin.host.eq_ignore_ascii_case(&host) || !pin.fingerprint.eq_ignore_ascii_case(&fingerprint));
+        if config.trusted_certificates.len() + config.trusted_authorities.len() + config.trusted_dav_certificates.len() == before {
             return Err(CmdError::Params("that account doesn't trust that certificate".into()));
         }
         // It may be the one an existing connection rests on: asked about again if it's shown.
-        self.asked_certificate.retain(|(a, f)| !(a == account && *f == fingerprint));
+        self.asked_certificate.retain(|(a, h, f, d)| !(a == account && *f == fingerprint && *d == dav && (!dav || h.eq_ignore_ascii_case(&host))));
+        self.ask_certificate.retain(|(a, shown)| {
+            !(a == account
+                && shown.fingerprint.eq_ignore_ascii_case(&fingerprint)
+                && shown.dav == dav
+                && (!dav || shown.host.trim().trim_end_matches('.').eq_ignore_ascii_case(&host)))
+        });
         self.update_account(config, None)?;
-        Ok(serde_json::json!({ "account": account, "forgotten": fingerprint }))
+        Ok(serde_json::json!({ "account": account, "forgotten": fingerprint, "dav": dav }))
     }
 
     /// The certificates an account trusts besides the usual authorities: from files, then those
@@ -225,10 +252,16 @@ impl Session {
         let files = a.config.trusted_authorities.iter().filter_map(|b| {
             let der = mailcraft_mime::decode_base64(b)?;
             let info = mailcraft_smime::cert::info(&der).ok()?;
-            Some(TrustedCertificate { fingerprint: fingerprint_of(&info), name: Some((info.name, info.issuer)) })
+            Some(TrustedCertificate { fingerprint: fingerprint_of(&info), name: Some((info.name, info.issuer)), dav_host: None })
         });
-        let asked = a.config.trusted_certificates.iter().map(|f| TrustedCertificate { fingerprint: f.to_ascii_lowercase(), name: None });
-        files.chain(asked).collect()
+        let asked =
+            a.config.trusted_certificates.iter().map(|f| TrustedCertificate { fingerprint: f.to_ascii_lowercase(), name: None, dav_host: None });
+        let dav = a.config.trusted_dav_certificates.iter().map(|pin| TrustedCertificate {
+            fingerprint: pin.fingerprint.to_ascii_lowercase(),
+            name: None,
+            dav_host: Some(pin.host.clone()),
+        });
+        files.chain(asked).chain(dav).collect()
     }
 }
 

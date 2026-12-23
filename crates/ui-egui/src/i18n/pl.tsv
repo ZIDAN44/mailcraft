@@ -1774,6 +1774,9 @@ count	occurrences	wystąpieniach
 	Send / Receive on the account looks; Send / Receive for all leaves it out	Wyślij/odbierz dla konta je sprawdza; Wyślij/odbierz dla wszystkich je pomija
 	There's no folder to put the PDF in for the viewer	Brak folderu, w którym można umieścić plik PDF do wyświetlenia
 	Trust this mail server's certificate?	Ufać certyfikatowi tego serwera poczty?
+	Trust this calendar or address book server's certificate?	Ufać certyfikatowi serwera kalendarza lub książki adresowej?
+	No authority this computer trusts vouches for {host}'s calendar or address book certificate. Trust it only if you control this server and have confirmed its SHA-256 fingerprint.	Żaden urząd zaufany przez ten komputer nie potwierdza certyfikatu kalendarza ani książki adresowej serwera {host}. Ufaj mu tylko wtedy, gdy kontrolujesz ten serwer i potwierdzisz jego odcisk SHA-256.
+	This certificate uses a version this TLS client cannot verify. Trust it only after confirming its fingerprint with the server operator.	Ten certyfikat używa wersji, której ten klient TLS nie potrafi zweryfikować. Ufaj mu tylko po potwierdzeniu odcisku palca przez administratora serwera.
 	No authority this computer trusts vouches for the certificate {host} shows. A company's or a home mail server may make its own, but someone between you and the server could show one too. Trust it only if whoever runs the server confirms this fingerprint.	Żaden urząd certyfikacji zaufany przez ten komputer nie poświadcza certyfikatu przedstawianego przez {host}. Serwer poczty firmy lub domowy może wystawić własny, ale taki certyfikat może też przedstawić ktoś pośredniczący w połączeniu z serwerem. Ufaj mu tylko wtedy, gdy osoba zarządzająca serwerem potwierdzi ten odcisk palca.
 	Issued to	Wystawiony dla
 	Issued by	Wystawiony przez

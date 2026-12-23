@@ -1757,6 +1757,9 @@ count	occurrences	回
 	Send / Receive on the account looks; Send / Receive for all leaves it out	アカウントで [送受信] すると確認します。すべての [送受信] では対象外です
 	There's no folder to put the PDF in for the viewer	ビューアー用の PDF を置くフォルダーがありません
 	Trust this mail server's certificate?	このメールサーバーの証明書を信頼しますか？
+	Trust this calendar or address book server's certificate?	このカレンダーまたはアドレス帳サーバーの証明書を信頼しますか？
+	No authority this computer trusts vouches for {host}'s calendar or address book certificate. Trust it only if you control this server and have confirmed its SHA-256 fingerprint.	このコンピューターが信頼する認証局は、{host} のカレンダーまたはアドレス帳の証明書を保証していません。このサーバーを管理し、SHA-256 フィンガープリントを確認した場合に限り信頼してください。
+	This certificate uses a version this TLS client cannot verify. Trust it only after confirming its fingerprint with the server operator.	この証明書は、この TLS クライアントで検証できないバージョンを使用しています。サーバー管理者にフィンガープリントを確認してから信頼してください。
 	No authority this computer trusts vouches for the certificate {host} shows. A company's or a home mail server may make its own, but someone between you and the server could show one too. Trust it only if whoever runs the server confirms this fingerprint.	{host} が示す証明書を、このコンピューターが信頼する認証局は保証していません。会社や自宅のメールサーバーは独自の証明書を作ることがありますが、あなたとサーバーの間にいる第三者も同じように証明書を示すことができます。サーバーの管理者がこのフィンガープリントを確認した場合にのみ信頼してください。
 	Issued to	発行先
 	Issued by	発行者

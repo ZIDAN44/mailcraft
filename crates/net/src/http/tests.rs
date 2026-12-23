@@ -197,6 +197,53 @@ fn serve_within(responses: Vec<Vec<u8>>, wait: Duration) -> (String, std::thread
     (base, h)
 }
 
+#[test]
+fn dav_certificate_trust_is_host_scoped_and_asks_first() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (chain, key) = crate::stream::trust::test_certs::server_identity();
+    let fingerprint = crate::stream::trust::fingerprint(&chain[0]);
+    let config = std::sync::Arc::new(
+        rustls::ServerConfig::builder_with_provider(crate::stream::trust::ring_provider())
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(chain, key)
+            .unwrap(),
+    );
+    let server = std::thread::spawn(move || {
+        for _ in 0..3 {
+            let Some(tcp) = accept_within(&listener, TEST_SERVER_WAIT) else { break };
+            let Ok(connection) = rustls::ServerConnection::new(std::sync::Arc::clone(&config)) else { continue };
+            let mut reader = BufReader::new(rustls::StreamOwned::new(connection, tcp));
+            let mut line = String::new();
+            if reader.read_line(&mut line).is_err() || line.is_empty() {
+                continue;
+            }
+            loop {
+                line.clear();
+                if reader.read_line(&mut line).is_err() || line == "\r\n" || line.is_empty() {
+                    break;
+                }
+            }
+            let _ = reader.get_mut().write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        }
+    });
+
+    let url = format!("https://127.0.0.1:{port}/");
+    let request = Request::get(&url, 1024);
+    let Err(crate::NetError::Untrusted(shown)) = send_dav(&request, &[]) else { panic!("an untrusted DAV certificate was accepted") };
+    assert!(shown.dav);
+    assert_eq!(shown.fingerprint, fingerprint);
+
+    let pin = mailcraft_model::TrustedDavCertificate { host: "127.0.0.1".into(), fingerprint };
+    assert!(send_dav(&request, std::slice::from_ref(&pin)).is_ok());
+
+    let wrong_host = mailcraft_model::TrustedDavCertificate { host: "calendar.home.lan".into(), fingerprint: pin.fingerprint };
+    assert!(matches!(send_dav(&request, &[wrong_host]), Err(crate::NetError::Untrusted(_))));
+    server.join().unwrap();
+}
+
 /// Test hang: a test joined the token server once asked to sign in again, and the token request
 /// the server still waited for never came; the server waited for it, and the test with it, for an
 /// hour. A request that doesn't come in time fails the server's thread, saying how many did.
@@ -257,6 +304,7 @@ fn measure_url_parse() {
 fn urls() {
     let u = Url::parse("HTTPS://Mail.Example.com/a/b?x=1#frag").unwrap();
     assert_eq!((u.https, u.host.as_str(), u.port, u.path.as_str()), (true, "mail.example.com", 443, "/a/b?x=1"));
+    assert_eq!(Url::parse("https://calendar.example./").unwrap().host, "calendar.example");
     assert_eq!(Url::parse("http://h:8080").unwrap().path, "/");
     assert_eq!(Url::parse("http://[::1]:99/x").unwrap().host, "::1");
     for (url, here) in [("http://[::1]:99/", true), ("http://LOCALHOST/", true), ("http://127.0.0.1:8/", true), ("http://127.0.0.2/", false)] {

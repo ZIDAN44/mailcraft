@@ -138,6 +138,7 @@ impl Session {
         if self.org.no_certificate_exceptions {
             config.trusted_certificates.clear();
             config.trusted_authorities.clear();
+            config.trusted_dav_certificates.clear();
         }
         if let Some(why) = self.org_refuses_servers(config) {
             let id = config.id.clone();

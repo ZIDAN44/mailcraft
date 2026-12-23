@@ -41,6 +41,9 @@ impl Worker {
         }
         if let Err(e) = self.dav_pass() {
             log::info!("{}: calendars, contacts and tasks: {e}", self.acc.id);
+            if let NetError::Untrusted(shown) = &e {
+                self.sink.emit(Event::CertificateRefused { account: self.id(), certificate: shown.clone() });
+            }
             if matches!(e, NetError::Auth(_)) {
                 self.notice(format!("calendars, contacts and tasks: {e}"));
             }
@@ -181,7 +184,7 @@ impl Worker {
         // Google: the mail's access token (refreshed as for mail), to Google's servers alone.
         if self.acc.oauth.as_deref() == Some("google") && self.acc.dav.as_ref().and_then(|d| d.username.as_ref()).is_none() {
             let token = self.secret()?;
-            return Ok(crate::dav::Dav::bearer(&token, GOOGLE_DAV));
+            return Ok(crate::dav::Dav::bearer(&token, GOOGLE_DAV).with_trusted_certificates(&self.acc.trusted_dav_certificates));
         }
         // Password auth: the DAV username's password, or the mail password.
         let given = self.acc.dav.clone().unwrap_or_default();
@@ -198,7 +201,10 @@ impl Worker {
             None => (self.acc.login_name().to_string(), Auth::held(&self.auth).secret.clone()),
         };
         let host = self.acc.pop.as_ref().map_or(self.acc.imap.host.as_str(), |p| p.host.as_str());
-        Ok(crate::dav::Dav::new(&user, &password).with_digest(self.dav_digest.take()).of_account(&self.acc.email, host))
+        Ok(crate::dav::Dav::new(&user, &password)
+            .with_trusted_certificates(&self.acc.trusted_dav_certificates)
+            .with_digest(self.dav_digest.take())
+            .of_account(&self.acc.email, host))
     }
 
     /// One sync with the CalDAV and CardDAV server: the addresses given by hand (issue #7), or
@@ -222,6 +228,9 @@ impl Worker {
         let sync = crate::dav::sync(&dav, &at, &pim, now(), system_zone());
         self.dav_digest = dav.digest();
         let mut sync = sync?;
+        for certificate in std::mem::take(&mut sync.certificate_refused) {
+            self.sink.emit(Event::CertificateRefused { account: self.id(), certificate: Box::new(certificate) });
+        }
         self.stamp(&mut sync, &pim);
         self.sink.emit(Event::DavSynced { account: self.id(), sync: Box::new(sync) });
         Ok(())

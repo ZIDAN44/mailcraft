@@ -560,6 +560,10 @@ pub struct DavSync {
     pub left_behind: Vec<String>,
     /// What couldn't be stored or deleted (tried again next time).
     pub errors: Vec<String>,
+    /// Certificates refused while looking for an optional calendar or address book server.
+    /// The other DAV service may still sync in the same pass.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub certificate_refused: Vec<crate::certificate::UntrustedCertificate>,
     /// Events, tasks and contacts (by uid) whose change the server refused for good (a colleague's event the user's
     /// role there doesn't let them change): what's here gives way to the server's copy, read
     /// again in this sync.

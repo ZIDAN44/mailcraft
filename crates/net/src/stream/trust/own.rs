@@ -125,12 +125,13 @@ pub(crate) struct Own {
     beneath_distrusted: Option<Arc<Distrusting>>,
     host: String,
     here: bool,
+    allow_unsupported_version: bool,
     refused: std::sync::Mutex<Option<UntrustedCertificate>>,
 }
 
 impl Own {
     /// For a connection to `host`; `here`: it's on this computer (a loopback address).
-    pub(crate) fn new(usual: Arc<Distrusting>, trusted: Trusted<'_>, host: &str, here: bool) -> Arc<Own> {
+    pub(crate) fn new(usual: Arc<Distrusting>, trusted: Trusted<'_>, host: &str, here: bool, allow_unsupported_version: bool) -> Arc<Own> {
         let imported: Vec<Vec<u8>> = trusted
             .authorities
             .iter()
@@ -150,7 +151,7 @@ impl Own {
         let beneath_distrusted = (!bad.is_empty()).then(|| verifier(bad, Arc::new(Distrusted::new())).ok()).flatten();
         let pinned = trusted.certificates.iter().take(mailcraft_model::MAX_TRUSTED_CERTIFICATES).cloned().collect();
         let refused = std::sync::Mutex::new(None);
-        Arc::new(Own { usual, pinned, imported, anchored, beneath_distrusted, host: host.to_string(), here, refused })
+        Arc::new(Own { usual, pinned, imported, anchored, beneath_distrusted, host: host.to_string(), here, allow_unsupported_version, refused })
     }
 
     /// Whether the user chose to trust the certificate with this fingerprint.
@@ -184,6 +185,8 @@ impl Own {
             Err(e @ rustls::Error::InvalidCertificate(CertificateError::Revoked)) => return Err(e),
             Err(e) => e,
         };
+        let unsupported_version = format!("{refusal:?}").contains("UnsupportedCertVersion");
+        let found = fingerprint(end_entity);
         let revoked = rustls::Error::InvalidCertificate(CertificateError::Revoked);
         if let Some(beneath) = &self.beneath_distrusted {
             match beneath.verify_server_cert(end_entity, intermediates, server_name, &[], now) {
@@ -208,10 +211,11 @@ impl Own {
                 Some(i) if at > i.not_after => return Err(rustls::Error::InvalidCertificate(CertificateError::Expired)),
                 Some(i) if at < i.not_before => return Err(rustls::Error::InvalidCertificate(CertificateError::NotValidYet)),
                 Some(_) => {}
+                None if self.allow_unsupported_version && unsupported_version => {}
                 None => return Err(refusal),
             }
             // One that names no server at all is for none.
-            if names.is_empty() {
+            if names.is_empty() && !(self.allow_unsupported_version && unsupported_version) {
                 return Err(rustls::Error::InvalidCertificate(CertificateError::NotValidForName));
             }
             // Made out to other names (a domain's own name for its mail service's server, issue
@@ -219,7 +223,6 @@ impl Own {
             // nothing of the name.
             other_names = !names_host(&names, &self.host);
         }
-        let found = fingerprint(end_entity);
         if self.trusts(&found) {
             return Ok(());
         }
@@ -248,11 +251,35 @@ impl Own {
             not_before: info.as_ref().map_or(0, |i| i.not_before),
             not_after: info.as_ref().map_or(0, |i| i.not_after),
             other_names,
+            dav: false,
+            unsupported_version,
         };
         if let Ok(mut refused) = self.refused.lock() {
             *refused = Some(shown);
         }
         Err(refusal)
+    }
+
+    fn verify_pinned_handshake_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+        tls13: bool,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        let (key_algorithm, public_key) =
+            mailcraft_smime::cert::tls_public_key(cert.as_ref()).map_err(|_| rustls::Error::InvalidCertificate(CertificateError::BadEncoding))?;
+        let provider = ring_provider();
+        let algorithms = provider.signature_verification_algorithms;
+        let Some((_, candidates)) = algorithms.mapping.iter().find(|(scheme, _)| *scheme == dss.scheme) else {
+            return Err(rustls::Error::InvalidCertificate(CertificateError::BadSignature));
+        };
+        for algorithm in candidates.iter().take(if tls13 { 1 } else { candidates.len() }) {
+            if algorithm.public_key_alg_id().as_ref() == key_algorithm && algorithm.verify_signature(&public_key, message, dss.signature()).is_ok() {
+                return Ok(HandshakeSignatureValid::assertion());
+            }
+        }
+        Err(rustls::Error::InvalidCertificate(CertificateError::BadSignature))
     }
 }
 
@@ -277,7 +304,14 @@ impl ServerCertVerifier for Own {
         cert: &CertificateDer<'_>,
         dss: &DigitallySignedStruct,
     ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        self.usual.verify_tls12_signature(message, cert, dss)
+        match self.usual.verify_tls12_signature(message, cert, dss) {
+            Err(error)
+                if self.allow_unsupported_version && self.trusts(&fingerprint(cert)) && format!("{error:?}").contains("UnsupportedCertVersion") =>
+            {
+                self.verify_pinned_handshake_signature(message, cert, dss, false)
+            }
+            verdict => verdict,
+        }
     }
 
     fn verify_tls13_signature(
@@ -286,7 +320,14 @@ impl ServerCertVerifier for Own {
         cert: &CertificateDer<'_>,
         dss: &DigitallySignedStruct,
     ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        self.usual.verify_tls13_signature(message, cert, dss)
+        match self.usual.verify_tls13_signature(message, cert, dss) {
+            Err(error)
+                if self.allow_unsupported_version && self.trusts(&fingerprint(cert)) && format!("{error:?}").contains("UnsupportedCertVersion") =>
+            {
+                self.verify_pinned_handshake_signature(message, cert, dss, true)
+            }
+            verdict => verdict,
+        }
     }
 
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {

@@ -1761,6 +1761,9 @@ count	occurrences	repeticiones
 	Send / Receive on the account looks; Send / Receive for all leaves it out	Enviar/Recibir en la cuenta la consulta; Enviar/Recibir para todas la omite
 	There's no folder to put the PDF in for the viewer	No hay ninguna carpeta donde poner el PDF para el visor
 	Trust this mail server's certificate?	¿Confiar en el certificado de este servidor de correo?
+	Trust this calendar or address book server's certificate?	¿Confiar en el certificado de este servidor de calendario o libreta de direcciones?
+	No authority this computer trusts vouches for {host}'s calendar or address book certificate. Trust it only if you control this server and have confirmed its SHA-256 fingerprint.	Ninguna autoridad de confianza de este equipo respalda el certificado de calendario o libreta de direcciones de {host}. Confíe en él solo si controla este servidor y ha confirmado su huella SHA-256.
+	This certificate uses a version this TLS client cannot verify. Trust it only after confirming its fingerprint with the server operator.	Este certificado usa una versión que este cliente TLS no puede verificar. Confíe en él solo después de confirmar su huella con el administrador del servidor.
 	No authority this computer trusts vouches for the certificate {host} shows. A company's or a home mail server may make its own, but someone between you and the server could show one too. Trust it only if whoever runs the server confirms this fingerprint.	Ninguna autoridad en la que confía este equipo respalda el certificado que muestra {host}. El servidor de correo de una empresa o uno doméstico puede crear el suyo propio, pero alguien entre usted y el servidor también podría mostrar uno. Confíe en él solo si quien administra el servidor confirma esta huella digital.
 	Issued to	Emitido para
 	Issued by	Emitido por

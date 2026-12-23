@@ -116,9 +116,13 @@ fn encrypted_connections_only_and_no_certificate_exceptions() {
     s.take_jobs();
     s.run("account.trustCertificate", &json!({"account": id, "fingerprint": "ab".repeat(32)})).unwrap();
     s.take_jobs();
+    let mut config = s.account(&id).unwrap().config.clone();
+    config.trusted_dav_certificates =
+        vec![mailcraft_model::TrustedDavCertificate { host: "calendar.lab.example".into(), fingerprint: "ab".repeat(32) }];
+    s.update_account(config.clone(), None).unwrap();
+    s.take_jobs();
     s.set_organisation(org(json!({"requireEncryption": true, "certificateExceptions": false})));
     // Now: held back, its status saying why; no change to it that keeps it unencrypted.
-    let config = s.account(&id).unwrap().config.clone();
     s.push_job(Job::Start { account: config.clone(), password: None });
     assert!(s.take_jobs().is_empty());
     let status = format!("{:?}", s.account(&id).unwrap().status);
@@ -132,7 +136,13 @@ fn encrypted_connections_only_and_no_certificate_exceptions() {
     s.run("account.update", &json!({"account": id, "imapSecurity": "tls", "imapPort": 993})).unwrap();
     let jobs = s.take_jobs();
     let [Job::Start { account, .. }] = jobs.as_slice() else { panic!("{jobs:?}") };
-    assert!(account.trusted_certificates.is_empty() && !s.account(&id).unwrap().config.trusted_certificates.is_empty());
+    assert!(
+        account.trusted_certificates.is_empty()
+            && account.trusted_dav_certificates.is_empty()
+            && !s.account(&id).unwrap().config.trusted_certificates.is_empty()
+            && s.account(&id).unwrap().config.trusted_dav_certificates == config.trusted_dav_certificates,
+        "saved mail and DAV exceptions are excluded from outgoing jobs"
+    );
     let refused = s.run("account.trustCertificate", &json!({"account": id, "fingerprint": "cd".repeat(32)})).unwrap_err().to_string();
     assert!(refused.contains("certificate"), "{refused}");
     // A calendar server in the clear is refused, the account left as it was.

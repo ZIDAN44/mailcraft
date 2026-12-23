@@ -1759,6 +1759,9 @@ count	occurrences	apariții
 	Send / Receive on the account looks; Send / Receive for all leaves it out	Trimite / Primește pe cont îl verifică; Trimite / Primește pentru toate îl omite
 	There's no folder to put the PDF in for the viewer	Nu există niciun folder în care să fie pus PDF-ul pentru vizualizator
 	Trust this mail server's certificate?	Ai încredere în certificatul acestui server de mail?
+	Trust this calendar or address book server's certificate?	Ai încredere în certificatul serverului de calendar sau agendă?
+	No authority this computer trusts vouches for {host}'s calendar or address book certificate. Trust it only if you control this server and have confirmed its SHA-256 fingerprint.	Nicio autoritate de încredere pentru acest computer nu garantează certificatul de calendar sau agendă al serverului {host}. Ai încredere în el doar dacă administrezi serverul și i-ai confirmat amprenta SHA-256.
+	This certificate uses a version this TLS client cannot verify. Trust it only after confirming its fingerprint with the server operator.	Certificatul folosește o versiune pe care acest client TLS nu o poate verifica. Ai încredere în el doar după ce administratorul serverului îi confirmă amprenta.
 	No authority this computer trusts vouches for the certificate {host} shows. A company's or a home mail server may make its own, but someone between you and the server could show one too. Trust it only if whoever runs the server confirms this fingerprint.	Nicio autoritate în care acest computer are încredere nu garantează certificatul pe care îl arată {host}. Serverul de mail al unei companii sau unul de acasă își poate crea unul propriu, dar și cineva aflat între tine și server ar putea arăta unul. Ai încredere în el doar dacă cel care administrează serverul confirmă această amprentă.
 	Issued to	Emis pentru
 	Issued by	Emis de

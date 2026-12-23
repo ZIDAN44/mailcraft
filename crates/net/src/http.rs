@@ -75,7 +75,8 @@ impl Url {
         } else {
             tail.to_string()
         };
-        Ok(Url { https, host: host.to_ascii_lowercase(), port, path: spaces_escaped(path) })
+        let host = host.trim_end_matches('.').to_ascii_lowercase();
+        Ok(Url { https, host, port, path: spaces_escaped(path) })
     }
 
     /// `Location` resolved against this URL.
@@ -185,6 +186,17 @@ pub fn send(req: &Request) -> Result<Response> {
     send_to(req, false)
 }
 
+/// Send a DAV request, trusting only certificate fingerprints kept for each request's host.
+pub(crate) fn send_dav(req: &Request, trusted: &[mailcraft_model::TrustedDavCertificate]) -> Result<Response> {
+    follow(req, |req, url| exchange(&mut connect_dav(url, trusted)?, req, url)).map_err(|error| match error {
+        NetError::Untrusted(mut shown) => {
+            shown.dav = true;
+            NetError::Untrusted(shown)
+        }
+        other => other,
+    })
+}
+
 /// GET from the internet only ([`stream::tcp_public`]), every redirect included: what a message
 /// asks for (its pictures) never reaches this computer or its network.
 pub fn get_public(url: &str, max: usize) -> Result<Response> {
@@ -276,6 +288,15 @@ fn connect(url: &Url, public_only: bool) -> Result<Stream> {
 
 fn tcp_to(url: &Url, public_only: bool) -> Result<TcpStream> {
     if public_only { stream::tcp_public(&url.host, url.port) } else { stream::tcp(&url.host, url.port) }
+}
+
+fn connect_dav(url: &Url, trusted: &[mailcraft_model::TrustedDavCertificate]) -> Result<Stream> {
+    let sock = stream::tcp(&url.host, url.port)?;
+    if !url.https {
+        return Ok(Stream::Plain(sock));
+    }
+    let pins: Vec<String> = trusted.iter().filter(|pin| pin.host.eq_ignore_ascii_case(&url.host)).map(|pin| pin.fingerprint.clone()).collect();
+    stream::tls_dav_trusting(sock, &url.host, stream::Trusted::pinned(&pins))
 }
 
 /// Write the request and read the response on an open connection.
