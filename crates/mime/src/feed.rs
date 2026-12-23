@@ -1,19 +1,24 @@
-//! News feeds read (issue #543): RSS 2.0 (and 0.9x), RSS 1.0 and Atom (1.0 and 0.3), into the
-//! items they list, and an item written as a message to keep among the mail.
+//! News feeds read (issue #543): RSS 2.0 (and 0.9x), RSS 1.0, Atom (1.0 and 0.3) and JSON Feed,
+//! into the items they list, and an item written as a message to keep among the mail; the feeds
+//! a web page links to; and lists of feeds (OPML).
 //!
-//! A feed is hostile input. It's read once, from its start to its end, as events and never as a
+//! All of it is hostile input. A feed is read once, from its start to its end, and never as a
 //! tree; the entities a `DOCTYPE` declares are never expanded; depth, items and the length of
 //! every text are capped; and what isn't well formed is read as far as it goes.
 
 mod dates;
+mod json;
 mod links;
 mod message;
+mod opml;
+mod page;
 mod read;
 mod text;
 
-pub use message::{feed_message, message_id, page_link};
+pub use message::{feed_files, feed_message, file_name, page_link};
+pub use opml::{MAX_OPML, NotAList, read_opml, write_opml};
 
-use mailcraft_model::feed::{Feed, FeedItem, MAX_ITEMS, item_key};
+use mailcraft_model::feed::{Feed, FeedItem, FoundFeed, MAX_ITEMS, item_key};
 use read::Read;
 
 /// Why something read isn't a feed.
@@ -31,10 +36,26 @@ impl NotAFeed {
     /// Why, to tell the user.
     pub fn why(self) -> &'static str {
         match self {
-            NotAFeed::WebPage => "that address gives a web page, not a feed: look on it for a link called RSS, Atom or feed",
-            NotAFeed::Unknown => "that address doesn't give an RSS or Atom feed",
+            NotAFeed::WebPage => "that address gives a web page that names no feed: look on it for a link called RSS, Atom or feed",
+            NotAFeed::Unknown => "that address doesn't give a feed",
             NotAFeed::Damaged => "the feed is damaged: it can't be read",
         }
+    }
+}
+
+/// What an address gave.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Gave {
+    Feed(Box<Feed>),
+    /// A web page, and the feeds it links to (none, maybe).
+    Page(Vec<FoundFeed>),
+}
+
+/// [`read_feed`], or the feeds linked to where the address gives a web page.
+pub fn read_address(bytes: &[u8], content_type: &str, url: &str) -> Result<Gave, NotAFeed> {
+    match read_feed(bytes, content_type, url) {
+        Err(NotAFeed::WebPage) => Ok(Gave::Page(page::feeds_on(&decoded(bytes, content_type), url))),
+        r => r.map(|f| Gave::Feed(Box::new(f))),
     }
 }
 
@@ -43,7 +64,11 @@ impl NotAFeed {
 pub fn read_feed(bytes: &[u8], content_type: &str, url: &str) -> Result<Feed, NotAFeed> {
     let text = decoded(bytes, content_type);
     let mut read = Read::new(url);
-    read.all(&text)?;
+    if json::is_json(&text) {
+        json::read(&text, &mut read)?;
+    } else {
+        read.all(&text).map_err(|e| if e == NotAFeed::Unknown && page::is_page(&text, content_type) { NotAFeed::WebPage } else { e })?;
+    }
     let mut feed = read.feed;
     if feed.damaged && feed.items.is_empty() {
         return Err(NotAFeed::Damaged);

@@ -133,8 +133,8 @@ fn what_is_wrong_with_a_feed_is_said() {
         ("/gone", "no feed at that address"),
         ("/private", "wants a sign-in"),
         ("/busy", "busy"),
-        ("/page", "a web page, not a feed"),
-        ("/json", "doesn't give an RSS or Atom feed"),
+        ("/page", "a web page that names no feed"),
+        ("/json", "doesn't give a feed"),
         ("/huge", "larger"),
     ] {
         let e = failed(fetch(&format!("{base}{path}"), "", ""));

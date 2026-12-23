@@ -11,6 +11,12 @@ pub mod server_rules;
 
 pub use server_rules::{NO_SERVER_RULES, ServerRule, ServerRuleOp, ServerRules};
 
+/// The Message-ID of the item `key` of the news feed whose id is `feed` (issue #543).
+pub fn item_id(key: &str, feed: &str) -> String {
+    let id: String = format!("{key}.{feed}").chars().filter(|c| c.is_ascii_alphanumeric() || *c == '.').collect();
+    format!("{id}@feed.invalid")
+}
+
 /// A category: a name and colour shown on messages, stored on the server as a keyword so other
 /// clients (and other computers) see it too.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

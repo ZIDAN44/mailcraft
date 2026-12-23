@@ -56,9 +56,11 @@ pub(super) fn web(base: &str, href: &str) -> Option<String> {
         return None;
     }
     let link = format!("{site}{}", ascii(page));
-    let ok = scheme(&link).is_some_and(|s| s.eq_ignore_ascii_case("https") || s.eq_ignore_ascii_case("http"))
+    let ok = link.split_once("://").is_some_and(|(s, _)| s.eq_ignore_ascii_case("https") || s.eq_ignore_ascii_case("http"))
         && link.len() <= MAX_LINK
         && !link.contains(|c: char| c.is_whitespace() || c.is_control())
+        // (A `%` is in no site's name but an address's in brackets.)
+        && (!site.contains('%') || site.split_once("://").is_some_and(|(_, host)| host.starts_with('[')))
         && !mailcraft_model::feed::host_of(&link).is_empty();
     ok.then_some(link)
 }
@@ -144,6 +146,10 @@ mod tests {
             "https://",
             "https://news.example/a b",
             "https://boss@bank.example/x",
+            // Found by fuzzing: no address, though it has the start of one and one in it.
+            "https:)ttps://bank.example",
+            // Read back, it would be a page of the bank's.
+            "https://bank.example%2F[x/",
             &format!("/{}", "a".repeat(3000)),
         ] {
             assert_eq!(web("https://news.example/feed", href), None, "{href}");

@@ -68,6 +68,8 @@ The fuzzer keeps what it finds in `corpus/` and `artifacts/`. Git ignores both f
 | `vcard` | vCard, written and read back |
 | `backup` | A backup file of what the browser keeps: read, written and read back |
 | `feed` | A news feed (RSS, Atom), and its items as messages |
+| `feed_json` | A news feed in JSON (JSON Feed), and its items as messages |
+| `feed_page` | A web page looked through for the feeds its site has |
 | `http` | HTTP answers, whole and streamed; `Content-Range`; release data and `SHA256SUMS.txt` |
 | `imap` | A whole IMAP session, including a folder sync |
 | `smtp` | A whole SMTP submission: replies of one line or several, in any character set, each sign-in, the message sent |
@@ -79,6 +81,7 @@ The fuzzer keeps what it finds in `corpus/` and `artifacts/`. Git ignores both f
 | `data_folder` | A damaged data folder's own files |
 | `search_index` | A damaged search index |
 | `photo` | A JPEG or PNG with its location removed |
+| `opml` | A list of news feeds from another reader (OPML) |
 | `pdf` | A message printed: a picture read from any bytes and embedded, tables laid out on pages |
 | `smime` | BER, signatures, encrypted mail, certificates, `.p12` files |
 | `pgp` | OpenPGP keys, encrypted and signed messages, detached and cleartext signatures; PGP/MIME, inline PGP, Autocrypt headers and attached keys |

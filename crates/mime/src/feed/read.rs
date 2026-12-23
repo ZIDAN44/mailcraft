@@ -1,6 +1,6 @@
 //! A feed's XML read from its start to its end.
 
-use mailcraft_model::feed::{Feed, FeedItem, MAX_TEXT};
+use mailcraft_model::feed::{Feed, FeedFile, FeedItem, MAX_FILES, MAX_TEXT};
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event as X};
 
@@ -11,14 +11,13 @@ use crate::html::{escaped, html_to_words, void};
 /// How deep elements go (the HTML inside one among them); what's deeper is left out.
 const MAX_DEPTH: usize = 256;
 /// Items read, before the newest are kept.
-const MAX_READ: usize = 5000;
+pub(super) const MAX_READ: usize = 5000;
 /// The longest title, name, link or date read.
-const MAX_LINE: usize = 4 << 10;
+pub(super) const MAX_LINE: usize = 4 << 10;
 /// How much of an item's HTML its preview is taken from.
 const MAX_PREVIEWED: usize = 16 << 10;
-/// Files an item lists that are linked to, and authors named.
-const MAX_FILES: usize = 10;
-const MAX_AUTHORS: usize = 3;
+/// Authors named of one item.
+pub(super) const MAX_AUTHORS: usize = 3;
 /// Namespaces a feed gives prefixes to, and attributes read of one element.
 const MAX_SPACES: usize = 64;
 const MAX_ATTRIBUTES: usize = 64;
@@ -114,22 +113,35 @@ impl Taking {
 
 /// An item being read.
 #[derive(Default)]
-struct Item {
-    title: String,
-    link: String,
+pub(super) struct Item {
+    pub(super) title: String,
+    pub(super) link: String,
     /// The link as the feed wrote it: what an item with no id is known by, whichever of a site's
     /// servers the feed came from.
-    written: String,
+    pub(super) written: String,
     /// Its id, when that may be a link.
-    id_link: String,
-    id: String,
-    content: String,
-    summary: String,
-    about: String,
-    authors: Vec<String>,
-    published: i64,
-    updated: i64,
-    files: Vec<String>,
+    pub(super) id_link: String,
+    pub(super) id: String,
+    pub(super) content: String,
+    pub(super) summary: String,
+    pub(super) about: String,
+    pub(super) authors: Vec<String>,
+    pub(super) published: i64,
+    pub(super) updated: i64,
+    pub(super) files: Vec<FeedFile>,
+}
+
+impl Item {
+    /// A file it comes with, at `href` under `base`, said to be a `kind` and `size` bytes long.
+    pub(super) fn file(&mut self, base: &str, href: &str, kind: Option<&str>, size: Option<&str>) {
+        if self.files.len() >= MAX_FILES || href.trim().is_empty() {
+            return;
+        }
+        let Some(url) = links::web(base, href).filter(|u| !self.files.iter().any(|f| f.url == *u)) else { return };
+        let kind = kind.unwrap_or("").split(';').next().unwrap_or("").trim().to_ascii_lowercase();
+        let said = kind.len() <= 100 && kind.contains('/') && kind.bytes().all(|b| b.is_ascii_alphanumeric() || b"/+-._".contains(&b));
+        self.files.push(FeedFile { url, mime: if said { kind } else { String::new() }, size: size.and_then(|s| s.trim().parse().ok()).unwrap_or(0) });
+    }
 }
 
 /// The most a feed's text grows by as its links are made whole ([`links::absolute`]).
@@ -137,7 +149,7 @@ const MAX_GROWN: usize = 4 << 20;
 
 pub(super) struct Read {
     pub(super) feed: Feed,
-    url: String,
+    pub(super) url: String,
     /// What the items' text may still grow by, their links made whole.
     room: usize,
     spaces: Vec<(String, Space)>,
@@ -335,14 +347,10 @@ impl Read {
                     item.link = links::web(base, href).unwrap_or_default();
                     item.written = href.to_string();
                 }
-                (Some(href), Some("enclosure")) if item.files.len() < MAX_FILES => item.files.extend(links::web(base, href)),
+                (Some(href), Some("enclosure")) => item.file(base, href, attr("type"), attr("length")),
                 _ => {}
             },
-            (Space::Core, "enclosure") => {
-                if item.files.len() < MAX_FILES {
-                    item.files.extend(attr("url").and_then(|u| links::web(base, u)));
-                }
-            }
+            (Space::Core, "enclosure") => item.file(base, attr("url").unwrap_or(""), attr("type"), attr("length")),
             (Space::Core, "guid" | "id") => {
                 let not_link = name == "id" || attr("isPermaLink").is_some_and(|v| v.eq_ignore_ascii_case("false"));
                 self.take_text(Field::Id, Kind::Plain, MAX_LINE);
@@ -477,13 +485,14 @@ impl Read {
         }
     }
 
-    fn finish(&mut self, item: Item) -> FeedItem {
+    /// An item read whole.
+    pub(super) fn finish(&mut self, item: Item) -> FeedItem {
         let link = if item.link.is_empty() { item.id_link } else { item.link };
         let html = [item.content, item.summary, item.about].into_iter().find(|h| !h.is_empty()).unwrap_or_default();
         // Where nothing says what its links are under: the item's page, as on the site. (Those a
         // `xml:base` spoke for are whole already.)
         let base = [&link, &self.feed.site, &self.url].into_iter().find(|b| !b.is_empty()).map_or("", |b| b.as_str());
-        let mut html = links::absolute(&html, base, &mut self.room);
+        let html = links::absolute(&html, base, &mut self.room);
         // Made here, where the feed is read, and not as it's filed: a thousand of them take a
         // third of a second, and the window waits for the filing.
         let preview = crate::preview(&html_to_words(crate::capped(&html, MAX_PREVIEWED)));
@@ -497,11 +506,7 @@ impl Read {
             let said = if title.is_empty() { &html } else { &title };
             format!("{said}\0{}", item.published)
         });
-        for f in item.files.iter().filter(|f| **f != link) {
-            let f = escaped(f);
-            html.push_str(&format!("\n<p><a href=\"{f}\">{f}</a></p>"));
-        }
         let date = if item.published > 0 { item.published } else { item.updated };
-        FeedItem { key, title, author: item.authors.join(", "), link, html, preview, date }
+        FeedItem { key, title, author: item.authors.join(", "), link, html, preview, date, files: item.files }
     }
 }

@@ -4103,6 +4103,7 @@ dependencies = [
  "proptest",
  "quick-xml 0.43.0",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

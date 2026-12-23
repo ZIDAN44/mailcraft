@@ -89,7 +89,7 @@ impl Session {
     /// The folder of the feed that item `key` is of, wherever it is now.
     fn feed_folder_of(&self, key: &MessageKey) -> Option<&str> {
         let m = self.summary(key).filter(|_| self.is_feed_item(key))?;
-        self.feeds.list.iter().find(|f| m.message_id.ends_with(&mime::feed::message_id("", &f.id))).map(|f| f.folder.as_str())
+        self.feeds.list.iter().find(|f| m.message_id.ends_with(&mailcraft_model::feed::item_id("", &f.id))).map(|f| f.folder.as_str())
     }
 
     /// The folders of the feeds' account that `keys` may all be moved to: back into their feed's,

@@ -69,7 +69,7 @@ impl Session {
             let mut mark = SeenItem { key: item.key.clone(), content };
             let before = known.get(item.key.as_str());
             if before != Some(&content) {
-                let old = there.get(mime::feed::message_id(&item.key, id).as_str()).map(|m| SharedSummary::clone(m));
+                let old = there.get(mailcraft_model::feed::item_id(&item.key, id).as_str()).map(|m| SharedSummary::clone(m));
                 match &old {
                     Some(m) if open.contains(&m.key) => {
                         // Not swapped under the reader's eyes.

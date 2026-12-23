@@ -1,13 +1,17 @@
 //! Feeds made up for these tests, in each format, whole and damaged.
 
 use super::*;
-use mailcraft_model::feed::MAX_TEXT;
+use mailcraft_model::feed::{FeedFile, MAX_FILES, MAX_TEXT};
 use mailcraft_model::{Flags, MessageKey};
 
 const URL: &str = "https://news.example/feeds/all.xml";
 
 fn read(xml: &str) -> Feed {
     read_feed(xml.as_bytes(), "", URL).unwrap()
+}
+
+fn file(url: &str, mime: &str, size: u64) -> FeedFile {
+    FeedFile { url: url.into(), mime: mime.into(), size }
 }
 
 fn titles(f: &Feed) -> Vec<&str> {
@@ -60,7 +64,7 @@ fn rss_2_is_read() {
         "{}",
         ferry.html
     );
-    assert!(ferry.html.ends_with("<p><a href=\"https://harbour.example/ferry.mp3\">https://harbour.example/ferry.mp3</a></p>"), "{}", ferry.html);
+    assert_eq!(ferry.files, [file("https://harbour.example/ferry.mp3", "audio/mpeg", 1)]);
 }
 
 #[test]
@@ -113,7 +117,7 @@ line &lt;two></a:summary></a:entry>
         "{}",
         one.html
     );
-    assert!(one.html.contains("https://blog.example/posts/talk.ogg"));
+    assert_eq!(one.files, [file("https://blog.example/posts/talk.ogg", "", 0)]);
     assert_eq!(f.items[1].html, "Line one<br>\nline &lt;two&gt;");
 }
 
@@ -304,11 +308,23 @@ fn an_items_page_is_found_again() {
     let f = read(&format!("<rss><channel><item><title>x</title><link>https://häfen.example/{path}</link></item></channel></rss>"));
     let mut item = f.items[0].clone();
     let raw = feed_message(&item, "f1", "Feed", "", 1);
-    assert_eq!(page_link(&raw), Some(format!("https://h%C3%A4fen.example/{}", path.replace('ä', "%C3%A4"))));
+    assert_eq!(page_link(&raw), Some(format!("https://häfen.example/{}", path.replace('ä', "%C3%A4"))));
     assert!(raw.split(|b| *b == b'\n').all(|l| l.len() <= 1000));
     item.link.clear();
     item.html = "\nContent-Location: https://evil.example/\n".into();
     assert_eq!(page_link(&feed_message(&item, "f1", "Feed", "", 1)), None);
+}
+
+/// Found by fuzzing: a file on a site whose name isn't in English letters is where it was.
+#[test]
+fn an_items_file_is_found_again() {
+    let f = read(
+        "<rss><channel><item><title>x</title><enclosure url='https://häfen.example/ä.mp3'/><enclosure url='https://h%41.example/b.mp3'/>\
+         <enclosure url='http://[fe80::1%25eth0]/c.mp3'/></item></channel></rss>",
+    );
+    let files = &f.items[0].files;
+    assert_eq!(files.iter().map(|f| f.url.as_str()).collect::<Vec<_>>(), ["https://häfen.example/%C3%A4.mp3", "http://[fe80::1%25eth0]/c.mp3"]);
+    assert_eq!(&crate::feed::feed_files(&feed_message(&f.items[0], "f1", "Feed", "", 1)), files);
 }
 
 /// A link never puts an address of someone's in the sender's place, whom the user may trust.
@@ -333,12 +349,114 @@ fn an_item_adds_no_header_of_its_own() {
         html: "x".into(),
         preview: "x".into(),
         date: 1,
+        files: vec![file("https://n.example/a\r\nX-Evil: 1", "audio/mpeg\r\nX-Evil: 1", 1)],
     };
     let raw = feed_message(&item, "f\r\nX-Evil: 1", "Feed", "", 1);
     let head = String::from_utf8_lossy(&raw).split("\r\n\r\n").next().unwrap().to_ascii_lowercase();
     for h in ["\nbcc:", "\nreply-to:", "\nx-evil:"] {
         assert!(!head.contains(h), "{head}");
     }
+}
+
+#[test]
+fn a_podcasts_files_are_named_in_its_message() {
+    let long = format!("https://cdn.example/{}/e%20%C3%A9.mp3?token=1", "a".repeat(1500));
+    let xml = format!(
+        "<rss><channel><item><title>One</title><enclosure url='{long}' type='Audio/MPEG; x=1' length='52428800'/><enclosure url='{long}' type='audio/mpeg'/>\
+         <enclosure url='javascript:x'/><enclosure url='b.ogg' type='not a type' length='-5'/>{}</item></channel></rss>",
+        (0..50).map(|i| format!("<enclosure url='/{i}'/>")).collect::<String>()
+    );
+    let f = read(&xml);
+    let files = &f.items[0].files;
+    assert_eq!(
+        (files.len(), &files[0], &files[1]),
+        (MAX_FILES, &file(&long, "audio/mpeg", 52_428_800), &file("https://news.example/feeds/b.ogg", "", 0))
+    );
+    let raw = feed_message(&f.items[0], "f1", "Feed", "", 1);
+    assert_eq!(&feed_files(&raw), files);
+    assert!(String::from_utf8_lossy(&raw).lines().all(|l| l.len() < 998), "no line too long for mail");
+    // What the feed writes in its text names none.
+    assert!(feed_files(b"Subject: x\r\n\r\nX-MailCraft-Feed-File: 1 audio/mpeg https://a.example/x").is_empty());
+    // One that moves is another item's content.
+    let mut moved = f.items[0].clone();
+    moved.files[0].url.push('2');
+    assert_ne!(moved.content(), f.items[0].content());
+}
+
+#[test]
+fn a_file_is_saved_under_the_name_its_address_ends_with() {
+    for (url, mime, name) in [
+        ("https://a.example/p/e%20%C3%A91.mp3?t=/x.exe", "audio/mpeg", "e é1.mp3"),
+        ("https://a.example/get/42", "audio/mpeg", "42.mp3"),
+        ("https://a.example/get/42", "", "42"),
+        ("https://a.example/Episode.12", "audio/mpeg", "Episode.12.mp3"),
+        ("https://a.example/Talk%20with%20Dr.%20Lee", "audio/x-m4a", "Talk with Dr. Lee.m4a"),
+        ("https://a.example/Episode.12", "", "Episode.12"),
+        ("https://a.example/one.OPUS", "audio/ogg", "one.OPUS"),
+        ("https://a.example/one.m4b", "audio/mp4", "one.m4b"),
+        // Its own ending says what it is, not the feed: never opened from here.
+        ("https://a.example/one.exe", "audio/mpeg", "one.exe"),
+        ("https://a.example/", "audio/mpeg", "attachment.mp3"),
+        ("https://a.example", "", "attachment"),
+        ("https://a.example/x/..%2F..%5Cboot.ini", "", "_.._boot.ini"),
+        ("https://a.example/100%", "video/mp4", "100%.mp4"),
+        ("https://a.example/%é%zz", "", "%é%zz"),
+    ] {
+        assert_eq!(file_name(&file(url, mime, 0)), name, "{url}");
+    }
+}
+
+const JSON: &str = r#"{"version": "https://jsonfeed.org/version/1.1", "title": "Harbour \u0026 Quay", "home_page_url": "https://harbour.example/",
+ "authors": [{"name": "Ada Quill"}, {"name": "Ada Quill"}, 5, {"url": "x"}], "hubs": [{"a": [1, {"b": null}]}], "expired": false,
+ "items": [
+  {"id": 7, "url": "/ferry", "title": "Ferry", "content_html": "<p>It <b>runs</b> <a href=\"times\">again</a></p>", "summary": "Short", "date_published": "2003-06-10T04:00:00Z",
+   "attachments": [{"url": "https://cdn.example/ferry.mp3", "mime_type": "audio/mpeg", "size_in_bytes": 1234, "duration_in_seconds": 6.5}, null, "x"]},
+  {"id": "fog", "external_url": "https://other.example/fog", "content_text": "1 < 2\nand on", "date_modified": "2003-06-11T04:00:00Z", "author": {"name": "Ben Oar"}, "tags": ["a"]},
+  null, 5, [], {"id": {}, "title": null, "content_text": "Only words", "authors": {"name": "x"}}
+ ]}"#;
+
+#[test]
+fn json_feed_is_read() {
+    let f = read(JSON);
+    assert_eq!((f.title.as_str(), f.site.as_str(), f.damaged), ("Harbour & Quay", "https://harbour.example/", false));
+    let ferry = f.items.iter().find(|i| i.title == "Ferry").unwrap();
+    assert_eq!((ferry.author.as_str(), ferry.link.as_str(), ferry.date), ("Ada Quill", "https://news.example/ferry", 1_055_217_600));
+    assert_eq!(ferry.html, "<p>It <b>runs</b> <a href=\"https://news.example/times\">again</a></p>");
+    assert_eq!(ferry.files, [file("https://cdn.example/ferry.mp3", "audio/mpeg", 1234)]);
+    assert_eq!(ferry.key, item_key("7"));
+    let fog = f.items.iter().find(|i| i.author == "Ben Oar").unwrap();
+    assert_eq!((fog.link.as_str(), fog.date, fog.html.as_str()), ("https://other.example/fog", 1_055_304_000, "1 &lt; 2<br>\nand on"));
+    assert_eq!(fog.title, "1 < 2 and on", "with no title, how it starts");
+    assert!(titles(&f).contains(&"Only words"), "{:?}", titles(&f));
+}
+
+#[test]
+fn json_that_is_no_feed_says_so() {
+    let err = |s: &str| read_feed(s.as_bytes(), "application/json", URL).unwrap_err();
+    for no in ["{}", "{\"version\": \"2.0\", \"items\": []}", "[{\"version\": \"https://jsonfeed.org/version/1\"}]", "{\"a\"", "{\"version\": 1}"] {
+        assert_eq!(err(no), NotAFeed::Unknown, "{no}");
+    }
+    assert_eq!(err(&JSON[..JSON.len() - 40]), NotAFeed::Damaged);
+    // Lists in lists past any depth, and more items than are read.
+    let deep = format!("{{\"version\": \"https://jsonfeed.org/version/1\", \"x\": {}", "[".repeat(1 << 20));
+    assert_eq!(err(&deep), NotAFeed::Damaged);
+    let many = vec!["{\"id\": 1}"; 100_000].join(",");
+    assert_eq!(read(&format!("{{\"version\": \"https://jsonfeed.org/version/1\", \"items\": [{many}]}}")).items.len(), 1);
+}
+
+#[test]
+fn a_page_gives_the_feeds_it_links_to() {
+    let gave = |s: &str, kind: &str| read_address(s.as_bytes(), kind, URL).unwrap();
+    let link = "<link rel=alternate type=application/rss+xml title=News href=/rss>";
+    let found = vec![FoundFeed { url: "https://news.example/rss".into(), title: "News".into() }];
+    // With and without what HTML lets a page leave out.
+    for page in [format!("<!DOCTYPE html><html><head>{link}"), format!("<meta charset=utf-8>{link}<p>Hi"), format!("<title>x</title>{link}")] {
+        assert_eq!(gave(&page, ""), Gave::Page(found.clone()), "{page}");
+    }
+    assert_eq!(gave(&format!("<p>{link}"), "text/html; charset=utf-8"), Gave::Page(found));
+    assert_eq!(gave("Hello", "text/html"), Gave::Page(vec![]));
+    assert!(matches!(gave(RSS2, "text/html"), Gave::Feed(_)), "a feed sent as a page is a feed");
+    assert_eq!(read_address(b"hello", "", URL), Err(NotAFeed::Unknown));
 }
 
 proptest::proptest! {
@@ -348,6 +466,9 @@ proptest::proptest! {
         let bytes = RSS2.as_bytes();
         let (a, b) = (a.min(bytes.len()), b.min(bytes.len()));
         let mixed = [&bytes[..a], noise.as_bytes(), &bytes[b..]].concat();
+        let _ = (read_address(&mixed, "text/html", URL), read_opml(&mixed));
+        let json = [&JSON.as_bytes()[..a.min(JSON.len())], noise.as_bytes(), &JSON.as_bytes()[b.min(JSON.len())..]].concat();
+        let _ = read_feed(&json, "", URL);
         if let Ok(f) = read_feed(&mixed, &noise, URL) {
             for i in &f.items {
                 let raw = feed_message(i, "f", &f.title, &f.site, i.date);

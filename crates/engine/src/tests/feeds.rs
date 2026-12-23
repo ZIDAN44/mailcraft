@@ -18,6 +18,7 @@ fn item(id: &str, title: &str, ago: i64) -> FeedItem {
         html: format!("<p>All about {title}.</p>"),
         preview: format!("All about {title}."),
         date: NOW - ago,
+        ..Default::default()
     }
 }
 
