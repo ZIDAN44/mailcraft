@@ -418,12 +418,13 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             if !s.has_address_book(source) {
                 return Err(CmdError::Params(format!("no address book `{source}`")));
             }
-            let people = s.look_up_from(source, q);
+            let people = s.look_up_from(source, q, p::bool(v, "all").unwrap_or(false));
             let (pending, errors) = s.address_book_waits(source, q);
             Ok(json!({
                 "people": people.iter().map(|a| json!({"name": a.name, "email": a.email})).collect::<Vec<_>>(),
                 "pending": pending,
                 "errors": errors,
+                "more": s.address_book_more(source, q).is_some(),
             }))
         })
         .when(|s| {
@@ -431,7 +432,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 .is_empty()
                 .then_some("there's no directory to search: an Exchange account has its organisation's, and others are added in File › Options › Mail")
         })
-        .params(r#"{"query": string, "source"?: "all" | "directory" (the organisation's) | "directory:<id>" (an LDAP one) (default: "all")}"#),
+        .params(r#"{"query": string, "source"?: "all" | "directory" (the organisation's) | "directory:<id>" (an LDAP one) (default: "all"), "all"?: bool (every person an LDAP directory has for it, up to 1000, not the first 100: `more` says there are others)}"#),
         CommandSpec::new("contact.allowDirectory", "Allow searching the directory", "Message › Names › Address book", |s, v| {
             s.allow_directory(p::str(v, "account"))
         })

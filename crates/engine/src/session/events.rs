@@ -202,13 +202,14 @@ impl Session {
             }
             Event::SignedIn { account, user } => self.signed_in(&account, user),
             Event::Remembered { account } => {
-                if self.account(&account).is_some() {
+                // An account's sign-in, or an LDAP directory's.
+                if self.account(&account).is_some() || self.ldap_directory(&account).is_some_and(|d| d.id == account) {
                     self.remembered.insert(account);
                 }
             }
             Event::ProviderServers { account, host, imap, pop, smtp } => self.found_provider_servers(account, host, imap, pop, smtp),
-            Event::LdapFound { .. } => {}
-            Event::LdapChecked { check, result, found, .. } => self.ldap_checked(check, result, found),
+            Event::LdapChecked { check, result, found, others } => self.ldap_checked(check, result, found, others),
+            Event::LdapFound { directory, query, more, others, unreached } => self.ldap_found(&directory, &query, more, others, unreached),
             Event::AccountChecked { check, incoming, outgoing } => self.account_checked(check, incoming, outgoing),
             Event::Discovered { email, config, source } => {
                 self.discovered.insert(email.trim().to_ascii_lowercase(), Some((config.map(|c| *c), source)));

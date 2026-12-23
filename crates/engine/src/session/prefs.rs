@@ -581,6 +581,10 @@ pub struct Prefs {
     /// The user's LDAP directories (issue #536). Their passwords are the network layer's to keep.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub ldap_directories: Vec<mailcraft_model::LdapDirectory>,
+    /// The organisation's directories the user signed in to, each as it was then: whose sign-in
+    /// it is, and where its password was given for.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ldap_signed_in: Vec<mailcraft_model::LdapDirectory>,
 }
 
 /// When the message list shows a sender's address after their name (issue #29).
@@ -740,6 +744,7 @@ impl Default for Prefs {
             external_tag: false,
             org_domains: Vec::new(),
             ldap_directories: Vec::new(),
+            ldap_signed_in: Vec::new(),
             meeting_rooms: Vec::new(),
             meeting_hosts: Vec::new(),
             meeting_for_all: false,

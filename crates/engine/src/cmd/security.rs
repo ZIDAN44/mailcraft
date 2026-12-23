@@ -22,9 +22,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .asks(),
         CommandSpec::new("security.findKeys", "Use a smart card", "File › Info › Security", |s, v| {
             let module = if p::bool(v, "keychain") == Some(true) { None } else { Some(p::req_str(v, "module")?.to_string()) };
-            s.find_held_keys(module, p::str(v, "pin").map(str::to_string))
+            s.find_held_keys(module, p::str(v, "pin").map(str::to_string), p::bool(v, "signIn").unwrap_or(false))
         }).agents_never("it loads a program into MailCraft (a smart card's module): that's the user's own to do, in File › Info › Security")
-        .params(r#"{"module"?: string (the card's PKCS #11 module: a .dll, .so or .dylib), "keychain"?: bool (the system's keychain instead: macOS), "pin"?: string}"#),
+        .params(r#"{"module"?: string (the card's PKCS #11 module: a .dll, .so or .dylib), "keychain"?: bool (the system's keychain instead: macOS), "pin"?: string, "signIn"?: bool (those that sign in to a server, for ldap.certificate, not those for mail)}"#),
         CommandSpec::new("security.useKey", "Use this certificate", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             let index = p::u64(v, "index").ok_or_else(|| CmdError::Params("`index`: which certificate security.findKeys found".into()))?;

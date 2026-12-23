@@ -180,9 +180,32 @@ pub struct Profile {
     pub disclaimer: Option<Disclaimer>,
     /// Templates for everyone (issue #327).
     pub templates: Vec<OrgTemplate>,
+    /// LDAP directories people are looked up in (issue #536).
+    pub directories: Vec<GivenDirectory>,
     /// The account the site serving MailCraft in the browser signs people in to (issue #457):
     /// the web app's alone, in the profile for everyone.
     pub site: Option<SiteAccount>,
+}
+
+/// An LDAP directory the organisation gives (issue #536), as the user's own are but for the
+/// sign-in: a profile never has a password.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct GivenDirectory {
+    /// Its own among all the directories, the same as long as its server is.
+    pub id: String,
+    pub name: String,
+    pub server: mailcraft_model::ServerConfig,
+    pub base: String,
+    /// Who signs in: `{email}` and `{user}` (its part before the @) are the person's.
+    pub user: String,
+    pub sign_in: mailcraft_model::LdapSignIn,
+    /// It's signed in to, as the person says where `user` is empty; else asked without a sign-in.
+    pub signs_in: bool,
+    pub filter: String,
+    /// The servers it may send MailCraft on to.
+    pub others: Vec<mailcraft_model::ServerConfig>,
+    /// Its profile's mail domains (none at the top).
+    pub domains: Vec<String>,
 }
 
 /// The account the site that serves MailCraft in the browser signs people in to (issue #457),
@@ -241,6 +264,8 @@ pub struct Effective {
     pub microsoft: Option<MicrosoftApp>,
     /// The templates of the top and of the profiles of the person's domains, each title once.
     pub templates: Vec<OrgTemplate>,
+    /// The LDAP directories of the top and of the profiles of the person's domains.
+    pub directories: Vec<GivenDirectory>,
     /// What of the settings MailCraft didn't take, said (filled in by the session).
     pub notes: Vec<String>,
     /// The locked settings as the settings write them (absent: not written), to check them
@@ -396,6 +421,7 @@ impl Organisation {
                 e.templates.push(t.clone());
             }
         }
+        e.directories = all.iter().flat_map(|p| &p.directories).cloned().collect();
         e
     }
 }

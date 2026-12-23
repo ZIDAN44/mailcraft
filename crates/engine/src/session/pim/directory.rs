@@ -29,6 +29,23 @@ pub struct Answer {
     pub error: Option<String>,
     /// When it answered (`None` while it's being asked).
     pub at: Option<i64>,
+    /// All its people were asked for, not the first alone (an LDAP directory's, as below).
+    all: bool,
+    /// It has more people than these.
+    more: bool,
+    /// Why other servers of its own weren't asked, each with its name.
+    unreached: Vec<String>,
+}
+
+/// How the directories are asked.
+#[derive(Clone, Copy, Debug, Default)]
+struct Ask {
+    /// Under [`MIN_QUERY`] letters too (a name Check Names is given, issue #211).
+    short: bool,
+    /// Whatever they answered last.
+    again: bool,
+    /// For all the people there are, of those that said they have more.
+    all: bool,
 }
 
 /// The directory searches asked and answered.
@@ -49,6 +66,12 @@ pub struct Directory {
     pub(super) check: Option<ldap::LdapCheck>,
     /// The highest number an LDAP directory was made with since the start.
     ldap_made: u32,
+    /// The organisation's LDAP directories, as they're asked for this person.
+    ldap_given: Vec<mailcraft_model::LdapDirectory>,
+    /// The other servers each LDAP directory named that the user hasn't allowed.
+    ldap_named: HashMap<String, Vec<mailcraft_model::ServerConfig>>,
+    /// The certificate chosen for a directory not kept yet.
+    ldap_certificate: Option<ldap::Chosen>,
 }
 
 /// A search as it's kept and sent: trimmed, lower case.
@@ -87,16 +110,40 @@ impl Session {
     }
 
     /// [`Session::look_up_directory`] now, of the directories an address book
-    /// ([`Session::address_book`]) asks: whom they found so far.
-    pub(crate) fn look_up_from(&mut self, source: &str, query: &str) -> Vec<EmailAddress> {
+    /// ([`Session::address_book`]) asks: whom they found so far. `all`: not the first people
+    /// alone, of an LDAP directory that has more.
+    pub(crate) fn look_up_from(&mut self, source: &str, query: &str, all: bool) -> Vec<EmailAddress> {
         let asked = self.directories_of(source).unwrap_or_default();
-        self.ask_directories(asked.clone(), query, true, true);
+        self.ask_directories(asked.clone(), query, Ask { short: true, again: true, all });
         self.people_in(&asked, query)
+    }
+
+    /// Whether an address book's directories have more people for `query` than were found, and
+    /// if so, whether they can be asked for them.
+    pub fn address_book_more(&self, source: &str, query: &str) -> Option<bool> {
+        let (asked, q) = (self.directories_of(source)?, key(query));
+        let more = asked.into_iter().filter_map(|d| self.directory.answers.get(&(d, q.clone()))).filter(|a| a.more && a.at.is_some());
+        more.map(|a| !a.all).max()
+    }
+
+    /// What of an answer comes ahead of its people ([`Event::LdapFound`]).
+    pub(crate) fn ldap_found(
+        &mut self,
+        directory: &str,
+        query: &str,
+        more: bool,
+        others: Vec<mailcraft_model::ServerConfig>,
+        unreached: Vec<String>,
+    ) {
+        // Forgotten since: not kept, as its people aren't.
+        let Some(a) = self.directory.answers.get_mut(&(directory.to_string(), key(query))) else { return };
+        (a.more, a.unreached) = (more, unreached);
+        self.ldap_names(directory, others);
     }
 
     /// [`Session::look_up_directory`], of these directories alone.
     pub(in crate::session) fn look_up_in(&mut self, directories: Vec<String>, query: &str) {
-        self.ask_directories(directories, query, false, false);
+        self.ask_directories(directories, query, Ask::default());
     }
 
     /// Ask `account`'s own directory about `email` (issue #245: the person themselves, for the
@@ -108,23 +155,31 @@ impl Session {
             return;
         }
         self.directory.answers.insert(k.clone(), Answer::default());
-        self.jobs.push(Job::SearchDirectory { account: k.0, query: k.1 });
+        let job = self.search_job(k.0, k.1, false);
+        self.jobs.push(job);
+    }
+
+    fn search_job(&self, directory: String, query: String, all: bool) -> Job {
+        match self.ldap_all().find(|d| d.id == directory) {
+            Some(d) => Job::SearchLdap { directory: d.clone(), query, all },
+            None => Job::SearchDirectory { account: directory, query },
+        }
     }
 
     /// Ask the directories for `query`: `short`, under [`MIN_QUERY`] letters too (a name Check
     /// Names is given, issue #211); `again`, whatever they answered last.
     pub(crate) fn ask_directory(&mut self, query: &str, short: bool, again: bool) {
-        self.ask_directories(self.directories(), query, short, again);
+        self.ask_directories(self.directories(), query, Ask { short, again, all: false });
     }
 
-    fn ask_directories(&mut self, directories: Vec<String>, query: &str, short: bool, again: bool) {
+    fn ask_directories(&mut self, directories: Vec<String>, query: &str, how: Ask) {
         let q = key(query);
-        if q.is_empty() || (!short && q.chars().count() < MIN_QUERY) {
+        if q.is_empty() || (!how.short && q.chars().count() < MIN_QUERY) {
             return;
         }
         for account in directories {
             let k = (account.clone(), q.clone());
-            if self.directory_fresh(&k, again) {
+            if self.directory_fresh(&k, how.again) {
                 continue;
             }
             if self.directory.answers.len() >= MAX_KEPT {
@@ -136,13 +191,12 @@ impl Session {
                     self.directory.answers.remove(&k);
                 }
             }
-            let keep = self.directory.answers.remove(&k).map(|a| a.people).unwrap_or_default();
-            self.directory.answers.insert(k, Answer { people: keep, error: None, at: None });
-            let query = q.clone();
-            self.jobs.push(match self.ldap_directories().iter().find(|d| d.id == account) {
-                Some(d) => Job::SearchLdap { directory: d.clone(), query, all: false },
-                None => Job::SearchDirectory { account, query },
-            });
+            let before = self.directory.answers.remove(&k).unwrap_or_default();
+            // Asked for all of them once: asked again, all of them still.
+            let all = how.all || before.all;
+            self.directory.answers.insert(k, Answer { people: before.people, all, ..Answer::default() });
+            let job = self.search_job(account, q.clone(), all);
+            self.jobs.push(job);
         }
     }
 
@@ -230,10 +284,10 @@ impl Session {
             .iter()
             // One waiting for permission is asked for it instead ([`Session::allow_directory`]).
             .filter(|((acc, s), a)| *s == q && directories.contains(acc) && a.at.is_some() && !self.directory.consent.contains(acc))
-            .filter_map(|((acc, _), a)| {
+            .flat_map(|((acc, _), a)| {
                 let ldap = || self.ldap_directory(acc).map(|d| d.name.clone());
                 let who = self.account(acc).map(|x| x.config.email.clone()).or_else(ldap).unwrap_or_else(|| acc.clone());
-                a.error.as_ref().map(|e| format!("{who}: {e}"))
+                a.error.iter().chain(&a.unreached).map(move |e| format!("{who}: {e}"))
             })
             .collect();
         out.sort();
@@ -254,10 +308,13 @@ impl Session {
         } else if error.is_none() {
             self.directory.consent.remove(account);
         }
+        let k = (account.to_string(), key(query));
+        // Forgotten since (a refresh, an LDAP directory changed): a stale answer isn't kept.
+        if !self.directory.answers.contains_key(&k) {
+            return;
+        }
         // The person themselves, for their organisation's signature (issue #245).
         self.details_from_directory(account, people);
-        let k = (account.to_string(), key(query));
-        // Forgotten since (a refresh): a stale answer isn't kept.
         let Some(a) = self.directory.answers.get_mut(&k) else { return };
         if error.is_none() {
             let fine = |p: &&mailcraft_model::DirectoryPerson| mailcraft_model::addr::parse_list(&p.email).is_ok_and(|l| l.len() == 1);

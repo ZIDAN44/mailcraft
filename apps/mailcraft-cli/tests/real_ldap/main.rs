@@ -19,6 +19,8 @@
 #[path = "../support/servers.rs"]
 mod servers;
 
+mod profile;
+
 use std::process::Command;
 use std::time::{Duration, Instant};
 

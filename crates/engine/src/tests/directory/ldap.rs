@@ -5,6 +5,9 @@ use mailcraft_model::{Checked, CheckedAt, DirectoryPerson, LdapDirectory, Securi
 
 use super::*;
 
+mod given;
+mod sign_ins;
+
 /// A directory asked without a sign-in, added.
 fn studio(s: &mut Session) -> String {
     let r = s.run("ldap.add", &json!({"host": "ldap.studio.example", "name": "Studio", "base": "dc=studio,dc=example"})).unwrap();

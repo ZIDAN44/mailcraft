@@ -3,9 +3,14 @@
 //! to the network layer, which keeps it with the others; none is kept in the settings.
 
 use mailcraft_model::job::Secret;
-use mailcraft_model::{Checked, LdapDirectory, Security};
+use mailcraft_model::{Checked, LdapDirectory, LdapFilter, LdapSignIn, Security, ServerConfig};
 
 use super::*;
+
+mod certificate;
+mod given;
+
+pub(super) use certificate::Chosen;
 
 /// The most directories there can be.
 const DIRECTORIES_MAX: usize = 10;
@@ -16,11 +21,21 @@ const PLACE_MAX: usize = 1_000;
 /// The longest name a password is kept under (Windows takes 513 characters, the directory's id
 /// among them).
 const SECRET_NAME_MAX: usize = 500;
+/// The most other servers a directory may send MailCraft on to, and the most it's said to name.
+pub const LDAP_OTHERS_MAX: usize = 8;
+const NAMED_MAX: usize = 16;
 
 /// Why a directory without encryption isn't asked where the organisation requires it.
 pub const LDAP_ENCRYPTION_REQUIRED: &str = "your organisation requires encrypted connections: choose SSL/TLS or STARTTLS";
 /// Why a directory that's signed in to isn't tried or kept without its password.
 pub const LDAP_PASSWORD_NEEDED: &str = "type the directory's password";
+/// Why one signed in to with a certificate isn't tried or kept without its key.
+pub const LDAP_CERTIFICATE_NEEDED: &str = "choose the certificate the directory is signed in to with";
+/// Why a certificate doesn't sign in without encryption: nothing would show it.
+pub const LDAP_CERTIFICATE_ENCRYPTED: &str = "a certificate signs in only over an encrypted connection: choose SSL/TLS or STARTTLS";
+/// Why a sign-in isn't tried without a name: any directory's, and a Windows account's.
+pub const LDAP_NAME_NEEDED: &str = "Type the user name the directory asks for";
+pub const LDAP_USER_NEEDED: &str = "type the user name of your Windows account";
 const FULL: &str = "there are ten directories already, the most there can be: remove one first";
 const USER_TOO_LONG: &str = "the user name is too long for its password to be kept";
 /// The start of an LDAP directory's name among [`Session::address_book`]'s sources.
@@ -33,6 +48,8 @@ pub struct LdapCheck {
     pub result: Option<Checked>,
     /// Someone was found there.
     pub found: bool,
+    /// The servers it named that the user hasn't allowed.
+    pub others: Vec<ServerConfig>,
 }
 
 impl Session {
@@ -42,10 +59,15 @@ impl Session {
         if self.jmap_only { &[] } else { &self.prefs.ldap_directories }
     }
 
+    /// Every one of them, then the organisation's.
+    pub(super) fn ldap_all(&self) -> impl Iterator<Item = &LdapDirectory> {
+        self.ldap_directories().iter().chain(self.ldap_given())
+    }
+
     /// One of them, by its id, or its name in any letters.
     pub fn ldap_directory(&self, which: &str) -> Option<&LdapDirectory> {
-        let (all, w) = (self.ldap_directories(), which.trim());
-        all.iter().find(|d| d.id == w).or_else(|| all.iter().find(|d| d.name.eq_ignore_ascii_case(w)))
+        let w = which.trim();
+        self.ldap_all().find(|d| d.id == w).or_else(|| self.ldap_all().find(|d| d.name.eq_ignore_ascii_case(w)))
     }
 
     /// Why the organisation doesn't let `d` be asked. `None`: it does.
@@ -54,20 +76,41 @@ impl Session {
     }
 
     /// The ids of the LDAP directories asked about people.
-    pub(super) fn ldap_asked(&self) -> Vec<String> {
-        self.ldap_directories().iter().filter(|d| self.org_refuses_ldap(d).is_none()).map(|d| d.id.clone()).collect()
+    pub(in crate::session) fn ldap_asked(&self) -> Vec<String> {
+        // The organisation's wait for the user to sign in; the user's own say what's missing.
+        let ready = |d: &&LdapDirectory| self.org_refuses_ldap(d).is_none() && !(self.ldap_is_given(&d.id) && self.ldap_needs_password(d));
+        self.ldap_all().filter(ready).map(|d| d.id.clone()).collect()
     }
 
     /// Whether what directory `id` answers can have been changed on its way: it's asked without
-    /// encryption, so who it names isn't taken for someone the user knows.
+    /// encryption, so who it names isn't taken for someone the user knows. A Windows sign-in seals
+    /// what follows it, or isn't made.
     pub(crate) fn directory_in_clear(&self, id: &str) -> bool {
-        self.ldap_directory(id).is_some_and(|d| d.id == id && d.server.security == Security::None)
+        self.ldap_all().any(|d| d.id == id && d.server.security == Security::None && d.sign_in != LdapSignIn::Domain)
+    }
+
+    /// The other servers directory `id` named that the user hasn't allowed.
+    pub fn ldap_named(&self, id: &str) -> &[ServerConfig] {
+        self.directory.ldap_named.get(id).map_or(&[], Vec::as_slice)
+    }
+
+    /// Directory `id` named these: told of where it's set up, for the user to allow or not.
+    pub(super) fn ldap_names(&mut self, id: &str, others: Vec<ServerConfig>) {
+        if others.is_empty() {
+            return;
+        }
+        let named = self.directory.ldap_named.entry(id.to_string()).or_default();
+        for o in others {
+            if named.len() < NAMED_MAX && !named.contains(&o) {
+                named.push(o);
+            }
+        }
     }
 
     /// The LDAP directories as Select Names lists them: (source, name).
     pub fn ldap_books(&self) -> Vec<(String, String)> {
         let asked = self.ldap_asked();
-        self.ldap_directories().iter().filter(|d| asked.contains(&d.id)).map(|d| (format!("{SOURCE}{}", d.id), d.name.clone())).collect()
+        self.ldap_all().filter(|d| asked.contains(&d.id)).map(|d| (format!("{SOURCE}{}", d.id), d.name.clone())).collect()
     }
 
     /// Whether an address book's source ([`Session::address_book`]) is there to open.
@@ -127,18 +170,48 @@ impl Session {
             if d.name == d.server.host {
                 d.name.clear();
             }
+            // Those the last one sends on to are its own.
+            if !d.server.host.eq_ignore_ascii_case(&host) {
+                d.others.clear();
+            }
             d.server.host = host;
         }
-        let host = &d.server.host;
-        // One colon is a port's (an IPv6 address has more).
-        if host.is_empty() || host.contains(|c: char| c.is_whitespace() || matches!(c, '/' | '|')) || host.matches(':').count() == 1 {
+        if !a_host(&d.server.host) {
             return bad("give the server's name alone, such as ldap.example.org".into());
+        }
+        if let Some(others) = v.get("others").filter(|o| !o.is_null()) {
+            let read: Option<Vec<ServerConfig>> = serde_json::from_value(others.clone()).ok();
+            d.others = match read {
+                Some(all)
+                    if all.len() <= LDAP_OTHERS_MAX && all.iter().all(|o| a_host(&o.host) && o.host.chars().count() <= HOST_MAX && o.port > 0) =>
+                {
+                    all
+                }
+                _ => return bad(format!("others: at most {LDAP_OTHERS_MAX}, each {{\"host\", \"port\", \"security\"}}")),
+            };
+        }
+        // The sign-in goes to them as it does here: never with less encryption.
+        if d.server.security != Security::None {
+            d.others.retain(|o| o.security != Security::None);
+        }
+        if let Some(how) = p::str(v, "signIn") {
+            d.sign_in = LdapSignIn::from_code(how).ok_or_else(|| CmdError::Params(format!("signIn: unknown `{how}`")))?;
+        }
+        if let Some(filter) = text("filter", mailcraft_model::FILTER_MAX)? {
+            if !filter.is_empty() {
+                LdapFilter::parse(&filter).map_err(|e| CmdError::Params(e.to_string()))?;
+            }
+            d.filter = filter;
         }
         if let Some(base) = text("base", PLACE_MAX)? {
             d.base = base;
         }
         if let Some(user) = text("user", PLACE_MAX)? {
             d.user = user;
+        }
+        self.with_certificate(&mut d, p::str(v, "certificate"))?;
+        if d.sign_in == LdapSignIn::Domain && d.user.is_empty() && !self.ldap_is_given(&d.id) {
+            return bad(LDAP_USER_NEEDED.into());
         }
         if d.secret_name().encode_utf16().count() > SECRET_NAME_MAX {
             return bad(USER_TOO_LONG.into());
@@ -152,63 +225,117 @@ impl Session {
         if let Some(why) = self.org_refuses_ldap(&d) {
             return bad(why.into());
         }
+        self.ldap_as_given(&d)?;
         Ok(d)
     }
 
-    /// Add `d` with its password, or put it in the place of the one with its id.
-    pub(crate) fn keep_ldap(&mut self, d: LdapDirectory, password: Option<&str>) -> CmdResult {
-        let password = password.filter(|p| !p.is_empty() && !d.anonymous());
-        let before = self.prefs.ldap_directories.iter().find(|x| x.id == d.id).cloned();
-        if password.is_none() && self.ldap_needs_password(&d) {
-            return Err(CmdError::Params(LDAP_PASSWORD_NEEDED.into()));
+    /// What signs in to `d`: the password given, or the certificate chosen for it. `None`: what's
+    /// kept for it does, or there's no sign-in; an error when it needs one.
+    fn ldap_secret(&self, d: &LdapDirectory, password: Option<&str>) -> Result<Option<Secret>, CmdError> {
+        let secret = match d.sign_in {
+            _ if d.anonymous() => None,
+            LdapSignIn::Certificate => self.chosen_key(d),
+            _ => password.filter(|p| !p.is_empty()).map(|p| Secret(p.to_string())),
+        };
+        if secret.is_none() && self.ldap_needs_password(d) {
+            let needed = if d.sign_in == LdapSignIn::Certificate { LDAP_CERTIFICATE_NEEDED } else { LDAP_PASSWORD_NEEDED };
+            return Err(CmdError::Params(needed.into()));
         }
+        Ok(secret)
+    }
+
+    /// Add `d` with its password, or put it in the place of the one with its id. `remember`, on
+    /// a portable copy: whether the password is kept on this computer past this run (`None`: as
+    /// before).
+    pub(crate) fn keep_ldap(&mut self, d: LdapDirectory, password: Option<&str>, remember: Option<bool>) -> CmdResult {
+        let secret = self.ldap_secret(&d, password)?;
+        let remember = remember.filter(|_| self.portable && !d.anonymous());
         self.directory.ldap_made = self.directory.ldap_made.max(number(&d.id));
-        let all = &mut self.prefs.ldap_directories;
-        match all.iter_mut().find(|x| x.id == d.id) {
-            Some(x) => *x = d.clone(),
-            None => all.push(d.clone()),
-        }
+        let given = self.ldap_is_given(&d.id);
+        let all = if given { &mut self.prefs.ldap_signed_in } else { &mut self.prefs.ldap_directories };
+        let before = match all.iter_mut().find(|x| x.id == d.id) {
+            Some(x) => Some(std::mem::replace(x, d.clone())),
+            None => {
+                all.push(d.clone());
+                None
+            }
+        };
         if let Some(old) = before.filter(|b| b.secret_name() != d.secret_name()) {
-            self.jobs.push(Job::LdapPassword { directory: old, password: Some(Secret::default()), remember: None });
+            self.forget_ldap_password(old);
         }
-        if let Some(p) = password {
-            self.jobs.push(Job::LdapPassword { directory: d.clone(), password: Some(Secret(p.to_string())), remember: None });
+        match remember {
+            Some(true) => {
+                self.remembered.insert(d.id.clone());
+            }
+            Some(false) => {
+                self.remembered.remove(&d.id);
+            }
+            None => {}
+        }
+        if secret.is_some() || remember.is_some() {
+            self.jobs.push(Job::LdapPassword { directory: d.clone(), password: secret, remember });
+        }
+        // Kept now: its key, and its card's PIN, aren't held here any longer.
+        if d.certificate.is_some() && d.certificate.as_ref() == self.ldap_chosen() {
+            self.directory.ldap_certificate = None;
         }
         self.forget_answers(&d.id);
+        if given {
+            self.refresh_given_ldap();
+        }
+        // Someone it knows may be the user, for their organisation's signature.
+        self.ask_own_details();
         Ok(serde_json::json!({"directory": d.id}))
     }
 
-    /// Whether `d`, as it would be kept, needs its password typed: it signs in, and none was
-    /// given for that server, user name and encryption.
-    pub fn ldap_needs_password(&self, d: &LdapDirectory) -> bool {
-        let kept = self.prefs.ldap_directories.iter().any(|x| x.id == d.id && !x.anonymous() && x.secret_name() == d.secret_name());
-        !d.anonymous() && !kept
+    /// Its password is forgotten, another to be given for it.
+    fn forget_ldap_password(&mut self, directory: LdapDirectory) {
+        self.jobs.push(Job::LdapPassword { directory, password: Some(Secret::default()), remember: None });
     }
 
-    /// Remove a directory, its password forgotten.
+    /// Its password is forgotten, and that a portable copy was to keep it: the next one given is
+    /// asked about anew.
+    fn leave_ldap(&mut self, directory: LdapDirectory) {
+        self.remembered.remove(&directory.id);
+        let remember = self.portable.then_some(false);
+        self.jobs.push(Job::LdapPassword { directory, password: Some(Secret::default()), remember });
+    }
+
+    /// Whether `d`, as it would be kept, needs its password typed, or its certificate chosen: it
+    /// signs in, and none was given for that server, user name and encryption.
+    pub fn ldap_needs_password(&self, d: &LdapDirectory) -> bool {
+        // The organisation says it's signed in to: not asked without.
+        if d.user.is_empty() && self.ldap_user_is_theirs(&d.id) {
+            return true;
+        }
+        let mut all = self.prefs.ldap_directories.iter().chain(&self.prefs.ldap_signed_in);
+        !d.anonymous() && !all.any(|x| x.id == d.id && !x.anonymous() && x.secret_name() == d.secret_name())
+    }
+
+    /// Remove a directory, its password forgotten; the organisation's is signed out of.
     pub(crate) fn remove_ldap(&mut self, which: &str) -> CmdResult {
         let d = self.ldap_directory(which).cloned().ok_or_else(|| no_such(which))?;
+        if self.ldap_is_given(&d.id) {
+            return self.sign_out_of_given(&d.id);
+        }
         self.prefs.ldap_directories.retain(|x| x.id != d.id);
         // The address book that opened with it opens with everyone.
         if self.prefs.address_book == format!("{SOURCE}{}", d.id) {
             self.prefs.address_book = "all".into();
         }
         self.forget_answers(&d.id);
-        self.jobs.push(Job::LdapPassword { directory: d.clone(), password: Some(Secret::default()), remember: None });
+        self.leave_ldap(d.clone());
         Ok(serde_json::json!({"removed": d.id}))
     }
 
     /// Check a directory with `password` (`None`: the one kept for it): the number the answer
     /// comes with. An earlier check still under way is no longer heard.
     pub(crate) fn check_ldap(&mut self, d: LdapDirectory, password: Option<&str>) -> CmdResult {
-        let password = password.filter(|p| !p.is_empty());
-        if password.is_none() && self.ldap_needs_password(&d) {
-            return Err(CmdError::Params(LDAP_PASSWORD_NEEDED.into()));
-        }
+        let password = self.ldap_secret(&d, password)?;
         self.checks = self.checks.wrapping_add(1);
         let check = self.checks;
         self.directory.check = Some(LdapCheck { check, ..LdapCheck::default() });
-        self.jobs.push(Job::CheckLdap { check, directory: d, password: password.map(|p| Secret(p.to_string())) });
+        self.jobs.push(Job::CheckLdap { check, directory: d, password });
         Ok(serde_json::json!({"check": check}))
     }
 
@@ -218,9 +345,9 @@ impl Session {
     }
 
     /// How check `check` went, kept when it's the latest.
-    pub(crate) fn ldap_checked(&mut self, check: u64, result: Checked, found: bool) {
+    pub(crate) fn ldap_checked(&mut self, check: u64, result: Checked, found: bool, others: Vec<ServerConfig>) {
         if let Some(c) = self.directory.check.as_mut().filter(|c| c.check == check) {
-            (c.result, c.found) = (Some(result), found);
+            (c.result, c.found, c.others) = (Some(result), found, others);
         }
     }
 
@@ -234,6 +361,7 @@ impl Session {
     /// Forget what a directory answered as it was, and was still being asked: its people's jobs
     /// too.
     fn forget_answers(&mut self, id: &str) {
+        self.directory.ldap_named.remove(id);
         let Directory { answers, details, .. } = &mut self.directory;
         answers.retain(|(d, _), a| {
             if d == id {
@@ -245,6 +373,12 @@ impl Session {
         });
         self.directory.rev = self.directory.rev.wrapping_add(1);
     }
+}
+
+/// Whether `host` is a server's name or address alone. One colon is a port's (an IPv6 address has
+/// more).
+fn a_host(host: &str) -> bool {
+    !host.is_empty() && !host.contains(|c: char| c.is_whitespace() || c.is_control() || matches!(c, '/' | '|')) && host.matches(':').count() != 1
 }
 
 /// The number in a directory's id.

@@ -13,6 +13,8 @@ pub struct CardSearch {
     pub modules: Vec<String>,
     pub searching: bool,
     pub keys: Vec<HeldKey>,
+    /// Those looked for sign in to a server: none of them is taken for mail.
+    pub sign_in: bool,
     /// What each of `keys`' certificates says (`None`: it can't be read), read once as they
     /// came, not each time they're shown.
     infos: Vec<Option<smime::cert::CertInfo>>,
@@ -39,6 +41,11 @@ impl CardSearch {
         self.pin.is_some()
     }
 
+    /// The key found at `index`, with the PIN the search logged in with.
+    pub(in crate::session) fn found(&self, index: usize) -> Option<(&HeldKey, Option<mailcraft_model::Secret>)> {
+        self.keys.get(index).map(|k| (k, self.pin.clone()))
+    }
+
     /// What the certificate of the key found at `index` says, when it can be read.
     pub fn info(&self, index: usize) -> Option<&smime::cert::CertInfo> {
         self.infos.get(index).and_then(Option::as_ref)
@@ -51,22 +58,30 @@ pub const NO_HELD_KEYS: &str = "no certificate with its key was found";
 
 impl Session {
     /// Look for certificates with their keys: on the cards `module` sees (`pin` logs in), or
-    /// with none, in the system's keychain.
-    pub fn find_held_keys(&mut self, module: Option<String>, pin: Option<String>) -> CmdResult {
+    /// with none, in the system's keychain. `sign_in`: those that sign in to a server, not
+    /// those for mail.
+    pub fn find_held_keys(&mut self, module: Option<String>, pin: Option<String>, sign_in: bool) -> CmdResult {
         let module = module.map(|m| m.trim().to_string());
         if module.as_deref() == Some("") {
             return Err(CmdError::Params("which module? (the .dll, .so or .dylib the card came with)".into()));
         }
         let pin = pin.filter(|p| !p.is_empty()).map(mailcraft_model::Secret);
-        self.cards = CardSearch { modules: std::mem::take(&mut self.cards.modules), searching: true, pin: pin.clone(), ..Default::default() };
-        self.jobs.push(Job::FindHeldKeys { module, pin, sign_in: false });
+        self.cards =
+            CardSearch { modules: std::mem::take(&mut self.cards.modules), searching: true, sign_in, pin: pin.clone(), ..Default::default() };
+        self.jobs.push(Job::FindHeldKeys { module, pin, sign_in });
         Ok(serde_json::json!({ "searching": true }))
     }
 
     /// Use the key found at `index` for `account`'s mail.
     pub fn use_held_key(&mut self, account: &str, index: usize) -> CmdResult {
         let config = self.config_of(account)?;
-        let key = self.cards.keys.get(index).cloned().ok_or_else(|| CmdError::Params(format!("no certificate {index} was found")))?;
+        let key = self
+            .cards
+            .keys
+            .get(index)
+            .filter(|_| !self.cards.sign_in)
+            .cloned()
+            .ok_or_else(|| CmdError::Params(format!("no certificate {index} was found")))?;
         let pin = self.cards.pin.clone();
         self.jobs.push(Job::UseHeldKey { account: config, at: key.at, cert: key.cert, pin });
         self.keys_coming.insert(account.to_string());

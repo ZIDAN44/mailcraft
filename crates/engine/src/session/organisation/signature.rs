@@ -1,7 +1,7 @@
 //! The organisation's signature and disclaimer (issue #245). The signature is a template:
 //! `{name}`, `{title}`, `{department}`, `{phone}`, `{mobile}`, `{office}`, `{company}` and
 //! `{email}`, filled from the person's details (theirs to give, in File › Info, and their
-//! organisation's directory's on Exchange and Microsoft 365). A line of it whose details are
+//! organisation's directory's: Exchange's, Microsoft 365's, or an LDAP one). A line of it whose details are
 //! missing goes. Locked, it's in every account of its domain as the organisation wrote it, the
 //! one for new messages and replies, and can't be changed or removed; otherwise it's put in once
 //! and again only when the organisation's changes. The disclaimer goes under every message sent
@@ -170,9 +170,30 @@ impl Session {
         Ok(json!({"details": details}))
     }
 
-    /// What an organisation's directory says of the person themselves, into their details
-    /// where they gave none (Exchange, Microsoft 365: name, title, department).
-    pub(crate) fn details_from_directory(&mut self, account: &str, people: &[DirectoryPerson]) {
+    /// What a directory says of the person themselves, into their details where they gave none:
+    /// an account's own directory (Exchange, Microsoft 365: name, title, department) of that
+    /// account's person; an LDAP one of any account's, unless it could be another who says it
+    /// (it's asked without encryption).
+    pub(crate) fn details_from_directory(&mut self, directory: &str, people: &[DirectoryPerson]) {
+        if self.account(directory).is_some() {
+            return self.details_of_person(directory, people);
+        }
+        if self.directory_in_clear(directory) {
+            return;
+        }
+        let mine: Vec<String> = self
+            .accounts
+            .iter()
+            .map(|a| &a.config)
+            .filter(|c| people.iter().any(|p| p.email.eq_ignore_ascii_case(&c.email)))
+            .map(|c| c.id.clone())
+            .collect();
+        for account in mine {
+            self.details_of_person(&account, people);
+        }
+    }
+
+    fn details_of_person(&mut self, account: &str, people: &[DirectoryPerson]) {
         let Some(mut c) = self.account(account).map(|a| a.config.clone()) else { return };
         let before = c.clone();
         if self.organisation.signature_for(&c.email).is_none() {
@@ -180,9 +201,10 @@ impl Session {
         }
         let Some(me) = people.iter().find(|p| p.email.eq_ignore_ascii_case(&c.email)) else { return };
         let mut changed = false;
-        for (key, v) in [("name", &me.name), ("title", &me.title), ("department", &me.department)] {
+        let said = [&me.name, &me.title, &me.department, &me.phone, &me.mobile, &me.office, &me.company];
+        for (key, v) in DETAILS.into_iter().zip(said) {
             if !v.trim().is_empty() && !c.details.contains_key(key) {
-                c.details.insert(key.into(), v.trim().chars().take(DETAIL_MAX).collect());
+                c.details.insert(key.into(), v.trim().chars().filter(|ch| !ch.is_control()).take(DETAIL_MAX).collect());
                 changed = true;
             }
         }
@@ -195,16 +217,26 @@ impl Session {
     /// The organisation's directory asked about the person themselves, for the details of a
     /// signature that names some ([`Session::details_from_directory`] takes the answer).
     /// Each account's own, once it's online: asked before (as it's added, as MailCraft starts),
-    /// its directory only answers that it's offline.
+    /// its directory only answers that it's offline. And the LDAP ones, about each detail the
+    /// signature names; not one asked without encryption, which isn't believed.
     pub(crate) fn ask_own_details(&mut self) {
         let directory = self.directory_accounts();
-        let asks: Vec<(String, String)> = self
-            .accounts
-            .iter()
-            .filter(|a| self.organisation.signature_for(&a.config.email).is_some() && !a.config.details.contains_key("title"))
-            .filter(|a| matches!(a.status, SyncStatus::Online { .. }) && directory.contains(&a.config.id))
-            .map(|a| (a.config.id.clone(), a.config.email.clone()))
-            .collect();
+        let ldap: Vec<String> = self.ldap_asked().into_iter().filter(|d| !self.directory_in_clear(d)).collect();
+        let mut asks: Vec<(String, String)> = Vec::new();
+        for a in self.accounts.iter().filter(|a| matches!(a.status, SyncStatus::Online { .. })) {
+            let c = &a.config;
+            let Some(rule) = self.organisation.signature_for(&c.email) else { continue };
+            if directory.contains(&c.id) && !c.details.contains_key("title") {
+                asks.push((c.id.clone(), c.email.clone()));
+            }
+            let missing = |key: &str| {
+                let named = format!("{{{key}}}");
+                !c.details.contains_key(key) && (rule.text.contains(&named) || rule.html.contains(&named))
+            };
+            if DETAILS.into_iter().any(missing) {
+                asks.extend(ldap.iter().map(|d| (d.clone(), c.email.clone())));
+            }
+        }
         for (account, email) in asks {
             self.ask_directory_once(&account, &email);
         }

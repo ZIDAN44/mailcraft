@@ -169,6 +169,7 @@ impl Session {
     fn refresh_effective(&mut self) {
         if self.organisation.is_empty() {
             self.org = crate::policy::Effective::default();
+            self.refresh_given_ldap();
             return;
         }
         let mut domains: Vec<String> = self.accounts.iter().map(|a| domain_of(&a.config.email)).filter(|d| !d.is_empty()).collect();
@@ -210,6 +211,7 @@ impl Session {
         e.notes = notes;
         e.held = held;
         self.org = e;
+        self.refresh_given_ldap();
         self.apply_org_defaults();
         self.hold_org_locks();
         self.apply_org_signatures();

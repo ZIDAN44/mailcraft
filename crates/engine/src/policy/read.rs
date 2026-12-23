@@ -5,6 +5,8 @@
 
 use super::*;
 
+mod directories;
+
 /// The largest profile read, in bytes: far more than any organisation's.
 pub const PROFILE_MAX: usize = 1 << 20;
 /// The most profiles in one file, domains of one profile, and settings of one profile.
@@ -18,7 +20,7 @@ const NAME_MAX: usize = 2048;
 const IGNORED_MAX: usize = 100;
 
 /// The keys a profile has: anything else is said as not read.
-const KEYS: [&str; 16] = [
+const KEYS: [&str; 17] = [
     "organisation",
     "logo",
     "contact",
@@ -32,6 +34,7 @@ const KEYS: [&str; 16] = [
     "signature",
     "disclaimer",
     "templates",
+    "directories",
     "profiles",
     "domains",
     "default",
@@ -100,7 +103,9 @@ impl Organisation {
                 seen = true;
             }
         }
-        Organisation { top, profiles, sources: Vec::new(), ignored }
+        let mut o = Organisation { top, profiles, sources: Vec::new(), ignored };
+        directories::name_each(&mut o);
+        o
     }
 }
 
@@ -265,10 +270,10 @@ fn server(v: &Value, at: &str, usual: (u16, &str), ignored: &mut Vec<String>) ->
             return None;
         }
     };
-    // None named: as the port is used (RFC 8314 §3.3, RFC 6409: submission's 587 and IMAP's
-    // and POP's own ports go encrypted with STARTTLS), else as the kind of server's usual port.
+    // None named: as the port is used (RFC 8314 §3.3, RFC 6409: submission's 587 and IMAP's,
+    // POP's and LDAP's own ports go encrypted with STARTTLS), else as the kind of server's usual port.
     let usual_security = match port {
-        587 | 143 | 110 => "starttls",
+        587 | 143 | 110 | 389 => "starttls",
         _ if port == usual.0 => usual.1,
         _ => "tls",
     };
@@ -379,6 +384,9 @@ fn profile(o: &serde_json::Map<String, Value>, at: &str, ignored: &mut Vec<Strin
     }
     if let Some(t) = o.get("templates") {
         p.templates = templates(t, &format!("{at}templates"), ignored);
+    }
+    if let Some(d) = o.get("directories") {
+        p.directories = directories::read(d, &format!("{at}directories"), &p.domains, ignored);
     }
     if let Some(d) = o.get("disclaimer") {
         match d.as_object() {
