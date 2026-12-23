@@ -86,6 +86,12 @@ fn a_dav_certificate_is_asked_about_and_kept_for_its_host_only() {
     s.apply(Event::CertificateRefused { account: id.clone(), certificate: Box::new(certificate.clone()) });
     assert_eq!(s.ask_certificate, [(id.clone(), certificate)]);
 
+    let mut mail_certificate = shown("Calendar.Home.Lan.", &print);
+    mail_certificate.dav = false;
+    mail_certificate.remote = true;
+    s.apply(Event::CertificateRefused { account: id.clone(), certificate: Box::new(mail_certificate.clone()) });
+    assert_eq!(s.ask_certificate.len(), 2, "mail and DAV refusals keep distinct prompt identities");
+
     s.run("account.trustCertificate", &json!({"account": id, "fingerprint": print, "dav": true, "host": "Calendar.Home.Lan."})).unwrap();
     let account = &s.account(&id).unwrap().config;
     assert!(account.trusted_certificates.is_empty());
@@ -99,6 +105,7 @@ fn a_dav_certificate_is_asked_about_and_kept_for_its_host_only() {
 
     s.run("account.forgetCertificate", &json!({"account": id, "fingerprint": print, "dav": true, "host": "calendar.home.lan"})).unwrap();
     assert!(s.account(&id).unwrap().config.trusted_dav_certificates.is_empty());
+    assert_eq!(s.ask_certificate.len(), 1, "forgetting a DAV pin clears only the DAV prompt");
 }
 
 /// A company's own authority, as its IT hands it out (MailCraft's test one; its key was thrown

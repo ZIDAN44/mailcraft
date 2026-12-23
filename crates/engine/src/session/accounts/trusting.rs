@@ -65,13 +65,13 @@ impl Session {
             return;
         }
         let mut shown = (**shown).clone();
-        shown.host = shown.host.trim().to_string();
+        shown.host = shown.host.trim().trim_end_matches('.').to_ascii_lowercase();
         shown.fingerprint = shown.fingerprint.to_ascii_lowercase();
         // Made out to other names: the mail service's own servers are looked for, once.
         if !shown.dav && shown.other_names && shown.remote {
             self.find_provider_servers(account, &shown);
         }
-        let key = (account.to_string(), shown.host.to_ascii_lowercase(), shown.fingerprint.clone());
+        let key = (account.to_string(), shown.host.clone(), shown.fingerprint.clone(), shown.dav);
         if self.asked_certificate.len() < 64 && self.asked_certificate.insert(key) {
             self.ask_certificate.push((account.to_string(), shown));
         }
@@ -234,7 +234,13 @@ impl Session {
             return Err(CmdError::Params("that account doesn't trust that certificate".into()));
         }
         // It may be the one an existing connection rests on: asked about again if it's shown.
-        self.asked_certificate.retain(|(a, h, f)| !(a == account && *f == fingerprint && (!dav || h.eq_ignore_ascii_case(&host))));
+        self.asked_certificate.retain(|(a, h, f, d)| !(a == account && *f == fingerprint && *d == dav && (!dav || h.eq_ignore_ascii_case(&host))));
+        self.ask_certificate.retain(|(a, shown)| {
+            !(a == account
+                && shown.fingerprint.eq_ignore_ascii_case(&fingerprint)
+                && shown.dav == dav
+                && (!dav || shown.host.trim().trim_end_matches('.').eq_ignore_ascii_case(&host)))
+        });
         self.update_account(config, None)?;
         Ok(serde_json::json!({ "account": account, "forgotten": fingerprint, "dav": dav }))
     }

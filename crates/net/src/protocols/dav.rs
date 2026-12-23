@@ -320,9 +320,31 @@ impl Dav {
         }
         // A refused sign-in while looking (Google's servers want OAuth) means "not here".
         self.looking_for(email, imap_host);
-        let home = starts.iter().find_map(|start| self.home_from(kind, start).ok().flatten());
+        let mut refused = None;
+        let mut home = None;
+        for start in &starts {
+            match self.home_from(kind, start) {
+                Ok(Some(found)) => {
+                    home = Some(found);
+                    break;
+                }
+                Ok(None) => {}
+                Err(e @ NetError::Untrusted(_)) => {
+                    if refused.is_none() {
+                        refused = Some(e);
+                    }
+                }
+                Err(_) => {}
+            }
+        }
         self.found();
-        Ok(home)
+        match home {
+            Some(home) => Ok(Some(home)),
+            None => match refused {
+                Some(error) => Err(error),
+                None => Ok(None),
+            },
+        }
     }
 
     /// The home at an address the user gave: the server's own address (its principal found from

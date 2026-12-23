@@ -304,6 +304,7 @@ fn measure_url_parse() {
 fn urls() {
     let u = Url::parse("HTTPS://Mail.Example.com/a/b?x=1#frag").unwrap();
     assert_eq!((u.https, u.host.as_str(), u.port, u.path.as_str()), (true, "mail.example.com", 443, "/a/b?x=1"));
+    assert_eq!(Url::parse("https://calendar.example./").unwrap().host, "calendar.example");
     assert_eq!(Url::parse("http://h:8080").unwrap().path, "/");
     assert_eq!(Url::parse("http://[::1]:99/x").unwrap().host, "::1");
     for (url, here) in [("http://[::1]:99/", true), ("http://LOCALHOST/", true), ("http://127.0.0.1:8/", true), ("http://127.0.0.2/", false)] {

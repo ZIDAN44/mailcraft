@@ -36,6 +36,15 @@ fn a_dav_server_with_an_unsupported_certificate_version_can_be_pinned() {
     assert_eq!(pinned.judge(&leaf, &[], &name, UnixTime::now(), Err(unsupported_version_error())), Ok(()));
 }
 
+#[test]
+fn an_imported_leaf_keeps_its_hostname_check_for_an_unsupported_intermediate() {
+    let leaf = server();
+    let name = ServerName::try_from("other.corp.test".to_string()).unwrap();
+    let check = own("other.corp.test", false, &[], std::slice::from_ref(&leaf), &[]);
+    assert!(check.judge(&leaf, &[], &name, UnixTime::now(), Err(unsupported_version_error())).is_err());
+    assert!(check.refused().is_some_and(|shown| shown.other_names));
+}
+
 /// Not trusted yet: refused, the refusal saying what the certificate is (for whom, by whom, until
 /// when, its fingerprint), so the user can be asked. Trusted by its fingerprint, or imported (the
 /// server's own, or the authority above it), it's taken.

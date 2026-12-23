@@ -221,9 +221,7 @@ impl Own {
             // Made out to other names (a domain's own name for its mail service's server, issue
             // #402): only the user's say, asked about as such, takes it; never a file, which says
             // nothing of the name.
-            if !unsupported_version {
-                other_names = !names_host(&names, &self.host);
-            }
+            other_names = !names_host(&names, &self.host);
         }
         if self.trusts(&found) {
             return Ok(());

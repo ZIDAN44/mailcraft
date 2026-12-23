@@ -75,7 +75,8 @@ impl Url {
         } else {
             tail.to_string()
         };
-        Ok(Url { https, host: host.to_ascii_lowercase(), port, path: spaces_escaped(path) })
+        let host = host.trim_end_matches('.').to_ascii_lowercase();
+        Ok(Url { https, host, port, path: spaces_escaped(path) })
     }
 
     /// `Location` resolved against this URL.

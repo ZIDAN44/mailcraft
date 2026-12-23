@@ -107,7 +107,14 @@ pub fn sync(dav: &Dav, at: &Where, pim: &Pim, now: i64, local: mailcraft_model::
         let found = match given {
             Some(g) => dav.home_given_at(kind, g).map(Some),
             None => match (dav.discover(kind, at.email, at.imap_host), others_server(kind, at)) {
-                (Ok(None), Some(other)) => Ok(dav.home_given_at(kind, &other).inspect_err(|e| log::info!("nothing at {other}: {e}")).ok()),
+                (Ok(None), Some(other)) => match dav.home_given_at(kind, &other) {
+                    Ok((home, found_at)) => Ok(Some((home, found_at))),
+                    Err(e @ NetError::Untrusted(_)) => Err(e),
+                    Err(e) => {
+                        log::info!("nothing at {other}: {e}");
+                        Ok(None)
+                    }
+                },
                 (found, _) => found.map(|h| h.map(|h| (h, None))),
             },
         };

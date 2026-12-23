@@ -288,9 +288,13 @@ pub(crate) fn trusted_rows(ui: &mut Ui, s: &Session, t: &Tokens, account: &str, 
     }
     let hint = tl!("An authority your organisation runs, or your mail server's own certificate (.pem, .crt, .cer)");
     // Not where the organisation doesn't allow it (issue #245).
-    let allowed = !s.org.no_certificate_exceptions;
-    if ui.add_enabled(allowed, egui::Button::new(tl!("Trust a certificate file…"))).on_hover_text(hint).clicked() {
-        acts.push(Action::TrustCertificateFile(account.to_string()));
+    let mail_server =
+        s.account(account).is_some_and(|a| a.config.jmap.is_none() && a.config.graph.is_none() && a.config.ews.is_none() && a.config.has_server());
+    if mail_server {
+        let allowed = !s.org.no_certificate_exceptions;
+        if ui.add_enabled(allowed, egui::Button::new(tl!("Trust a certificate file…"))).on_hover_text(hint).clicked() {
+            acts.push(Action::TrustCertificateFile(account.to_string()));
+        }
     }
 }
 
