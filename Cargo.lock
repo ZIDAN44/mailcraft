@@ -4237,6 +4237,7 @@ dependencies = [
  "miniz_oxide 0.9.1",
  "proptest",
  "redb",
+ "rustix 1.1.7",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

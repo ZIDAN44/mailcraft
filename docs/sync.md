@@ -221,7 +221,7 @@ A feed followed (RSS, Atom or JSON Feed) is read by `crates/net/src/protocols/we
   to the file they choose or to a temporary one to open, 4 GB at most and eight at once; a program
   is saved, never opened from MailCraft. It goes on when the item or its feed is removed, and
   Activity lists it, with **Stop**. Nothing of one stopped, by the user or by MailCraft closing,
-  is left. On Windows it's marked as from the internet before it takes its name.
+  is left. On Windows and macOS it's marked as from the internet before it takes its name.
 - Rules made for the feeds, or for one of them, mark, flag, pin, categorise or delete an item; those
   that move or copy aren't for them. They stay when the last feed goes, for those followed next:
   the feeds' account has an id (`feeds-1`) no mail account ever takes. **Focused** isn't for them, on
