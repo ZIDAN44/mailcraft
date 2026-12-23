@@ -3114,3 +3114,4 @@ count	occurrences	次
 	is from the feed “{feed}”	来自源“{feed}”
 	A feed you no longer follow	你已不再关注的源
 	An address made for you alone, as a paid podcast's, is in it too.	其中也包含专为你创建的地址，例如付费播客的地址。
+	Its sign-in from the browser goes to {server}	浏览器中的登录信息会发送到 {server}

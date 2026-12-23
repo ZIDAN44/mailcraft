@@ -3109,3 +3109,4 @@ count	occurrences	előfordulás
 	is from the feed “{feed}”	ebből a hírcsatornából való: „{feed}”
 	A feed you no longer follow	Egy már nem követett hírcsatorna
 	An address made for you alone, as a paid podcast's, is in it too.	A csak Önnek készült cím, például egy fizetős podcasté, is benne van.
+	Its sign-in from the browser goes to {server}	A böngészőben végzett bejelentkezése ide megy: {server}

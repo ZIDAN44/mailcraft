@@ -3109,3 +3109,4 @@ count	occurrences	repeticiones
 	is from the feed “{feed}”	es de la fuente «{feed}»
 	A feed you no longer follow	Una fuente que ya no sigues
 	An address made for you alone, as a paid podcast's, is in it too.	También incluye las direcciones creadas solo para ti, como la de un pódcast de pago.
+	Its sign-in from the browser goes to {server}	Su inicio de sesión del navegador va a {server}

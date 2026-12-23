@@ -3123,3 +3123,4 @@ count	occurrences	opakovaní
 	is from the feed “{feed}”	je z kanála „{feed}“
 	A feed you no longer follow	Kanál, ktorý už nesledujete
 	An address made for you alone, as a paid podcast's, is in it too.	Je v ňom aj adresa vytvorená len pre vás, napríklad adresa plateného podcastu.
+	Its sign-in from the browser goes to {server}	Prihlásenie z prehliadača ide na {server}

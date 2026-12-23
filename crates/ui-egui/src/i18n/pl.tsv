@@ -3122,3 +3122,4 @@ count	occurrences	wystąpieniach
 	is from the feed “{feed}”	jest z kanału „{feed}”
 	A feed you no longer follow	Kanał, którego już nie obserwujesz
 	An address made for you alone, as a paid podcast's, is in it too.	Jest w niej także adres utworzony tylko dla Ciebie, na przykład płatnego podcastu.
+	Its sign-in from the browser goes to {server}	Logowanie z przeglądarki trafia do {server}

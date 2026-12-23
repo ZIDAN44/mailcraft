@@ -3104,3 +3104,4 @@ count	occurrences	פעמים
 	is from the feed “{feed}”	מהעדכון „{feed}”
 	A feed you no longer follow	עדכון שכבר אין מעקב אחריו
 	An address made for you alone, as a paid podcast's, is in it too.	גם כתובת שנוצרה רק עבורך, כמו זו של פודקאסט בתשלום, נמצאת בו.
+	Its sign-in from the browser goes to {server}	הכניסה שלו מהדפדפן נשלחת אל {server}

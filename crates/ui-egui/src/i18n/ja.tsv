@@ -3105,3 +3105,4 @@ count	occurrences	回
 	is from the feed “{feed}”	フィード「{feed}」の記事
 	A feed you no longer follow	購読をやめたフィード
 	An address made for you alone, as a paid podcast's, is in it too.	有料ポッドキャストなど、あなた専用に作られたアドレスも含まれます。
+	Its sign-in from the browser goes to {server}	ブラウザーでのサインイン情報が {server} に送られます

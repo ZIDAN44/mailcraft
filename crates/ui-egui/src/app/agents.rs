@@ -222,7 +222,7 @@ impl MailApp {
         }
         self.ui.agents.next = self.ui.agents.next.wrapping_add(1);
         let ticket = self.ui.agents.next;
-        let shown = shown_params(&ldap::covered(command, &params));
+        let shown = shown_params(&unsaid::covered(&params));
         let (about, binds) = self.agent_question(command, &params);
         // Nothing being written: nothing to ask about (found in review: one written before Allow
         // was sent, never asked about).
@@ -769,21 +769,17 @@ impl MailApp {
         {
             on = given.remove("on");
         }
-        // A directory's password is never shown: that there's one is, where the words don't say so.
-        let password = rest.as_object_mut().filter(|_| command.starts_with("ldap.")).and_then(|p| p.remove("password"));
         let unsaid = unsaid::params(&rest, |without| {
             let mut without = without.clone();
             if let Some(given) = without.as_object_mut() {
                 given.extend(on.iter().map(|on| ("on".to_string(), on.clone())));
-                given.extend(password.iter().map(|p| ("password".to_string(), p.clone())));
             }
             self.described_in_words(command, &without) == words
         });
-        let covered = password.is_some() && self.described_in_words(command, &rest) == words;
         // Whom it mails besides, apart from the words: a param that stops or changes that isn't
         // said by it (`notify`).
         let told = self.described_told(command, params).into_iter().chain(self.described_encryption(command, params));
-        named.into_iter().chain(words).chain(told).chain(unsaid).chain(covered.then(|| "password: •••".to_string())).collect()
+        named.into_iter().chain(words).chain(told).chain(unsaid).collect()
     }
 
     /// What a command's params name, in words (issue #255: only the JSON was shown, a meeting

@@ -3108,3 +3108,4 @@ count	occurrences	ripetizioni
 	is from the feed “{feed}”	viene dal feed «{feed}»
 	A feed you no longer follow	Un feed che non segui più
 	An address made for you alone, as a paid podcast's, is in it too.	Contiene anche gli indirizzi creati solo per te, come quello di un podcast a pagamento.
+	Its sign-in from the browser goes to {server}	Il suo accesso dal browser va a {server}

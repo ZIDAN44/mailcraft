@@ -224,6 +224,10 @@ impl MailApp {
         // The one the check signs in to, as it chooses it (found in the thirteenth review: this
         // chose JMAP first and the check POP, on a POP account given a JMAP address).
         let incoming = |a: &mailcraft_engine::model::AccountConfig| match a.incoming_server() {
+            // Looked for where the address's domain says it is.
+            IncomingServer::Ews(mailcraft_engine::model::EWS_AUTODISCOVER) => {
+                Some(format!("{} (Autodiscover)", whole(a.email.rsplit('@').next().unwrap_or_default())))
+            }
             IncomingServer::Graph(u) | IncomingServer::Ews(u) | IncomingServer::Jmap(u) => Some(whole(u)),
             IncomingServer::Pop(srv) => Some(at(srv)),
             IncomingServer::Imap(srv) => (!srv.host.trim().is_empty()).then(|| at(srv)),
@@ -265,6 +269,28 @@ impl MailApp {
                 out.push(tl!("Mail deleted here for good is deleted from the POP server").to_string());
             }
         }
+        // One given, and the servers it's sent to (never the password itself): the words named
+        // the servers alone, and said nothing of it. Sent to none (the sign-in is in the browser,
+        // or the outgoing server takes none), it's only said to be given.
+        let given = |key: &str| params.get(key).and_then(Value::as_str).is_some_and(|p| !p.is_empty());
+        let own = c.smtp_username.is_some();
+        let sends = outgoing(&c).filter(|_| c.smtp_sign_in != mailcraft_engine::model::SignInMethod::None);
+        // One that signs in in the browser has no password to send, and calendars alone aren't
+        // checked before they're added.
+        let by_password = c.oauth.is_none() && c.graph.is_none();
+        let sent = by_password && !(check && params.get("dav").is_some_and(Value::is_string));
+        let mut goes = Vec::new();
+        for (key, servers) in [("password", [incoming(&c), sends.clone().filter(|_| !own)]), ("smtpPassword", [None, sends.clone().filter(|_| own)])]
+        {
+            if !given(key) {
+                continue;
+            }
+            let to: Vec<String> = servers.into_iter().flatten().filter(|_| sent).collect();
+            if to.is_empty() {
+                goes.push(super::unsaid::is_given(key));
+            }
+            goes.extend(to.into_iter().map(|server| tf!("A new password goes to {server}", server = server)));
+        }
         if let Some(k) = &kept {
             if k.sign_in != c.sign_in {
                 out.push(tf!("Sign-in: {method}", method = crate::dialogs::sign_in_method_name(c.sign_in)));
@@ -290,12 +316,18 @@ impl MailApp {
             // whatever made it ask; a change's, where it signs in elsewhere or otherwise (found in
             // the fifteenth review: the outgoing server's own went to a new outgoing server, said
             // of neither, when the incoming one's alone was given).
-            let given = |key: &str| params.get(key).and_then(Value::as_str).is_some_and(|p| !p.is_empty());
-            if check || !out.is_empty() {
+            // A sign-in in the browser goes where a change of its servers says; its check sends none.
+            if !by_password {
+                if !check && !out.is_empty() {
+                    let servers = [incoming(&c), sends].into_iter().flatten();
+                    let said: Vec<String> = servers.map(|server| tf!("Its sign-in from the browser goes to {server}", server = server)).collect();
+                    out.extend(said);
+                }
+            } else if check || !out.is_empty() {
                 if let Some(i) = incoming(&c).filter(|_| !given("password")) {
                     out.push(tf!("The password it has goes to {server}", server = i));
                 }
-                match (outgoing(&c), c.smtp_username.is_some()) {
+                match (sends, own) {
                     (Some(o), true) if !given("smtpPassword") => {
                         out.push(tf!("The outgoing server's password it has goes to {server}", server = o));
                     }
@@ -307,6 +339,7 @@ impl MailApp {
                 out.push(tf!("Name: {name}", name = whole(&c.name)));
             }
         }
+        out.extend(goes);
         out
     }
 

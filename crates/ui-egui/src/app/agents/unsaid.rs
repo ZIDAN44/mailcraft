@@ -11,6 +11,33 @@ use super::shown::whole;
 /// field not yet looked into is shown whole, all it holds with it.
 const LOOKS_MAX: usize = 400;
 
+/// The params that are secrets, whichever command's: the question says one is given, never what
+/// it is (whoever stands by, or a screenshot, would have it).
+const SECRETS: [&str; 4] = ["password", "smtpPassword", "passphrase", "pin"];
+/// What's shown in a secret's place.
+const COVERED: &str = "•••";
+
+/// `params` as the question's details show them: the secrets covered, however deep. One left
+/// empty is shown as it is: none is given.
+pub(super) fn covered(params: &Value) -> Value {
+    match params {
+        Value::Object(fields) => fields.iter().map(|(name, value)| (name.clone(), covered_as(name, value))).collect(),
+        Value::Array(items) => items.iter().map(covered).collect(),
+        other => other.clone(),
+    }
+}
+
+/// `value` as it's shown under `name`.
+fn covered_as(name: &str, value: &Value) -> Value {
+    let empty = value.is_null() || value.as_str().is_some_and(str::is_empty);
+    if SECRETS.contains(&name) && !empty { Value::from(COVERED) } else { covered(value) }
+}
+
+/// The line that says a secret is given, for words that can't say where it goes.
+pub(super) fn is_given(name: &str) -> String {
+    tf!("{name}: {value}", name = name, value = COVERED)
+}
+
 /// Where a field is among the params: a name, or a place in a list.
 enum Step {
     Key(String),
@@ -91,7 +118,8 @@ fn remove(value: &mut Value, at: &[Step]) {
     }
 }
 
-/// The line for the field at `at`: its name as the params have it, and its value.
+/// The line for the field at `at`: its name as the params have it, and its value (a secret's
+/// covered).
 fn line(at: &[Step], value: &Value) -> String {
     let mut name = String::new();
     for step in at {
@@ -104,9 +132,11 @@ fn line(at: &[Step], value: &Value) -> String {
             Step::At(i) => name.push_str(&format!("[{i}]")),
         }
     }
-    let value = match value {
-        Value::String(text) => text.clone(),
-        other => serde_json::to_string(other).unwrap_or_default(),
+    // The name it's under: a list's items are under the list's.
+    let under = at.iter().rev().find_map(|s| if let Step::Key(k) = s { Some(k.as_str()) } else { None }).unwrap_or_default();
+    let value = match covered_as(under, value) {
+        Value::String(text) => text,
+        other => serde_json::to_string(&other).unwrap_or_default(),
     };
     tf!("{name}: {value}", name = whole(&name), value = whole(&value))
 }

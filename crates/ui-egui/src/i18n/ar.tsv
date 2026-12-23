@@ -3113,3 +3113,4 @@ count	occurrences	مرات
 	is from the feed “{feed}”	من الخلاصة «{feed}»
 	A feed you no longer follow	خلاصة لم تعد تتابعها
 	An address made for you alone, as a paid podcast's, is in it too.	يتضمن أيضًا أي عنوان أُنشئ لك وحدك، مثل عنوان بودكاست مدفوع.
+	Its sign-in from the browser goes to {server}	يذهب تسجيل دخوله من المتصفح إلى {server}

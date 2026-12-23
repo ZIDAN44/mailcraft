@@ -283,3 +283,105 @@ fn where_a_closed_message_is_kept_is_said() {
     assert!(about.iter().any(|l| l.contains("it isn't saved in Drafts: it's kept on this computer")), "{about:?}");
     assert!(!about.iter().any(|l| l == "Closed, and kept in Drafts"), "{about:?}");
 }
+
+/// A password an agent gives for an account, its outgoing server or its calendar's was in the
+/// question in full, where only a directory's and a news feed's were covered. That one is given is
+/// said, never what it is, whichever command takes it.
+#[test]
+fn no_secret_given_is_shown() {
+    let (mut a, _) = app("agents-secrets");
+    a.run("options.agents", json!({"on": true}));
+    a.run("options.agentsRun", json!({"on": true}));
+    let own = json!({"email": "riley@own.example", "password": "pw", "smtpUsername": "relay", "smtpPassword": "pw2"});
+    let own = a.session.run("account.add", &own).unwrap()["account"].as_str().unwrap().to_string();
+    a.session.take_jobs();
+    let docs: Vec<(&'static str, &'static str)> = a.session.registry().all().iter().map(|c| (c.id, c.params)).collect();
+    let mut ask = |command: &str, params: serde_json::Value| {
+        let answer = a.agent_request("engine.execute", &json!({"command": command, "params": params}));
+        let AgentAnswer::Asking(ticket) = answer else { return None };
+        let q = a.ui.agents.asks.last().unwrap().clone();
+        a.agent_withdraw(ticket);
+        assert!(!format!("{:?}{}", q.about, q.shown).contains("hunter2"), "{command}: {:?} {}", q.about, q.shown);
+        Some(q)
+    };
+    for (command, params) in [
+        ("account.add", json!({"email": "zoe@own.example", "password": "hunter2", "smtpUsername": "relay", "smtpPassword": "hunter2"})),
+        ("account.check", json!({"email": "zoe@own.example", "password": "hunter2", "smtpUsername": "relay", "smtpPassword": "hunter2"})),
+        ("account.update", json!({"account": "sample", "smtpUsername": "relay", "smtpPassword": "hunter2"})),
+        ("account.setPassword", json!({"account": "sample", "password": "hunter2"})),
+        ("account.dav", json!({"account": "sample", "caldav": "https://dav.example.org/", "username": "zoe", "password": "hunter2"})),
+    ] {
+        let q = ask(command, params.clone()).unwrap_or_else(|| panic!("{command} isn't asked about"));
+        for secret in ["password", "smtpPassword"].iter().filter(|s| params.get(**s).is_some()) {
+            assert!(q.shown.contains(&format!("\"{secret}\": \"•••\"")), "{command} {secret}: {}", q.shown);
+            let line = format!("{secret}: •••");
+            let said = q.about.iter().any(|l| *l == line || l.starts_with("A new password goes to "));
+            assert!(said, "{command} {secret}: {:?}", q.about);
+        }
+    }
+    // Each server a password goes to; one left empty isn't said to be given; one further in is
+    // covered too.
+    let check = json!({"email": "zoe@own.example", "password": "hunter2", "smtpUsername": "relay", "smtpPassword": "hunter2"});
+    let about = ask("account.check", check).unwrap().about;
+    for server in ["mail.own.example:993, SSL/TLS", "mail.own.example:465, SSL/TLS"] {
+        assert!(about.contains(&format!("A new password goes to {server}")), "{server}: {about:?}");
+    }
+    let q = ask("account.add", json!({"email": "zoe@own.example", "password": "", "deferSignIn": true})).unwrap();
+    assert!(!format!("{:?}{}", q.about, q.shown).contains("•••"), "{:?} {}", q.about, q.shown);
+    let others = json!([{"host": "dc2.own.example", "port": 636, "security": "tls", "password": "hunter2"}]);
+    ask("ldap.add", json!({"host": "ldap.own.example", "others": others})).unwrap();
+    // A change of an account that is kept says it as a check does.
+    let about = ask("account.update", json!({"account": own, "smtpPassword": "hunter2"})).unwrap().about;
+    assert!(about.iter().any(|l| l == "A new password goes to mail.own.example:465, SSL/TLS"), "{about:?}");
+    // One that no server is sent is said to be given, and to go nowhere.
+    let unsent = [
+        (json!({"account": own, "smtpPassword": "hunter2", "smtpSignIn": "none"}), "smtpPassword: •••"),
+        (json!({"email": "zoe@own.example", "graph": true, "password": "hunter2"}), "password: •••"),
+        (json!({"email": "zoe@own.example", "dav": "https://dav.own.example/", "password": "hunter2"}), "password: •••"),
+    ];
+    for (params, line) in unsent {
+        let about = ask("account.check", params).unwrap().about;
+        assert!(about.iter().any(|l| l == line) && !about.iter().any(|l| l.starts_with("A new password goes to ")), "{line}: {about:?}");
+    }
+    let about = ask("account.check", json!({"email": "zoe@own.example", "password": "hunter2", "smtpSignIn": "none"})).unwrap().about;
+    assert_eq!(about.iter().filter(|l| l.contains("password")).collect::<Vec<_>>(), ["A new password goes to mail.own.example:993, SSL/TLS"]);
+    let about = ask("account.check", json!({"email": "zoe@own.example", "ews": true, "password": "hunter2"})).unwrap().about;
+    assert!(about.iter().any(|l| l == "A new password goes to own.example (Autodiscover)"), "{about:?}");
+    // Whatever command names one of these among its params.
+    let mut taken = 0;
+    for (command, doc) in docs {
+        for name in mailcraft_engine::agents::params_named(doc) {
+            let low = name.to_lowercase();
+            if ["password", "passphrase", "secret"].iter().any(|s| low.ends_with(s)) || low == "pin" {
+                taken += 1;
+                ask(command, json!({name: "hunter2"}));
+            }
+        }
+    }
+    assert!(taken >= 10, "{taken}: the commands' own account of their params isn't read as it's written");
+}
+
+/// An account that signs in in the browser has no password to send: a check of it sends nothing,
+/// and a change of its servers sends them that sign-in, said as what it is.
+#[test]
+fn a_sign_in_from_the_browser_isnt_called_a_password() {
+    let (mut a, _) = app("agents-browser-sign-in");
+    a.run("options.agents", json!({"on": true}));
+    a.run("options.agentsRun", json!({"on": true}));
+    let id = a.session.run("account.add", &json!({"email": "riley@own.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    a.session.take_jobs();
+    a.session.accounts.iter_mut().find(|x| x.config.id == id).unwrap().config.oauth = Some("google".into());
+    let mut about = |command: &str, params: serde_json::Value| {
+        let AgentAnswer::Asking(ticket) = a.agent_request("engine.execute", &json!({"command": command, "params": params})) else {
+            panic!("{command}")
+        };
+        let about = a.ui.agents.asks.last().unwrap().about.clone();
+        a.agent_withdraw(ticket);
+        about
+    };
+    let check = about("account.check", json!({"account": id}));
+    assert!(!check.iter().any(|l| l.contains(" goes to ")), "{check:?}");
+    let change = about("account.update", json!({"account": id, "imapHost": "imap.elsewhere.example"}));
+    assert!(change.iter().any(|l| l.starts_with("Its sign-in from the browser goes to imap.elsewhere.example")), "{change:?}");
+    assert!(!change.iter().any(|l| l.contains("password")), "{change:?}");
+}

@@ -3108,3 +3108,4 @@ count	occurrences	회
 	is from the feed “{feed}”	피드 "{feed}"의 항목임
 	A feed you no longer follow	더 이상 구독하지 않는 피드
 	An address made for you alone, as a paid podcast's, is in it too.	유료 팟캐스트처럼 나만을 위해 만들어진 주소도 포함됩니다.
+	Its sign-in from the browser goes to {server}	브라우저 로그인 정보가 {server}(으)로 전송됩니다

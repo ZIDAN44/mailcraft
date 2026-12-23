@@ -3104,3 +3104,4 @@ count	occurrences	tillfällen
 	is from the feed “{feed}”	kommer från flödet ”{feed}”
 	A feed you no longer follow	Ett flöde som du inte längre följer
 	An address made for you alone, as a paid podcast's, is in it too.	En adress som gjorts bara för dig, till exempel en betald podds, finns också med.
+	Its sign-in from the browser goes to {server}	Inloggningen från webbläsaren skickas till {server}

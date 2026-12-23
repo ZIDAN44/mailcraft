@@ -3108,3 +3108,4 @@ count	occurrences	apariții
 	is from the feed “{feed}”	este din fluxul „{feed}”
 	A feed you no longer follow	Un flux pe care nu îl mai urmărești
 	An address made for you alone, as a paid podcast's, is in it too.	Conține și adresele create doar pentru tine, cum ar fi cea a unui podcast plătit.
+	Its sign-in from the browser goes to {server}	Conectarea din browser merge la {server}

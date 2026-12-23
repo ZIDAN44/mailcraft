@@ -3104,3 +3104,4 @@ count	occurrences	forekomster
 	is from the feed “{feed}”	er fra feedet ”{feed}”
 	A feed you no longer follow	Et feed, du ikke længere følger
 	An address made for you alone, as a paid podcast's, is in it too.	En adresse, der er lavet kun til dig, f.eks. en betalt podcasts, er også med.
+	Its sign-in from the browser goes to {server}	Dens login fra browseren sendes til {server}

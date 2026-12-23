@@ -3122,3 +3122,4 @@ count	occurrences	повторений
 	is from the feed “{feed}”	из канала «{feed}»
 	A feed you no longer follow	Канал, который вы больше не читаете
 	An address made for you alone, as a paid podcast's, is in it too.	В него попадут и адреса, созданные только для вас, например платного подкаста.
+	Its sign-in from the browser goes to {server}	Вход, выполненный в браузере, отправляется на {server}

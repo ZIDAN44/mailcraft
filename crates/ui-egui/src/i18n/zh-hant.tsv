@@ -3117,3 +3117,4 @@ count	occurrences	次
 	is from the feed “{feed}”	來自摘要「{feed}」
 	A feed you no longer follow	您已不再追蹤的摘要
 	An address made for you alone, as a paid podcast's, is in it too.	其中也包含專為您建立的位址，例如付費 Podcast 的位址。
+	Its sign-in from the browser goes to {server}	瀏覽器中的登入資訊會傳送到 {server}

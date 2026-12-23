@@ -3109,3 +3109,4 @@ count	occurrences	occurrences
 	is from the feed “{feed}”	vient du flux « {feed} »
 	A feed you no longer follow	Un flux que vous ne suivez plus
 	An address made for you alone, as a paid podcast's, is in it too.	Une adresse créée pour vous seul, comme celle d’un podcast payant, y figure aussi.
+	Its sign-in from the browser goes to {server}	Sa connexion faite dans le navigateur part vers {server}

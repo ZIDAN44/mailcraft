@@ -3109,3 +3109,4 @@ count	occurrences	ocorrências
 	is from the feed “{feed}”	for do feed “{feed}”
 	A feed you no longer follow	Um feed que você não segue mais
 	An address made for you alone, as a paid podcast's, is in it too.	Endereços criados só para você, como o de um podcast pago, também ficam nela.
+	Its sign-in from the browser goes to {server}	O login feito no navegador vai para {server}
