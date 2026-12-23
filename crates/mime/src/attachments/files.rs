@@ -180,6 +180,15 @@ pub(crate) fn attachment_name(given: Option<&str>, mime: &str, data: &[u8], inde
     }
 }
 
+/// The ending a video attachment is given to a decoder with: its name's when that's a video's,
+/// otherwise `mp4`. Whatever a sender calls a video, it never goes to one as another kind of file.
+pub fn video_extension(name: &str) -> &'static str {
+    const VIDEOS: [&str; 19] =
+        ["mp4", "m4v", "mov", "qt", "webm", "mkv", "avi", "wmv", "asf", "flv", "mpg", "mpeg", "m2v", "ts", "mts", "m2ts", "3gp", "3g2", "ogv"];
+    let ending = name.rsplit_once('.').map(|(_, e)| e.trim().to_ascii_lowercase()).unwrap_or_default();
+    VIDEOS.into_iter().find(|v| *v == ending).unwrap_or("mp4")
+}
+
 /// Whether opening this attachment would run code: a program, script, installer, shortcut, disk
 /// image and so on. MailCraft never asks another app to open such a file; the user may still save
 /// it. As with the operating system, only the last extension decides, so `report.pdf.exe` counts.
@@ -473,6 +482,22 @@ mod tests {
         ];
         for name in safe {
             assert!(!runs_code(name), "{name} should not count as code");
+        }
+    }
+
+    /// A video goes to a decoder as a video, whatever its name says it is.
+    #[test]
+    fn a_video_is_handed_on_as_a_video() {
+        for (name, ending) in [
+            ("clip.MOV", "mov"),
+            ("a.b.webm", "webm"),
+            ("clip.lnk", "mp4"),
+            ("x.library-ms", "mp4"),
+            ("clip.mp4.exe", "mp4"),
+            ("clip", "mp4"),
+            ("", "mp4"),
+        ] {
+            assert_eq!(video_extension(name), ending, "{name}");
         }
     }
 

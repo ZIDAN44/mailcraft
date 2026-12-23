@@ -3,7 +3,7 @@
 //! the frame that first showed the message: on a real file, reading a message to write its
 //! 1.7 MB video held that frame for 12 ms.
 //!
-//! A chip asks each frame it's drawn; what it asked for and no longer asks (its message left)
+//! A video's preview asks each frame it's drawn; what it asked for and no longer asks (its message left)
 //! is let go of, and its work, when it hasn't run yet, does nothing. Where there are no threads
 //! (the tests) the work is done in the window as it's handed over.
 
@@ -49,7 +49,7 @@ enum Made {
     Frame(Option<Pixels>),
 }
 
-/// The video thumbnails' work, asked for by the chips and handed to the pictures lane.
+/// The video thumbnails' work, asked for by their previews and handed to the pictures lane.
 #[derive(Default)]
 pub(crate) struct Videos {
     wanted: Vec<((Id, Stage), Job)>,
@@ -131,7 +131,7 @@ impl Videos {
                         return;
                     }
                     let stage = id.1;
-                    // A decoder that panics leaves the chip with its kind's icon, and nothing else.
+                    // A decoder that panics is a video with no preview, and nothing else.
                     let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| make(&id.0, job))).unwrap_or_else(|_| {
                         log::warn!("a video's thumbnail couldn't be made (the decoder failed)");
                         match stage {
@@ -161,10 +161,12 @@ fn make((key, index): &Id, job: Job) -> Made {
             let data = mime::attachment_data(&raw, *index)?;
             // Named for the attachment, so that two of one name have each its own (and the
             // decoder its own frame of each): of this data folder (the scratch folder is the
-            // user's, which a portable copy shares), this message and this attachment in it.
+            // user's, which a portable copy shares), this message and this attachment in it. Its
+            // ending is a video's, never the sender's own: the system's thumbnailers go by it, and
+            // a shortcut or a document sent as `video/mp4` would go to whatever reads those.
             let dir = crate::scratch_dir("thumbs")?;
             let whose = mailcraft_engine::store::fnv64(&format!("{}\n{}", store.root().to_string_lossy(), key.to_id()));
-            let path = dir.join(format!("{whose:016x}-{index}-{}", mime::sanitize_filename(&name)));
+            let path = dir.join(format!("{whose:016x}-{index}.{}", mime::video_extension(&name)));
             std::fs::write(&path, &data).ok()?;
             Some(path)
         })()),

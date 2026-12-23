@@ -315,7 +315,7 @@ fn attachments_strip(s: &Session, st: &mut UiState, ui: &mut Ui, o: &Open<'_>, f
     // Wrapped into rows, scrolling past three, as Outlook's are.
     widgets::chip_grid(ui, egui::Id::unique(("attachments", r.key.to_id())), files.len(), 240.0, 400.0, CHIP_H, 3, |ui, i, w| {
         if let Some(a) = files.get(i) {
-            attachment_card(s, st, ui, &r.key, a, w, acts);
+            attachment_card(st, ui, &r.key, a, w, acts);
         }
     });
     ui.add_space(10.0);

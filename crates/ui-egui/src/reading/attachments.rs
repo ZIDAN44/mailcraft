@@ -14,37 +14,34 @@ pub(super) fn kind_icon(k: AttachmentKind) -> Icon {
     }
 }
 
-/// A frame of a video attachment, asked of the platform (which may take a moment).
-pub(super) fn video_preview(
-    s: &Session,
-    st: &mut UiState,
-    ctx: &egui::Context,
-    key: &MessageKey,
-    a: &mime::AttachmentInfo,
-) -> Option<egui::TextureHandle> {
+/// A frame of a video attachment, asked of the platform (which may take a moment). Only for one
+/// the user clicked, never for a message shown: the frame is made by a program that decodes
+/// whatever the sender put in the file, often one with no sandbox (ffmpeg).
+fn video_frame(s: &Session, st: &mut UiState, ctx: &egui::Context, key: &MessageKey, a: &mime::AttachmentInfo) -> Got {
     let id = (key.clone(), a.index);
     let now = st.pictures.frame();
+    let got = |t: Option<egui::TextureHandle>| t.map_or(Got::Failed, Got::Ready);
     if let Some(t) = st.video_thumbs.get(&id, now) {
-        return t;
-    }
-    // As many shown in this frame as are kept: this chip shows its kind's icon (one past them
-    // was read, written and decoded again every frame).
-    if st.video_thumbs.full_of(now) {
-        return None;
+        return got(t);
     }
     // The platform's decoder reads files, and the browser has none.
     if !st.has_files {
-        return None;
+        return Got::Failed;
+    }
+    // Its text first, the video still coming (issue #24): it isn't in the cache yet, and one that
+    // can't be read there is noted as having no frame.
+    if s.reading.as_ref().is_some_and(|r| r.key == *key && r.text_first) {
+        return Got::Pending;
     }
     let path = match st.video_files.get(&id) {
         Some(p) => p.clone(),
         // The platform's decoder reads files: the attachment is put in one, on the pictures
-        // lane (its kind's icon meanwhile).
+        // lane.
         None => match st.videos.file(key, a.index, &a.name, s.store.as_ref()) {
-            None => return None,
+            None => return Got::Pending,
             Some(None) => {
-                st.video_thumbs.keep(id, None, now);
-                return None;
+                st.video_thumbs.keep_anyway(id, None, now);
+                return Got::Failed;
             }
             Some(Some(p)) => {
                 st.video_files.insert(id.clone(), p.clone());
@@ -63,19 +60,20 @@ pub(super) fn video_preview(
     };
     let Some(pixels) = pixels else {
         ctx.request_repaint_after(std::time::Duration::from_millis(250));
-        return None;
+        return Got::Pending;
     };
     let tex = pixels.map(|(image, options)| ctx.load_texture(format!("video-{}-{}", key.to_id(), a.index), image, options));
     // Made into its thumbnail: the platform's frame isn't needed while that's kept (one that
     // couldn't be made stays noted, so it isn't asked for again).
-    if st.video_thumbs.keep(id, tex.clone(), now) && st.video_frames.get(&path).is_some_and(|(f, _)| matches!(f, crate::VideoFrame::Ready(_))) {
+    st.video_thumbs.keep_anyway(id, tex.clone(), now);
+    if st.video_frames.get(&path).is_some_and(|(f, _)| matches!(f, crate::VideoFrame::Ready(_))) {
         st.video_frames.remove(&path);
     }
-    tex
+    got(tex)
 }
 
 /// Most video thumbnails kept (those shown least recently go first, never one shown in this
-/// frame; past them, one more isn't kept).
+/// frame: a message with more of them clicked keeps those too while it's shown).
 pub(crate) const VIDEO_THUMBS: usize = 64;
 
 /// Most frames kept that the platform made and no thumbnail was made of yet (their message
@@ -146,21 +144,17 @@ pub(crate) fn decode_pixels(data: &[u8], max: u32, limit: u32) -> Option<(egui::
 /// name and size, and a ▾ menu. Double-click opens it; right-click gives the menu too; dragging it
 /// out (once the pointer moves) copies the file to another app. The chip senses the pointer under
 /// its button, so a press on ▾ or the chip never starts a drag by itself.
-pub(super) fn attachment_card(
-    s: &Session,
-    st: &mut UiState,
-    ui: &mut Ui,
-    key: &MessageKey,
-    a: &mime::AttachmentInfo,
-    w: f32,
-    acts: &mut Vec<Action>,
-) {
+pub(super) fn attachment_card(st: &mut UiState, ui: &mut Ui, key: &MessageKey, a: &mime::AttachmentInfo, w: f32, acts: &mut Vec<Action>) {
     let t = st.tokens;
     let kind = a.kind();
     let thumb = match kind {
         AttachmentKind::Image => st.pictures.get(key, a.index, Want::Thumb).ready(),
         AttachmentKind::Pdf => st.pictures.get(key, a.index, Want::PdfFirst).ready(),
-        AttachmentKind::Video => video_preview(s, st, ui.ctx(), key, a),
+        // The frame made when it was clicked; its kind's icon till then ([`video_frame`]).
+        AttachmentKind::Video => {
+            let now = st.pictures.frame();
+            st.video_thumbs.get(&(key.clone(), a.index), now).flatten()
+        }
         _ => None,
     };
     // The Craft app for the file, when it's installed.
@@ -378,6 +372,7 @@ pub(crate) enum Shown {
     Office(mime::office::Preview),
     Pdf,
     Picture,
+    Video,
     Nothing,
 }
 
@@ -392,8 +387,8 @@ pub(crate) struct ShownAttachment {
     shown: Arc<Shown>,
 }
 
-/// The attachment, as the reading pane previews it: a picture at the pane's width, a PDF's
-/// pages, text, an attached email, a Word document, an Excel workbook or a PowerPoint
+/// The attachment, as the reading pane previews it: a picture at the pane's width, a frame of a
+/// video, a PDF's pages, text, an attached email, a Word document, an Excel workbook or a PowerPoint
 /// presentation's slides; other files say there's no preview, with Open and Save As. `parsed`
 /// is the message shown, which the attachment is part of.
 pub(super) fn attachment_preview(
@@ -410,9 +405,10 @@ pub(super) fn attachment_preview(
     let shown = match kept {
         Some(k) => k.shown.clone(),
         None => {
-            // A picture or a PDF is read with the message's others (`Pictures`), not here.
+            // A picture or a PDF is read with the message's others (`Pictures`), a video written
+            // to a file (`Videos`), not here.
             let data = match a.kind() {
-                AttachmentKind::Image | AttachmentKind::Pdf => None,
+                AttachmentKind::Image | AttachmentKind::Pdf | AttachmentKind::Video => None,
                 _ => s.store.as_ref().and_then(|st| st.read_body(key)).and_then(|raw| shown_data(&raw, a)),
             };
             let shown = Arc::new(read_shown(a, data.as_deref()));
@@ -422,18 +418,14 @@ pub(super) fn attachment_preview(
     };
     let width = ui.available_width();
     match shown.as_ref() {
-        Shown::Picture => match st.pictures.get(key, a.index, Want::Big) {
-            Got::Ready(tex) => {
-                let sz = tex.size_vec2();
-                let scale = (width / sz.x).min(1.0);
-                ui.add(egui::Image::new(&tex).fit_to_exact_size(sz * scale));
-            }
-            Got::Pending => {
-                ui.add_space(30.0);
-                ui.vertical_centered(|ui| ui.spinner());
-            }
-            Got::Failed => no_preview(&t, ui, a, acts),
-        },
+        Shown::Picture => {
+            let got = st.pictures.get(key, a.index, Want::Big);
+            picture(&t, ui, got, width, a, acts);
+        }
+        Shown::Video => {
+            let got = video_frame(s, st, ui.ctx(), key, a);
+            picture(&t, ui, got, width, a, acts);
+        }
         Shown::Pdf => pdf_pages(st, ui, key, a, width, acts),
         Shown::Text { header, text } => {
             if !header.is_empty() {
@@ -460,6 +452,22 @@ pub(super) fn attachment_preview(
     }
 }
 
+/// A picture (or a video's frame) as it's previewed: at most `width` wide, or that there's none.
+fn picture(t: &Tokens, ui: &mut Ui, got: Got, width: f32, a: &mime::AttachmentInfo, acts: &mut Vec<Action>) {
+    match got {
+        Got::Ready(tex) => {
+            let sz = tex.size_vec2();
+            let scale = (width / sz.x).min(1.0);
+            ui.add(egui::Image::new(&tex).fit_to_exact_size(sz * scale));
+        }
+        Got::Pending => {
+            ui.add_space(30.0);
+            ui.vertical_centered(|ui| ui.spinner());
+        }
+        Got::Failed => no_preview(t, ui, a, acts),
+    }
+}
+
 /// The bytes an attachment is previewed from: a text file read in the charset it names, as UTF-8
 /// (its bytes as they came, which Open and Save take, would show a file in Windows-1252 with
 /// replacement characters), anything else as it came.
@@ -479,7 +487,7 @@ pub(crate) fn previewed_text(raw: &[u8], a: &mime::AttachmentInfo) -> Option<Str
     }
 }
 
-/// Read an attachment once for its preview (a picture or a PDF needs no bytes here).
+/// Read an attachment once for its preview (a picture, a PDF or a video needs no bytes here).
 pub(super) fn read_shown(a: &mime::AttachmentInfo, data: Option<&[u8]>) -> Shown {
     let kind = a.kind();
     if kind == AttachmentKind::Image {
@@ -487,6 +495,9 @@ pub(super) fn read_shown(a: &mime::AttachmentInfo, data: Option<&[u8]>) -> Shown
     }
     if kind == AttachmentKind::Pdf {
         return Shown::Pdf;
+    }
+    if kind == AttachmentKind::Video {
+        return Shown::Video;
     }
     let Some(data) = data else { return Shown::Nothing };
     if let Some(p) = mime::office::preview(&a.name, &a.mime, data) {

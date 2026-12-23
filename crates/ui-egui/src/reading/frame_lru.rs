@@ -29,15 +29,8 @@ impl<K: Eq + Hash + Clone, V: Clone, const CAP: usize> FrameLru<K, V, CAP> {
         Some(v.clone())
     }
 
-    /// Whether as many are kept as may be, every one of them shown in frame `now` (none can go
-    /// for another).
-    pub(crate) fn full_of(&self, now: u64) -> bool {
-        self.each.len() >= CAP && self.each.values().all(|(_, used)| *used == now)
-    }
-
-    /// Room for one more, those shown least recently let go (never one shown in `now`); whether
-    /// there is room now.
-    fn make_room(&mut self, now: u64) -> bool {
+    /// Room for one more, those shown least recently let go (never one shown in `now`).
+    fn make_room(&mut self, now: u64) {
         while self.each.len() >= CAP {
             let Some(oldest) = self.each.iter().filter(|(_, (_, used))| *used < now).min_by_key(|(_, (_, used))| *used).map(|(k, _)| k.clone())
             else {
@@ -45,17 +38,6 @@ impl<K: Eq + Hash + Clone, V: Clone, const CAP: usize> FrameLru<K, V, CAP> {
             };
             self.each.remove(&oldest);
         }
-        self.each.len() < CAP
-    }
-
-    /// Keep `v` for `k`, shown in frame `now`, if there's room once those shown least recently
-    /// went; whether it's kept.
-    pub(crate) fn keep(&mut self, k: K, v: V, now: u64) -> bool {
-        if !self.make_room(now) {
-            return false;
-        }
-        self.each.insert(k, (v, now));
-        true
     }
 
     /// Keep `v` for `k`, shown in frame `now`: those shown least recently go to make room, and
@@ -93,11 +75,11 @@ mod tests {
     fn the_least_recently_shown_go_first() {
         let mut lru: FrameLru<String, u32, 3> = FrameLru::default();
         for (i, k) in ["a", "b", "c"].into_iter().enumerate() {
-            assert!(lru.keep(k.to_string(), i as u32, i as u64));
+            lru.keep_anyway(k.to_string(), i as u32, i as u64);
         }
         // "a" shown again: "b" is now the one shown least recently.
         assert_eq!(lru.get("a", 3), Some(0));
-        assert!(lru.keep("d".into(), 3, 4));
+        lru.keep_anyway("d".into(), 3, 4);
         let mut keys: Vec<&String> = lru.iter().map(|(k, _)| k).collect();
         keys.sort();
         assert_eq!(keys, ["a", "c", "d"]);
@@ -106,13 +88,10 @@ mod tests {
         for k in ["a", "c", "d"] {
             lru.get(k, 5);
         }
-        assert!(lru.full_of(5) && !lru.full_of(6));
-        assert!(!lru.keep("e".into(), 4, 5), "turned away");
-        assert_eq!(lru.len(), 3);
         lru.keep_anyway("e".into(), 4, 5);
         assert_eq!((lru.len(), lru.get("e", 5)), (4, Some(4)), "kept past the cap");
         // Next frame, room is made again down to the cap.
-        assert!(lru.keep("f".into(), 5, 6));
+        lru.keep_anyway("f".into(), 5, 6);
         assert_eq!(lru.len(), 3);
         assert_eq!(lru.get("f", 6), Some(5));
     }
