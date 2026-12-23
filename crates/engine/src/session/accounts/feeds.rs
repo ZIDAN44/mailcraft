@@ -1,25 +1,42 @@
-//! News feeds (RSS and Atom, issue #543), as Outlook's RSS Feeds folder: each followed by its
+//! News feeds (RSS, Atom and JSON Feed, issue #543), as Outlook's RSS Feeds folder: each followed by its
 //! address and kept as a folder of a local account of their own, its items as messages. Read
 //! again every hour or as seldom as the feed asks, at once on Refresh, and with Send / Receive
 //! for all accounts. Nothing here talks to the network ([`Job::FetchFeed`]).
 
-use mailcraft_model::feed::{FEEDS_ACCOUNT, FeedRead, FeedSubscription, MAX_FEEDS, feed_link, host_of};
+use mailcraft_model::feed::{FEEDS_ACCOUNT, FeedRead, FeedSubscription, FeedWait, MAX_FEEDS, feed_link, host_of};
 use mailcraft_model::hash::fnv1a;
 
 use super::*;
 
+mod files;
 mod filing;
+mod groups;
+mod lists;
 mod refusing;
+mod waiting;
 
+pub use files::FeedDownload;
+pub use groups::SNOOZED_ITEMS;
+pub(crate) use refusing::FEED_RULES;
+
+/// What the feeds' account's id starts with, as no mail account's does.
+pub(crate) const FEEDS_ID: &str = "feeds-";
+
+/// Whether a rule's account is the news feeds', followed now or not.
+pub fn is_feeds_id(account: &str) -> bool {
+    account.starts_with(FEEDS_ID)
+}
 /// The feeds followed, kept with their account.
 const FEEDS_DOC: &str = "feeds.json";
 /// The largest list of them read back.
-const FEEDS_DOC_MAX: u64 = 4 << 20;
+const FEEDS_DOC_MAX: u64 = 64 << 20;
 /// After a failed read, tried again this much later.
 const RETRY: i64 = 3600;
+/// One whose address gave a web page with no feed to follow, after a day.
+const PAGE_RETRY: i64 = 24 * 3600;
 /// A read not answered in this long isn't waited for: the feed can be asked for again.
 const ANSWERED_BY: i64 = 300;
-/// The longest name a folder takes from its feed's title, in characters.
+/// The longest name a folder takes from a feed's title or a list, in characters.
 const NAME_MAX: usize = 60;
 
 /// The feeds followed.
@@ -33,6 +50,22 @@ pub(crate) struct Feeds {
     last_asked: u64,
     /// The list couldn't be read back: never saved over.
     unread: bool,
+    /// Those the user asked for just now: how it goes is said, or asked, at once.
+    by_hand: HashSet<String>,
+    /// Those that wait for the user, to be asked about ([`Session::take_feed_waiting`]).
+    ask: Vec<String>,
+    /// Those whose password a portable copy keeps on this computer ([`Session::feed_remembered`]).
+    remembered: HashMap<String, bool>,
+    /// The files being downloaded, those done, and the last one's number.
+    downloads: Vec<FeedDownload>,
+    done: Vec<FeedDownload>,
+    last_download: u64,
+}
+
+/// Whether a feed is read without the user asking for that one. One that waits for them isn't: a
+/// password refused isn't sent again and again. (One read before without a sign-in may be again.)
+fn may_ask(f: &FeedSubscription) -> bool {
+    f.waits.is_nothing() || f.waits == FeedWait::SignIn && f.user.is_empty() && f.fetched > 0
 }
 
 impl AccountState {
@@ -94,7 +127,13 @@ impl Session {
         let Some(account) = self.feeds_account().map(str::to_string) else { return };
         let Some(store) = &self.store else { return };
         match store.load_account_doc_at_most::<Vec<FeedSubscription>>(&account, FEEDS_DOC, FEEDS_DOC_MAX) {
-            Ok(list) => self.feeds.list = list,
+            Ok(list) => {
+                self.feeds.list = list;
+                // One whose password was only in memory: read, and asked for again.
+                for f in self.feeds.list.iter_mut().filter(|f| f.waits == FeedWait::SignIn && !f.user.is_empty() && f.error.is_none()) {
+                    (f.waits, f.tried) = (FeedWait::Nothing, 0);
+                }
+            }
             Err(e) => {
                 self.feeds.unread = true;
                 self.notice(format!("your news feeds couldn't be read, so they aren't kept up to date: {e}"), true);
@@ -114,14 +153,13 @@ impl Session {
         }
     }
 
-    /// Follow the feed at `url`, its folder called `name` (else what the feed calls itself, once
-    /// read; its host until then); read at once.
-    pub fn add_feed(&mut self, url: &str, name: Option<&str>) -> CmdResult {
-        let link =
-            feed_link(url).ok_or_else(|| CmdError::Params(format!("not a feed's address: {}", url.trim().chars().take(80).collect::<String>())))?;
-        if self.org.require_encryption && link.to_ascii_lowercase().starts_with("http://") {
-            return Err(CmdError::Params(crate::session::organisation::ENCRYPTION_REQUIRED.into()));
-        }
+    /// Whether the organisation keeps `url` from being read: it asks for encryption.
+    fn feed_in_the_clear(&self, url: &str) -> bool {
+        self.org.require_encryption && url.to_ascii_lowercase().starts_with("http://")
+    }
+
+    /// Whether feeds can be added.
+    fn can_follow(&self) -> Result<(), CmdError> {
         // An AI agent's, the feeds kept from it: nothing of them is said, or added to.
         if self.feeds_account().is_some_and(|a| !self.reaches(a)) {
             return Err(CmdError::Disabled("the news feeds are kept from AI agents".into()));
@@ -129,29 +167,52 @@ impl Session {
         if self.feeds.unread {
             return Err(CmdError::Failed("your news feeds couldn't be read, so none can be added".into()));
         }
+        Ok(())
+    }
+
+    /// An id for the feed at `url`, the `n`th. Its own for good: one removed and followed again is
+    /// another, its items' ids too.
+    fn new_feed_id(&self, url: &str, n: usize) -> String {
+        format!("{:016x}", fnv1a(format!("{url}\0{}\0{n}", self.clock.now).as_bytes()))
+    }
+
+    /// The account that holds the feeds, made for the first.
+    fn feeds_account_made(&mut self) -> Result<String, CmdError> {
+        match self.feeds_account() {
+            Some(a) => Ok(a.to_string()),
+            None => self.make_feeds_account(),
+        }
+    }
+
+    /// Follow the feed at `url`, in `group` or in none, its folder called `name` (else what the
+    /// feed calls itself, once read; its host until then); read at once.
+    pub fn add_feed(&mut self, url: &str, name: Option<&str>, group: Option<&str>) -> CmdResult {
+        let link =
+            feed_link(url).ok_or_else(|| CmdError::Params(format!("not a feed's address: {}", url.trim().chars().take(80).collect::<String>())))?;
+        if self.feed_in_the_clear(&link) {
+            return Err(CmdError::Params(crate::session::organisation::ENCRYPTION_REQUIRED.into()));
+        }
+        self.can_follow()?;
+        let group = self.feed_group_named(group)?;
         if let Some(f) = self.feeds.list.iter().find(|f| f.url == link) {
             log::info!("a feed followed already: {}", f.id);
             return Err(CmdError::Params("you follow that feed already".into()));
         }
         if self.feeds.list.len() >= MAX_FEEDS {
-            return Err(CmdError::Params(format!("at most {MAX_FEEDS} feeds can be followed")));
+            return Err(CmdError::Params("no more feeds can be followed".into()));
         }
         let name = name.map(str::trim).filter(|n| !n.is_empty());
         // The name checked before an account is made for it.
-        let given = name.map(|n| self.feed_folder_called(n, None)).transpose()?;
-        let account = match self.feeds_account() {
-            Some(a) => a.to_string(),
-            None => self.make_feeds_account()?,
-        };
-        let folder = given.unwrap_or_else(|| self.free_feed_folder(host_of(&link), None));
-        self.apply_op(&account, Op::CreateFolder { path: folder.clone() });
-        if self.folder(&account, &folder).is_none() {
+        let given = name.map(|n| self.feed_folder_called(group, n, None)).transpose()?;
+        let account = self.feeds_account_made()?;
+        let folder = given.unwrap_or_else(|| self.feed_paths(None).take(group, host_of(&link)));
+        if let Err(e) = self.make_feed_folders(vec![(folder.clone(), true)]) {
             self.drop_empty_feeds_account(&account);
-            return Err(CmdError::Failed("the feed's folder couldn't be made".into()));
+            return Err(e);
         }
-        // Its own for good: one removed and followed again is another, its items' ids too.
-        let id = format!("{:016x}", fnv1a(format!("{link}\0{}\0{}", self.clock.now, self.feeds.list.len()).as_bytes()));
+        let id = self.new_feed_id(&link, self.feeds.list.len());
         self.feeds.list.push(FeedSubscription { id: id.clone(), url: link, folder: folder.clone(), named: name.is_some(), ..Default::default() });
+        self.feeds.by_hand.insert(id.clone());
         self.fetch_feed(&account, &id);
         self.save_feeds();
         if self.view == View::Empty {
@@ -163,8 +224,15 @@ impl Session {
     /// The account that holds the feeds made, with the Deleted Items its items go to.
     fn make_feeds_account(&mut self) -> Result<String, CmdError> {
         let store = self.store.clone().ok_or_else(|| CmdError::Failed("there is nowhere to keep it".into()))?;
-        let id = self.new_account_id();
-        let deleted = Folder { account: id.clone(), path: "Deleted Items".into(), role: FolderRole::Trash, selectable: true, ..Default::default() };
+        let id = self.new_feeds_account_id();
+        let deleted = Folder {
+            account: id.clone(),
+            path: "Deleted Items".into(),
+            delimiter: Some(groups::IN),
+            role: FolderRole::Trash,
+            selectable: true,
+            ..Default::default()
+        };
         store.save_folders(&id, std::slice::from_ref(&deleted)).map_err(|e| CmdError::Failed(e.to_string()))?;
         let config = AccountConfig {
             id: id.clone(),
@@ -184,9 +252,37 @@ impl Session {
             server_rules: Default::default(),
             shared_refused: Vec::new(),
         });
-        self.feeds = Feeds::default();
         self.save_accounts();
+        self.feed_rules_follow(&id);
         Ok(id)
+    }
+
+    /// An id no mail account ever has: a rule for the feeds outlives them, and one that deletes
+    /// what arrives would do it to the mail of an account added later under the same id.
+    fn new_feeds_account_id(&self) -> String {
+        let mut n = 1;
+        while self.account(&format!("{FEEDS_ID}{n}")).is_some() || self.gone_ids.contains(&format!("{FEEDS_ID}{n}")) {
+            n += 1;
+        }
+        format!("{FEEDS_ID}{n}")
+    }
+
+    /// The rules for the feeds are for those of the account `id`, made again as a feed was
+    /// followed again; kept from AI agents before, they still are.
+    fn feed_rules_follow(&mut self, id: &str) {
+        let mut moved = false;
+        for r in self.rules.iter_mut().filter(|r| r.account.as_ref().is_some_and(|a| is_feeds_id(a) && a != id)) {
+            r.account = Some(id.to_string());
+            moved = true;
+        }
+        let hidden = &mut self.prefs.agents_hidden;
+        if hidden.iter().any(|a| is_feeds_id(a)) {
+            hidden.retain(|a| !is_feeds_id(a));
+            hidden.push(id.to_string());
+        }
+        if moved && let Err(e) = self.save_rules() {
+            self.notice(e.to_string(), true);
+        }
     }
 
     /// The feeds' account gone again when it holds none.
@@ -199,35 +295,6 @@ impl Session {
     /// The feeds' account goes after every other: the first account is the user's mail.
     pub(super) fn feeds_go_last(&mut self) {
         self.accounts.sort_by_key(AccountState::is_feeds);
-    }
-
-    /// The path of a feed's folder called `name`; an error when it can't be called that, or
-    /// another folder is (but `own`).
-    fn feed_folder_called(&self, name: &str, own: Option<&str>) -> Result<String, CmdError> {
-        let path = mailcraft_model::child_path(None, None, name).map_err(CmdError::Params)?;
-        let same = |p: &str| p.to_lowercase() == path.to_lowercase() && Some(p) != own;
-        let taken = self.accounts.iter().filter(|a| a.is_feeds()).flat_map(|a| &a.folders).any(|f| same(&f.path));
-        if taken || ["inbox", "deleted items"].contains(&path.to_lowercase().as_str()) {
-            return Err(CmdError::Params(format!("there is already a folder called {}", name.trim())));
-        }
-        Ok(path)
-    }
-
-    /// A folder for a feed that calls itself `title`: what of it a folder can be called, with a
-    /// number when another is called that (but `own`).
-    fn free_feed_folder(&self, title: &str, own: Option<&str>) -> String {
-        let kept: String = title.chars().map(|c| if c.is_control() || matches!(c, '*' | '%') { ' ' } else { c }).collect();
-        let kept = kept.split_whitespace().collect::<Vec<_>>().join(" ");
-        let kept: String = kept.chars().take(NAME_MAX).collect();
-        let base = match kept.trim() {
-            "" | "." | ".." => "Feed",
-            k => k,
-        };
-        let numbered = (2..=MAX_FEEDS + 2).map(|n| format!("{base} ({n})"));
-        std::iter::once(base.to_string())
-            .chain(numbered)
-            .find_map(|n| self.feed_folder_called(&n, own).ok())
-            .unwrap_or_else(|| format!("Feed {}", self.clock.now))
     }
 
     /// The feed `feed` names: its id, its address, or its folder.
@@ -244,8 +311,8 @@ impl Session {
     /// Call a feed's folder `name`.
     pub fn rename_feed(&mut self, feed: &str, name: &str) -> CmdResult {
         let (id, from) = self.feed_named(feed).map(|f| (f.id.clone(), f.folder.clone()))?;
-        let to = self.feed_folder_called(name, Some(&from))?;
-        self.move_feed_folder(&id, &from, &to)?;
+        let to = self.feed_folder_called(Self::parent_of(&from, Some(groups::IN)), name, Some(&from))?;
+        self.move_feed_folder(&from, &to)?;
         if let Some(f) = self.feeds.list.iter_mut().find(|f| f.id == id) {
             f.named = true;
         }
@@ -253,8 +320,9 @@ impl Session {
         Ok(serde_json::json!({"feed": id, "renamed": to}))
     }
 
-    /// A feed's folder renamed, the feed with it.
-    fn move_feed_folder(&mut self, id: &str, from: &str, to: &str) -> Result<(), CmdError> {
+    /// A feed's folder, or a group, renamed or moved: the feeds go with it
+    /// ([`Self::feeds_follow_folder`]).
+    fn move_feed_folder(&mut self, from: &str, to: &str) -> Result<(), CmdError> {
         let account = self.feeds_account().map(str::to_string).unwrap_or_default();
         if from == to {
             return Ok(());
@@ -263,22 +331,23 @@ impl Session {
         if self.folder(&account, to).is_none() {
             return Err(CmdError::Failed("the feed's folder couldn't be renamed".into()));
         }
-        if let Some(f) = self.feeds.list.iter_mut().find(|f| f.id == id) {
-            f.folder = to.to_string();
-        }
         Ok(())
     }
 
     /// Stop following a feed: its folder goes with its items, and the feeds' account with the
     /// last of them.
     pub fn remove_feed(&mut self, feed: &str) -> CmdResult {
-        let (id, folder, url) = self.feed_named(feed).map(|f| (f.id.clone(), f.folder.clone(), f.url.clone()))?;
+        let (source, folder) = self.feed_named(feed).map(|f| (f.source(), f.folder.clone()))?;
+        let (id, url) = (source.id.clone(), source.url.clone());
         let account = self.feeds_account().map(str::to_string).unwrap_or_default();
+        self.forget_feed_password(source);
         self.feeds.list.retain(|f| f.id != id);
         self.feeds.reading.remove(&id);
+        self.feeds.asked.remove(&id);
         if self.feeds.list.is_empty() && !self.feeds.unread {
             self.drop_account(&account, Leaves::Nothing)?;
         } else {
+            self.drop_snoozed_items(&account, &id);
             self.save_feeds();
             if self.folder(&account, &folder).is_some() {
                 self.apply_op(&account, Op::DeleteFolder { path: folder });
@@ -294,14 +363,20 @@ impl Session {
 
     /// The account and what's known of its feeds forgotten: removed as an account is.
     pub(super) fn forget_feeds(&mut self) {
-        self.feeds = Feeds::default();
+        let was = std::mem::take(&mut self.feeds);
+        for f in &was.list {
+            self.forget_feed_password(f.source());
+        }
+        // What's being downloaded is the user's: it goes on, and Activity has the way to stop it.
+        self.feeds =
+            Feeds { downloads: was.downloads, done: was.done, last_download: was.last_download, last_asked: was.last_asked, ..Default::default() };
     }
 
     /// Read a feed again now, or all of them; how many.
     pub fn refresh_feeds(&mut self, feed: Option<&str>) -> Result<usize, CmdError> {
         let ids: Vec<String> = match feed {
             Some(f) => vec![self.feed_named(f)?.id.clone()],
-            None => self.feeds.list.iter().map(|f| f.id.clone()).collect(),
+            None => self.feeds.list.iter().filter(|f| may_ask(f)).map(|f| f.id.clone()).collect(),
         };
         let Some(account) = self.feeds_account().filter(|a| self.reaches(a)).map(str::to_string) else { return Ok(0) };
         for id in &ids {
@@ -324,8 +399,18 @@ impl Session {
             .list
             .iter()
             .filter(|f| !self.feeds.reading.contains_key(&f.id))
+            .filter(|f| may_ask(f))
             .filter(|f| {
-                let wait = if f.error.is_some() || f.fetched < f.tried { RETRY } else { f.interval() };
+                // A page that has no feed to follow is seldom one to have one later; but a feed
+                // answers with a page too, while its site is being worked on or a network asks
+                // for a sign-in, and is back after that.
+                let wait = if f.page == f.url {
+                    PAGE_RETRY
+                } else if f.error.is_some() || f.fetched < f.tried {
+                    RETRY
+                } else {
+                    f.interval()
+                };
                 // Tried "in the future": the clock was set back; don't wait for it.
                 f.tried > now || now.saturating_sub(f.tried) >= wait
             })
@@ -338,6 +423,20 @@ impl Session {
         self.save_feeds();
     }
 
+    /// Working offline: the feeds being read are due once it's over, and the files being
+    /// downloaded stop.
+    pub(super) fn feeds_offline(&mut self) {
+        for (id, _) in std::mem::take(&mut self.feeds.reading) {
+            if let Some(f) = self.feeds.list.iter_mut().find(|f| f.id == id) {
+                f.tried = 0;
+            }
+        }
+        self.jobs.retain(|j| !matches!(j, Job::FetchFeed { .. }));
+        for d in self.feeds.downloads.iter().map(|d| d.id).collect::<Vec<_>>() {
+            let _ = self.stop_feed_file(d);
+        }
+    }
+
     /// Ask for a feed to be read, noting when; one being read isn't asked for twice.
     fn fetch_feed(&mut self, account: &str, id: &str) {
         let now = self.clock.now;
@@ -345,8 +444,7 @@ impl Session {
             return;
         }
         let encrypted_only = self.org.require_encryption;
-        self.feeds.last_asked += 1;
-        self.feeds.asked.insert(id.to_string(), self.feeds.last_asked);
+        let asked = self.feeds.last_asked + 1;
         let Some(f) = self.feeds.list.iter_mut().find(|f| f.id == id) else { return };
         f.tried = now;
         // Followed before the organisation asked for encryption: not read, and it says why.
@@ -354,13 +452,9 @@ impl Session {
             f.error = Some(crate::session::organisation::ENCRYPTION_REQUIRED.into());
             return;
         }
-        let job = Job::FetchFeed {
-            account: account.to_string(),
-            feed: f.source(),
-            etag: f.etag.clone(),
-            modified: f.modified.clone(),
-            asked: self.feeds.last_asked,
-        };
+        let job = Job::FetchFeed { account: account.to_string(), feed: f.source(), etag: f.etag.clone(), modified: f.modified.clone(), asked };
+        self.feeds.last_asked = asked;
+        self.feeds.asked.insert(id.to_string(), asked);
         self.feeds.reading.insert(id.to_string(), now);
         self.jobs.push(job);
     }
@@ -368,20 +462,29 @@ impl Session {
     /// What reading a feed came to: its new items filed, those that changed put in place of what
     /// was kept. A failure keeps them all, and says why.
     pub(crate) fn apply_feed(&mut self, account: &str, id: &str, asked: u64, read: FeedRead) {
-        // One removed, or followed at another address, since it was asked for.
+        // One removed, signed in to, or followed at another address, since it was asked for.
         if self.feeds_account() != Some(account) || self.feed_asked(id) != Some(asked) || !self.feeds.list.iter().any(|f| f.id == id) {
             return;
         }
         self.feeds.reading.remove(id);
         let now = self.clock.now;
-        let first = self.feeds.list.iter().any(|f| f.id == id && f.fetched == 0 && f.error.is_none());
+        let never_read = self.feeds.list.iter().any(|f| f.id == id && f.fetched == 0);
         let mut version = None;
+        if matches!(read, FeedRead::Read { .. } | FeedRead::Unchanged | FeedRead::SignIn { refused: true }) {
+            self.feed_password_was_kept(id);
+        }
         let failed = match read {
             FeedRead::Failed { error } => Some(error),
             FeedRead::Unchanged => None,
-            // (Neither is asked of the user yet.)
-            FeedRead::Page { .. } => Some(mime::feed::NotAFeed::WebPage.why().into()),
-            FeedRead::SignIn { .. } => Some(FeedRead::refusal(401)),
+            FeedRead::Page { found } if never_read => match self.feeds_found(account, id, found) {
+                None => return self.save_feeds(),
+                why => why,
+            },
+            FeedRead::Page { .. } => Some("the feed's address gives a web page now".into()),
+            FeedRead::SignIn { refused } => {
+                self.feed_wants_sign_in(id, refused);
+                return self.save_feeds();
+            }
             FeedRead::Read { feed, etag, modified } => {
                 self.name_from_feed(id, &feed.title);
                 match self.file_feed(account, id, &feed) {
@@ -397,12 +500,18 @@ impl Session {
         let Some(f) = self.feeds.list.iter_mut().find(|f| f.id == id) else { return };
         if failed.is_none() || version.is_some() {
             f.fetched = now.max(f.tried);
+            f.waits = FeedWait::Nothing;
         }
         if let Some(v) = version {
             (f.etag, f.modified) = v;
+            // No page without a feed any more.
+            if f.page == f.url {
+                f.page.clear();
+            }
         }
         f.error = failed.clone();
-        if let (Some(e), true) = (failed, first) {
+        // (Of a list taken in, each says it in the folder pane.)
+        if let (true, Some(e)) = (self.feeds.by_hand.remove(id), failed) {
             self.notice(e, true);
         }
         self.save_feeds();
@@ -414,8 +523,8 @@ impl Session {
         if title.trim().is_empty() {
             return;
         }
-        let to = self.free_feed_folder(title, Some(&from));
-        if let Err(e) = self.move_feed_folder(id, &from, &to) {
+        let to = self.feed_paths(Some(&from)).take(Self::parent_of(&from, Some(groups::IN)), title);
+        if let Err(e) = self.move_feed_folder(&from, &to) {
             log::warn!("a feed keeps its host's name: {e}");
         }
     }

@@ -57,7 +57,9 @@ impl Session {
             return Err(CmdError::Params(format!("no account `{account}`")));
         }
         self.import_holds(account)?;
-        self.feeds_hold_only_theirs(account)?;
+        if self.feeds_account() == Some(account) {
+            return self.make_feed_group(parent, name);
+        }
         if let Some(p) = parent
             && self.folder(account, p).is_none()
         {
@@ -77,6 +79,9 @@ impl Session {
         if let Some(feed) = self.feed_of(account, path).map(|f| f.id.clone()) {
             return self.rename_feed(&feed, name);
         }
+        if self.feeds_account() == Some(account) {
+            return self.rename_feed_group(path, name);
+        }
         let f = self.user_folder(account, path)?;
         let d = f.delimiter.or(self.delimiter(account));
         let to = mailcraft_model::child_path(Self::parent_of(path, d), d, name).map_err(CmdError::Params)?;
@@ -92,7 +97,9 @@ impl Session {
 
     /// Move a folder inside another (`None`: to the top).
     pub fn move_folder(&mut self, account: &str, path: &str, parent: Option<&str>) -> CmdResult {
-        self.feeds_hold_only_theirs(account)?;
+        if self.feeds_account() == Some(account) {
+            return self.move_feed(path, parent);
+        }
         let f = self.user_folder(account, path)?;
         let d = f.delimiter.or(self.delimiter(account));
         let d = d.ok_or_else(|| CmdError::Failed("this server has no subfolders".into()))?;
@@ -134,6 +141,9 @@ impl Session {
     pub fn delete_folder(&mut self, account: &str, path: &str, permanent: bool) -> CmdResult {
         if let Some(feed) = self.feed_of(account, path).map(|f| f.id.clone()) {
             return self.remove_feed(&feed);
+        }
+        if self.feeds_account() == Some(account) {
+            return self.remove_feed_group(path);
         }
         let f = self.user_folder(account, path)?;
         let d = f.delimiter.or(self.delimiter(account));

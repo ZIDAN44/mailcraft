@@ -226,7 +226,9 @@ pub(crate) fn run_command(s: &mut Session, store: &Store, args: &Args) -> Result
     // needing no account's sign-in: what came of each is said.
     let jobs = s.take_jobs();
     let jobs = data_file_jobs(s, store, jobs);
-    let (links, jobs): (Vec<Job>, Vec<Job>) = jobs.into_iter().partition(|j| matches!(j, Job::FetchCalendar { .. } | Job::FetchFeed { .. }));
+    let (links, jobs): (Vec<Job>, Vec<Job>) = jobs
+        .into_iter()
+        .partition(|j| matches!(j, Job::FetchCalendar { .. } | Job::FetchFeed { .. } | Job::FeedPassword { .. } | Job::FetchFeedFile { .. }));
     fetch_links(s, store, links);
     let (queued, other) = keep_changes(store, jobs)?;
     if queued > 0 {
@@ -238,6 +240,22 @@ pub(crate) fn run_command(s: &mut Session, store: &Store, args: &Args) -> Result
     Ok(())
 }
 
+/// The feeds' passwords `jobs` forget: the app, which has the keychain, does as it next opens.
+fn leave_passwords(s: &Session, jobs: &[Job]) {
+    let forgotten = jobs.iter().filter_map(|j| match j {
+        Job::FeedPassword { feed, password, .. } if password.0.is_empty() => Some(feed.clone()),
+        _ => None,
+    });
+    let feeds: Vec<_> = forgotten.collect();
+    if feeds.is_empty() {
+        return;
+    }
+    match s.leave_feed_passwords(feeds) {
+        Ok(()) => errln!("the password the app kept for that feed, if it did, is forgotten when MailCraft next opens"),
+        Err(e) => errln!("the password the app kept for that feed, if it did, stays in the system keychain: {e}"),
+    }
+}
+
 /// Calendars and news feeds followed by their links read, each said as it comes (two minutes at
 /// most).
 /// Not through [`drive`]: that hands the session's new jobs to the pool, and here no account is
@@ -246,19 +264,25 @@ fn fetch_links(s: &mut Session, store: &Store, links: Vec<Job>) {
     if links.is_empty() {
         return;
     }
+    // Only the app has the keychain.
+    leave_passwords(s, &links);
+    if links.iter().any(|j| matches!(j, Job::FeedPassword { password, .. } if !password.0.is_empty())) {
+        errln!("the password is for this run only: sign in to the feed in the app to keep it");
+    }
     let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
     let mut waiting: Vec<String> = links
         .iter()
         .filter_map(|j| match j {
             Job::FetchCalendar { calendar: id, .. } => Some(id.clone()),
             Job::FetchFeed { feed, .. } => Some(feed.id.clone()),
+            Job::FetchFeedFile { download, .. } => Some(download.to_string()),
             _ => None,
         })
         .collect();
     for j in links {
         pool.submit(j);
     }
-    let end = Instant::now() + Duration::from_secs(120);
+    let mut end = Instant::now() + Duration::from_secs(120);
     while !waiting.is_empty() && Instant::now() < end {
         let Some(e) = pool.wait(Duration::from_millis(250)) else { continue };
         if let Event::CalendarFetched { account, calendar, error, unchanged, .. } = &e {
@@ -277,16 +301,54 @@ fn fetch_links(s: &mut Session, store: &Store, links: Vec<Job>) {
             waiting.retain(|f| f != feed);
             let feed = feed.clone();
             s.apply(e);
+            // A site's page that names one feed: that one is read now. On another server, the
+            // sign-in for the page's is forgotten first.
+            let jobs = s.take_jobs();
+            leave_passwords(s, &jobs);
+            for j in jobs {
+                match &j {
+                    Job::FetchFeed { feed, .. } => waiting.push(feed.id.clone()),
+                    Job::FeedPassword { .. } => {}
+                    _ => continue,
+                }
+                pool.submit(j);
+            }
+            if waiting.contains(&feed) {
+                continue;
+            }
             let Some(f) = s.feeds().iter().find(|f| f.id == feed) else { continue };
             let folder = s.feeds_account().and_then(|a| s.folder(a, &f.folder));
             let (name, items) = folder.map(|x| (x.display_name(), x.total)).unwrap_or_default();
-            match &f.error {
-                Some(e) => errln!("{name}: couldn't be read: {e}"),
-                None => errln!("{name}: read, {items} item(s)"),
+            match (&f.error, f.waits) {
+                (Some(e), _) => errln!("{name}: couldn't be read: {e}"),
+                (None, mailcraft_engine::model::feed::FeedWait::Choice) => {
+                    errln!("{name}: that page has several feeds; `run feed.choose` follows one:");
+                    for x in &f.found {
+                        errln!("  {}  {}", x.url, x.title);
+                    }
+                }
+                (None, mailcraft_engine::model::feed::FeedWait::SignIn) => {
+                    errln!("{name}: its server wants a user name and password: `run feed.signIn`")
+                }
+                (None, mailcraft_engine::model::feed::FeedWait::Nothing) => errln!("{name}: read, {items} item(s)"),
             }
+        } else if let Event::FeedFile { download, end: over, .. } = &e {
+            // One that comes along isn't given up on.
+            end = Instant::now() + Duration::from_secs(120);
+            if let Some(over) = over {
+                waiting.retain(|w| *w != download.to_string());
+                match over {
+                    Ok(()) => errln!("downloaded"),
+                    Err(e) => errln!("couldn't be downloaded: {e}"),
+                }
+            }
+            s.apply(e);
         }
     }
     if !waiting.is_empty() {
-        errln!("{} calendar(s) or feed(s) didn't answer in time", waiting.len());
+        errln!("{} calendar(s), feed(s) or file(s) didn't answer in time", waiting.len());
     }
 }
+
+#[cfg(test)]
+mod tests;

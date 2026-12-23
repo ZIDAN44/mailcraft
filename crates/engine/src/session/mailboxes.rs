@@ -115,7 +115,7 @@ impl Session {
     pub(super) fn default_view(&self) -> View {
         match self.accounts.first() {
             // Feeds alone: the first of them.
-            Some(a) if a.is_feeds() => match self.pane_folders(a).first() {
+            Some(a) if a.is_feeds() => match self.pane_folders(a).into_iter().find(|f| f.selectable) {
                 Some(f) => View::Folder { account: a.config.id.clone(), folder: f.path.clone() },
                 None => View::Empty,
             },

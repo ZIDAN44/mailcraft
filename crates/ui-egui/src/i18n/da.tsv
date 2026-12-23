@@ -3045,3 +3045,9 @@ count	occurrences	forekomster
 	The certificate {name} is shown to {server}	Certifikatet {name} vises til {server}
 	Signs out of the directory, and forgets its password	Logger af adressekartoteket og glemmer dets adgangskode
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	nøglen til certifikatet er ikke gemt på denne computer: vælg certifikatet igen i Filer › Indstillinger › Mail
+	Choose a feed	Vælg et feed
+	Download file	Hent fil
+	Export feeds	Eksportér feeds
+	Import feeds	Importér feeds
+	Sign in to a feed	Log på et feed
+	Stop download	Stop hentning

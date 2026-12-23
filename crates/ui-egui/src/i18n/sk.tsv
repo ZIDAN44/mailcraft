@@ -3064,3 +3064,9 @@ count	occurrences	opakovaní
 	The certificate {name} is shown to {server}	Certifikát {name} sa ukáže serveru {server}
 	Signs out of the directory, and forgets its password	Odhlási z adresára a zabudne jeho heslo
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	kľúč jeho certifikátu nie je uložený v tomto počítači: vyberte certifikát znova v Súbor › Možnosti › Pošta
+	Choose a feed	Vybrať kanál
+	Download file	Stiahnuť súbor
+	Export feeds	Exportovať kanály
+	Import feeds	Importovať kanály
+	Sign in to a feed	Prihlásiť sa ku kanálu
+	Stop download	Zastaviť sťahovanie

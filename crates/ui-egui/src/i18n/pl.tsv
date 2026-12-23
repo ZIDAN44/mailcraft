@@ -3063,3 +3063,9 @@ count	occurrences	wystąpieniach
 	The certificate {name} is shown to {server}	Certyfikat {name} jest okazywany serwerowi {server}
 	Signs out of the directory, and forgets its password	Wylogowuje z katalogu i zapomina jego hasło
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	klucz jego certyfikatu nie jest zapisany na tym komputerze: wybierz certyfikat ponownie w Plik › Opcje › Poczta
+	Choose a feed	Wybierz kanał
+	Download file	Pobierz plik
+	Export feeds	Eksportuj kanały
+	Import feeds	Importuj kanały
+	Sign in to a feed	Zaloguj się do kanału
+	Stop download	Zatrzymaj pobieranie

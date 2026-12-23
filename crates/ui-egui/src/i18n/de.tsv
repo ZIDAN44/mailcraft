@@ -3050,3 +3050,9 @@ count	occurrences	Terminen
 	The certificate {name} is shown to {server}	Das Zertifikat {name} wird {server} vorgelegt
 	Signs out of the directory, and forgets its password	Meldet Sie vom Verzeichnis ab und vergisst sein Kennwort
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	der Schlüssel des Zertifikats ist auf diesem Computer nicht gespeichert: Wählen Sie das Zertifikat unter Datei › Optionen › E-Mail erneut aus
+	Choose a feed	Feed auswählen
+	Download file	Datei herunterladen
+	Export feeds	Feeds exportieren
+	Import feeds	Feeds importieren
+	Sign in to a feed	Bei einem Feed anmelden
+	Stop download	Download beenden

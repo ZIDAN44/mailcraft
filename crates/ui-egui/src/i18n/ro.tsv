@@ -3049,3 +3049,9 @@ count	occurrences	apariții
 	The certificate {name} is shown to {server}	Certificatul {name} este arătat serverului {server}
 	Signs out of the directory, and forgets its password	Se deconectează de la director și îi uită parola
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	cheia certificatului său nu este păstrată pe acest computer: alege-l din nou în Fișier › Opțiuni › Mail
+	Choose a feed	Alege un flux
+	Download file	Descarcă fișierul
+	Export feeds	Exportă fluxuri
+	Import feeds	Importă fluxuri
+	Sign in to a feed	Autentificare la un flux
+	Stop download	Oprește descărcarea

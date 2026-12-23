@@ -3046,3 +3046,9 @@ count	occurrences	回
 	The certificate {name} is shown to {server}	証明書 {name} が {server} に提示されます
 	Signs out of the directory, and forgets its password	ディレクトリからサインアウトし、そのパスワードを破棄します
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	証明書のキーがこのコンピューターに保存されていません。ファイル › オプション › メール で証明書を選び直してください
+	Choose a feed	フィードを選択
+	Download file	ファイルをダウンロード
+	Export feeds	フィードのエクスポート
+	Import feeds	フィードのインポート
+	Sign in to a feed	フィードにサインイン
+	Stop download	ダウンロードを停止

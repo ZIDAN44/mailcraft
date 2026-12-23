@@ -17,6 +17,7 @@ pub(crate) use archiving::Archiving;
 pub(crate) use auto_archive::RuleChange;
 pub use auto_archive::{AgeUnit, ArchiveRule, AutoArchive, AutoArchiving, FolderArchive};
 pub use checking::AccountCheck;
+pub use feeds::{FeedDownload, SNOOZED_ITEMS, is_feeds_id};
 #[cfg(test)]
 pub(crate) use importing::REMOVE_BACKSTOP;
 pub(crate) use importing::data_file_path;
@@ -848,6 +849,7 @@ impl Session {
             for a in self.accounts.iter_mut().filter(|a| a.config.has_server()) {
                 a.status = SyncStatus::Offline;
             }
+            self.feeds_offline();
         }
     }
 

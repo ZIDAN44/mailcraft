@@ -3058,3 +3058,9 @@ count	occurrences	次
 	The certificate {name} is shown to {server}	憑證 {name} 會出示給 {server}
 	Signs out of the directory, and forgets its password	從目錄登出並忘記其密碼
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	其憑證的金鑰未儲存在此電腦上：請在 檔案 › 選項 › 郵件 中重新選擇憑證
+	Choose a feed	選擇摘要
+	Download file	下載檔案
+	Export feeds	匯出摘要
+	Import feeds	匯入摘要
+	Sign in to a feed	登入摘要
+	Stop download	停止下載

@@ -1,7 +1,12 @@
 //! What isn't for a feed: its items came from a web site, not from a person, so there's nobody
 //! to answer or to block, and its account holds nothing but what the feeds bring.
 
+use mailcraft_model::organize::{Rule, RuleAction};
+
 use super::*;
+
+/// Why a rule isn't one the feeds take ([`Session::feeds_take_rule`]).
+pub(crate) const FEED_RULES: &str = "news feeds' items can only be marked read, flagged, pinned, categorized or deleted, and no mail goes among them";
 
 /// Commands on messages that aren't for a feed's items: those that answer or judge a sender,
 /// and those that file mail where the feeds have no folder.
@@ -20,7 +25,6 @@ const NOT_FOR_ITEMS: &[&str] = &[
     "mail.react",
     "mail.reply",
     "mail.replyAll",
-    "mail.snooze",
     "message.reply",
     "message.replyAll",
     "view.trustSender",
@@ -44,6 +48,15 @@ const NOT_FOR_THE_ACCOUNT: &[&str] = &[
     "security.",
     "task.",
 ];
+
+/// What a rule can do with an item, which stays in its feed's folder or goes to Deleted Items.
+fn for_an_item(a: &RuleAction) -> bool {
+    match a {
+        RuleAction::MarkRead | RuleAction::Flag | RuleAction::Pin | RuleAction::Categorize(_) | RuleAction::Delete => true,
+        RuleAction::MoveToRole(r) => *r == FolderRole::Trash,
+        RuleAction::MoveTo(_) | RuleAction::MoveToAccount { .. } | RuleAction::CopyTo { .. } => false,
+    }
+}
 
 const NOT_AN_ITEM: &str = "that's for mail, not for an item of a news feed";
 const NOT_THE_FEEDS: &str = "the account of the news feeds holds only what the feeds bring";
@@ -86,10 +99,27 @@ impl Session {
         if self.feeds_account() == Some(account) { Err(CmdError::Disabled(NOT_THE_FEEDS.into())) } else { Ok(()) }
     }
 
-    /// The folder of the feed that item `key` is of, wherever it is now.
-    fn feed_folder_of(&self, key: &MessageKey) -> Option<&str> {
+    /// The feed that item `key` is of, wherever it is now.
+    pub fn feed_of_item(&self, key: &MessageKey) -> Option<&FeedSubscription> {
         let m = self.summary(key).filter(|_| self.is_feed_item(key))?;
-        self.feeds.list.iter().find(|f| m.message_id.ends_with(&mailcraft_model::feed::item_id("", &f.id))).map(|f| f.folder.as_str())
+        self.feeds.list.iter().find(|f| m.message_id.ends_with(&mailcraft_model::feed::item_id("", &f.id)))
+    }
+
+    fn feed_folder_of(&self, key: &MessageKey) -> Option<&str> {
+        self.feed_of_item(key).map(|f| f.folder.as_str())
+    }
+
+    /// Whether rule `r` is one the feeds take: made for them, it does what can be done with an
+    /// item; made for mail, it puts none among them.
+    pub(crate) fn feeds_take_rule(&self, r: &Rule) -> bool {
+        // (Its feeds all gone, it's for those followed next.)
+        if r.account.as_deref().is_some_and(is_feeds_id) {
+            return !r.sent && r.actions.iter().all(for_an_item);
+        }
+        !r.actions.iter().any(|a| match a {
+            RuleAction::MoveToAccount { account, .. } | RuleAction::CopyTo { account: Some(account), .. } => is_feeds_id(account),
+            _ => false,
+        })
     }
 
     /// The folders of the feeds' account that `keys` may all be moved to: back into their feed's,
@@ -104,7 +134,8 @@ impl Session {
     /// Refuses moving a feed's item into another feed's folder: back into its own, or into
     /// Deleted Items, is all there is.
     pub(crate) fn feed_item_goes_to(&self, key: &MessageKey, folder: &str) -> Result<(), CmdError> {
-        let ok = self.feed_of(&key.account, folder).is_none() || self.feed_folder_of(key) == Some(folder);
+        let deleted = self.folder(&key.account, folder).is_some_and(|f| f.role == FolderRole::Trash);
+        let ok = deleted || !self.is_feed_item(key) || self.feed_folder_of(key) == Some(folder);
         if ok { Ok(()) } else { Err(CmdError::Disabled(NOT_THE_FEEDS.into())) }
     }
 }

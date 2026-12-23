@@ -3055,3 +3055,9 @@ count	occurrences	次
 	The certificate {name} is shown to {server}	证书 {name} 会出示给 {server}
 	Signs out of the directory, and forgets its password	从目录注销并忘记其密码
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	其证书的密钥未保存在此计算机上：请在 文件 › 选项 › 邮件 中重新选择证书
+	Choose a feed	选择源
+	Download file	下载文件
+	Export feeds	导出源
+	Import feeds	导入源
+	Sign in to a feed	登录源
+	Stop download	停止下载

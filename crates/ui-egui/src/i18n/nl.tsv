@@ -3045,3 +3045,9 @@ count	occurrences	keer
 	The certificate {name} is shown to {server}	Het certificaat {name} wordt getoond aan {server}
 	Signs out of the directory, and forgets its password	Meldt af bij de adreslijst en vergeet het wachtwoord
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	de sleutel van het certificaat is niet op deze computer opgeslagen: kies het certificaat opnieuw in Bestand › Opties › Mail
+	Choose a feed	Een feed kiezen
+	Download file	Bestand downloaden
+	Export feeds	Feeds exporteren
+	Import feeds	Feeds importeren
+	Sign in to a feed	Aanmelden bij een feed
+	Stop download	Download stoppen

@@ -29,10 +29,10 @@ impl Session {
         let Some(f) = self.feeds.list.iter_mut().find(|f| f.id == id) else { return Ok(false) };
         f.site.clone_from(&feed.site);
         f.every = feed.every;
-        let (folder, title, site) = (f.folder.clone(), mailcraft_model::utf7::decode(&f.folder), f.site.clone());
+        let (folder, title, site, url) = (f.folder.clone(), groups::leaf(&f.folder), f.site.clone(), f.url.clone());
         if self.folder(account, &folder).is_none() {
             // Gone from the disk behind MailCraft: made again rather than failing for good.
-            self.apply_op(account, Op::CreateFolder { path: folder.clone() });
+            self.make_feed_folders(vec![(folder.clone(), true)]).map_err(|e| e.to_string())?;
         }
         store.flush_marks_of(account, Some(&folder));
         let kept = store.load_folder(account, &folder).map_err(|e| e.to_string())?;
@@ -100,28 +100,48 @@ impl Session {
         if !twice.is_empty() {
             store.apply_op(account, &Op::Expunge { keys: twice }).map_err(|e| e.to_string())?;
         }
+        let mut new = Vec::new();
         if !to_file.is_empty() {
-            self.file_items(&store, account, &folder, &to_file, |t| mime::feed::feed_message(t.item, id, &title, &site, t.date))?;
+            // (Said to be from the feed's own server where neither the item nor the feed names a page.)
+            let from = if site.is_empty() { &url } else { &site };
+            new = self.file_items(&store, account, &folder, &to_file, |t| mime::feed::feed_message(t.item, id, &title, from, t.date))?;
         }
         // After the items: broken off between the two, those filed are found in the folder.
         let saved = if seen == was { Ok(()) } else { store.save_account_doc(account, &seen_doc(id), &seen).map_err(|e| e.to_string()) };
         if changed {
             self.feed_folder_changed(account, &folder);
         }
+        // The rules made for the feeds, on the new ones there was room for.
+        if !new.is_empty() && self.rules.iter().any(|r| r.account.as_deref() == Some(account)) {
+            let there: HashSet<MessageKey> = self.folder_state(account, &folder).messages.iter().map(|m| m.key.clone()).collect();
+            new.retain(|m: &Summary| there.contains(&m.key));
+            self.run_rules(&new);
+        }
         saved.map(|()| left)
     }
 
     /// `items` filed as `message` writes them, those they go in place of taken out, and the
-    /// oldest past [`MAX_ITEMS`].
-    fn file_items(&self, store: &Store, account: &str, folder: &str, items: &[ToFile], message: impl Fn(&ToFile) -> Vec<u8>) -> Result<(), String> {
+    /// oldest past [`MAX_ITEMS`]. The new ones.
+    fn file_items(
+        &self,
+        store: &Store,
+        account: &str,
+        folder: &str,
+        items: &[ToFile],
+        message: impl Fn(&ToFile) -> Vec<u8>,
+    ) -> Result<Vec<Summary>, String> {
         let said = |e: mailcraft_store::StoreError| e.to_string();
         let mut filing = Filing::new(store, account, folder).map_err(said)?;
+        let mut new = Vec::new();
         for t in items {
             let flags = t.old.as_ref().map(|m| m.flags.clone()).unwrap_or_default();
             let (raw, key) = (message(t), filing.key().map_err(said)?);
             let size = u32::try_from(raw.len()).unwrap_or(u32::MAX);
             let mut m = mime::summary_from_header(&raw, key, flags, size, t.date);
             m.preview.clone_from(&t.item.preview);
+            if t.old.is_none() {
+                new.push(m.clone());
+            }
             filing.add(m, Some(raw)).map_err(said)?;
         }
         filing.finish().map_err(said)?;
@@ -137,7 +157,25 @@ impl Session {
         if !out.is_empty() {
             store.apply_op(account, &Op::Expunge { keys: out }).map_err(said)?;
         }
-        Ok(())
+        Ok(new)
+    }
+
+    /// The items of feed `id` put off gone with it.
+    pub(super) fn drop_snoozed_items(&mut self, account: &str, id: &str) {
+        let of_feed = mailcraft_model::feed::item_id("", id);
+        if self.folder(account, SNOOZED_ITEMS).is_none() {
+            return;
+        }
+        let waiting = &self.folder_state(account, SNOOZED_ITEMS).messages;
+        let keys: Vec<MessageKey> = waiting.iter().filter(|m| m.message_id.ends_with(&of_feed)).map(|m| m.key.clone()).collect();
+        if !keys.is_empty() {
+            self.apply_op(account, Op::Expunge { keys });
+        }
+        let had = self.snoozes.len();
+        self.snoozes.retain(|s| s.account != account || !s.message_id.ends_with(&of_feed));
+        if self.snoozes.len() != had {
+            self.save_snoozes();
+        }
     }
 
     /// Whether an old item goes to make room: not one the user flagged, pinned, put in a

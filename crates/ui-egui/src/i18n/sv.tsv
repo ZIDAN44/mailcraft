@@ -3045,3 +3045,9 @@ count	occurrences	tillfällen
 	The certificate {name} is shown to {server}	Certifikatet {name} visas för {server}
 	Signs out of the directory, and forgets its password	Loggar ut från katalogen och glömmer dess lösenord
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	certifikatets nyckel är inte sparad på den här datorn: välj certifikatet igen i Arkiv › Inställningar › E-post
+	Choose a feed	Välj ett flöde
+	Download file	Ladda ned fil
+	Export feeds	Exportera flöden
+	Import feeds	Importera flöden
+	Sign in to a feed	Logga in på ett flöde
+	Stop download	Stoppa hämtning

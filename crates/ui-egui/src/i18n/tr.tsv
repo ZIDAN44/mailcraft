@@ -3050,3 +3050,9 @@ count	occurrences	kez
 	The certificate {name} is shown to {server}	{name} sertifikası şuraya gösterilir: {server}
 	Signs out of the directory, and forgets its password	Dizinde oturumu kapatır ve parolasını unutur
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	sertifikasının anahtarı bu bilgisayarda kayıtlı değil: Dosya › Seçenekler › Posta bölümünde sertifikayı yeniden seçin
+	Choose a feed	Akış seçin
+	Download file	Dosyayı indir
+	Export feeds	Akışları dışa aktar
+	Import feeds	Akışları içe aktar
+	Sign in to a feed	Bir akışta oturum açın
+	Stop download	İndirmeyi durdur

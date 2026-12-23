@@ -24,6 +24,8 @@ pub(crate) fn session(store: Option<Store>, Made { clock, portable, build_sha }:
     session.set_card_modules(mailcraft_net::card_modules());
     session.portable = portable;
     session.build_sha = build_sha;
+    // Here there's a keychain to forget them in.
+    session.forget_feed_passwords_left();
     // A build of a release checks for releases only (File › About too).
     session.updates_stable_only = crate::self_update::stable();
     session
@@ -123,6 +125,30 @@ mod tests {
 
     fn cmd(app: &mut MailApp, c: &str) {
         commands(app, &["--cmd".to_string(), c.to_string()]);
+    }
+
+    /// A feed's password the command line was to forget, with no keychain there, is forgotten as
+    /// MailCraft opens, once.
+    #[test]
+    fn passwords_the_command_line_left_are_forgotten() {
+        use mailcraft_engine::model::{Job, feed::FeedSource};
+        let dir = std::env::temp_dir().join(format!("mailcraft-start-passwords-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let feed = FeedSource { id: "f1".into(), url: "https://site.example/".into(), user: "robin".into(), ..Default::default() };
+        let opened = || {
+            let store = mailcraft_engine::store::Store::open(dir.clone()).expect("a store");
+            session(Some(store), Made { clock: Clock::new(1_700_000_000, 0), portable: false, build_sha: None })
+        };
+        let first = opened();
+        for _ in 0..2 {
+            first.leave_feed_passwords(vec![feed.clone()]).expect("kept");
+        }
+        drop(first);
+        for times in [1, 0] {
+            let forgotten = |j: &Job| matches!(j, Job::FeedPassword { feed: f, password, .. } if *f == feed && password.0.is_empty());
+            assert_eq!(opened().take_jobs().into_iter().filter(forgotten).count(), times);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// `--cmd mail.reply` in a German window writes its header over the original in German, as

@@ -3,6 +3,7 @@
 use mailcraft_model::organize::{Rule, RuleAction, Snooze, actions_for};
 use mailcraft_model::{PINNED, is_keyword};
 
+use super::accounts::feeds::FEED_RULES;
 use super::mailboxes::Asked;
 use super::*;
 
@@ -60,6 +61,9 @@ impl Session {
 
     /// The Snoozed folder of an account, created when missing.
     fn snoozed_folder(&mut self, account: &str) -> Result<String, CmdError> {
+        if self.feeds_account() == Some(account) {
+            return self.snoozed_items_folder();
+        }
         let found = self.account(account).and_then(|a| {
             a.folders.iter().find(|f| f.selectable && f.role == FolderRole::Other && f.display_name().eq_ignore_ascii_case(SNOOZED) && f.depth() <= 1)
         });
@@ -148,7 +152,9 @@ impl Session {
         let back = if self.folder(&s.account, &s.back_to).is_some() {
             s.back_to.clone()
         } else {
-            self.account(&s.account).and_then(|a| a.folder(FolderRole::Inbox)).map(|f| f.path.clone()).unwrap_or_else(|| "INBOX".into())
+            // (A feed's item has no Inbox to come back to.)
+            let role = if self.feeds_account() == Some(&s.account) { FolderRole::Trash } else { FolderRole::Inbox };
+            self.account(&s.account).and_then(|a| a.folder(role)).map(|f| f.path.clone()).unwrap_or_else(|| "INBOX".into())
         };
         self.apply_op(&s.account, Op::SetFlag { keys: vec![key.clone()], flag: Flag::Seen, on: false });
         self.apply_op(&s.account, Op::Move { keys: vec![key], to: back });
@@ -340,12 +346,16 @@ impl Session {
         }
         self.check_rules(&rules)?;
         self.rules = rules;
-        if let Some(store) = &self.store
-            && let Err(e) = store.save_doc(RULES_DOC, &self.rules)
-        {
-            return Err(CmdError::Failed(format!("the rules couldn't be saved: {e}")));
-        }
+        self.save_rules()?;
         Ok(serde_json::json!({ "rules": self.rules.len() }))
+    }
+
+    /// The rules written as they are.
+    pub(crate) fn save_rules(&self) -> Result<(), CmdError> {
+        match &self.store {
+            Some(store) => store.save_doc(RULES_DOC, &self.rules).map_err(|e| CmdError::Failed(format!("the rules couldn't be saved: {e}"))),
+            None => Ok(()),
+        }
     }
 
     /// Whether `rules` can take the place of the rules here: at most 500, each named, each
@@ -359,6 +369,9 @@ impl Session {
         for r in rules {
             if r.name.trim().is_empty() {
                 return Err(CmdError::Params("every rule needs a name".into()));
+            }
+            if !self.feeds_take_rule(r) {
+                return Err(CmdError::Params(FEED_RULES.into()));
             }
             for a in &r.actions {
                 if let RuleAction::Categorize(c) = a
@@ -390,7 +403,9 @@ impl Session {
             .map(|r| {
                 let mut v = serde_json::to_value(r).unwrap_or_default();
                 if let (Some(id), Some(o)) = (&r.account, v.as_object_mut()) {
-                    let email = self.account(id).map(|a| a.config.email.clone()).unwrap_or_default();
+                    // One of an account gone comes in elsewhere turned off, as one of an account
+                    // that computer hasn't: with none said, it'd be for every account's mail.
+                    let email = self.account(id).map_or_else(|| id.clone(), |a| a.config.email.clone());
                     o.insert("account".into(), serde_json::Value::Null);
                     o.insert("accountEmail".into(), serde_json::Value::String(email));
                 }
@@ -469,6 +484,10 @@ impl Session {
                     Some(a) => rule.account = Some(a.config.id.clone()),
                     // Kept for that account only: off until it's chosen again.
                     None => {
+                        // (The feeds', with none followed here: never for the mail instead.)
+                        if email == mailcraft_model::feed::FEEDS_ACCOUNT || crate::is_feeds_id(&email) {
+                            rule.account = Some(self.feeds_account().map_or_else(|| "feeds-1".into(), str::to_string));
+                        }
                         rule.enabled = false;
                         turned_off = true;
                     }
@@ -601,10 +620,23 @@ impl Session {
         let (mut copies, mut after) = (Vec::new(), Vec::new());
         let mut no_folder: Option<String> = None;
         let (sending, arriving): (Vec<Rule>, Vec<Rule>) = rules.iter().cloned().partition(|r| r.sent);
+        // A news feed's items have the rules made for them, not those for every account's mail.
+        let feeds = self.feeds_account().map(str::to_string);
+        let on_feeds: Vec<Rule> = arriving.iter().filter(|r| r.account.is_some() && r.account == feeds).cloned().collect();
         for m in msgs {
             let m: &Summary = m.borrow();
             let sent = self.folder(&m.key.account, &m.key.folder).is_some_and(|f| f.role == FolderRole::Sent);
-            let actions = actions_for(if sent { &sending } else { &arriving }, m);
+            let of_feed = feeds.as_ref() == Some(&m.key.account);
+            let actions = actions_for(
+                if of_feed {
+                    &on_feeds
+                } else if sent {
+                    &sending
+                } else {
+                    &arriving
+                },
+                m,
+            );
             if actions.is_empty() {
                 continue;
             }
@@ -718,11 +750,15 @@ impl Session {
                 .filter(|(_, sent)| rules.iter().any(|r| r.sent == *sent))
                 .map(|(role, _)| role)
                 .collect();
+            // The feeds' own rules: on what every feed has.
+            let feeds = self.feeds_account().filter(|f| self.reaches(f) && rules.iter().any(|r| r.account.as_deref() == Some(*f)));
+            let of_feeds = feeds.into_iter().flat_map(|a| self.feeds().iter().map(move |f| (a.to_string(), f.folder.clone())));
             let inboxes: Vec<(String, String)> = self
                 .accounts
                 .iter()
                 .filter(|a| only_account.as_ref().is_none_or(|o| *o == a.config.id) && self.reaches(&a.config.id))
                 .flat_map(|a| roles.iter().filter_map(|r| a.folder(*r).map(|f| (a.config.id.clone(), f.path.clone()))))
+                .chain(of_feeds)
                 .collect();
             self.folders_ready(&inboxes)?;
             inboxes
@@ -730,8 +766,7 @@ impl Session {
                 .flat_map(|(a, f)| self.folder_state(a, f).messages.iter().filter(|m| !m.flags.deleted).cloned().collect::<Vec<_>>())
                 .collect()
         } else {
-            // (Not a news feed's items: a rule is for mail from people.)
-            self.list.iter().filter(|m| self.reaches(&m.key.account) && !self.is_feed_item(&m.key)).cloned().collect()
+            self.list.iter().filter(|m| self.reaches(&m.key.account)).cloned().collect()
         };
         let (_, n) = self.apply_rules(&rules, &msgs);
         let what = if n == 1 { "1 message".to_string() } else { format!("{n} messages") };

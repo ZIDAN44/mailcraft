@@ -3054,3 +3054,9 @@ count	occurrences	مرات
 	The certificate {name} is shown to {server}	تُعرض الشهادة {name} على {server}
 	Signs out of the directory, and forgets its password	يسجل الخروج من الدليل وينسى كلمة مروره
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	مفتاح شهادته غير محفوظ على هذا الكمبيوتر: اختر الشهادة من جديد في ملف › خيارات › البريد
+	Choose a feed	اختيار خلاصة
+	Download file	تنزيل الملف
+	Export feeds	تصدير الخلاصات
+	Import feeds	استيراد الخلاصات
+	Sign in to a feed	تسجيل الدخول إلى خلاصة
+	Stop download	إيقاف التنزيل

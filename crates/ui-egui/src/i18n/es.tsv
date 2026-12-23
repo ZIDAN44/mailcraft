@@ -3050,3 +3050,9 @@ count	occurrences	repeticiones
 	The certificate {name} is shown to {server}	El certificado {name} se muestra a {server}
 	Signs out of the directory, and forgets its password	Cierra la sesión en el directorio y olvida su contraseña
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	la clave de su certificado no está guardada en este equipo: elígelo de nuevo en Archivo › Opciones › Correo
+	Choose a feed	Elegir una fuente
+	Download file	Descargar archivo
+	Export feeds	Exportar fuentes
+	Import feeds	Importar fuentes
+	Sign in to a feed	Iniciar sesión en una fuente
+	Stop download	Detener descarga

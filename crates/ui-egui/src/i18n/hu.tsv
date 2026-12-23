@@ -3050,3 +3050,9 @@ count	occurrences	előfordulás
 	The certificate {name} is shown to {server}	A(z) {name} tanúsítványt megkapja: {server}
 	Signs out of the directory, and forgets its password	Kijelentkezik a címtárból, és elfelejti a jelszavát
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	a tanúsítványának kulcsa nincs elmentve ezen a számítógépen: válaszd ki újra itt: Fájl › Beállítások › Levelezés
+	Choose a feed	Hírcsatorna kiválasztása
+	Download file	Fájl letöltése
+	Export feeds	Hírcsatornák exportálása
+	Import feeds	Hírcsatornák importálása
+	Sign in to a feed	Bejelentkezés egy hírcsatornához
+	Stop download	Letöltés leállítása

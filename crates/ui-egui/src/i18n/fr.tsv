@@ -3050,3 +3050,9 @@ count	occurrences	occurrences
 	The certificate {name} is shown to {server}	Le certificat {name} est présenté à {server}
 	Signs out of the directory, and forgets its password	Vous déconnecte de l'annuaire et oublie son mot de passe
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	la clé de son certificat n'est pas enregistrée sur cet ordinateur : choisissez-le à nouveau dans Fichier › Options › Courrier
+	Choose a feed	Choisir un flux
+	Download file	Télécharger le fichier
+	Export feeds	Exporter les flux
+	Import feeds	Importer des flux
+	Sign in to a feed	Se connecter à un flux
+	Stop download	Arrêter le téléchargement

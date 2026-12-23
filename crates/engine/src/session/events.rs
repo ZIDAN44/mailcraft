@@ -56,8 +56,7 @@ impl Session {
                 self.apply_web_calendar(&account, &calendar, read);
             }
             Event::FeedFetched { account, feed, asked, read } => self.apply_feed(&account, &feed, asked, read),
-            // (Nothing asks for one yet.)
-            Event::FeedFile { .. } => {}
+            Event::FeedFile { download, done, total, end } => self.feed_file_came(download, done, total, end),
             Event::DirectoryAllowed { account, error } => self.directory_allowed(&account, error),
             Event::Photo { email, photo, error, .. } => self.photo_came(&email, photo, error),
             Event::GroupsExpanded { account, groups, error } => self.groups_expanded(&account, groups, error.as_deref()),

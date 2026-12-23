@@ -3063,3 +3063,9 @@ count	occurrences	повторений
 	The certificate {name} is shown to {server}	Сертификат {name} предъявляется серверу {server}
 	Signs out of the directory, and forgets its password	Выходит из каталога и забывает его пароль
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	ключ его сертификата не сохранён на этом компьютере: выберите сертификат снова в разделе Файл › Параметры › Почта
+	Choose a feed	Выбор канала
+	Download file	Скачать файл
+	Export feeds	Экспорт каналов
+	Import feeds	Импорт каналов
+	Sign in to a feed	Вход в канал
+	Stop download	Остановить загрузку

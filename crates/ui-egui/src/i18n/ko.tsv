@@ -3049,3 +3049,9 @@ count	occurrences	회
 	The certificate {name} is shown to {server}	인증서 {name}이(가) {server}에 제시됩니다
 	Signs out of the directory, and forgets its password	디렉터리에서 로그아웃하고 암호를 지웁니다
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	인증서의 키가 이 컴퓨터에 저장되어 있지 않습니다. 파일 › 옵션 › 메일에서 인증서를 다시 선택하세요
+	Choose a feed	피드 선택
+	Download file	파일 다운로드
+	Export feeds	피드 내보내기
+	Import feeds	피드 가져오기
+	Sign in to a feed	피드에 로그인
+	Stop download	다운로드 중지

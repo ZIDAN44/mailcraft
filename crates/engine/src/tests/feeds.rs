@@ -6,6 +6,8 @@ use mailcraft_model::feed::{Feed, FeedItem, FeedRead, MAX_ITEMS, item_key};
 use super::*;
 use crate::View;
 
+mod more;
+
 const URL: &str = "https://news.example/feed.xml";
 
 /// An item called `title`, published `ago` seconds before [`NOW`].
@@ -274,10 +276,7 @@ fn what_answers_or_judges_a_sender_isnt_for_an_item() {
         ("mail.junk", json!({})),
         ("junk.blockSender", json!({})),
         ("mail.archive", json!({})),
-        ("mail.snooze", json!({"preset": "tomorrow"})),
         ("mail.editSubject", json!({"subject": "Mine"})),
-        ("folder.create", json!({"account": feeds, "name": "Mine"})),
-        ("folder.move", json!({"account": feeds, "folder": "Harbour News"})),
         ("account.update", json!({"account": feeds, "email": "me@studio.example"})),
         ("account.setAddress", json!({"account": feeds, "address": "me@studio.example"})),
         ("event.create", json!({"account": feeds, "summary": "x", "start": "2027-01-01T10:00"})),

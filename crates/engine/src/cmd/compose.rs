@@ -651,30 +651,10 @@ pub(super) fn refuse_runnable(path: &str) -> Result<(), CmdError> {
     Ok(())
 }
 
-/// Windows' mark that a file came from the internet (its `Zone.Identifier` stream, zone 3), as
-/// browsers and mail programs add: SmartScreen checks a program before it runs, and Office opens
-/// the file in Protected View. Not on a picture that is one, or plain text: there it guards
-/// nothing, and Windows' Photos asks "Is this file from a trusted source?" before every picture
-/// that has it (when MailCraft hands it over). Writing a file keeps the streams it had, so on such
-/// a file a mark an earlier copy at its name left (an older MailCraft marked pictures too) is
-/// removed. Best effort; nothing elsewhere.
+/// [`crate::store::mark_from_internet`] for a file written with `data`.
 pub(super) fn mark_from_internet(path: &std::path::Path, data: &[u8]) {
-    if !cfg!(windows) {
-        return;
-    }
     let name = path.file_name().unwrap_or_default().to_string_lossy();
-    let mut stream = path.as_os_str().to_owned();
-    stream.push(":Zone.Identifier");
-    if mailcraft_mime::harmless_to_open(&name, data) {
-        let _ = std::fs::remove_file(stream);
-    } else {
-        let _ = std::fs::write(
-            stream,
-            "[ZoneTransfer]
-ZoneId=3
-",
-        );
-    }
+    crate::store::mark_from_internet(path, mailcraft_mime::harmless_to_open(&name, data));
 }
 
 /// Save every attachment (not the pictures inside the text) into a folder; names that are

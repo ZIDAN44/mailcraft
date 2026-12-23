@@ -3045,3 +3045,9 @@ count	occurrences	פעמים
 	The certificate {name} is shown to {server}	האישור {name} מוצג אל {server}
 	Signs out of the directory, and forgets its password	יוצא מהחשבון בספרייה ושוכח את הסיסמה שלה
 	its certificate's key isn't kept on this computer: choose it again in File › Options › Mail	המפתח של האישור אינו שמור במחשב הזה: בחר את האישור שוב בקובץ › אפשרויות › דואר
+	Choose a feed	בחירת עדכון
+	Download file	הורדת הקובץ
+	Export feeds	ייצוא עדכונים
+	Import feeds	ייבוא עדכונים
+	Sign in to a feed	כניסה לעדכון
+	Stop download	עצירת ההורדה

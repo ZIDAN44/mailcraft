@@ -566,6 +566,7 @@ impl Session {
                     }
                 }
                 self.organizing_follows_folder(account, from, to, delimiter);
+                self.feeds_follow_folder(account, from, to);
                 // Its place in the user's order too (issue #183).
                 self.order_follows_folder(account, from, Some(to), delimiter);
                 self.folds_follow_folder(account, from, Some(to), delimiter);
