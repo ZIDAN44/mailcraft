@@ -186,7 +186,9 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   its day, and stays when the day is changed here, but can't be set or changed here. MailCraft
   makes a task list (**New task list…** in Tasks), but doesn't rename or delete one, nor sync
   checklist items in Microsoft To Do. Subtasks made elsewhere show under their task and keep it
-  when changed here, but a subtask isn't made here, nor moved under another task. A task's files
+  when changed here, but a subtask isn't made here, nor moved under another task. There is no board
+  nor timeline of tasks (Outlook's Tasks has neither): the list arranged by status, with tasks
+  dragged between its headings, is what there is. A task's files
   (`ATTACH`) are kept as they are, not shown. A task made from a message in an Exchange account
   doesn't link to it, as one in a CalDAV task list does.
 - **Workaround:** Rename or delete a task list, set due times, make subtasks and see a task's

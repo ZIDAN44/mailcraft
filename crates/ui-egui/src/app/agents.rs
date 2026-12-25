@@ -777,7 +777,8 @@ impl MailApp {
             | "outbox.undoSend"
             | "outbox.edit"
             | "note.update"
-            | "task.update" => self.described_writing(command, params),
+            | "task.update"
+            | "task.regroup" => self.described_writing(command, params),
             "contact.delete"
             | "note.delete"
             | "task.delete"

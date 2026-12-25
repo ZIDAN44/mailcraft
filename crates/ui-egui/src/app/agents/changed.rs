@@ -191,13 +191,13 @@ impl MailApp {
     /// A field of an event, a task or a contact changed: what the user wrote said as that, any
     /// other as it was and as it would be, after its name.
     pub(super) fn described_field(command: &str, r: &Replaced) -> Vec<String> {
-        let prose = matches!(r.field.as_str(), "text" | "summary" | "location" | "description" | "notes" | "note")
-            || (r.field == "title" && command == "task.update");
+        let task = matches!(command, "task.update" | "task.regroup");
+        let prose = matches!(r.field.as_str(), "text" | "summary" | "location" | "description" | "notes" | "note") || (r.field == "title" && task);
         if prose {
             return Self::replaced(&r.was, &r.now).to_vec();
         }
         let name = match r.field.as_str() {
-            "start" if command == "task.update" => tl!("Start date"),
+            "start" if task => tl!("Start date"),
             "start" => tl!("Starts"),
             "end" => tl!("Ends"),
             "due" => tl!("Due date"),
