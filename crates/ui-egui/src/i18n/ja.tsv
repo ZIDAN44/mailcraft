@@ -2043,7 +2043,6 @@ count	occurrences	回
 	What AI agents did	AI エージェントが行ったこと
 	{n} more waiting	ほかに {n} 件待機中
 	Looked, changed nothing	参照のみ（変更なし）
-	Ran	実行しました
 	You didn't allow it	許可しませんでした
 	Didn't run: {why}	実行されませんでした: {why}
 	Let AI agents ask to run commands	AI エージェントにコマンドの実行を求めることを許可
@@ -3109,3 +3108,10 @@ count	occurrences	回
 	A feed you no longer follow	購読をやめたフィード
 	An address made for you alone, as a paid podcast's, is in it too.	有料ポッドキャストなど、あなた専用に作られたアドレスも含まれます。
 	Its sign-in from the browser goes to {server}	ブラウザーでのサインイン情報が {server} に送られます
+	Ran, you allowed it	実行しました（許可済み）
+	Ran without asking you	確認なしで実行しました
+	Kept for 30 days on this computer, without the text they wrote or read	このコンピューターに30日間保存されます。書いたり読んだりした本文は含まれません
+	Since MailCraft started, {when}	MailCraft の起動以降、{when}
+	{when}, with MailCraft closed	{when}（MailCraft は閉じた状態）
+	Your organisation set this account up for you.	このアカウントは組織によって設定されています。
+	Move to another heading	別の見出しに移動

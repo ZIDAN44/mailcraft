@@ -142,10 +142,10 @@ mod tests {
         assert_eq!(copy.parent(), Some(copies.as_path()));
         assert_eq!(std::fs::read(&copy).unwrap(), b"RIFF one");
         assert_eq!(playable(&mine, mail, Some(&copies), media), Some(copy.clone()), "the same file, the same copy");
-        // Windows reads it: app packages are let into the folder.
-        let acl = Command::new("icacls").arg(&copy).output().unwrap();
-        let acl = String::from_utf8_lossy(&acl.stdout);
-        assert!(acl.contains("ALL APPLICATION PACKAGES") || acl.contains("S-1-15-2-1"), "{acl}");
+        // Windows reads it: app packages are let into the folder. Search by SID because
+        // `icacls` translates well-known names to the system language.
+        let acl = Command::new("icacls").arg(&copy).arg("/findsid").arg("*S-1-15-2-1").output().unwrap();
+        assert!(acl.status.success(), "{}", String::from_utf8_lossy(&acl.stdout));
 
         let gong = dir.join("gong.wav");
         std::fs::write(&gong, b"RIFF gong").unwrap();

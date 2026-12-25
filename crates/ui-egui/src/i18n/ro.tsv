@@ -2045,7 +2045,6 @@ count	occurrences	apariții
 	What AI agents did	Ce au făcut agenții AI
 	{n} more waiting	Încă {n} în așteptare
 	Looked, changed nothing	A consultat, nu a modificat nimic
-	Ran	Rulat
 	You didn't allow it	Nu ai permis
 	Didn't run: {why}	Nu a rulat: {why}
 	Let AI agents ask to run commands	Permite agenților AI să ceară rularea de comenzi
@@ -3112,3 +3111,10 @@ count	occurrences	apariții
 	A feed you no longer follow	Un flux pe care nu îl mai urmărești
 	An address made for you alone, as a paid podcast's, is in it too.	Conține și adresele create doar pentru tine, cum ar fi cea a unui podcast plătit.
 	Its sign-in from the browser goes to {server}	Conectarea din browser merge la {server}
+	Ran, you allowed it	Rulat, cu permisiunea dvs.
+	Ran without asking you	Rulat fără să vă întrebe
+	Kept for 30 days on this computer, without the text they wrote or read	Păstrat 30 de zile pe acest computer, fără textul pe care l-au scris sau citit
+	Since MailCraft started, {when}	De la pornirea MailCraft, {when}
+	{when}, with MailCraft closed	{when}, cu MailCraft închis
+	Your organisation set this account up for you.	Organizația dvs. a configurat acest cont pentru dvs.
+	Move to another heading	Mută sub alt antet

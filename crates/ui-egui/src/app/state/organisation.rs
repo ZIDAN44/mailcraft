@@ -17,6 +17,11 @@ impl MailApp {
         self.session.set_organisation(o);
         self.follow_organisation();
         self.ui.org_logo = logo.and_then(|b| decode_logo(&b));
+        // The person's own account, offered once with its password left to give (issue #478); in
+        // the browser, the site's sign-in does it.
+        if !self.session.jmap_only && self.session.offer_preset().is_some() {
+            self.open_over_this(Dialog::add_account());
+        }
     }
 
     /// The theme and the language as the organisation gives them: a default put in once, a lock

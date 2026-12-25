@@ -321,7 +321,7 @@ pub(crate) fn on_this_computer(ip: std::net::IpAddr) -> bool {
 /// when the account trusts it (`trusted`, [`trust::Own`] says how far), and otherwise refused
 /// saying which it was ([`NetError::Untrusted`]), so the user can be asked.
 pub fn tls_trusting(sock: TcpStream, host: &str, trusted: Trusted<'_>) -> Result<Stream> {
-    handshake(sock, host, Some(trusted), false)
+    handshake(sock, host, Some(trusted), true)
 }
 
 /// A CalDAV or CardDAV TLS connection: the account may trust a server's exact certificate

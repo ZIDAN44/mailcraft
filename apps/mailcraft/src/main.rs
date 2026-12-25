@@ -254,8 +254,8 @@ impl App {
         if let Some(server) = &self.instance {
             server.close();
         }
-        // Agents' connection file and token go: nothing listens any more.
-        self.agents.stop();
+        // Agents' connection file and token go: nothing listens any more; what they did is kept.
+        self.agents.close(app);
         // A test build downloaded and checked: installed now that MailCraft closes (unless it was
         // kept for later); a download still going stops, to carry on next time.
         if let Some(u) = &self.updater {
@@ -694,6 +694,7 @@ fn run(options: eframe::NativeOptions, started: Started) -> eframe::Result {
                     let ctx = ctx.clone();
                     w.on_trouble(move || mailcraft_ui_egui::wake(&ctx));
                 }
+                let agents = desktop::agents::Channel::new(root.clone()).keeps_record(&mut app);
                 App {
                     app: app.shared(),
                     settings,
@@ -712,7 +713,7 @@ fn run(options: eframe::NativeOptions, started: Started) -> eframe::Result {
                     tray: desktop::tray::Tray::new(native_wayland),
                     #[cfg(windows)]
                     taskbar: Default::default(),
-                    agents: desktop::agents::Channel::new(root.clone()),
+                    agents,
                 }
             });
             Ok(Box::new(desktop::boot::Window::Booting(Box::new(desktop::boot::Booting {

@@ -23,6 +23,9 @@ struct Keyboard {
     text_selected: bool,
     /// A message's text had the keyboard last frame.
     text_keys: bool,
+    /// A message had the keys that scroll it last frame; whether in a window of its own drawn in
+    /// this one (the browser's).
+    scrolls: Option<bool>,
 }
 
 impl MailApp {
@@ -30,6 +33,7 @@ impl MailApp {
         close_on_cmd_w(ctx);
         // A message's text had the keyboard last frame (it says so again while it keeps it).
         let text_keys = std::mem::take(&mut self.ui.text_selection.keys);
+        let scrolls = self.ui.text_selection.scrolls.take();
         if self.ui.backstage.is_none() {
             self.ui.backstage_typing = false;
         }
@@ -41,7 +45,7 @@ impl MailApp {
         self.attachments_let_go(ctx);
         // Text selected in a message (its body, headers): Ctrl+A and Ctrl+C are the text's.
         let text_selected = ctx.plugin_opt::<egui::text_selection::LabelSelectionState>().is_some_and(|p| p.lock().has_selection());
-        let keyboard = Keyboard { typing, text_selected, text_keys };
+        let keyboard = Keyboard { typing, text_selected, text_keys, scrolls };
         let reg = self.session.registry();
         let now = ctx.input(|i| i.time);
         let keymap = &self.ui.keymap;
@@ -173,7 +177,7 @@ impl MailApp {
     /// Whether a key is kept by where the keyboard is (a text box, the message being written,
     /// the attachments, a message's text) or done here (Ctrl+E, Esc): not a command's then.
     fn key_taken(&mut self, ctx: &egui::Context, key: Key, m: egui::Modifiers, combo: &str, keyboard: Keyboard) -> bool {
-        let Keyboard { typing, text_selected, text_keys } = keyboard;
+        let Keyboard { typing, text_selected, text_keys, scrolls } = keyboard;
         // From pane to pane, wherever the keyboard is (a text box too, as in Outlook).
         if matches!(combo, "F6" | "Shift+F6") {
             self.next_pane(ctx, combo == "Shift+F6");
@@ -231,12 +235,14 @@ impl MailApp {
         }
         // Text selected in a message, its text clicked into, or its attachments: Left and Right
         // there aren't the list's, which would fold the message's group and put it away.
-        if matches!(combo, "Left" | "Right") && (text_selected || text_keys || self.ui.attachments_active) {
+        if matches!(combo, "Left" | "Right") && (text_selected || text_keys || scrolls.is_some() || self.ui.attachments_active) {
             return true;
         }
         // Clicked into a message's text: Ctrl+A, the copy and Shift with the arrows, Home
-        // and End (Ctrl too) select in it, not in the message list.
-        text_keys && text_key(combo)
+        // and End (Ctrl too) select in it, not in the message list. Clicked into anywhere, the arrows,
+        // the page keys, Home and End alone scroll it (issue #559), where they opened another message.
+        let scrolled = |window| crate::reading::text_selection::scrolling::takes(&self.ui.keymap, combo, window);
+        (text_keys && text_key(combo)) || scrolls.is_some_and(scrolled)
     }
 
     /// The commands whose shortcut is done otherwise, or not here: whether `id`'s was (and so
@@ -436,7 +442,7 @@ fn text_key(combo: &str) -> bool {
 }
 
 /// A shortcut as the registry names it: `Mod+Shift+Down`.
-fn combo_of(key: Key, m: egui::Modifiers) -> String {
+pub(crate) fn combo_of(key: Key, m: egui::Modifiers) -> String {
     let mut combo = String::new();
     if m.command || m.ctrl {
         combo.push_str("Mod+");

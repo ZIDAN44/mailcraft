@@ -7,6 +7,7 @@
     <stringTable>
       <string id="MailCraft">MailCraft</string>
       <string id="SUPPORTED_MailCraft_0_42">MailCraft 0.42 and later</string>
+      <string id="SUPPORTED_MailCraft_0_47">MailCraft 0.47 and later</string>
       <string id="Profile">Organisation profile</string>
       <string id="Profile_Help">The whole profile, as JSON: the look, settings as defaults or locked, the servers of the organisation's mail domains, a signature and a disclaimer, and the policies. Its format is in MailCraft's docs/organisations.md. The other policies here are set over it.</string>
       <string id="ProfileFile">Organisation profile file</string>
@@ -29,6 +30,10 @@
       <string id="AIAgents_Off">Nothing</string>
       <string id="AIAgents_Read">Read only</string>
       <string id="AIAgents_Ask">Read, and ask before each command</string>
+      <string id="Account">The person's account</string>
+      <string id="Account_Help">The email account each person starts with: MailCraft opens with it filled in, and asks for its password only (or for the sign-in in the browser). {user} in the address is the Windows user name, and {fullName} in the name the person's full name. It's offered once, and not where an account of the same domain is set up already. To give each person's address, set it for the user, by Group Policy Preferences or a logon script; one set for the computer goes over it.</string>
+      <string id="SignatureDetails">The person's details for the signature</string>
+      <string id="SignatureDetails_Help">What the organisation's signature says of the person where its template has {name}, {title}, {department}, {phone}, {mobile}, {office} and {company}. Most often written for each user by Group Policy Preferences or a logon script, from the directory. What the person gives in File › Info goes first, unless the signature is locked.</string>
     </stringTable>
     <presentationTable>
       <presentation id="Profile">
@@ -43,6 +48,19 @@
       </presentation>
       <presentation id="Updates">
         <dropdownList refId="Updates" noSort="true" defaultItem="0">MailCraft updates itself:</dropdownList>
+      </presentation>
+      <presentation id="Account">
+        <textBox refId="AccountAddress"><label>Address ({user}: the user name):</label></textBox>
+        <textBox refId="AccountName"><label>Name ({fullName}: the person's full name):</label></textBox>
+      </presentation>
+      <presentation id="SignatureDetails">
+        <textBox refId="SignatureName"><label>Name:</label></textBox>
+        <textBox refId="SignatureTitle"><label>Job title:</label></textBox>
+        <textBox refId="SignatureDepartment"><label>Department:</label></textBox>
+        <textBox refId="SignaturePhone"><label>Phone:</label></textBox>
+        <textBox refId="SignatureMobile"><label>Mobile:</label></textBox>
+        <textBox refId="SignatureOffice"><label>Office:</label></textBox>
+        <textBox refId="SignatureCompany"><label>Company:</label></textBox>
       </presentation>
       <presentation id="AIAgents">
         <dropdownList refId="AIAgents" noSort="true" defaultItem="0">AI agents may:</dropdownList>

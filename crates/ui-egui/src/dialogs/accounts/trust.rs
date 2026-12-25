@@ -50,10 +50,13 @@ fn what_it_says(ui: &mut Ui, s: &Session, t: &Tokens, shown: &UntrustedCertifica
 /// one made out to other names (issue #402).
 pub(super) fn why(shown: &UntrustedCertificate) -> String {
     if shown.dav {
-        return tf!(
-            "No authority this computer trusts vouches for {host}'s calendar or address book certificate. Trust it only if you control this server and have confirmed its SHA-256 fingerprint.",
-            host = shown.host
-        );
+        if shown.remote && !shown.issuer.is_empty() && shown.issuer == shown.subject {
+            return tf!(
+                "No authority this computer trusts vouches for {host}'s calendar or address book certificate. Trust it only if you control this server and have confirmed its SHA-256 fingerprint.",
+                host = shown.host
+            );
+        }
+        return tl!("Certificate not trusted yet").to_string();
     }
     if shown.other_names && !shown.dav {
         let names = if shown.names.is_empty() { shown.subject.clone() } else { shown.names.join(", ") };
@@ -89,7 +92,9 @@ pub(super) fn why_job(ui: &Ui, shown: &UntrustedCertificate, t: &Tokens) -> egui
 /// The certificate a check of an account's settings was refused for, in its window: what it is
 /// asked about as, why, what it says of itself and its fingerprint.
 pub(super) fn about(ui: &mut Ui, s: &Session, t: &Tokens, shown: &UntrustedCertificate) {
-    let asked = if shown.dav {
+    let asked = if shown.dav && shown.other_names {
+        tl!("Trust a certificate made out to other names?")
+    } else if shown.dav {
         tl!("Trust this calendar or address book server's certificate?")
     } else if shown.other_names {
         tl!("Trust a certificate made out to other names?")
@@ -99,6 +104,9 @@ pub(super) fn about(ui: &mut Ui, s: &Session, t: &Tokens, shown: &UntrustedCerti
         tl!("Trust this computer's mail server?")
     };
     ui.label(RichText::new(asked).strong());
+    if shown.dav {
+        ui.label(RichText::new(shown.host.as_str()).color(t.faint).small());
+    }
     ui.add_space(4.0);
     ui.add(egui::Label::new(why_job(ui, shown, t)).wrap());
     ui.add_space(8.0);
@@ -132,7 +140,9 @@ pub(super) fn about(ui: &mut Ui, s: &Session, t: &Tokens, shown: &UntrustedCerti
 pub(crate) fn draw(ui: &mut Ui, d: &Dialog, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     let Dialog::TrustCertificate { account, shown } = d else { return false };
     ui.set_width(crate::sizes::DIALOG_M);
-    if shown.dav {
+    if shown.dav && shown.other_names {
+        title(ui, t, "Trust a certificate made out to other names?");
+    } else if shown.dav {
         title(ui, t, "Trust this calendar or address book server's certificate?");
     } else if shown.other_names {
         return other_names(ui, s, t, account, shown, acts);
@@ -144,6 +154,9 @@ pub(crate) fn draw(ui: &mut Ui, d: &Dialog, s: &Session, t: &Tokens, acts: &mut 
     if let Some(a) = s.account(account) {
         ui.add(egui::Label::new(text_job(ui, RichText::new(a.config.email.as_str()).strong())).wrap());
         ui.add_space(4.0);
+    }
+    if shown.dav {
+        ui.label(RichText::new(shown.host.as_str()).color(t.faint).small());
     }
     ui.add(egui::Label::new(why_job(ui, shown, t)).wrap());
     ui.add_space(10.0);
@@ -166,7 +179,7 @@ pub(crate) fn draw(ui: &mut Ui, d: &Dialog, s: &Session, t: &Tokens, acts: &mut 
     }
     ui.add_space(8.0);
     ui.add(egui::Label::new(RichText::new(tl!("MailCraft asks again if the server shows another certificate.")).color(t.faint).small()).wrap());
-    if shown.remote {
+    if shown.remote && !shown.dav {
         let file = tl!("Whoever runs it may give you its certificate as a file instead: Server settings › Trust a certificate file…");
         ui.add(egui::Label::new(RichText::new(file).color(t.faint).small()).wrap());
     }
@@ -256,9 +269,15 @@ fn other_names(ui: &mut Ui, s: &Session, t: &Tokens, account: &str, shown: &Untr
 /// and Trust a certificate file… (issue #105): in Server settings, for an account with mail
 /// servers of its own.
 pub(crate) fn trusted_rows(ui: &mut Ui, s: &Session, t: &Tokens, account: &str, acts: &mut Vec<Action>) {
+    let certificates = s.trusted_certificates(account);
+    let mail_server =
+        s.account(account).is_some_and(|a| a.config.jmap.is_none() && a.config.graph.is_none() && a.config.ews.is_none() && a.config.has_server());
+    if certificates.is_empty() && !mail_server {
+        return;
+    }
     ui.add_space(6.0);
     ui.label(RichText::new(tl!("Certificates")).color(t.dim));
-    for c in s.trusted_certificates(account) {
+    for c in certificates {
         // Each told apart by whom it's for, or one trusted when asked by its fingerprint's start;
         // the whole fingerprint on hover. Kept to one short line, as the dialog is narrow.
         let short: String = in_fours(&c.fingerprint).split_whitespace().take(4).collect::<Vec<_>>().join(" ");
@@ -288,8 +307,6 @@ pub(crate) fn trusted_rows(ui: &mut Ui, s: &Session, t: &Tokens, account: &str, 
     }
     let hint = tl!("An authority your organisation runs, or your mail server's own certificate (.pem, .crt, .cer)");
     // Not where the organisation doesn't allow it (issue #245).
-    let mail_server =
-        s.account(account).is_some_and(|a| a.config.jmap.is_none() && a.config.graph.is_none() && a.config.ews.is_none() && a.config.has_server());
     if mail_server {
         let allowed = !s.org.no_certificate_exceptions;
         if ui.add_enabled(allowed, egui::Button::new(tl!("Trust a certificate file…"))).on_hover_text(hint).clicked() {

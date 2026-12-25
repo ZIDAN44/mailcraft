@@ -11,6 +11,7 @@ pub mod app_link;
 pub mod dates;
 pub mod encoding;
 pub mod feed;
+pub mod grid;
 pub mod job;
 pub mod mailto;
 pub mod messages;
@@ -20,6 +21,7 @@ pub mod site;
 pub mod written_links;
 
 mod account;
+mod certificate;
 mod folder;
 
 pub use account::{

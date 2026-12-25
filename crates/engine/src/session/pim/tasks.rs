@@ -12,6 +12,7 @@ use super::reminders::{REMINDER_KEPT_AFTER_END, ReminderKey};
 use super::*;
 
 mod grouping;
+mod regrouping;
 pub use grouping::{SUBTASK_DEPTH_MAX, TaskHeading, TaskLine};
 
 /// Most tasks an account keeps, and most characters in a title and in the notes.

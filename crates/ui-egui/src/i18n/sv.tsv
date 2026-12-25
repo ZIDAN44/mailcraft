@@ -2037,7 +2037,6 @@ count	occurrences	tillfällen
 	What AI agents did	Vad AI-agenter har gjort
 	{n} more waiting	{n} till väntar
 	Looked, changed nothing	Tittade, ändrade inget
-	Ran	Kördes
 	You didn't allow it	Du tillät det inte
 	Didn't run: {why}	Kördes inte: {why}
 	Let AI agents ask to run commands	Låt AI-agenter be om att få köra kommandon
@@ -3108,3 +3107,10 @@ count	occurrences	tillfällen
 	A feed you no longer follow	Ett flöde som du inte längre följer
 	An address made for you alone, as a paid podcast's, is in it too.	En adress som gjorts bara för dig, till exempel en betald podds, finns också med.
 	Its sign-in from the browser goes to {server}	Inloggningen från webbläsaren skickas till {server}
+	Ran, you allowed it	Kördes, du tillät det
+	Ran without asking you	Kördes utan att fråga dig
+	Kept for 30 days on this computer, without the text they wrote or read	Sparas i 30 dagar på den här datorn, utan texten de skrev eller läste
+	Since MailCraft started, {when}	Sedan MailCraft startade, {when}
+	{when}, with MailCraft closed	{when}, med MailCraft stängt
+	Your organisation set this account up for you.	Din organisation har konfigurerat det här kontot åt dig.
+	Move to another heading	Flytta till en annan rubrik

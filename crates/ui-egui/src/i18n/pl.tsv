@@ -2060,7 +2060,6 @@ count	occurrences	wystąpieniach
 	What AI agents did	Co zrobili agenci AI
 	{n} more waiting	Czeka jeszcze: {n}
 	Looked, changed nothing	Odczytano, nic nie zmieniono
-	Ran	Wykonano
 	You didn't allow it	Nie zezwolono
 	Didn't run: {why}	Nie wykonano: {why}
 	Let AI agents ask to run commands	Pozwól agentom AI prosić o uruchamianie poleceń
@@ -3126,3 +3125,10 @@ count	occurrences	wystąpieniach
 	A feed you no longer follow	Kanał, którego już nie obserwujesz
 	An address made for you alone, as a paid podcast's, is in it too.	Jest w niej także adres utworzony tylko dla Ciebie, na przykład płatnego podcastu.
 	Its sign-in from the browser goes to {server}	Logowanie z przeglądarki trafia do {server}
+	Ran, you allowed it	Wykonano za Twoją zgodą
+	Ran without asking you	Wykonano bez pytania
+	Kept for 30 days on this computer, without the text they wrote or read	Przechowywane przez 30 dni na tym komputerze, bez tekstu, który napisały lub przeczytały
+	Since MailCraft started, {when}	Od uruchomienia programu MailCraft, {when}
+	{when}, with MailCraft closed	{when}, przy zamkniętym programie MailCraft
+	Your organisation set this account up for you.	Twoja organizacja skonfigurowała to konto dla Ciebie.
+	Move to another heading	Przenieś pod inny nagłówek

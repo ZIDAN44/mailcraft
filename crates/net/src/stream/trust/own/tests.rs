@@ -17,14 +17,27 @@ fn chain(certs: &[CertificateDer<'static>]) -> Vec<Vec<u8>> {
 }
 
 fn unsupported_version_error() -> rustls::Error {
-    let cause = std::io::Error::new(std::io::ErrorKind::Other, "UnsupportedCertVersion");
-    rustls::Error::InvalidCertificate(CertificateError::Other(rustls::OtherError(std::sync::Arc::new(cause))))
+    rustls::Error::InvalidCertificate(CertificateError::Other(rustls::OtherError(std::sync::Arc::new(webpki::Error::UnsupportedCertVersion))))
+}
+
+fn unsupported_version(certificate: &CertificateDer<'static>) -> CertificateDer<'static> {
+    certificate_version(certificate, 0)
+}
+
+fn certificate_version(certificate: &CertificateDer<'static>, version: u8) -> CertificateDer<'static> {
+    let mut der = certificate.to_vec();
+    if let Some(offset) = der.windows(5).position(|bytes| bytes == [0xa0, 0x03, 0x02, 0x01, 0x02]) {
+        if let Some(byte) = der.get_mut(offset + 4) {
+            *byte = version;
+        }
+    }
+    CertificateDer::from(der)
 }
 
 #[test]
 fn a_dav_server_with_an_unsupported_certificate_version_can_be_pinned() {
     let host = "mail.corp.test";
-    let leaf = server();
+    let leaf = unsupported_version(&server());
     let print = fingerprint(&leaf);
     let name = ServerName::try_from(host.to_string()).unwrap();
     let asked = Own::new(check(vec![], &[]), Trusted::default(), host, false, true);
@@ -34,6 +47,50 @@ fn a_dav_server_with_an_unsupported_certificate_version_can_be_pinned() {
 
     let pinned = Own::new(check(vec![], &[]), Trusted::pinned(std::slice::from_ref(&print)), host, false, true);
     assert_eq!(pinned.judge(&leaf, &[], &name, UnixTime::now(), Err(unsupported_version_error())), Ok(()));
+}
+
+#[test]
+fn a_certificate_x509_cannot_read_is_warned_about_and_can_be_pinned() {
+    let host = "mail.corp.test";
+    let leaf = certificate_version(&server(), 3);
+    assert!(mailcraft_smime::cert::info(&leaf).is_err());
+    assert!(mailcraft_smime::cert::tls_public_key(&leaf).is_ok());
+    assert!(matches!(webpki::EndEntityCert::try_from(&leaf), Err(webpki::Error::UnsupportedCertVersion)));
+    let print = fingerprint(&leaf);
+    let name = ServerName::try_from(host.to_string()).unwrap();
+    let asked = Own::new(check(vec![], &[]), Trusted::default(), host, false, true);
+
+    assert!(asked.judge(&leaf, &[], &name, UnixTime::now(), Err(unsupported_version_error())).is_err());
+    assert!(asked.refused().is_some_and(|shown| shown.unsupported_version));
+    let pinned = Own::new(check(vec![], &[]), Trusted::pinned(std::slice::from_ref(&print)), host, false, true);
+    assert_eq!(pinned.judge(&leaf, &[], &name, UnixTime::now(), Err(unsupported_version_error())), Ok(()));
+}
+
+#[test]
+fn an_unsupported_intermediate_is_not_reported_as_the_server_certificate() {
+    let host = "mail.corp.test";
+    let leaf = server();
+    let old_intermediate = unsupported_version(&issuing_ca());
+    let name = ServerName::try_from(host.to_string()).unwrap();
+    let asked = Own::new(check(vec![], &[]), Trusted::default(), host, false, true);
+
+    assert!(asked.judge(&leaf, &[old_intermediate], &name, UnixTime::now(), Err(unsupported_version_error())).is_err());
+    assert!(asked.refused().is_some_and(|shown| !shown.unsupported_version));
+}
+
+#[test]
+fn an_unsupported_intermediate_under_a_distrusted_authority_is_never_offered() {
+    let host = "mail.corp.test";
+    let leaf = server();
+    let old_intermediate = unsupported_version(&issuing_ca());
+    let name = ServerName::try_from(host.to_string()).unwrap();
+    let asked = Own::new(check(vec![], &[internal_ca()]), Trusted::default(), host, false, true);
+
+    assert_eq!(
+        asked.judge(&leaf, &[old_intermediate], &name, UnixTime::now(), Err(unsupported_version_error())),
+        Err(rustls::Error::InvalidCertificate(CertificateError::Revoked))
+    );
+    assert_eq!(asked.refused(), None);
 }
 
 #[test]
@@ -149,9 +206,18 @@ fn a_hand_made_certificate_is_trusted_by_its_common_name() {
 /// doesn't is someone in between, whatever the account trusts, and nothing is asked.
 #[test]
 fn a_major_service_s_server_is_never_trusted_by_hand() {
-    for host in
-        ["imap.gmail.com", "outlook.office365.com", "smtp.mail.yahoo.com", "imap.mail.me.com", "GMAIL.COM.", "imap.secureserver.net", "imap.mail.com"]
-    {
+    for host in [
+        "imap.gmail.com",
+        "outlook.office365.com",
+        "smtp.mail.yahoo.com",
+        "imap.mail.me.com",
+        "GMAIL.COM.",
+        "imap.secureserver.net",
+        "imap.mail.com",
+        "apidata.googleusercontent.com",
+        "www.googleapis.com",
+        "oauth2.googleapis.com",
+    ] {
         assert!(public_service(host), "{host}");
     }
     for host in ["mail.corp.test", "notgmail.com", "gmail.com.corp.test", "127.0.0.1", ""] {

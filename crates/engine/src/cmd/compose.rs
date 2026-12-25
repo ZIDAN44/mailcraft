@@ -746,6 +746,8 @@ pub(super) fn save_message(s: &mut Session, v: &Value) -> CmdResult {
     let path = p::req_str(v, "path")?;
     let raw = s.message_source()?;
     std::fs::write(path, &raw).map_err(|e| CmdError::Failed(format!("{path}: {e}")))?;
+    // It holds the attachments as they were sent, for whichever mail app opens it.
+    mark_from_internet(std::path::Path::new(path), &raw);
     Ok(json!({"saved": path, "bytes": raw.len()}))
 }
 

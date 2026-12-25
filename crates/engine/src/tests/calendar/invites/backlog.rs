@@ -2,6 +2,8 @@
 //! waiting for an answer and not in the calendar are found when asked, and the ones picked go in
 //! unanswered, with no answer sent.
 
+mod while_closed;
+
 use mailcraft_model::ical::CalEvent;
 
 use super::*;

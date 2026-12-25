@@ -138,3 +138,39 @@ fn a_contact_changed_on_both_sides_is_settled() {
     let out = sync(&dav, &AT, &pim, 500, Zone::UTC).unwrap();
     assert_eq!((out.errors.len(), out.refused.len(), out.cards.len()), (1, 1, 1), "{:?}", out.errors);
 }
+
+/// A calendar (its tasks with it) or address book that couldn't be read once was taken as read,
+/// its tag kept: what changed there stayed unseen until something else did. It's read at the next
+/// sync, and a failure that lasts is said once, not at every sync.
+#[test]
+fn what_couldnt_be_read_is_read_at_the_next_sync() {
+    let server = serve();
+    let dav = Dav::new(USER, PASSWORD);
+    let known = |out: &mailcraft_model::pim::DavSync| Pim {
+        caldav_home: out.caldav_home.clone(),
+        carddav_home: out.carddav_home.clone(),
+        dav_checked: Some(100),
+        calendars: out.calendars.clone().unwrap(),
+        task_lists: out.task_lists.clone().unwrap(),
+        books: out.books.clone().unwrap(),
+        ..Default::default()
+    };
+    let mut known_now = known(&sync(&dav, &AT, &pim(&server), 100, Zone::UTC).unwrap());
+    let said = |errors: &[String]| errors.iter().filter(|e| e.contains("couldn't be read")).count();
+    {
+        let mut d = server.data.lock().unwrap();
+        d.put(&format!("{CAL}new.ics"), &event("new"));
+        d.put(&format!("{BOOK}new.vcf"), "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:new\r\nFN:Zoe\r\nEND:VCARD\r\n");
+        d.unreadable = vec![CAL.into(), BOOK.into()];
+    }
+    for (n, times) in [(1, 2), (2, 0)] {
+        let out = sync(&dav, &AT, &known_now, 100 + n, Zone::UTC).unwrap();
+        assert_eq!(said(&out.errors), times, "sync {n}: {:?}", out.errors);
+        assert!(out.unchanged_calendars.iter().any(|c| c.ends_with(CAL)) && out.unchanged_books.iter().any(|b| b.ends_with(BOOK)));
+        known_now = known(&out);
+    }
+    server.data.lock().unwrap().unreadable.clear();
+    let out = sync(&dav, &AT, &known_now, 103, Zone::UTC).unwrap();
+    assert!(out.events.iter().any(|e| e.event.uid == "new") && out.cards.iter().any(|c| c.card.uid == "new"), "{out:?}");
+    assert!(sync(&dav, &AT, &known(&out), 104, Zone::UTC).unwrap().synced_calendars.is_empty(), "and then no more");
+}

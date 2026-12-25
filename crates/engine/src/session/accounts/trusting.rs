@@ -34,7 +34,7 @@ impl ProviderServers {
     /// The account as it is with each of its servers named `host` changed to the mail
     /// service's own of that kind, or `None` when there's none to change to.
     pub fn applied(&self, config: &AccountConfig, host: &str) -> Option<AccountConfig> {
-        let named = |s: &ServerConfig| s.host.trim().eq_ignore_ascii_case(host.trim());
+        let named = |s: &ServerConfig| s.host.trim().trim_end_matches('.').eq_ignore_ascii_case(host.trim().trim_end_matches('.'));
         let mut changed = config.clone();
         let mut any = false;
         if let Some(to) = self.imap.as_ref().filter(|_| named(&config.imap)) {
@@ -71,7 +71,7 @@ impl Session {
         if !shown.dav && shown.other_names && shown.remote {
             self.find_provider_servers(account, &shown);
         }
-        let key = (account.to_string(), shown.host.clone(), shown.fingerprint.clone(), shown.dav);
+        let key = (account.to_string(), shown.fingerprint.clone(), shown.dav.then(|| shown.host.clone()), shown.dav);
         if self.asked_certificate.len() < 64 && self.asked_certificate.insert(key) {
             self.ask_certificate.push((account.to_string(), shown));
         }
@@ -190,6 +190,15 @@ impl Session {
             config.trusted_certificates.drain(..over);
         }
         self.update_account(config, None)?;
+        if dav {
+            let pim = self.pim_mut(account);
+            pim.caldav_home = None;
+            pim.carddav_home = None;
+            pim.caldav_found_at = None;
+            pim.carddav_found_at = None;
+            pim.dav_checked = None;
+            self.save_pim(account);
+        }
         Ok(serde_json::json!({ "account": account, "trusted": fingerprint, "dav": dav }))
     }
 
@@ -234,7 +243,9 @@ impl Session {
             return Err(CmdError::Params("that account doesn't trust that certificate".into()));
         }
         // It may be the one an existing connection rests on: asked about again if it's shown.
-        self.asked_certificate.retain(|(a, h, f, d)| !(a == account && *f == fingerprint && *d == dav && (!dav || h.eq_ignore_ascii_case(&host))));
+        self.asked_certificate.retain(|(a, f, h, d)| {
+            !(a == account && *f == fingerprint && *d == dav && (!dav || h.as_deref().is_some_and(|h| h.eq_ignore_ascii_case(&host))))
+        });
         self.ask_certificate.retain(|(a, shown)| {
             !(a == account
                 && shown.fingerprint.eq_ignore_ascii_case(&fingerprint)

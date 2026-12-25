@@ -107,13 +107,25 @@ fn no_pictures_behind(t: &mut Table) {
 }
 
 /// A table's text: each row a line, its cells apart by tabs, a cell's own lines and tabs as
-/// spaces.
+/// spaces; where a cell above spans the row, a tab for each column it's in.
 fn text_of(t: &Table) -> String {
     let cell_text = |cell: &layout::Cell| -> String {
         let lines: Vec<String> = layout::text_blocks(&cell.blocks).into_iter().map(|(lines, _)| rich::from_rich(lines).0).collect();
         lines.join(" ").replace(['\n', '\t', '\r'], " ").trim().to_string()
     };
-    t.rows.iter().map(|row| row.iter().map(cell_text).collect::<Vec<_>>().join("\t")).filter(|r| !r.trim().is_empty()).collect::<Vec<_>>().join("\n")
+    let spanning = layout::spans_rows(&t.rows);
+    let line = |(row, starts): (&Vec<layout::Cell>, Vec<usize>)| {
+        let mut line = String::new();
+        let mut at = 0usize;
+        for (i, (cell, start)) in row.iter().zip(starts).enumerate() {
+            let tabs = if spanning { start.saturating_sub(at) } else { usize::from(i > 0) };
+            line.extend(std::iter::repeat_n('\t', tabs));
+            at = start;
+            line.push_str(&cell_text(cell));
+        }
+        line
+    };
+    t.rows.iter().zip(layout::places(&t.rows)).map(line).filter(|r| !r.trim().is_empty()).collect::<Vec<_>>().join("\n")
 }
 
 #[cfg(test)]

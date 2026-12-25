@@ -420,6 +420,19 @@ fn a_file_downloaded_is_marked_as_from_the_internet() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// The same on a Mac, where whatever comes from elsewhere has the mark.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_file_downloaded_is_marked_for_gatekeeper() {
+    let (base, _) = serve();
+    let dir = folder("feed-quarantined");
+    let path = dir.join("a.mp3");
+    download(&at(&format!("{base}/feed")), None, &format!("{base}/sound"), &path, &Arc::default(), &mut |_, _| {}).unwrap();
+    let mark = std::process::Command::new("/usr/bin/xattr").args(["-p", "com.apple.quarantine"]).arg(&path).output().unwrap();
+    assert!(String::from_utf8_lossy(&mark.stdout).contains(";MailCraft;"), "{mark:?}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// Many feeds at once are each answered, whatever became of the ones before.
 #[test]
 fn the_pool_answers_every_feed() {

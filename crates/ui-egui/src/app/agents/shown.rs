@@ -62,6 +62,11 @@ pub(super) fn shown(text: &str) -> String {
     cut(text, LINE_SHOWN)
 }
 
+/// [`shown`], with more of it: a command's params where agents' actions are listed.
+pub(super) fn shown_most(text: &str) -> String {
+    cut(text, 900)
+}
+
 /// [`shown`], cut past `most` characters.
 fn cut(text: &str, most: usize) -> String {
     let total = text.chars().count();

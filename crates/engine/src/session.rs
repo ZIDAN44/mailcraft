@@ -27,7 +27,7 @@ mod mailboxes;
 mod opening;
 mod organisation;
 pub(crate) use organisation::NO_EXCEPTIONS;
-pub use organisation::{BY_ORGANISATION, DETAILS, ORG_SETTINGS, camel};
+pub use organisation::{BY_ORGANISATION, ORG_SETTINGS, camel};
 mod organize;
 mod photos;
 mod prefs;
@@ -330,7 +330,7 @@ pub struct Session {
     /// authority vouches for. The account, the server and the certificate's fingerprint; once
     /// each while MailCraft runs, and the window asks when nothing else is open.
     pub ask_certificate: Vec<(String, mailcraft_model::UntrustedCertificate)>,
-    asked_certificate: HashSet<(String, String, String, bool)>,
+    asked_certificate: HashSet<(String, String, Option<String>, bool)>,
     /// Accounts signed in with Microsoft whose organisation turned off sending over SMTP (issue
     /// #403): Microsoft Graph, which sends without it, is offered once each while MailCraft runs,
     /// when nothing else is open.
@@ -538,6 +538,8 @@ pub struct Session {
     pub(crate) auto_archiving: accounts::AutoArchiving,
     /// Mail that arrived and may hold an invitation, waiting for its body (issue #20).
     pub(crate) arrived_invites: Vec<MessageKey>,
+    /// What of it is kept from one start to the next, and what was asked for.
+    pub(crate) arriving: mailboxes::Arriving,
     /// Messages whose key changed, until the window has followed them
     /// ([`Session::take_replaced`]).
     pub(crate) replaced: Vec<Rekeyed>,

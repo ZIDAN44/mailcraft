@@ -76,6 +76,9 @@ impl Url {
             tail.to_string()
         };
         let host = host.trim_end_matches('.').to_ascii_lowercase();
+        if host.is_empty() {
+            return Err(bad());
+        }
         Ok(Url { https, host, port, path: spaces_escaped(path) })
     }
 

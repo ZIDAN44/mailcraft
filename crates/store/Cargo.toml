@@ -36,6 +36,10 @@ miniz_oxide = "0.9"
 # The Documents folder (where "MailCraft Files" goes), wherever the system has put it.
 dirs = "7"
 
+# macOS' mark on a file from the internet (`downloaded.rs`), an extended attribute.
+[target.'cfg(target_os = "macos")'.dependencies]
+rustix = { version = "1", features = ["fs"] }
+
 [features]
 # The data files' caches count their use (`Store::cache_use`), for measuring: the import bench.
 cache-metrics = ["redb/cache_metrics"]

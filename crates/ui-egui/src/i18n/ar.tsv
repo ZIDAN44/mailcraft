@@ -2051,7 +2051,6 @@ count	occurrences	مرات
 	What AI agents did	ما فعله وكلاء الذكاء الاصطناعي
 	{n} more waiting	{n} أخرى بانتظار الرد
 	Looked, changed nothing	اطّلع دون تغيير شيء
-	Ran	نُفّذ
 	You didn't allow it	لم تسمح به
 	Didn't run: {why}	لم يُنفَّذ: {why}
 	Let AI agents ask to run commands	السماح لوكلاء الذكاء الاصطناعي بطلب تشغيل الأوامر
@@ -3117,3 +3116,10 @@ count	occurrences	مرات
 	A feed you no longer follow	خلاصة لم تعد تتابعها
 	An address made for you alone, as a paid podcast's, is in it too.	يتضمن أيضًا أي عنوان أُنشئ لك وحدك، مثل عنوان بودكاست مدفوع.
 	Its sign-in from the browser goes to {server}	يذهب تسجيل دخوله من المتصفح إلى {server}
+	Ran, you allowed it	نُفّذ، وقد سمحت به
+	Ran without asking you	نُفّذ دون سؤالك
+	Kept for 30 days on this computer, without the text they wrote or read	يُحفظ 30 يومًا على هذا الكمبيوتر، دون النص الذي كتبوه أو قرؤوه
+	Since MailCraft started, {when}	منذ بدء MailCraft، {when}
+	{when}, with MailCraft closed	{when}، وMailCraft مغلق
+	Your organisation set this account up for you.	أعدّت مؤسستك هذا الحساب لك.
+	Move to another heading	نقل إلى عنوان آخر

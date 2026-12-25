@@ -21,8 +21,11 @@ use craft_control::agents::{
 };
 use craft_control::server::{Hub, Protocol, Stop, Summary, Waits};
 use craft_control::{ControlRequest, Effect};
+use mailcraft_engine::agents::record;
 use mailcraft_ui_egui::{AgentAnswer, MailApp};
 use serde_json::{Value, json};
+
+use super::state_writer::StateWriter;
 
 /// Longest request line taken (a command's params).
 const MAX_LINE: usize = 4 << 20;
@@ -98,6 +101,8 @@ pub(crate) struct Channel {
     shots: Arc<AtomicUsize>,
     /// It couldn't listen: not tried again until the setting changes.
     failed: bool,
+    /// Writes what agents did (issue #553), on a thread of its own as the settings are.
+    record: Option<StateWriter>,
 }
 
 impl Channel {
@@ -116,11 +121,48 @@ impl Channel {
                 }
             }
         }
-        Channel { dir, listening: None, asking: Vec::new(), shots: Arc::default(), failed: false }
+        Channel { dir, listening: None, asking: Vec::new(), shots: Arc::default(), failed: false, record: None }
+    }
+
+    /// What agents did the last times MailCraft was open is given to the window as it starts, and
+    /// what they do now written after it. A record that can't be read is left as it is, and
+    /// nothing written over it.
+    pub(crate) fn keeps_record(mut self, app: &mut MailApp) -> Channel {
+        let Some(store) = &app.session.store else { return self };
+        match store.load_doc_at_most::<record::Record>(record::DOC, record::DOC_MAX) {
+            Ok(kept) => {
+                self.record = Some(StateWriter::new(store.root().join(record::DOC)));
+                app.agents_record_kept(kept);
+            }
+            Err(e) => log::warn!("AI agents: what they did before couldn't be read, and what they do now isn't kept: {e}"),
+        }
+        self
+    }
+
+    fn keep_record(&mut self, app: &mut MailApp) {
+        if let Some(w) = &mut self.record
+            && let Some(Ok(record)) = app.agents_record_changed().map(serde_json::to_value)
+        {
+            w.keep(record);
+        }
+    }
+
+    /// MailCraft closes: nothing listens any more, and what agents did last is written.
+    pub(crate) fn close(&mut self, app: &mut MailApp) {
+        self.stop();
+        self.keep_record(app);
+        if let Some(w) = &mut self.record {
+            w.close();
+        }
     }
 
     /// Each frame: listening as the setting says, requests handed to the window, answers sent.
     pub(crate) fn follow(&mut self, app: &mut MailApp, ctx: &egui::Context) {
+        self.answer(app, ctx);
+        self.keep_record(app);
+    }
+
+    fn answer(&mut self, app: &mut MailApp, ctx: &egui::Context) {
         let wanted = app.session.prefs.agents;
         match (&self.listening, wanted) {
             (None, true) if !self.failed => self.start(ctx),
@@ -324,6 +366,40 @@ mod tests {
         ] {
             assert_eq!(base64(data), want);
         }
+    }
+
+    /// What agents did is there at the next start (issue #553); a record that can't be read (here
+    /// too large) is left as it is.
+    #[test]
+    fn what_agents_did_outlives_the_window() {
+        use mailcraft_ui_egui::{NullBackend, NullServices};
+        let dir = std::env::temp_dir().join(format!("mailcraft-agents-record-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let start = || {
+            let store = mailcraft_engine::store::Store::open(&dir).unwrap();
+            let clock = mailcraft_engine::model::dates::Clock { now: 1_800_000_000, ..Default::default() };
+            let session = mailcraft_engine::Session::open(Some(store), clock);
+            let mut app = MailApp::new(session, Box::new(NullBackend), Box::new(NullServices(1_800_000_000)));
+            app.session.prefs.agents = true;
+            let channel = Channel::new(None).keeps_record(&mut app);
+            (app, channel)
+        };
+        let (mut app, mut c) = start();
+        let _ = app.agent_request("ui.inspect", &Value::Null);
+        c.close(&mut app);
+        drop((app, c));
+        let (mut app, mut c) = start();
+        assert_eq!(app.agents_log().map(|l| l.what.as_str()).collect::<Vec<_>>(), ["inspect"]);
+        c.close(&mut app);
+        drop((app, c));
+        let path = dir.join(record::DOC);
+        std::fs::File::create(&path).unwrap().set_len(record::DOC_MAX + 1).unwrap();
+        let (mut app, mut c) = start();
+        let _ = app.agent_request("ui.inspect", &Value::Null);
+        c.close(&mut app);
+        assert_eq!(std::fs::metadata(&path).unwrap().len(), record::DOC_MAX + 1);
+        drop((app, c));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Turned off, nothing of the channel stays in the data folder: no connection file, no token,

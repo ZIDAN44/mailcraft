@@ -109,6 +109,9 @@ pub struct Data {
     pub refuses_guests: Option<&'static str>,
     /// Refuse every deletion (403).
     pub refuses_delete: bool,
+    /// Google's calendars, each at an address of its own (issue #546).
+    #[cfg(test)]
+    pub google: google::Google,
     /// The answers it mailed organizers itself, as SOGo does (`Data::sogo_answers`).
     pub mailed: Vec<String>,
 }
@@ -195,6 +198,9 @@ mod serving;
 
 #[cfg(test)]
 mod awkward;
+
+#[cfg(test)]
+mod google;
 
 #[cfg(test)]
 mod moving;

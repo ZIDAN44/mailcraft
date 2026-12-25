@@ -9,7 +9,7 @@ use super::*;
 pub(super) fn info(
     s: &Session,
     t: &Tokens,
-    (has_files, agents): (bool, &crate::app::Agents),
+    (has_files, agents): (bool, &crate::app::agents::noted::Noted),
     ui: &mut Ui,
     b: &mut Backstage,
     acts: &mut Vec<Action>,
@@ -36,19 +36,7 @@ pub(super) fn info(
     rules(s, t, ui, a, acts);
     data_file::mailbox(s, t, has_files, ui, a, b, acts);
     if !a.is_data_file() {
-        let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 36.0), egui::Sense::click());
-        crate::widgets::named(ui, &resp, tl!("Security"), true, Some(b.security_open));
-        if resp.hovered() {
-            ui.painter().rect_filled(rect, crate::sizes::CONTROL_RADIUS, t.hover_row);
-        }
-        let m = crate::bidi::Mirror::new(rect);
-        let chevron = if b.security_open { crate::icons::Icon::ChevronDown } else { m.closed() };
-        let icon = m.rect(egui::Rect::from_center_size(egui::pos2(rect.left() + 12.0, rect.center().y), egui::vec2(14.0, 14.0)));
-        crate::icons::paint(ui.painter(), icon, chevron, t.dim);
-        let name = crate::widgets::one_line(ui, tl!("Security"), crate::theme::semibold(crate::sizes::SUBTITLE), t.text, rect.width() - 40.0);
-        let at = m.rect(egui::Rect::from_min_size(egui::pos2(rect.left() + 28.0, rect.center().y - name.size().y / 2.0), name.size()));
-        ui.painter().galley(at.min, name, t.text);
-        if resp.clicked() {
+        if disclosure(ui, t, tl!("Security"), b.security_open, crate::sizes::SUBTITLE) {
             b.security_open = !b.security_open;
         }
         if b.security_open {
@@ -64,7 +52,7 @@ pub(super) fn info(
     // The organisation's profile, and the details its signature takes (issue #245).
     super::organisation::show(s, t, a, ui, acts);
     // What AI agents asked lately, whichever account (issue #255).
-    super::options::agents_log(s, t, agents, ui);
+    super::options::agents_log(s, t, agents, &mut b.agents_log, ui);
 }
 
 /// The account picker. In a narrow window the list is as wide as the page and the button goes

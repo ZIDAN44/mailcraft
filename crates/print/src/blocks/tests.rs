@@ -331,3 +331,38 @@ fn a_cells_share_is_its_own_width_without_the_room_beside_it() {
     let (a, b) = (f.iter().find(|x| x.4 == [1, 2, 3]).unwrap(), f.iter().find(|x| x.4 == [4, 5, 6]).unwrap());
     assert!((a.2 - 200.0).abs() < 0.01 && (b.0 - 220.0).abs() < 0.01, "{a:?} {b:?}");
 }
+
+/// #544: a cell spanning rows stands beside them, and each number under its heading.
+#[test]
+fn a_cell_spanning_rows_prints_beside_them() {
+    let mut month = cell("December");
+    month.rows = 2;
+    month.valign = VAlign::Middle;
+    let t = Table {
+        rows: vec![vec![cell("Month"), cell("Week"), cell("101")], vec![month, cell("W51"), cell("827")], vec![cell("W52"), cell("1116")]],
+        fit: true,
+        spacing: 3.0,
+        ..Default::default()
+    };
+    let (ops, _) = laid(&[Block::Table(t)], 500.0);
+    let at = |word: &str| texts(&ops).iter().find(|(_, p, _)| p.text == word).map(|(_, p, _)| (p.x, p.y)).unwrap_or_else(|| panic!("{word}"));
+    assert_eq!(at("W51").0, at("Week").0);
+    assert_eq!(at("W52").0, at("Week").0);
+    assert_eq!((at("827").0, at("1116").0), (at("101").0, at("101").0));
+    assert!(at("W51").1 < at("December").1 && at("December").1 < at("W52").1, "in the middle of its rows");
+}
+
+/// Rows with no cells under a cell that spans them keep the room between rows, as that cell is
+/// tall by: the row after them doesn't start in it.
+#[test]
+fn a_row_after_empty_ones_starts_under_the_cell_spanning_them() {
+    let mut a = cell("A");
+    (a.rows, a.background, a.height) = (3, Some([1, 2, 3]), Some(90.0));
+    let mut under = cell("under");
+    under.background = Some([4, 5, 6]);
+    let t = Table { rows: vec![vec![a, cell("B")], vec![], vec![], vec![under]], fit: true, spacing: 10.0, ..Default::default() };
+    let (ops, _) = laid(&[Block::Table(t)], 500.0);
+    let f = fills(&ops);
+    let (a, under) = (f.iter().find(|x| x.4 == [1, 2, 3]).unwrap(), f.iter().find(|x| x.4 == [4, 5, 6]).unwrap());
+    assert!((under.1 - (a.1 + a.3 + 10.0)).abs() < 0.01, "{a:?} {under:?}");
+}

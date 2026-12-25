@@ -71,6 +71,7 @@ const NAMES: &[(Field, &[&str])] = &[
             "Elküldve",
             "Gönderildi",
             "Odoslané",
+            "Poslano",
             "Trimis",
             "送信日時",
             "보낸 날짜",
@@ -98,6 +99,7 @@ const NAMES: &[(Field, &[&str])] = &[
             "Címzett",
             "Kime",
             "Komu",
+            "Za",
             "Către",
             "宛先",
             "받는 사람",
@@ -121,6 +123,7 @@ const NAMES: &[(Field, &[&str])] = &[
             "Másolatot kap",
             "Bilgi",
             "Kópia",
+            "Kopija",
             "참조",
             "抄送",
             "副本",
@@ -234,6 +237,11 @@ mod tests {
         assert_eq!(
             ["Skickat: x", "Till: x", "Kopia: x", "Ämne: x", "ämne: x"].map(|l| label(l).map(|(f, _)| f)),
             [Some(Field::Sent), Some(Field::To), Some(Field::Cc), Some(Field::Subject), Some(Field::Subject)]
+        );
+        assert_eq!(
+            ["Od: x", "Poslano: x", "Za: x", "Kopija: x", "Predmet: x"].map(|l| label(l).map(|(f, _)| f)),
+            [Some(Field::From), Some(Field::Sent), Some(Field::To), Some(Field::Cc), Some(Field::Subject)],
+            "Croatian"
         );
         assert_eq!(label("件名：Mix"), Some((Field::Subject, "件名：".len())), "a full-width colon");
         assert_eq!(label("CC: a@x"), Some((Field::Cc, 3)));

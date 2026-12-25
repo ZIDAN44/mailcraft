@@ -46,6 +46,15 @@
       <false/>
       <key>AIAgents</key>
       <string>read</string>
+      <!-- Each person's own, in a profile for them (with your MDM's variables): their account, and
+           their details for the organisation's signature.
+      <key>AccountAddress</key>
+      <string>zoe@contoso.example</string>
+      <key>AccountName</key>
+      <string>Zoe Park</string>
+      <key>SignatureTitle</key>
+      <string>Producer</string>
+      -->
       <!-- The rest of a profile, as its own keys (the same as policies.json's). -->
       <key>settings</key>
       <dict>

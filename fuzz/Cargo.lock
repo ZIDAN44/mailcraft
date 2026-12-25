@@ -1141,7 +1141,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1917,6 +1917,7 @@ dependencies = [
  "sha2",
  "thiserror",
  "windows-registry 0.101.0",
+ "winsafe",
 ]
 
 [[package]]
@@ -2027,12 +2028,15 @@ dependencies = [
  "mailcraft-store",
  "md-5",
  "md4",
+ "picky-asn1-der",
+ "picky-krb",
  "quick-xml 0.43.0",
  "rand_core",
  "ring",
  "rustls",
  "rustls-native-certs",
  "schannel",
+ "secrecy",
  "serde",
  "serde_json",
  "sspi",
@@ -2057,6 +2061,7 @@ version = "0.47.0"
 dependencies = [
  "harfrust",
  "image",
+ "mailcraft-model",
  "miniz_oxide 0.9.1",
  "skrifa",
  "unicode-bidi",
@@ -2111,6 +2116,7 @@ dependencies = [
  "mailcraft-model",
  "miniz_oxide 0.9.1",
  "redb",
+ "rustix",
  "serde",
  "serde_json",
  "thiserror",
@@ -3085,7 +3091,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -4205,6 +4211,12 @@ name = "windows_x86_64_msvc"
 version = "0.52.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
+
+[[package]]
+name = "winsafe"
+version = "0.0.29"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9ef0ffc427f045c0cc9ebffd6f4f91153dcd2a1547b5c3c29ee3f541e16e95c6"
 
 [[package]]
 name = "wit-bindgen"

@@ -12,8 +12,8 @@ use mailcraft_model::pim::{HeldInvite, LOCAL, is_server_calendar};
 
 use super::*;
 
-/// Most arrived messages waiting for their bodies to be looked at for an invitation.
-const MAX_ARRIVED_INVITES: usize = 200;
+/// Most arrived messages of an account waiting for their bodies to be looked at for an invitation.
+pub(crate) const MAX_ARRIVED_INVITES: usize = 200;
 /// Most invitations held per account; more are put in the calendar on this computer at once.
 pub(super) const MAX_HELD: usize = 200;
 /// The largest invitation held (its calendar is kept as text until it's put in the calendar).
@@ -33,20 +33,31 @@ impl Session {
         if !self.prefs.tentative_invites && !self.prefs.record_answers {
             return;
         }
-        for m in arrived {
+        // The oldest first: a list has its newest first, and a full one keeps those that came last.
+        for m in arrived.iter().rev() {
             if self.readable_raw(&m.key).is_some() {
-                self.take_invitation(&m.key);
-            } else if self.arrived_invites.len() < MAX_ARRIVED_INVITES && !self.arrived_invites.contains(&m.key) {
+                self.take_invitation(&m.key, None);
+            } else if !self.arrived_invites.contains(&m.key) {
+                // The account's oldest makes room: kept from one start to the next, a full list
+                // would otherwise take nothing in again.
+                let of = |k: &MessageKey| k.account == m.key.account;
+                if self.arrived_invites.iter().filter(|k| of(k)).count() >= MAX_ARRIVED_INVITES
+                    && let Some(oldest) = self.arrived_invites.iter().position(of)
+                {
+                    self.arrived_invites.remove(oldest);
+                }
                 self.arrived_invites.push(m.key.clone());
             }
         }
     }
 
-    /// An arrived message's body came: its invitation, if it has one, into the calendar.
-    pub(crate) fn invitation_body(&mut self, key: &MessageKey) {
+    /// An arrived message's body came: its invitation, if it has one, into the calendar. Read from
+    /// `raw` where it's at hand: a rule may have moved the message since, its body with it.
+    pub(crate) fn invitation_body(&mut self, key: &MessageKey, raw: Option<&[u8]>) {
         if let Some(i) = self.arrived_invites.iter().position(|k| k == key) {
             self.arrived_invites.remove(i);
-            self.take_invitation(key);
+            self.take_invitation(key, raw.map(<[u8]>::to_vec));
+            self.keep_arrived(&key.account);
         }
     }
 
@@ -59,7 +70,7 @@ impl Session {
         let ready: Vec<MessageKey> =
             self.arrived_invites.iter().filter(|k| k.account == account && k.folder == folder && store.has_body(k)).cloned().collect();
         for key in ready {
-            self.invitation_body(&key);
+            self.invitation_body(&key, None);
         }
     }
 
@@ -77,9 +88,10 @@ impl Session {
     /// be found (issue #30). Only an invitation or a cancellation is held (a calendar sent for
     /// reading, or a guest's answer, has nothing to put in the calendar), and only so much of
     /// them: past that, one goes to the calendar on this computer at once (it moves to the
-    /// server's later), so the calendar's file stays small. Whether anything changed.
-    pub(crate) fn take_invitation(&mut self, key: &MessageKey) -> bool {
-        let Some((ics, sender)) = self.message_ics(key, None) else { return false };
+    /// server's later), so the calendar's file stays small. `raw` is its source, `None` for what
+    /// the cache has. Whether anything changed.
+    pub(crate) fn take_invitation(&mut self, key: &MessageKey, raw: Option<Vec<u8>>) -> bool {
+        let Some((ics, sender)) = self.message_ics(key, raw) else { return false };
         // A guest's answer to the user's meeting: recorded as it comes (issue #236).
         let cal = self.calendar_of(&ics);
         if cal.method.as_deref().is_some_and(|m| m.eq_ignore_ascii_case("REPLY")) {

@@ -67,14 +67,22 @@ fn handshake_with_versions(
     Err("the handshake didn't finish".into())
 }
 
-fn unsupported_version_identity() -> Identity {
+fn certificate_version_identity(version: u8) -> Identity {
     let (mut chain, key) = super::test_certs::server_identity();
     let cert = chain.get_mut(0).expect("server identity has a certificate");
-    let version = cert.windows(5).position(|bytes| bytes == [0xa0, 0x03, 0x02, 0x01, 0x02]).expect("server certificate has a v3 version field");
+    let offset = cert.windows(5).position(|bytes| bytes == [0xa0, 0x03, 0x02, 0x01, 0x02]).expect("server certificate has a v3 version field");
     let mut der = cert.to_vec();
-    der[version + 4] = 1;
+    der[offset + 4] = version;
     *cert = CertificateDer::from(der);
     (chain, key)
+}
+
+fn unsupported_version_identity() -> Identity {
+    certificate_version_identity(0)
+}
+
+fn unreadable_version_identity() -> Identity {
+    certificate_version_identity(3)
 }
 
 /// The check connections make, given this system store and distrust list.
@@ -162,6 +170,14 @@ fn a_pinned_dav_certificate_with_an_unsupported_version_completes_the_handshake(
     assert!(handshake(config(&[]), unsupported_version_identity()).unwrap_err().contains("UnsupportedCertVersion"));
     assert_eq!(handshake(config(std::slice::from_ref(&pin)), unsupported_version_identity()), Ok(()));
     assert_eq!(handshake_with_versions(config(std::slice::from_ref(&pin)), unsupported_version_identity(), Some(&[&rustls::version::TLS12])), Ok(()));
+    let unreadable = unreadable_version_identity();
+    let unreadable_pin = super::fingerprint(unreadable.0.first().expect("server identity has a certificate"));
+    assert!(handshake(config(&[]), unreadable_version_identity()).unwrap_err().contains("UnsupportedCertVersion"));
+    assert_eq!(handshake(config(std::slice::from_ref(&unreadable_pin)), unreadable_version_identity()), Ok(()));
+    assert_eq!(
+        handshake_with_versions(config(std::slice::from_ref(&unreadable_pin)), unreadable_version_identity(), Some(&[&rustls::version::TLS12])),
+        Ok(())
+    );
     let (chain, _) = unsupported_version_identity();
     let (_, unrelated_key) = super::test_certs::via_issuing_identity();
     let wrong_key = (chain, unrelated_key);
