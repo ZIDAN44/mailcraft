@@ -8,7 +8,8 @@
 //! at or past the view's top or bottom, it scrolls, faster the farther out), Shift+click,
 //! Shift with the arrows, Home and End (Ctrl too) move it across runs, keeping it in view, and
 //! Ctrl+A takes the whole text. A copy joins what's selected in reading order, a line break
-//! between lines (a tab between a table's cells). The keys are the text's while it has the
+//! between lines (a tab between a table's cells). The arrows, the page keys, Home and End scroll
+//! the message ([`scrolling`]), clicked into anywhere. The others are the text's while it has the
 //! keyboard: from a press in it until a press elsewhere (the message list keeps Ctrl+A and the
 //! arrows) or a box taking the keys; a message's own window gives them to its text from the start.
 //! Another message shown in its place lets go of a text's selection and keys. On a touch screen a
@@ -29,6 +30,7 @@ use crate::UiState;
 
 mod links;
 mod reader;
+pub(crate) mod scrolling;
 pub(crate) use links::links;
 
 /// Within this distance of the view's top or bottom (its last pixels), or past it, a selection
@@ -148,9 +150,22 @@ pub(crate) struct TextSelection {
     cur: Option<(egui::Id, Doc)>,
     /// The main window's message text had the keyboard last frame: its keys aren't the list's.
     pub(crate) keys: bool,
+    /// A message in the main window had the keys that scroll it last frame; whether in a window of
+    /// its own drawn there (the browser's).
+    pub(crate) scrolls: Option<bool>,
+    /// The message last pressed into, anywhere in it: the keys scroll it.
+    clicked: Option<scrolling::Shown>,
+    /// The text just drawn has the keyboard.
+    text_active: bool,
 }
 
 impl TextSelection {
+    /// Whether what's at a place is the main window or a message's drawn in it (the browser's),
+    /// not a menu, a tooltip or a notice.
+    fn a_window(&self, at: Option<egui::LayerId>) -> bool {
+        at.is_none_or(|l| l.order == egui::Order::Background || self.docs.values().any(|d| d.window && d.layer == Some(l)))
+    }
+
     /// Whether a text shown is selected whole (Ctrl+A).
     #[cfg(test)]
     pub(crate) fn all(&self) -> bool {
@@ -344,20 +359,19 @@ impl Doc {
         let caret = run.caret(c);
         let mut to;
         match key {
-            Key::ArrowUp | Key::ArrowDown => {
+            Key::ArrowUp | Key::ArrowDown | Key::PageUp | Key::PageDown => {
                 // By where it is on the screen: rows of this run and of others alike.
                 let x = *self.h_x.get_or_insert(caret.center().x);
-                let found = if key == Key::ArrowDown {
-                    self.nearest(0..self.runs.len(), pos2(x, caret.bottom()), |row| row.center().y > caret.bottom())
+                let down = matches!(key, Key::ArrowDown | Key::PageDown);
+                let paged = matches!(key, Key::PageUp | Key::PageDown);
+                let far = if paged { scrolling::page(self.view.map_or(0.0, |v| v.height())) } else { 0.0 };
+                let found = if down {
+                    self.nearest(0..self.runs.len(), pos2(x, caret.bottom() + far), |row| row.center().y > caret.bottom())
                 } else {
-                    self.nearest(0..self.runs.len(), pos2(x, caret.top()), |row| row.center().y < caret.top())
+                    self.nearest(0..self.runs.len(), pos2(x, caret.top() - far), |row| row.center().y < caret.top())
                 };
                 (i, to) = found.unwrap_or_else(|| {
-                    if key == Key::ArrowDown {
-                        (last, self.runs.get(last).map_or_else(CCursor::default, |r| r.galley.end()))
-                    } else {
-                        (0, CCursor::default())
-                    }
+                    if down { (last, self.runs.get(last).map_or_else(CCursor::default, |r| r.galley.end())) } else { (0, CCursor::default()) }
                 });
             }
             // To the start or end of the line on the screen, whatever runs it's made of (a bold
@@ -450,6 +464,11 @@ pub(crate) fn begin(st: &mut UiState, ui: &mut Ui, id: egui::Id, window: bool) {
     if !seen || d.pass.saturating_add(1) < ui.ctx().cumulative_pass_nr() {
         (d.anchor, d.head, d.dragging, d.h_x) = (None, None, false, None);
         d.active = window;
+        // One opened over the main window (the browser's) takes the keys from what had them there.
+        if window && ui.ctx().viewport_id() == egui::ViewportId::ROOT {
+            ts.clicked = None;
+            ts.docs.values_mut().for_each(|other| other.active = false);
+        }
     }
     d.window = window;
     d.runs.clear();
@@ -611,7 +630,7 @@ pub(crate) fn finish(st: &mut UiState, ui: &mut Ui, whole: Option<&str>) {
     // goes on to there). On the scroll bar (in the margin beside the text, or over its edge) or a
     // picture in it, the selection stays as it is.
     let ours = d.runs.iter().map(|r| &r.response).chain(&d.links).chain(&d.under).any(Response::is_pointer_button_down_on);
-    let beside = |p: Pos2| clip.contains(p) && !rect.x_range().contains(p.x);
+    let beside = |p: Pos2| clip.contains(p) && !rect.x_range().contains(p.x) && ctx.layer_id_at(p).is_none_or(|l| l == layer);
     // Where it was pressed, not where the pointer went on to in the same frame (a quick drag).
     if pressed && let Some(p) = origin.or(d.pointer) {
         if over(p) && ours {
@@ -626,8 +645,12 @@ pub(crate) fn finish(st: &mut UiState, ui: &mut Ui, whole: Option<&str>) {
                 // A finger's drag scrolls the text instead (the scroll area has it).
                 d.dragging = !touch;
             }
-        } else if !over(p) && !beside(p) && ctx.layer_id_at(p).is_none_or(|l| l.order == egui::Order::Background) {
-            // Elsewhere in the window (the message list, the folders): the keyboard is theirs.
+        } else if over(p) || beside(p) {
+            // On a picture, in the margin or on the scroll bar: the selection stays as it is.
+        } else if st.text_selection.a_window(ctx.layer_id_at(p)) {
+            // Elsewhere in the window (the message list, the folders, the message's header and
+            // files), or in another drawn over it: the keys that select are theirs. (Those that
+            // scroll are the message's from anywhere in it: `scrolling::pressed`.)
             d.active = false;
             d.dragging = false;
             d.anchor = None;
@@ -660,8 +683,11 @@ pub(crate) fn finish(st: &mut UiState, ui: &mut Ui, whole: Option<&str>) {
     }
     // A message's own window (a viewport of its own, its keys its own): the text has them,
     // clicked into or not, the toolbar pressed or not.
-    if d.window && ctx.viewport_id() != egui::ViewportId::ROOT {
+    if scrolling::always(st, ui, d.window) {
         d.active = true;
+    }
+    if !d.window && scrolling::row_has_it(st, ui) {
+        d.active = false;
     }
     // The document a screen reader reads it as, with the keyboard: the text has the keys, and
     // the arrows move a caret.
@@ -673,7 +699,10 @@ pub(crate) fn finish(st: &mut UiState, ui: &mut Ui, whole: Option<&str>) {
         d.active = false;
     }
     if d.active {
-        keys(&mut d, ui, rect, whole, caret);
+        let pages = |combo: &str| caret && scrolling::takes(&st.keymap, combo, d.window);
+        let pages = (pages("PageUp"), pages("PageDown"));
+        keys(&mut d, ui, rect, whole, caret, pages);
+        st.text_selection.text_active = true;
         if ctx.viewport_id() == egui::ViewportId::ROOT {
             st.text_selection.keys = true;
         }
@@ -740,7 +769,13 @@ fn menu(d: &mut Doc, ui: &mut Ui, id: egui::Id, rect: Rect, whole: Option<&str>)
 /// The text's keys: Ctrl+A, Shift with the arrows, Home and End, Escape, and a copy. With a
 /// `caret` (a screen reader's document has the keyboard), the arrows, Home and End without Shift
 /// move it, the selection's two ends together.
-fn keys(d: &mut Doc, ui: &mut Ui, rect: Rect, whole: Option<&str>, caret: bool) {
+/// `pages`: Page Up and Page Down move a screen reader's caret a page.
+fn keys(d: &mut Doc, ui: &mut Ui, rect: Rect, whole: Option<&str>, caret: bool, pages: (bool, bool)) {
+    let moves = |key: &Key, m: &egui::Modifiers| match key {
+        Key::PageUp => pages.0 && m.is_none(),
+        Key::PageDown => pages.1 && m.is_none(),
+        _ => (m.shift || caret) && matches!(key, Key::ArrowLeft | Key::ArrowRight | Key::ArrowUp | Key::ArrowDown | Key::Home | Key::End),
+    };
     let os = ui.ctx().os();
     let events = ui.input(|i| i.events.clone());
     let mut used = false;
@@ -752,10 +787,7 @@ fn keys(d: &mut Doc, ui: &mut Ui, rect: Rect, whole: Option<&str>, caret: bool) 
                 d.head = Some(Mark::END);
                 used = true;
             }
-            egui::Event::Key { key, pressed: true, modifiers, .. }
-                if (modifiers.shift || caret)
-                    && matches!(key, Key::ArrowLeft | Key::ArrowRight | Key::ArrowUp | Key::ArrowDown | Key::Home | Key::End) =>
-            {
+            egui::Event::Key { key, pressed: true, modifiers, .. } if moves(key, modifiers) => {
                 show = d.step(os, *key, *modifiers, rect).or(show);
                 if !modifiers.shift {
                     d.anchor = d.head;
@@ -777,10 +809,7 @@ fn keys(d: &mut Doc, ui: &mut Ui, rect: Rect, whole: Option<&str>, caret: bool) 
         ui.input_mut(|i| {
             i.events.retain(|e| match e {
                 egui::Event::Key { key: Key::A, modifiers, .. } => !modifiers.command,
-                egui::Event::Key { key, modifiers, .. } => {
-                    !((modifiers.shift || caret)
-                        && matches!(key, Key::ArrowLeft | Key::ArrowRight | Key::ArrowUp | Key::ArrowDown | Key::Home | Key::End))
-                }
+                egui::Event::Key { key, modifiers, .. } => !moves(key, modifiers),
                 egui::Event::Copy | egui::Event::Cut => false,
                 _ => true,
             })

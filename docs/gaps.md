@@ -508,6 +508,15 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   than it need the room left over kept beside, between or after them
   (`crates/mime/src/layout/box_row.rs`).
 
+### 38. Scrolling a message reached with F6
+
+- **Impact:** **F6** into the reading pane puts the keyboard on its first button, so the arrows go
+  from control to control there; they scroll the message once it's clicked into (#559).
+- **Workaround:** A message opened in a window of its own scrolls at once; or keys of your own for
+  `reading.scrollDown` and `reading.scrollUp` (`docs/keyboard.md`).
+- **Cause:** The message's text takes the keyboard from **F6** only when a screen reader reads it
+  (`crates/ui-egui/src/app/keys/panes.rs`).
+
 ## Not planned
 
 These are outside MailCraft's control, or accepted as they are.

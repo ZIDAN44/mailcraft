@@ -4,6 +4,8 @@
 
 use super::*;
 
+mod scroll_keys;
+
 /// Formatted mail of every kind of block: paragraphs, bold words, a quote, a table's cells side
 /// by side, a right-to-left line and a link.
 fn mixed() -> Vec<u8> {
@@ -395,7 +397,7 @@ fn a_finger_dragged_over_the_text_scrolls_it() {
     assert!(got.as_deref().is_none_or(str::is_empty), "nothing selected: {got:?}");
 }
 
-/// Another message shown, then this one again by the keyboard (Down, Up in the list): its text
+/// Another message shown, then this one again by the keyboard (J, K in the list): its text
 /// shows unselected and Ctrl+A is the list's (the old selection came back, keys and all).
 #[test]
 fn a_message_shown_again_starts_unselected() {
@@ -406,12 +408,12 @@ fn a_message_shown_again_starts_unselected() {
     click_at(&ctx, &mut a, area.left_top() + egui::vec2(4.0, 8.0), egui::PointerButton::Primary, Modifiers::NONE);
     frame(&ctx, &mut a, vec![key(Key::A, Modifiers::COMMAND)]);
     assert!(a.ui.text_selection.all());
-    frame(&ctx, &mut a, vec![key(Key::ArrowDown, Modifiers::NONE)]);
+    frame(&ctx, &mut a, vec![key(Key::J, Modifiers::NONE)]);
     for _ in 0..5 {
         frame(&ctx, &mut a, vec![]);
     }
     assert_ne!(a.session.reading.as_ref().map(|r| r.key.clone()), Some(first.clone()), "the next message is shown");
-    frame(&ctx, &mut a, vec![key(Key::ArrowUp, Modifiers::NONE)]);
+    frame(&ctx, &mut a, vec![key(Key::K, Modifiers::NONE)]);
     a.session.apply(MailEvent::Body { key: first.clone(), raw: mixed() });
     for _ in 0..10 {
         frame(&ctx, &mut a, vec![]);

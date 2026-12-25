@@ -158,6 +158,8 @@ fn message(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action
     }
     let viewing = viewing.filter(|_| st.attachment_view.is_some());
     let locked = r.security.as_ref().is_some_and(security::still_locked);
+    let shown = (in_window, r.key.to_id());
+    text_selection::scrolling::pressed(st, ui, ui.available_rect_before_wrap(), &shown);
     // The header stays at the top while the text scrolls, as Outlook's (issue #151), in a pane
     // with room for it: half of it at most, as it was last drawn; else all of it scrolls.
     let head_id = egui::Id::unique(("reading-head", in_window, r.key.to_id()));
@@ -178,12 +180,9 @@ fn message(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action
         ui.painter().line_segment([egui::pos2(line.left() + 24.0, edge), egui::pos2(line.right() - 24.0, edge)], egui::Stroke::new(1.0, t.border));
     }
     egui::ScrollArea::vertical().auto_shrink(false).id_salt(("reading", in_window, r.key.to_id(), viewing)).show(ui, |ui| {
-        // Scrolled by a key of the user's own (issue #414); a page keeps a line or two in sight. At
-        // once: a press while egui still animated the last one cut that one short.
+        // Scrolled by a key of the user's own (issue #414).
         if !in_window && let Some((_, steps, pages)) = s.reading_scroll.take().filter(|(k, ..)| *k == r.key) {
-            let page = (ui.clip_rect().height() - 40.0).max(60.0);
-            let by = steps as f32 * 60.0 + pages as f32 * page;
-            ui.scroll_with_delta_animation(vec2(0.0, -by), egui::style::ScrollAnimation::none());
+            text_selection::scrolling::by(ui, steps as f32, pages as f32);
         }
         let top = if pinned.is_some() { 12 } else { READING_TOP };
         egui::Frame::new().inner_margin(Margin { left: 24, right: 24, top, bottom: 24 }).show(ui, |ui| {
@@ -196,6 +195,7 @@ fn message(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action
                 let below_edge = ui.cursor().top();
                 header::header(s, st, ui, &o, header::Part::Scrolled, acts);
                 message_text(s, st, ui, &o, shown_formatted(s, st, &r.key, p), Some(below_edge), acts);
+                text_selection::scrolling::scroll(st, ui, &shown, false);
                 return;
             }
             // Previewing an attachment: back to the message, and what can be done with the file.
@@ -225,9 +225,11 @@ fn message(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action
                 ui.painter().line_segment([sep.left_top(), sep.right_top()], egui::Stroke::new(1.0, t.border));
                 ui.add_space(12.0);
                 attachment_preview(s, st, ui, &r.key, p, a, acts);
+                text_selection::scrolling::scroll(st, ui, &shown, true);
                 return;
             }
             message_text(s, st, ui, &o, formatted, None, acts);
+            text_selection::scrolling::scroll(st, ui, &shown, false);
         });
     });
 }
