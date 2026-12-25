@@ -31,7 +31,10 @@ mod read;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod sources;
 
-pub use read::{PROFILE_MAX, without_locks};
+pub use read::PROFILE_MAX;
+
+/// The person's details a signature takes, in the order File › Info asks for them.
+pub const DETAILS: [&str; 7] = ["name", "title", "department", "phone", "mobile", "office", "company"];
 
 /// A setting's value from the organisation: a default the person may change, or locked.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -106,6 +109,43 @@ pub struct SignatureRule {
     pub replies: bool,
 }
 
+/// The signature of some accounts alone (issue #245: a team's mailbox signs with its name).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct AccountSignature {
+    /// Their addresses, lower-case; `*` in one stands for anything.
+    pub accounts: Vec<String>,
+    pub rule: SignatureRule,
+}
+
+/// Each person's own account (issue #478), offered as MailCraft starts with their password alone
+/// left to give.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct PresetAccount {
+    /// Its address: `{user}` is the person's login name, until [`Organisation::for_person`].
+    pub address: String,
+    /// Their name: `{fullName}` as the system has it.
+    pub name: Option<String>,
+    /// It can't be removed, nor its address changed.
+    pub locked: bool,
+}
+
+/// Whether `address` is one `pattern` stands for (`*`: anything), both lower-case.
+fn stands_for(pattern: &str, address: &str) -> bool {
+    let mut parts = pattern.split('*');
+    let Some(mut rest) = parts.next().and_then(|first| address.strip_prefix(first)) else { return false };
+    let mut last = None;
+    for part in parts {
+        // The one before was in the middle: wherever it comes first.
+        if let Some(p) = last.replace(part) {
+            match rest.find(p) {
+                Some(at) => rest = rest.get(at.saturating_add(p.len())..).unwrap_or_default(),
+                None => return false,
+            }
+        }
+    }
+    last.map_or(rest.is_empty(), |end| rest.ends_with(end))
+}
+
 /// A template the organisation gives everyone (issue #327): its title, its text, and its look as
 /// HTML; it can't be changed or deleted in MailCraft.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
@@ -177,6 +217,13 @@ pub struct Profile {
     pub servers: BTreeMap<String, DomainServers>,
     pub microsoft: Option<MicrosoftApp>,
     pub signature: Option<SignatureRule>,
+    /// Those of some accounts alone, the first that names an account its.
+    pub signatures: Vec<AccountSignature>,
+    /// The person's details a signature takes, as their organisation knows them (issue #479): by
+    /// [`DETAILS`]' names, in the profile for everyone.
+    pub details: BTreeMap<String, String>,
+    /// The person's account, in the profile for everyone.
+    pub preset: Option<PresetAccount>,
     pub disclaimer: Option<Disclaimer>,
     /// Templates for everyone (issue #327).
     pub templates: Vec<OrgTemplate>,
@@ -274,6 +321,11 @@ pub struct Effective {
     pub held: Vec<(String, Option<Value>)>,
 }
 
+/// Whether a preset account's address is one, with nothing left to put in.
+pub(crate) fn preset_ready(address: &str) -> bool {
+    !address.contains(['{', '}']) && address.matches('@').count() == 1 && mailcraft_model::addr::is_valid_email(address)
+}
+
 /// The domain of an address, lower-case (`""` for one without).
 pub fn domain_of(email: &str) -> String {
     email.rsplit_once('@').map(|(_, d)| d.trim().trim_end_matches('.').to_ascii_lowercase()).unwrap_or_default()
@@ -298,9 +350,29 @@ impl Organisation {
         own.servers.get(&domain).or_else(|| self.top.servers.get(&domain))
     }
 
-    /// The signature for `email`'s account: its profile's, else the top's.
+    /// The signature for `email`'s account: one that names it, its profile's or the top's; else
+    /// its profile's for all, else the top's.
     pub fn signature_for(&self, email: &str) -> Option<&SignatureRule> {
-        self.profile_for(email).signature.as_ref().or(self.top.signature.as_ref())
+        let (own, address) = (self.profile_for(email), email.trim().to_lowercase());
+        let named = |s: &&AccountSignature| s.accounts.iter().any(|a| stands_for(a, &address));
+        let its = own.signatures.iter().chain(&self.top.signatures).find(named).map(|s| &s.rule);
+        its.or(own.signature.as_ref()).or(self.top.signature.as_ref())
+    }
+
+    /// The person's account with their login and full names put in; one that can't be, or whose
+    /// address isn't one then, goes, said.
+    pub fn for_person(&mut self, login: Option<&str>, full_name: Option<&str>) {
+        let Some(p) = &mut self.top.preset else { return };
+        let put = |s: &str| {
+            let s = login.map_or_else(|| s.to_string(), |l| s.replace("{user}", l));
+            full_name.map_or_else(|| s.clone(), |n| s.replace("{fullName}", n))
+        };
+        p.name = p.name.as_deref().map(put).filter(|n| !n.contains("{user}") && !n.contains("{fullName}"));
+        p.address = put(&p.address).to_lowercase();
+        if !preset_ready(&p.address) {
+            self.ignored.push(format!("accounts.preset.address: `{}` isn't an address", p.address));
+            self.top.preset = None;
+        }
     }
 
     /// The disclaimer under `email`'s mail: its profile's, else the top's.

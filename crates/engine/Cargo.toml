@@ -32,6 +32,9 @@ sha2 = "0.11"
 # profile (a property list).
 [target.'cfg(windows)'.dependencies]
 windows-registry = "0.101"
+# Who is signed in, asked of Windows itself, for an account preset by login name (issue #478): a
+# safe wrapper (MIT), as the app has it.
+winsafe = { version = "0.0.29", default-features = false, features = ["advapi"] }
 [target.'cfg(target_os = "macos")'.dependencies]
 craft-plist = { workspace = true }
 # The property list reading is tested on Linux and the BSDs too.

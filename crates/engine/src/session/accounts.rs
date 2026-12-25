@@ -404,6 +404,9 @@ impl Session {
     /// One whose data file is being imported goes once the import has stopped, with what it
     /// brought in (a part of a file that's still there is worth nothing).
     pub fn remove_account(&mut self, id: &str) -> CmdResult {
+        if let Some(why) = self.account(id).and_then(|a| self.preset_locked(&a.config)) {
+            return Err(CmdError::Disabled(why.into()));
+        }
         if let Some(removing) = self.remove_while_importing(id) {
             return removing;
         }
@@ -721,6 +724,9 @@ impl Session {
         // An account moved to another address is checked as a new one would be: else an
         // organisation's account could be turned into one of any domain.
         let moved = self.account(&id).is_some_and(|a| !a.config.email.eq_ignore_ascii_case(&config.email));
+        if moved && let Some(why) = self.account(&id).and_then(|a| self.preset_locked(&a.config)) {
+            return Err(CmdError::Disabled(why.into()));
+        }
         if moved {
             self.org_allows_account(&config.email).map_err(CmdError::Params)?;
         }

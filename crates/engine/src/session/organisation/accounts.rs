@@ -14,6 +14,9 @@ pub const ENCRYPTION_REQUIRED: &str = "your organisation requires encrypted conn
 /// Said of a certificate trusted by hand, which the organisation doesn't allow.
 pub const NO_EXCEPTIONS: &str = "your organisation doesn't allow trusting a certificate by hand";
 
+/// The preset account among what the organisation put in once.
+const PRESET: &str = "account";
+
 fn server_of(s: &crate::policy::Server) -> ServerConfig {
     ServerConfig { host: s.host.clone(), port: s.port, security: Security::from_code(&s.security).unwrap_or(Security::Tls) }
 }
@@ -47,6 +50,29 @@ impl Session {
             c.graph = Some(mailcraft_model::GRAPH_URL.to_string());
         }
         Some(c)
+    }
+
+    /// The person's own account as their organisation presets it (issue #478), while there's no
+    /// account of its domain: the Add account form opens with it.
+    pub fn preset_account(&self) -> Option<&crate::policy::PresetAccount> {
+        let p = self.organisation.top.preset.as_ref().filter(|p| crate::policy::preset_ready(&p.address))?;
+        let domain = domain_of(&p.address);
+        (!self.accounts.iter().any(|a| domain_of(&a.config.email) == domain)).then_some(p)
+    }
+
+    /// [`Session::preset_account`], once: as MailCraft starts, for the form to open by itself.
+    /// Closed without adding it, it doesn't come up again (another address does).
+    pub fn offer_preset(&mut self) -> Option<crate::policy::PresetAccount> {
+        let p = self.preset_account()?.clone();
+        let address = json!(p.address);
+        (self.prefs.org_applied.insert(PRESET.into(), address.clone()) != Some(address)).then_some(p)
+    }
+
+    /// Why account `c` can't be removed, or moved to another address: it's the person's, as their
+    /// organisation preset and locked it.
+    pub fn preset_locked(&self, c: &AccountConfig) -> Option<&'static str> {
+        let p = self.organisation.top.preset.as_ref().filter(|p| p.locked)?;
+        p.address.eq_ignore_ascii_case(&c.email).then_some(BY_ORGANISATION)
     }
 
     /// `account.add`'s params, with the organisation's servers for the address put in where the

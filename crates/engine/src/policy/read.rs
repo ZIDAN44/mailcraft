@@ -20,7 +20,7 @@ const NAME_MAX: usize = 2048;
 const IGNORED_MAX: usize = 100;
 
 /// The keys a profile has: anything else is said as not read.
-const KEYS: [&str; 17] = [
+const KEYS: [&str; 19] = [
     "organisation",
     "logo",
     "contact",
@@ -32,6 +32,8 @@ const KEYS: [&str; 17] = [
     "certificateExceptions",
     "accounts",
     "signature",
+    "signatures",
+    "details",
     "disclaimer",
     "templates",
     "directories",
@@ -46,12 +48,19 @@ impl Organisation {
     pub fn from_sources(sources: Vec<(String, Value, bool)>) -> Organisation {
         let mut merged = Value::Object(serde_json::Map::new());
         let mut places = Vec::new();
+        let mut left_out = Vec::new();
+        let locked = sources.iter().any(|(_, v, locks)| *locks && locks_a_signature(v));
         for (place, mut v, locks) in sources {
             if !v.is_object() {
                 continue;
             }
             if !locks {
-                without_locks(&mut v);
+                let mut what = Vec::new();
+                without_locks(&mut v, "", &mut what);
+                if locked {
+                    without_signatures(&mut v, "", &mut what);
+                }
+                left_out.extend(what.into_iter().map(|w| format!("{place}: {w}")));
             }
             merge(&mut merged, v, 0);
             // A configuration profile's own keys and its named values are two, from one place.
@@ -61,6 +70,9 @@ impl Organisation {
         }
         let mut o = Organisation::read(&merged);
         o.sources = places;
+        left_out.append(&mut o.ignored);
+        left_out.truncate(IGNORED_MAX);
+        o.ignored = left_out;
         o
     }
 
@@ -134,35 +146,64 @@ fn merge(a: &mut Value, b: Value, depth: usize) {
 }
 
 /// A profile's JSON with its locks taken out (for a source its user can change): settings stay
-/// as defaults, and the policies, which are nothing but locks, go.
-pub fn without_locks(v: &mut Value) {
+/// as defaults, and the policies, which are nothing but locks, go. What went or was unlocked is
+/// said in `left_out`, each by its key after `at`.
+fn without_locks(v: &mut Value, at: &str, left_out: &mut Vec<String>) {
     let Some(obj) = v.as_object_mut() else { return };
-    for k in ["requireEncryption", "certificateExceptions", "disclaimer"] {
-        obj.remove(k);
-    }
-    if let Some(a) = obj.get_mut("accounts").and_then(Value::as_object_mut) {
-        a.remove("onlyOrganisationDomains");
-        a.remove("lookups");
-    }
-    for k in ["theme", "language", "updates"] {
-        if let Some(g) = obj.get_mut(k).and_then(Value::as_object_mut) {
-            g.insert("locked".into(), Value::Bool(false));
-        }
-    }
-    if let Some(s) = obj.get_mut("settings").and_then(Value::as_object_mut) {
-        for g in s.values_mut() {
-            if let Some(g) = g.as_object_mut().filter(|g| g.contains_key("value")) {
-                g.insert("locked".into(), Value::Bool(false));
+    let mut gone = |o: &mut serde_json::Map<String, Value>, at: &str, keys: &[&str]| {
+        for k in keys {
+            if o.remove(*k).is_some() {
+                note(left_out, format!("{at}{k}: not taken from beside a portable copy, whose user can change it"));
             }
         }
+    };
+    gone(obj, at, &["requireEncryption", "certificateExceptions", "disclaimer"]);
+    if let Some(a) = obj.get_mut("accounts").and_then(Value::as_object_mut) {
+        gone(a, &format!("{at}accounts."), &["onlyOrganisationDomains", "lookups"]);
     }
-    if let Some(s) = obj.get_mut("signature").and_then(Value::as_object_mut) {
-        s.insert("locked".into(), Value::Bool(false));
-    }
-    if let Some(list) = obj.get_mut("profiles").and_then(Value::as_array_mut) {
-        for p in list {
-            without_locks(p);
+    let mut unlock = |g: Option<&mut Value>, at: String| {
+        if let Some(g) = g.and_then(Value::as_object_mut)
+            && g.insert("locked".into(), Value::Bool(false)) == Some(Value::Bool(true))
+        {
+            note(left_out, format!("{at}: a default, not locked, beside a portable copy"));
         }
+    };
+    for k in ["theme", "language", "updates", "signature"] {
+        unlock(obj.get_mut(k), format!("{at}{k}"));
+    }
+    if let Some(s) = obj.get_mut("settings").and_then(Value::as_object_mut) {
+        for (k, g) in s.iter_mut() {
+            unlock(Some(g).filter(|g| g.get("value").is_some()), format!("{at}settings.{k}"));
+        }
+    }
+    for (i, s) in obj.get_mut("signatures").and_then(Value::as_array_mut).into_iter().flatten().enumerate() {
+        unlock(Some(s), format!("{at}signatures[{i}]"));
+    }
+    unlock(obj.get_mut("accounts").and_then(|a| a.get_mut("preset")), format!("{at}accounts.preset"));
+    for (i, p) in obj.get_mut("profiles").and_then(Value::as_array_mut).into_iter().flatten().enumerate() {
+        without_locks(p, &format!("{at}profiles[{i}]."), left_out);
+    }
+}
+
+/// Whether the profile `v` locks a signature, for everyone, some accounts or a domain.
+fn locks_a_signature(v: &Value) -> bool {
+    let locked = |s: &Value| s.get("locked").and_then(Value::as_bool) == Some(true);
+    let list = |k: &str| v.get(k).and_then(Value::as_array).into_iter().flatten();
+    v.get("signature").is_some_and(locked) || list("signatures").any(locked) || list("profiles").any(locks_a_signature)
+}
+
+/// A profile's JSON without its signatures (for a source its user can change, where an
+/// administrator locked one): one for some accounts or a domain goes before the one for everyone,
+/// so theirs would have taken the locked one's place, and its HTML have been added to it.
+fn without_signatures(v: &mut Value, at: &str, left_out: &mut Vec<String>) {
+    let Some(obj) = v.as_object_mut() else { return };
+    for k in ["signature", "signatures"] {
+        if obj.remove(k).is_some() {
+            note(left_out, format!("{at}{k}: not taken from beside a portable copy, as your organisation locked its signature"));
+        }
+    }
+    for (i, p) in obj.get_mut("profiles").and_then(Value::as_array_mut).into_iter().flatten().enumerate() {
+        without_signatures(p, &format!("{at}profiles[{i}]."), left_out);
     }
 }
 
@@ -378,9 +419,20 @@ fn profile(o: &serde_json::Map<String, Value>, at: &str, ignored: &mut Vec<Strin
         if !top && p.site.take().is_some() {
             note(ignored, format!("{at}accounts.site: in the profile for everyone only"));
         }
+        if !top && p.preset.take().is_some() {
+            note(ignored, format!("{at}accounts.preset: in the profile for everyone only"));
+        }
     }
     if let Some(s) = o.get("signature") {
         p.signature = signature(s, &format!("{at}signature"), ignored);
+    }
+    if let Some(s) = o.get("signatures") {
+        p.signatures = signatures(s, &format!("{at}signatures"), ignored);
+    }
+    match o.get("details") {
+        Some(d) if top => p.details = details(d, &format!("{at}details"), ignored),
+        Some(_) => note(ignored, format!("{at}details: in the profile for everyone only")),
+        None => {}
     }
     if let Some(t) = o.get("templates") {
         p.templates = templates(t, &format!("{at}templates"), ignored);
@@ -465,6 +517,76 @@ fn signature(v: &Value, at: &str, ignored: &mut Vec<String>) -> Option<Signature
     })
 }
 
+/// The most signatures for some accounts, and the most addresses each names.
+const SIGNATURES_MAX: usize = 200;
+
+/// The signatures of some accounts alone: each as [`signature`]'s, with the `accounts` it's for.
+fn signatures(v: &Value, at: &str, ignored: &mut Vec<String>) -> Vec<AccountSignature> {
+    let Some(list) = v.as_array() else {
+        note(ignored, format!("{at}: not a list"));
+        return Vec::new();
+    };
+    if list.len() > SIGNATURES_MAX {
+        note(ignored, format!("{at}: more than {SIGNATURES_MAX}, the rest left out"));
+    }
+    let mut out = Vec::new();
+    for (i, s) in list.iter().take(SIGNATURES_MAX).enumerate() {
+        let here = format!("{at}[{i}]");
+        let Some(rule) = signature(s, &here, ignored) else { continue };
+        let mut accounts = Vec::new();
+        for a in s.get("accounts").and_then(Value::as_array).into_iter().flatten().take(SIGNATURES_MAX) {
+            match a.as_str().map(|a| a.trim().to_lowercase()).filter(|a| a.contains('@') && a.len() <= 320) {
+                Some(a) => accounts.push(a),
+                None => note(ignored, format!("{here}.accounts: {a} isn't an address, or one with `*` in it")),
+            }
+        }
+        if accounts.is_empty() {
+            note(ignored, format!("{here}: for no account (`accounts`, a list of addresses)"));
+        } else {
+            out.push(AccountSignature { accounts, rule });
+        }
+    }
+    out
+}
+
+/// The person's details for a signature, by the names its placeholders have.
+fn details(v: &Value, at: &str, ignored: &mut Vec<String>) -> std::collections::BTreeMap<String, String> {
+    let Some(o) = v.as_object() else {
+        note(ignored, format!("{at}: not an object"));
+        return Default::default();
+    };
+    let mut out = std::collections::BTreeMap::new();
+    for (k, v) in o {
+        let here = format!("{at}.{k}");
+        if !DETAILS.contains(&k.as_str()) {
+            note(ignored, format!("{here}: not a detail a signature takes"));
+        } else if let Some(s) = text(Some(v), &here, 200, ignored) {
+            out.insert(k.clone(), s.chars().filter(|c| !c.is_control()).collect());
+        }
+    }
+    out
+}
+
+/// Each person's own account: its `address`, and maybe their `name`.
+fn preset(v: &Value, at: &str, ignored: &mut Vec<String>) -> Option<PresetAccount> {
+    let Some(o) = v.as_object() else {
+        note(ignored, format!("{at}: not an object"));
+        return None;
+    };
+    for k in o.keys().filter(|k| !["address", "name", "locked"].contains(&k.as_str())) {
+        note(ignored, format!("{at}.{k}: not a preset account's setting"));
+    }
+    let name = text(o.get("name"), &format!("{at}.name"), 200, ignored);
+    let locked = flag(o.get("locked"), &format!("{at}.locked"), ignored).unwrap_or(false);
+    match text(o.get("address"), &format!("{at}.address"), 320, ignored) {
+        Some(address) => Some(PresetAccount { address, name, locked }),
+        None => {
+            note(ignored, format!("{at}: its `address` is needed"));
+            None
+        }
+    }
+}
+
 /// A signature's name: short text.
 fn text_or(v: Option<&Value>, at: &str, ignored: &mut Vec<String>) -> Option<String> {
     text(v, at, 64, ignored)
@@ -544,6 +666,7 @@ fn accounts(a: &serde_json::Map<String, Value>, at: &str, p: &mut Profile, ignor
                 None => note(ignored, format!("{here}: not an object")),
             },
             "site" => p.site = site_account(v, &here, ignored),
+            "preset" => p.preset = preset(v, &here, ignored),
             "microsoft" => match v.as_object() {
                 Some(m) => {
                     let id = text(m.get("clientId"), &format!("{here}.clientId"), 100, ignored);

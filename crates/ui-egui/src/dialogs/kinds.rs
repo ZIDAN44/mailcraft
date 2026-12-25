@@ -39,6 +39,7 @@ impl Dialog {
             }
             Dialog::NewTaskList { account: account @ None, .. } => *account = s.new_task_list_account(),
             Dialog::SubscribeCalendar { account: account @ None, .. } => *account = s.current_account().map(|a| a.config.id.clone()),
+            Dialog::AddAccount(f) => f.take_preset(s),
             _ => {}
         }
     }

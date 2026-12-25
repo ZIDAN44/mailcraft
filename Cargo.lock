@@ -4038,6 +4038,7 @@ dependencies = [
  "sha2",
  "thiserror 2.0.21",
  "windows-registry 0.101.0",
+ "winsafe",
 ]
 
 [[package]]

@@ -28,6 +28,9 @@ pub(super) fn system(found: &mut Vec<Found>, ignored: &mut Vec<String>) {
             places.push("/run/host/etc/mailcraft");
         }
     }
+    // People's own files, over the computer's (issues #478, #479): a configuration profile for
+    // each does it on macOS.
+    let users = places.iter().rev().map(|d| Path::new(d).join("users")).find(|d| !cfg!(target_os = "macos") && d.is_dir());
     for dir in places {
         let path = Path::new(dir).join(FILE_NAME);
         if !path.exists() {
@@ -38,8 +41,20 @@ pub(super) fn system(found: &mut Vec<Found>, ignored: &mut Vec<String>) {
             Err(e) => ignored.push(format!("{}: {e}", path.display())),
         }
     }
+    if let Some(path) = users.as_deref().and_then(own_file) {
+        match root_file(&path, flatpak).and_then(|b| parse(&b)) {
+            Ok(v) => found.push((path.display().to_string(), v, true)),
+            Err(e) => ignored.push(format!("{}: {e}", path.display())),
+        }
+    }
     #[cfg(target_os = "macos")]
     managed(found, ignored);
+}
+
+/// The file in `users` of whoever is signed in, if there's one.
+fn own_file(users: &Path) -> Option<std::path::PathBuf> {
+    let login = person::login().filter(|l| !l.contains('/') && !l.starts_with('.'))?;
+    Some(users.join(format!("{login}.json"))).filter(|p| p.exists())
 }
 
 /// Whether `uid` is root's (or, in a Flatpak, the computer's root seen from inside).
@@ -70,15 +85,8 @@ fn root_file(path: &Path, flatpak: bool) -> Result<Vec<u8>, String> {
 fn managed(found: &mut Vec<Found>, ignored: &mut Vec<String>) {
     const DOMAIN: &str = "io.github.zidan44.MailCraft.plist";
     let base = Path::new("/Library/Managed Preferences");
-    // The login name of the user MailCraft runs as, from the system: not `$USER`, which whoever
-    // starts it may set, so as to read another user's profile, or none.
-    let user = std::process::Command::new("/usr/bin/id")
-        .arg("-un")
-        .output()
-        .ok()
-        .filter(|o| o.status.success())
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .filter(|u| !u.is_empty() && !u.contains('/') && u != "..");
+    // The login name is the system's (`person::login`): `$USER` could name another user, or none.
+    let user = person::login().filter(|u| !u.contains('/') && u != "..");
     let mut paths: Vec<std::path::PathBuf> = user.map(|u| base.join(u).join(DOMAIN)).into_iter().collect();
     paths.push(base.join(DOMAIN));
     for path in paths {
