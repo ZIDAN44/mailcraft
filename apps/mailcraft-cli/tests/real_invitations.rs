@@ -17,6 +17,9 @@
 #[path = "support/servers.rs"]
 mod servers;
 
+#[path = "real_invitations/while_closed.rs"]
+mod while_closed;
+
 use std::time::{Duration, Instant};
 
 use mailcraft_engine::model::pim::LOCAL;

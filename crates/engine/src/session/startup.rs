@@ -111,6 +111,7 @@ impl Session {
             exporting: None,
             auto_archiving: Default::default(),
             arrived_invites: Vec::new(),
+            arriving: mailboxes::Arriving::default(),
             replaced: Vec::new(),
             tidy_waiting: Vec::new(),
             new_mail: Vec::new(),

@@ -67,6 +67,12 @@ Each account's worker repeats these stages:
   where it has IDLE without NOTIFY (Zimbra), the worker leaves IDLE every 2 minutes and asks each
   other folder's `STATUS`, syncing those that changed. On servers without IDLE it checks every
   2 minutes. Every 15 minutes it runs a full sync.
+- **Know new mail over a restart.** The newest message seen in the Inbox is kept with the
+  account's mail (`arrived.json`), with the arrivals whose text is still to be looked through for
+  an invitation, so mail that came while MailCraft was closed is taken as new at the next start.
+  An account whose mail stays on the server keeps those numbers and the Inbox's name, and nothing of
+  the messages; one that does over JMAP, Microsoft Graph or Exchange keeps none, as its messages
+  are numbered afresh at each start.
 - **Handle failures.**
   - A lost connection is retried after a growing pause, from 5 seconds up to 5 minutes.
   - If the server refuses the password, MailCraft asks the user for it (`NeedsPassword`).

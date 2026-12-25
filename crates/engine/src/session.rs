@@ -538,6 +538,8 @@ pub struct Session {
     pub(crate) auto_archiving: accounts::AutoArchiving,
     /// Mail that arrived and may hold an invitation, waiting for its body (issue #20).
     pub(crate) arrived_invites: Vec<MessageKey>,
+    /// What of it is kept from one start to the next, and what was asked for.
+    pub(crate) arriving: mailboxes::Arriving,
     /// Messages whose key changed, until the window has followed them
     /// ([`Session::take_replaced`]).
     pub(crate) replaced: Vec<Rekeyed>,
