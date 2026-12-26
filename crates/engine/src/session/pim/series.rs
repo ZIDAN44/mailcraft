@@ -1,6 +1,7 @@
 //! A recurring event changed as a whole: its taken-out and changed occurrences go with it. And
 //! one occurrence changed on its own (issue #241), as Outlook's "this occurrence": kept as a
-//! changed occurrence (`RECURRENCE-ID`) of the same event, the series' others as they are.
+//! changed occurrence (`RECURRENCE-ID`) of the same event, the series' others as they are. And an
+//! event that's in two calendars ([`Pim::twins`], issue #569): which of its copies is acted on.
 
 use super::*;
 
@@ -181,5 +182,86 @@ impl Session {
                 ..m.clone()
             }
         })
+    }
+}
+
+/// Of an event in several calendars, the parts of one calendar's copy alone are among the events
+/// (the one changed here, else the series' own) and the others' are kept apart ([`Pim::twins`]);
+/// where none is left there, another copy is the event now. Whole copies, never part by part: with
+/// one calendar's series beside an occurrence another has changed, what's done to the series was
+/// done to the other's item too (found in review: deleting it deleted both).
+pub(super) fn settle_copies(p: &mut Pim) {
+    if p.twins.is_empty() {
+        return;
+    }
+    let web = |e: &StoredEvent| mailcraft_model::pim::is_web_calendar(&e.calendar);
+    let rank = |e: &StoredEvent| if e.dirty { 0 } else { 1 + u8::from(e.event.recurrence_id.is_some()) };
+    let mut chosen: std::collections::HashMap<String, Option<(u8, String)>> = p.twins.iter().map(|e| (e.event.uid.clone(), None)).collect();
+    for e in p.events.iter().filter(|e| !web(e)) {
+        if let Some(c) = chosen.get_mut(&e.event.uid)
+            && c.as_ref().is_none_or(|(r, _)| rank(e) < *r)
+        {
+            *c = Some((rank(e), e.calendar.clone()));
+        }
+    }
+    for e in &p.twins {
+        if let Some(c) = chosen.get_mut(&e.event.uid)
+            && c.as_ref().is_none_or(|(r, _)| rank(e) + 3 < *r)
+        {
+            *c = Some((rank(e) + 3, e.calendar.clone()));
+        }
+    }
+    let its = |e: &StoredEvent| chosen.get(&e.event.uid).and_then(Option::as_ref).is_none_or(|(_, c)| *c == e.calendar);
+    let saved = |e: &StoredEvent| !e.dirty && (!e.href.is_empty() || e.calendar == LOCAL);
+    let (stay, apart): (Vec<_>, Vec<_>) = std::mem::take(&mut p.events).into_iter().partition(|e| its(e) || web(e) || !saved(e));
+    let (now, twins): (Vec<_>, Vec<_>) = std::mem::take(&mut p.twins).into_iter().partition(its);
+    p.events = stay;
+    p.twins = twins;
+    p.twins.extend(apart);
+    let part = |e: &StoredEvent| (e.event.uid.clone(), e.event.recurrence_id, e.calendar.clone());
+    let have: std::collections::HashSet<_> = p.events.iter().map(part).collect();
+    p.events.extend(now.into_iter().filter(|e| !have.contains(&part(e))));
+}
+
+impl Session {
+    /// Whether the event `uid` shown in `calendar` is a copy of one that's in another calendar
+    /// too, which is the one commands act on until [`Session::act_on_copy`].
+    pub fn is_other_copy(&self, account: &str, calendar: &str, uid: &str) -> bool {
+        self.pim.get(account).is_some_and(|p| p.twins.iter().any(|e| e.calendar == calendar && e.event.uid == uid))
+    }
+
+    /// Have commands act on the copy of the event `uid` in `calendar`: a holiday deleted from
+    /// one calendar went from the other (found in review). An error while the other has changes
+    /// still to be sent.
+    pub fn act_on_copy(&mut self, account: &str, calendar: &str, uid: &str) -> Result<(), CmdError> {
+        if !self.is_other_copy(account, calendar, uid) {
+            return Ok(());
+        }
+        let Some(p) = self.pim.get_mut(account) else { return Ok(()) };
+        let other = |e: &StoredEvent| e.event.uid == uid && e.calendar != calendar && !mailcraft_model::pim::is_web_calendar(&e.calendar);
+        if p.events.iter().any(|e| other(e) && (e.dirty || (e.href.is_empty() && e.calendar != LOCAL))) {
+            return Err(CmdError::Failed("the event was changed in another calendar: try again once that is saved".into()));
+        }
+        let (mut this, twins): (Vec<_>, Vec<_>) =
+            std::mem::take(&mut p.twins).into_iter().partition(|e| e.calendar == calendar && e.event.uid == uid);
+        p.twins = twins;
+        let (others, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut p.events).into_iter().partition(other);
+        p.twins.extend(others);
+        this.extend(rest);
+        p.events = this;
+        Ok(())
+    }
+}
+
+impl Session {
+    /// `shownIn`, the window's own word for which calendar the event was opened in. Not an
+    /// agent's: it's asked about the copy commands act on.
+    pub(crate) fn on_copy_shown(&mut self, params: &serde_json::Value) -> Result<(), CmdError> {
+        let text = |k: &str| params.get(k).and_then(serde_json::Value::as_str).map(str::to_string);
+        let (Some(calendar), Some(uid), Some(account)) = (text("shownIn"), text("uid"), text("account")) else { return Ok(()) };
+        if self.for_agent.get() {
+            return Err(CmdError::Params("`shownIn` is MailCraft's own".into()));
+        }
+        self.act_on_copy(&account, &calendar, &uid)
     }
 }

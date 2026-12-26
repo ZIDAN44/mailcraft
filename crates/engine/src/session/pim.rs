@@ -133,6 +133,10 @@ impl Session {
                     Pim::default()
                 }
             };
+            // Kept before an event's other copies were (`Pim::twins`): every calendar is read once.
+            if !std::mem::replace(&mut p.twins_read, true) {
+                p.calendars.iter_mut().for_each(|c| c.ctag.clear());
+            }
             p.ensure_defaults();
             self.show_accepted(&a.config.id, &mut p);
             self.pim.insert(a.config.id.clone(), p);
@@ -349,8 +353,10 @@ impl Session {
                 remote
             }
             _ => {
-                let gone: Vec<StoredEvent> = p.events.iter().filter(|e| e.event.uid == uid).cloned().collect();
-                p.events.retain(|e| e.event.uid != uid);
+                // (Its parts in this calendar: another's copy is another item, someone else's maybe.)
+                let its = |e: &StoredEvent| e.event.uid == uid && e.calendar == calendar;
+                let gone: Vec<StoredEvent> = p.events.iter().filter(|e| its(e)).cloned().collect();
+                p.events.retain(|e| !its(e));
                 super::invite::delete_items(p, &gone)
             }
         };
@@ -362,6 +368,7 @@ impl Session {
     /// asked for meanwhile would start before the first one's results are merged, and send its
     /// new items again).
     pub(crate) fn after_pim_change(&mut self, account: &str, remote: bool) {
+        series::settle_copies(self.pim_mut(account));
         self.save_pim(account);
         let job = Job::SyncDav { account: account.to_string() };
         if remote && self.account(account).is_some_and(|a| a.config.has_server()) && !self.jobs.contains(&job) {

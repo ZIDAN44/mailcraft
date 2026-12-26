@@ -422,6 +422,17 @@ impl EventForm {
     /// What Save sends: a guest's own part alone (issue #429), the rest left as its organizer
     /// has it; else the whole form ([`EventForm::params`]).
     pub(crate) fn save_params(&self) -> Value {
+        let mut p = self.changed_params();
+        // The copy opened, of an event in two calendars (issue #569).
+        if self.uid.is_some()
+            && let Some(c) = &self.calendar_was
+        {
+            p["shownIn"] = json!(c);
+        }
+        p
+    }
+
+    fn changed_params(&self) -> Value {
         if self.is_guest() {
             let mut p = json!({
                 "account": self.account,

@@ -333,6 +333,15 @@ impl Dialog {
         Dialog::open_event_in(s, Some(account), uid, occurrence)
     }
 
+    /// [`Dialog::open_item`] for the copy shown in `calendar`, one of those it's in (issue #569).
+    pub(crate) fn open_shown(s: &Session, account: &str, calendar: &str, uid: &str, occurrence: i64) -> Option<Action> {
+        if s.is_other_copy(account, calendar, uid) {
+            let [account, calendar, uid] = [account, calendar, uid].map(str::to_string);
+            return Some(Action::OpenCopy { account, calendar, uid, occurrence });
+        }
+        Dialog::open_item(s, account, uid, occurrence).map(Action::Dialog)
+    }
+
     /// One occurrence of a repeating event, opened on its own (issue #241), `account`'s copy.
     pub fn open_occurrence(s: &Session, account: Option<&str>, uid: &str, occurrence: i64) -> Option<Dialog> {
         crate::pim_dialogs::EventForm::open_occurrence(s, account, uid, occurrence).map(|f| Dialog::Event(Box::new(f)))

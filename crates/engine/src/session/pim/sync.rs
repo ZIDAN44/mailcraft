@@ -122,9 +122,16 @@ impl Session {
             // until then, and an event moved had the version before: it stayed on the server,
             // and came back at the next read. One whose item holds another part still here (a
             // series kept in one item, one occurrence of it deleted) is written again instead.
-            if !x.href.is_empty()
-                && !p.events.iter().any(|e| e.href == x.href || (e.event.uid == x.event.uid && e.event.recurrence_id == x.event.recurrence_id))
-            {
+            let going = !x.href.is_empty() && p.deleted.iter().any(|g| g.href == x.href);
+            // The one stored, wherever it is by now: never the copy another calendar has of it,
+            // which is the event once the one stored was deleted (found in review: it took the
+            // other's place on the server).
+            let its = |e: &StoredEvent| {
+                e.event.uid == x.event.uid
+                    && e.event.recurrence_id == x.event.recurrence_id
+                    && (e.href.is_empty() || e.href == x.href || e.calendar == x.calendar || (e.dirty && !going))
+            };
+            if !x.href.is_empty() && !p.events.iter().any(|e| e.href == x.href || its(e)) {
                 match p.deleted.iter_mut().find(|g| g.href == x.href) {
                     Some(g) => g.etag = x.etag.clone(),
                     None => {
@@ -139,7 +146,7 @@ impl Session {
                 }
                 continue;
             }
-            for e in p.events.iter_mut().filter(|e| e.event.uid == x.event.uid && e.event.recurrence_id == x.event.recurrence_id) {
+            for e in p.events.iter_mut().filter(|e| its(e)) {
                 e.href = x.href.clone();
                 e.etag = x.etag.clone();
                 // Moved to another calendar while it was stored (issue #279): where it's stored
@@ -232,7 +239,7 @@ impl Session {
         if let Some(server) = &sync.calendars {
             // The calendar on this computer goes once the server has calendars, unless it holds
             // events (they stay there), or none of the server's can be written to (issue #61).
-            let keep_local = server.iter().all(|c| c.read_only) || p.events.iter().any(|e| e.calendar == LOCAL);
+            let keep_local = server.iter().all(|c| c.read_only) || p.events.iter().chain(&p.twins).any(|e| e.calendar == LOCAL);
             let mut list: Vec<mailcraft_model::pim::CalendarInfo> = server.clone();
             if keep_local && let Some(l) = p.calendars.iter().find(|c| c.id == LOCAL) {
                 list.push(l.clone());
@@ -245,6 +252,7 @@ impl Session {
             list.extend(p.calendars.iter().filter(|c| !on_list.contains(&c.id) && opened_by_hand(&p.shared, &c.id)).cloned());
             let listed: HashSet<String> = list.iter().map(|c| c.id.clone()).collect();
             p.events.retain(|e| e.calendar == LOCAL || listed.contains(&e.calendar) || e.dirty);
+            p.twins.retain(|e| e.calendar == LOCAL || listed.contains(&e.calendar));
             // A colour chosen for a calendar that's gone goes with it (issue #337).
             p.chosen_colors.retain(|id, _| listed.contains(id));
             // The user's own copy of a meeting comes before a colleague's: SOGo lists the
@@ -265,6 +273,10 @@ impl Session {
             let foreign = |id: &str| foreign_ids.contains(id);
             let mine = |e: &StoredEvent| !foreign(&e.calendar) && !web(e);
             let part = |e: &StoredEvent| (e.event.uid.clone(), e.event.recurrence_id);
+            // An event with no guests in another of the calendars too (a holiday list put in
+            // several, issue #569) shows in each: its other copies are kept apart, as what's done
+            // to an event is done to the one copy. A meeting's other copy is a guest's: not shown.
+            let twin = |e: &StoredEvent| e.event.attendees.is_empty() && !e.dirty && !e.href.is_empty();
             let events = as_kept(&p.events, &sync.events);
             // Deleted here since this sync read the server (issue #317): its copy, read before
             // the deletion went, isn't taken in; the deletion goes with the next sync. It came
@@ -274,6 +286,8 @@ impl Session {
             order.sort_by_key(|c| foreign(c));
             for cal in order {
                 p.events.retain(|e| &e.calendar != cal || e.dirty || e.href.is_empty() || kept.contains(e.href.as_str()));
+                // (One unchanged there isn't sent again: it stays, as the events do.)
+                p.twins.retain(|e| &e.calendar != cal || kept.contains(e.href.as_str()));
                 // The user's own copies of each part, and the uids changed here (they stay as
                 // they are), as they are now: the calendars before this one are merged.
                 let own: HashSet<(String, Option<i64>)> = p.events.iter().chain(events.iter()).filter(|e| mine(e)).map(part).collect();
@@ -285,18 +299,25 @@ impl Session {
                 let mut parts: HashSet<(String, Option<i64>)> = HashSet::new();
                 for x in events.iter().filter(|x| &x.calendar == cal && !tombstones.contains(&item(&x.href))).rev() {
                     if foreign(&x.calendar) && own.contains(&part(x)) {
+                        p.twins.extend(twin(x).then(|| x.clone()));
                         continue;
                     }
                     if !changed_here.contains(x.event.uid.as_str()) && parts.insert(part(x)) {
                         taken.push(x);
                     }
                 }
-                p.events.retain(|e| web(e) || e.dirty || !parts.contains(&part(e)));
+                let stays = |e: &StoredEvent| web(e) || e.dirty || !parts.contains(&part(e));
+                p.twins.extend(p.events.iter().filter(|e| !stays(e) && &e.calendar != cal && twin(e)).cloned());
+                p.events.retain(stays);
                 p.events.extend(taken.into_iter().rev().cloned());
             }
             // A colleague's copy read before the user's own came (or was put here) goes now.
             let own_uids: std::collections::HashSet<String> = p.events.iter().filter(|e| mine(e)).map(|e| e.event.uid.clone()).collect();
-            p.events.retain(|e| !(foreign(&e.calendar) && own_uids.contains(&e.event.uid)));
+            let stays = |e: &StoredEvent| !(foreign(&e.calendar) && own_uids.contains(&e.event.uid));
+            p.twins.extend(p.events.iter().filter(|e| !stays(e) && twin(e)).cloned());
+            p.events.retain(stays);
+            // One whose other copy went (its calendar closed, say) is the event now.
+            super::series::settle_copies(p);
             p.calendars = list;
         }
         if let Some(server) = &sync.books {

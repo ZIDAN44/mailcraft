@@ -138,3 +138,23 @@ fn real_dav_a_contact_changed_on_both_sides_is_settled() {
     assert_eq!(back.card.name, "Back Again");
     dav.remove(&back.href, &back.etag).unwrap().unwrap();
 }
+
+/// Issue #569: every event of calendars shared with the user comes, those of whole days (an
+/// imported holiday list) as the timed ones. `MAILCRAFT_REAL_EVENTS`: those that must, parted
+/// by `|` (run on a local Zimbra).
+#[test]
+#[ignore = "needs a local CalDAV server"]
+fn real_dav_every_event_of_a_shared_calendar_comes() {
+    let Some((url, user, dav)) = caldav_env() else { return };
+    let sync = crate::dav::sync(&dav, &caldav_where(&url, &user), &Default::default(), 1_797_000_000, mailcraft_model::zone::Zone::Fixed(0)).unwrap();
+    for c in sync.calendars.iter().flatten() {
+        eprintln!("{} ({}) read_only={} foreign={}", c.name, c.id, c.read_only, c.foreign);
+        for e in sync.events.iter().filter(|e| e.calendar == c.id) {
+            eprintln!("    {} all_day={} {}", e.event.summary, e.event.all_day, e.href);
+        }
+    }
+    eprintln!("errors: {:?}", sync.errors);
+    for wanted in std::env::var("MAILCRAFT_REAL_EVENTS").unwrap_or_default().split('|').filter(|w| !w.is_empty()) {
+        assert!(sync.events.iter().any(|e| e.event.summary == wanted), "{wanted} didn't come");
+    }
+}

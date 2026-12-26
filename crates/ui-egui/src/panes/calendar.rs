@@ -461,7 +461,7 @@ fn open(s: &Session, item: &AgendaItem) -> Option<Action> {
     if item.task {
         return Dialog::open_task(s, &item.uid).map(Action::Dialog);
     }
-    Dialog::open_item(s, &item.account, &item.uid, item.occurrence).map(Action::Dialog)
+    Dialog::open_shown(s, &item.account, &item.calendar, &item.uid, item.occurrence)
 }
 
 /// An event's (or a task's) box: clicked, it opens; with a `grip`, it's dragged to another time or

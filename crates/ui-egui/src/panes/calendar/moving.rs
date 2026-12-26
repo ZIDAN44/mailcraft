@@ -114,7 +114,7 @@ pub(super) fn ghost(ui: &Ui, t: &Tokens, r: Rect, label: &str) {
 fn moved_at(it: &AgendaItem, by: i64, edge: Option<&str>) -> Option<Action> {
     (by != 0).then(|| {
         // That account's copy (two of the user's accounts may each have one, issue #429).
-        let mut p = json!({"account": it.account, "uid": it.uid, "by": by});
+        let mut p = json!({"account": it.account, "uid": it.uid, "by": by, "shownIn": it.calendar});
         if it.recurring {
             p["occurrence"] = json!(it.occurrence);
         }

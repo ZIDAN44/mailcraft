@@ -46,6 +46,13 @@ pub enum Action {
     /// An action from the form in an item's window of its own (issue #370): done to that form,
     /// which another it opens takes the place of, as in the single dialog it was.
     ForItem(Box<Action>),
+    /// Open the event `uid` as it is in `calendar`, one of those it's in (issue #569).
+    OpenCopy {
+        account: String,
+        calendar: String,
+        uid: String,
+        occurrence: i64,
+    },
     /// Check Names again, a directory it waited on having answered (issue #211).
     RecheckNames,
     /// Check the names typed in the meeting form's guests (issue #253); `true`: again, a
@@ -355,6 +362,10 @@ impl MailApp {
                     self.act(*inner);
                 }
             }
+            Action::OpenCopy { account, calendar, uid, occurrence } => match self.session.act_on_copy(&account, &calendar, &uid) {
+                Ok(()) => Dialog::open_item(&self.session, &account, &uid, occurrence).into_iter().for_each(|d| self.act(Action::Dialog(d))),
+                Err(e) => self.session.notice(e.to_string(), true),
+            },
             Action::ForItem(inner) => match *inner {
                 Action::Submit(id, p) => match self.item_changed_since(id) {
                     Some(why) => {

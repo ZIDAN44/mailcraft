@@ -70,6 +70,13 @@ impl Session {
     /// Whether a calendar item can be dragged to another time: an event (not a task, nor a
     /// colleague's time taken) that [`Session::why_not_movable`] finds nothing against.
     pub fn movable(&self, it: &AgendaItem) -> bool {
+        if self.is_other_copy(&it.account, &it.calendar, &it.uid) {
+            // The copy in this calendar, the event's own aside (it has no guests).
+            let p = self.pim.get(&it.account);
+            let copy = p.and_then(|p| p.twins.iter().find(|e| e.calendar == it.calendar && e.event.uid == it.uid));
+            let fixed = p.is_some_and(|p| p.calendars.iter().any(|c| c.id == it.calendar && c.read_only));
+            return !fixed && copy.is_some_and(|e| !ical::details_hidden(&e.event));
+        }
         !it.task && !it.busy_only && self.why_not_movable_at_in(Some(&it.account), &it.uid, it.recurring.then_some(it.occurrence)).is_none()
     }
 

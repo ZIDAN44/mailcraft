@@ -208,7 +208,7 @@ impl Session {
             for cal in p.calendars.iter().filter(|c| keep(account, c)) {
                 // Borrowed, not copied: this runs each frame the calendar is drawn, and an
                 // imported event can carry files.
-                let events: Vec<&CalEvent> = p.events.iter().filter(|e| e.calendar == cal.id).map(|e| &e.event).collect();
+                let events: Vec<&CalEvent> = p.events.iter().chain(&p.twins).filter(|e| e.calendar == cal.id).map(|e| &e.event).collect();
                 // All-day events are dates, not times: widen the window by a day each way.
                 for o in ical::occurrences(&events, from.saturating_sub(86_400), to.saturating_add(86_400)) {
                     let Some(e) = events.get(o.event) else { continue };

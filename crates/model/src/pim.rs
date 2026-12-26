@@ -311,6 +311,15 @@ pub struct Pim {
     pub calendars: Vec<CalendarInfo>,
     #[serde(default)]
     pub events: Vec<StoredEvent>,
+    /// Other copies of `events`, in others of the server's calendars (a holiday list put in two,
+    /// issue #569): shown in theirs, and no more; what's done to the event is done to the copy
+    /// in `events`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub twins: Vec<StoredEvent>,
+    /// The calendars were read since `twins` came in: before, those copies weren't kept, and a
+    /// calendar that hasn't changed isn't read again.
+    #[serde(default)]
+    pub twins_read: bool,
     #[serde(default)]
     pub books: Vec<BookInfo>,
     #[serde(default)]

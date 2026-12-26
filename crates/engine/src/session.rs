@@ -691,7 +691,7 @@ impl Session {
         // it names its own).
         let named = params.get("account").and_then(Value::as_str).map(str::to_string).or_else(|| self.event_account.clone());
         let was = std::mem::replace(&mut self.event_account, named);
-        let result = self.run_command(id, params);
+        let result = self.on_copy_shown(params).and_then(|()| self.run_command(id, params));
         self.event_account = was;
         // A file handed over for it that it didn't take (refused before it looked for it).
         self.drop_handed(params);

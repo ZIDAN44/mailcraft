@@ -44,7 +44,9 @@ impl Session {
     pub fn due_reminders(&self, now: i64) -> Vec<DueReminder> {
         let ahead = ical::REMINDER_MAX_MINUTES * 60;
         let mine = self.my_addresses();
-        let mut out = Vec::new();
+        let mut out: Vec<DueReminder> = Vec::new();
+        // One in two calendars that both remind (issue #569) reminds once.
+        let mut said: std::collections::HashSet<String> = std::collections::HashSet::new();
         for (account, p) in &self.pim {
             if self.account(account).is_none() {
                 continue;
@@ -55,14 +57,20 @@ impl Session {
                 let with: std::collections::BTreeSet<&str> = p
                     .events
                     .iter()
+                    .chain(&p.twins)
                     .filter(|e| e.calendar == cal.id && ical::reminder_minutes(&e.event).is_some())
                     .map(|e| e.event.uid.as_str())
                     .collect();
                 if with.is_empty() {
                     continue;
                 }
-                let events: Vec<&CalEvent> =
-                    p.events.iter().filter(|e| e.calendar == cal.id && with.contains(e.event.uid.as_str())).map(|e| &e.event).collect();
+                let events: Vec<&CalEvent> = p
+                    .events
+                    .iter()
+                    .chain(&p.twins)
+                    .filter(|e| e.calendar == cal.id && with.contains(e.event.uid.as_str()))
+                    .map(|e| &e.event)
+                    .collect();
                 for o in ical::occurrences(&events, now - REMINDER_KEPT_AFTER_END - 86_400, now + ahead + 86_400) {
                     let Some(e) = events.get(o.event) else { continue };
                     let minutes = ical::reminders_minutes(e);
@@ -88,6 +96,9 @@ impl Session {
                         }
                     };
                     if due > now || end.max(start) < now - REMINDER_KEPT_AFTER_END {
+                        continue;
+                    }
+                    if !said.insert(key.clone()) {
                         continue;
                     }
                     out.push(DueReminder {

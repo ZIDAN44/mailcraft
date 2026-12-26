@@ -390,7 +390,7 @@ impl Session {
 /// sync leaves it when there's nothing in it).
 pub(crate) fn drop_empty_local(p: &mut Pim) {
     let server = p.calendars.iter().any(|c| is_server_calendar(&c.id));
-    if server && !p.events.iter().any(|e| e.calendar == LOCAL) {
+    if server && !p.events.iter().chain(&p.twins).any(|e| e.calendar == LOCAL) {
         p.calendars.retain(|c| c.id != LOCAL);
     }
 }

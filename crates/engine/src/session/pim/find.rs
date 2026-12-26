@@ -114,7 +114,7 @@ impl Session {
                 // Each series with its changed occurrences, in the order they're kept.
                 let mut series: Vec<Vec<&CalEvent>> = Vec::new();
                 let mut at: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
-                for e in p.events.iter().filter(|e| e.calendar == cal.id).map(|e| &e.event) {
+                for e in p.events.iter().chain(&p.twins).filter(|e| e.calendar == cal.id).map(|e| &e.event) {
                     match at.get(e.uid.as_str()).and_then(|i| series.get_mut(*i)) {
                         Some(list) => list.push(e),
                         None => {
