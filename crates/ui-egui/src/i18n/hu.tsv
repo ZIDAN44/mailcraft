@@ -3131,3 +3131,5 @@ count	occurrences	előfordulás
 	Keep replies with the message they answer	A válaszok tárolása a megválaszolt üzenettel
 	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Az egyik mappájában lévő üzenetre adott válasz abba a mappába kerül, nem az Elküldött elemek közé. A Beérkezett üzenetekre adott válaszok az Elküldött elemek között maradnak.
 	Save draft as PDF	Piszkozat mentése PDF-ként
+	Hide empty calendars and contacts on this computer	A számítógépen lévő üres naptárak és névjegyek elrejtése
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Az a fiók, amelynek kiszolgálója nem tárol naptárat vagy névjegyeket, akkor mutatja a sajátját, ha van benne valami, vagy ha egyik fiók sem tárolja őket kiszolgálón.

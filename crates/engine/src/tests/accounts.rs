@@ -796,6 +796,8 @@ fn each_accounts_calendar_has_the_accounts_colour() {
     let mut p = mailcraft_model::pim::Pim::default();
     p.ensure_defaults();
     s.pim.insert(a.clone(), p);
+    // An empty one is listed too, beside the sample's on a server (issue #496).
+    s.prefs.hide_empty_local = false;
     let colour = |s: &Session, account: &str, cal: &str| s.shown_calendars().into_iter().find(|c| c.0 == account && c.1 == cal).map(|c| c.3);
     let (sample, zoe) = (colour(&s, "sample", mailcraft_model::pim::LOCAL).unwrap(), colour(&s, &a, mailcraft_model::pim::LOCAL).unwrap());
     assert_ne!(sample, zoe, "two accounts' calendars, two colours");

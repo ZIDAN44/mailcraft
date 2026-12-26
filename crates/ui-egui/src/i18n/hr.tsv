@@ -3144,3 +3144,5 @@ letter	Sun	Ne
 	Keep replies with the message they answer	Zadrži odgovore uz poruku na koju odgovaraju
 	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Odgovor na poruku u nekoj od vaših mapa ide u tu mapu, a ne u Poslane stavke. Odgovori na poštu u mapi Ulazna pošta ostaju u Poslanim stavkama.
 	Save draft as PDF	Spremi skicu kao PDF
+	Hide empty calendars and contacts on this computer	Sakrij prazne kalendare i kontakte na ovom računalu
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Račun čiji poslužitelj ne čuva kalendar ni kontakte prikazuje svoje kad u njima nešto bude ili ako ih nijedan račun ne čuva na poslužitelju.

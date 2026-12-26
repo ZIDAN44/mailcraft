@@ -3130,3 +3130,5 @@ count	occurrences	ripetizioni
 	Keep replies with the message they answer	Conserva le risposte con il messaggio a cui rispondono
 	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	La risposta a un messaggio in una delle tue cartelle va in quella cartella, non in Posta inviata. Le risposte ai messaggi in Posta in arrivo restano in Posta inviata.
 	Save draft as PDF	Salva bozza come PDF
+	Hide empty calendars and contacts on this computer	Nascondi calendari e contatti vuoti su questo computer
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Un account il cui server non conserva calendario o contatti mostra i propri quando contengono qualcosa, o se nessun account li conserva su un server.

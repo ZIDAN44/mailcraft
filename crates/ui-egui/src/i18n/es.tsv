@@ -3131,3 +3131,5 @@ count	occurrences	repeticiones
 	Keep replies with the message they answer	Guardar las respuestas con el mensaje que contestan
 	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	La respuesta a un mensaje de una de sus carpetas se guarda en esa carpeta, no en Elementos enviados. Las respuestas al correo de la Bandeja de entrada se quedan en Elementos enviados.
 	Save draft as PDF	Guardar borrador como PDF
+	Hide empty calendars and contacts on this computer	Ocultar calendarios y contactos vacíos de este equipo
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Una cuenta cuyo servidor no guarda calendario ni contactos muestra los suyos cuando hay algo en ellos, o si ninguna cuenta los guarda en un servidor.

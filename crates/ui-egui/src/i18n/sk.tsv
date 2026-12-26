@@ -3145,3 +3145,5 @@ count	occurrences	opakovaní
 	Keep replies with the message they answer	Uchovávať odpovede pri správe, na ktorú odpovedajú
 	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Odpoveď na správu v niektorom z vašich priečinkov ide do toho priečinka, nie do priečinka Odoslaná pošta. Odpovede na správy v priečinku Doručená pošta zostávajú v priečinku Odoslaná pošta.
 	Save draft as PDF	Uložiť koncept ako PDF
+	Hide empty calendars and contacts on this computer	Skryť prázdne kalendáre a kontakty v tomto počítači
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Účet, ktorého server neuchováva kalendár ani kontakty, zobrazí vlastné, keď v nich niečo je, alebo ak ich žiadny účet neuchováva na serveri.

@@ -3131,3 +3131,5 @@ count	occurrences	ocorrências
 	Keep replies with the message they answer	Manter as respostas com a mensagem que respondem
 	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	A resposta a uma mensagem em uma das suas pastas vai para essa pasta, não para Itens enviados. Respostas a mensagens da Caixa de entrada ficam em Itens enviados.
 	Save draft as PDF	Salvar rascunho como PDF
+	Hide empty calendars and contacts on this computer	Ocultar calendários e contatos vazios neste computador
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Uma conta cujo servidor não guarda calendário nem contatos mostra os seus quando há algo neles, ou se nenhuma conta os guarda em um servidor.

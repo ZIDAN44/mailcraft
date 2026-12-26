@@ -200,6 +200,9 @@ pub struct Prefs {
     /// Calendars left out of the calendar's side pane as well (issue #496), named as those.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub unlisted_calendars: BTreeSet<String>,
+    /// An account's calendar and address book on this computer aren't listed while they're empty
+    /// and another account keeps its own on a server (issue #496).
+    pub hide_empty_local: bool,
     /// Calendars whose events don't remind here (issue #567), named as those.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub silent_calendars: BTreeSet<String>,
@@ -651,6 +654,7 @@ impl Default for Prefs {
             categories_brought: BTreeSet::new(),
             hidden_calendars: BTreeSet::new(),
             unlisted_calendars: BTreeSet::new(),
+            hide_empty_local: true,
             silent_calendars: BTreeSet::new(),
             calendars_side_by_side: false,
             schedule_work_hours: false,

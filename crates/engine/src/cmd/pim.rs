@@ -457,9 +457,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         }).setting("address_book")
         .params(r#"{"source": "all" | "people" | "directory" | "directory:<id>" (an LDAP one) | "book:<account>:<book id>"}"#),
         CommandSpec::new("contact.create", "New contact", "People › New contact", |s, v| {
-            picture_kept(s, p::str(v, "account"), None, v)?;
+            picture_kept(s, contact_account(s, p::str(v, "account"), None).as_deref(), None, v)?;
             let c = card_from(v, mailcraft_model::vcard::Card::default())?;
-            s.create_card(p::str(v, "account"), c)
+            let account = contact_account(s, p::str(v, "account"), None);
+            s.create_card(account.as_deref(), c)
         }).on_shown_account()
         // A card's address counts as someone the user writes to, so mail to and from one that
         // imitates another isn't held or warned of: an agent's is asked about (found in the
@@ -497,6 +498,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 ..Default::default()
             };
             let account = s.reading.as_ref().map(|r| r.key.account.clone());
+            let account = contact_account(s, None, account.as_deref());
             s.create_card(account.as_deref(), card)
         }).on_shown_account()
         .on_open_message()
@@ -688,5 +690,14 @@ fn guest_json(s: &Session, account: &str, email: &str) -> Value {
         crate::GuestTimes::Asking => json!({"email": email, "pending": true}),
         crate::GuestTimes::Unknown(e) => json!({"email": email, "error": e}),
         crate::GuestTimes::Known { from, to, busy, .. } => json!({"email": email, "from": from, "to": to, "busy": busy}),
+    }
+}
+
+/// The account a new contact goes to: `named`; else `from`'s or the one shown, or the one whose
+/// address book is listed when theirs isn't ([`Session::account_for_contact`]).
+fn contact_account(s: &Session, named: Option<&str>, from: Option<&str>) -> Option<String> {
+    match named {
+        Some(a) => Some(a.to_string()),
+        None => s.account_or_shown(from).ok().map(|a| s.account_for_contact(a)),
     }
 }

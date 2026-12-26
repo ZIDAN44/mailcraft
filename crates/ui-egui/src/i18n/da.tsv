@@ -3126,3 +3126,5 @@ count	occurrences	forekomster
 	Keep replies with the message they answer	Behold svar sammen med den meddelelse, de besvarer
 	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Et svar på en meddelelse i en af dine mapper lægges i den mappe, ikke i Sendt post. Svar på mail i Indbakke bliver i Sendt post.
 	Save draft as PDF	Gem kladde som PDF
+	Hide empty calendars and contacts on this computer	Skjul tomme kalendere og kontakter på denne computer
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	En konto, hvis server ikke har kalender eller kontakter, viser sine egne, når der er noget i dem, eller hvis ingen konto har dem på en server.

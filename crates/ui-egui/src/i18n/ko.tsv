@@ -3130,3 +3130,5 @@ count	occurrences	회
 	Keep replies with the message they answer	답장을 원본 메시지와 함께 보관
 	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	내 폴더에 있는 메시지에 대한 답장은 보낸 편지함이 아니라 그 폴더에 보관됩니다. 받은 편지함 메일에 대한 답장은 보낸 편지함에 남습니다.
 	Save draft as PDF	임시 보관 메시지를 PDF로 저장
+	Hide empty calendars and contacts on this computer	이 컴퓨터의 빈 일정과 연락처 숨기기
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	서버에 일정이나 연락처가 없는 계정은 내용이 있거나 서버에 보관하는 계정이 하나도 없을 때 자체 일정과 연락처를 표시합니다.

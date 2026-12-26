@@ -470,9 +470,17 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 s.prefs.unlisted_calendars.insert(key);
             }
             s.pim_revision = s.pim_revision.wrapping_add(1);
+            let listed = s.calendar_listed(&account, &calendar);
             Ok(json!({"account": account, "calendar": calendar, "listed": listed}))
         })
         .params(r#"{"account": string, "calendar": string (id or name), "listed"?: bool (default true; false leaves it out of the side pane and the views, the server's as it was)}"#),
+        toggle!(
+            "calendar.hideEmpty",
+            "Hide empty calendars and contacts on this computer",
+            "File › Options › Calendar",
+            hide_empty_local,
+            r#"{"on"?: bool (an account's calendar and address book on this computer aren't listed while empty, when another account keeps its own on a server)}"#
+        ),
         CommandSpec::new("calendar.color", "Colour", "Calendar › Calendars", |s, v| {
             let color = match v.get("color") {
                 None | Some(serde_json::Value::Null) => None,

@@ -139,12 +139,8 @@ pub(crate) fn shown(s: &Session, st: &mut UiState) -> Arc<PeopleList> {
 /// organisation's shared ones in public folders): a click shows that one alone.
 fn books(s: &Session, st: &mut UiState, ui: &mut Ui) {
     let t = st.tokens;
-    let all: Vec<(String, mailcraft_engine::model::pim::BookInfo, String)> = s
-        .accounts
-        .iter()
-        .filter_map(|a| s.pim.get(&a.config.id).map(|p| (a, p)))
-        .flat_map(|(a, p)| p.books.iter().map(move |b| (a.config.id.clone(), b.clone(), s.account_heading(&a.config.id))))
-        .collect();
+    let all: Vec<(String, mailcraft_engine::model::pim::BookInfo, String)> =
+        s.listed_books().map(|(a, b)| (a.config.id.clone(), b.clone(), s.account_heading(&a.config.id))).collect();
     if all.len() < 2 {
         if st.people_book.is_some() {
             st.people_book = None;

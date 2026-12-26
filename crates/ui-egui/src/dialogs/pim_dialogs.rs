@@ -244,6 +244,8 @@ impl EventForm {
                 .iter()
                 .position(|c| c.0 == current && default.as_ref() == Some(&c.1))
                 .or_else(|| calendars.iter().position(|c| c.0 == current))
+                // The account's isn't listed (issue #496): the first other account's own.
+                .or_else(|| calendars.iter().position(|c| s.pim.get(&c.0).and_then(|p| p.default_calendar()).is_some_and(|d| d.id == c.1)))
                 .unwrap_or(0),
             calendars,
             date: local_date(start, s),

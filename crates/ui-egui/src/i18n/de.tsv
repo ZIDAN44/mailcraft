@@ -3131,3 +3131,5 @@ count	occurrences	Terminen
 	Keep replies with the message they answer	Antworten bei der beantworteten Nachricht aufbewahren
 	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Eine Antwort auf eine Nachricht in einem Ihrer Ordner kommt in diesen Ordner, nicht in Gesendete Elemente. Antworten auf Nachrichten im Posteingang bleiben in Gesendete Elemente.
 	Save draft as PDF	Entwurf als PDF speichern
+	Hide empty calendars and contacts on this computer	Leere Kalender und Kontakte auf diesem Computer ausblenden
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Ein Konto, dessen Server keinen Kalender und keine Kontakte hat, zeigt seine eigenen an, sobald etwas darin ist oder wenn kein Konto sie auf einem Server hat.

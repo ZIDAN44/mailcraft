@@ -3136,3 +3136,5 @@ count	occurrences	次
 	Keep replies with the message they answer	将答复与所答复的邮件放在一起
 	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	对您某个文件夹中邮件的答复会放入该文件夹，而不是“已发送邮件”。对收件箱中邮件的答复仍留在“已发送邮件”。
 	Save draft as PDF	将草稿另存为 PDF
+	Hide empty calendars and contacts on this computer	隐藏此计算机上的空日历和联系人
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	如果帐户的服务器不保存日历或联系人，则当其中有内容，或没有任何帐户将其保存在服务器上时，才会列出该帐户自己的日历和联系人。

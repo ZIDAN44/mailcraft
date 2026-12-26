@@ -3126,3 +3126,5 @@ count	occurrences	tillfällen
 	Keep replies with the message they answer	Behåll svar tillsammans med meddelandet de besvarar
 	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Ett svar på ett meddelande i en av dina mappar läggs i den mappen, inte i Skickat. Svar på e-post i Inkorg stannar i Skickat.
 	Save draft as PDF	Spara utkast som PDF
+	Hide empty calendars and contacts on this computer	Dölj tomma kalendrar och kontakter på den här datorn
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Ett konto vars server inte har kalender eller kontakter visar sina egna när det finns något i dem, eller om inget konto har dem på en server.

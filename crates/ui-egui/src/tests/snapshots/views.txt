@@ -918,17 +918,17 @@ Data files | Weeks start on it in the calendar and the lists
 Privacy and safety
 AI agents | Show week numbers | Off
 About
+Hide empty calendars and contacts on this computer
+On
+Exit | An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server
 Ask where an opened calendar file goes
 On
-Exit | Off, its events go to the default calendar of the account you're in
+Off, its events go to the default calendar of the account you're in
 Reminders over other apps' windows
 On
 The Reminders window comes up over the app you're working in, without taking the keyboard from it
 Online meetings
 Your own meeting rooms (a BigBlueButton, Jitsi or other room's link, and its access code). Add online meeting in an event adds one: its link as the place, and how to join in the notes.
-Add an online meeting to all meetings with guests
-Off
-The first room's, as the meeting is made
 
 ## File, Options, Data files
 Back

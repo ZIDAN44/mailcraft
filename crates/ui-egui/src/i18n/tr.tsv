@@ -3131,3 +3131,5 @@ count	occurrences	kez
 	Keep replies with the message they answer	Yanıtları yanıtladıkları iletiyle birlikte tut
 	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Klasörlerinizden birindeki iletiye verilen yanıt Gönderilmiş Öğeler yerine o klasöre konur. Gelen Kutusu'ndaki iletilere verilen yanıtlar Gönderilmiş Öğeler'de kalır.
 	Save draft as PDF	Taslağı PDF olarak kaydet
+	Hide empty calendars and contacts on this computer	Bu bilgisayardaki boş takvimleri ve kişileri gizle
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Sunucusu takvim veya kişi tutmayan bir hesap, içlerinde bir şey olduğunda ya da hiçbir hesap bunları sunucuda tutmadığında kendininkileri gösterir.
