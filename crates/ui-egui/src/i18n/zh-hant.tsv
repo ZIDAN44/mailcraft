@@ -3151,3 +3151,6 @@ count	occurrences	次
 	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	其中的資料夾也會一併複製，這裡的內容保持不變。已在那裡的郵件不會重複複製。
 	Calendar, People, Tasks or Notes in a window	在視窗中開啟行事曆、連絡人、任務或附註
 	“{agent}”, an AI agent, wants to: {command}	AI 代理程式「{agent}」想要：{command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft 未授予 MailCraft 存取權。如果其頁面顯示需要系統管理員核准，則須先由貴組織的系統管理員核准 MailCraft。
+	Sign-in needed	需要登入
+	{email}: the directory can't be searched: {error}	{email}：無法搜尋目錄：{error}

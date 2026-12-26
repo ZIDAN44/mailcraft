@@ -3156,3 +3156,6 @@ count	occurrences	wystąpieniach
 	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Kopiowane są też foldery w środku, a wszystko zostaje również tutaj. Wiadomości, które już tam są, nie są kopiowane drugi raz.
 	Calendar, People, Tasks or Notes in a window	Kalendarz, Osoby, Zadania lub Notatki w oknie
 	“{agent}”, an AI agent, wants to: {command}	Agent AI „{agent}” chce: {command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft nie dał programowi MailCraft dostępu. Jeśli na stronie była informacja, że potrzebna jest zgoda administratora, administrator organizacji musi najpierw zatwierdzić MailCraft.
+	Sign-in needed	Wymagane logowanie
+	{email}: the directory can't be searched: {error}	{email}: nie można przeszukiwać katalogu: {error}

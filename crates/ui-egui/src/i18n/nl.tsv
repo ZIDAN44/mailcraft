@@ -3138,3 +3138,6 @@ count	occurrences	keer
 	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	De mappen erin worden ook gekopieerd en alles blijft ook hier. Berichten die er al zijn, worden niet dubbel gekopieerd.
 	Calendar, People, Tasks or Notes in a window	Agenda, Personen, Taken of Notities in een venster
 	“{agent}”, an AI agent, wants to: {command}	AI-agent “{agent}” wil: {command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft gaf MailCraft geen toegang. Stond op de pagina dat goedkeuring van een beheerder nodig is, dan moet de beheerder van uw organisatie MailCraft eerst goedkeuren.
+	Sign-in needed	Aanmelden nodig
+	{email}: the directory can't be searched: {error}	{email}: de adreslijst kan niet worden doorzocht: {error}

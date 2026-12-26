@@ -148,6 +148,7 @@ on GitHub.
 - Exchange and Microsoft 365: a message's categories are the server's, given in MailCraft or in Outlook, and Outlook's own list of them comes in with its colours; those given in MailCraft before go to the server (#568)
 - Mail copied or moved into a folder made a moment before no longer fails now and then as if the folder weren't there (#583).
 - A copy of what you send is kept in **Sent Items** for an account that sends through Gmail but gets its mail with POP, or from another server: there was none, as Gmail keeps its own, which such an account never shows (#581).
+- Going back from Microsoft's **Need admin approval** no longer says that you cancelled the sign-in, nor that a password is needed: MailCraft says that your organisation's administrator has to approve it first, and the page in the browser leads to what to ask them for (#582).
 
 ### Security
 

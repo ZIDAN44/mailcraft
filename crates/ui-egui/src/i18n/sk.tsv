@@ -3157,3 +3157,6 @@ count	occurrences	opakovaní
 	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Skopírujú sa aj priečinky v ňom a všetko zostane aj tu. Správy, ktoré tam už sú, sa neskopírujú dvakrát.
 	Calendar, People, Tasks or Notes in a window	Kalendár, Ľudia, Úlohy alebo Poznámky v okne
 	“{agent}”, an AI agent, wants to: {command}	Agent AI „{agent}“ chce: {command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft nedal MailCraftu prístup. Ak bolo na stránke uvedené, že je potrebné schválenie správcom, správca vašej organizácie musí MailCraft najprv schváliť.
+	Sign-in needed	Vyžaduje sa prihlásenie
+	{email}: the directory can't be searched: {error}	{email}: v adresári sa nedá vyhľadávať: {error}

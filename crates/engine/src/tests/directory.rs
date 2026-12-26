@@ -225,7 +225,7 @@ fn exchange_online_asks_for_permission_to_search_its_directory() {
     assert!(matches!(jobs.as_slice(), [Job::AllowDirectory { account }] if account.id == id), "{jobs:?}");
 
     // Refused in the browser: said, still waiting.
-    s.apply(Event::DirectoryAllowed { account: id.clone(), error: Some("Microsoft sign-in was cancelled (access_denied)".into()) });
+    s.apply(Event::DirectoryAllowed { account: id.clone(), error: Some(format!("{} (access_denied)", mailcraft_model::MICROSOFT_ACCESS_REFUSED)) });
     assert!(s.directory.consent.contains(&id));
     // Allowed: the account's answers forgotten and asked again.
     let rev = s.directory.rev;

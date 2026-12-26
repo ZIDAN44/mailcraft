@@ -3156,3 +3156,6 @@ letter	Sun	Ne
 	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Kopiraju se i mape u njoj, a sve ostaje i ovdje. Poruke koje su već tamo ne kopiraju se dvaput.
 	Calendar, People, Tasks or Notes in a window	Kalendar, Kontakti, Zadaci ili Bilješke u prozoru
 	“{agent}”, an AI agent, wants to: {command}	AI agent „{agent}” želi: {command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft nije dao pristup MailCraftu. Ako je na njegovoj stranici pisalo da je potrebno odobrenje administratora, administrator vaše organizacije najprije mora odobriti MailCraft.
+	Sign-in needed	Potrebna je prijava
+	{email}: the directory can't be searched: {error}	{email}: imenik se ne može pretraživati: {error}

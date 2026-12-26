@@ -598,6 +598,11 @@ pub(crate) fn account_words(s: &Session, a: &mailcraft_engine::AccountState) -> 
         SyncStatus::Error { kind: FailureKind::MicrosoftNoPasswords, .. } => tl!("Sign in with Microsoft").to_string(),
         SyncStatus::Error { kind: FailureKind::MicrosoftImapClosed, .. } => tl!("Mailbox won't open").to_string(),
         SyncStatus::Error { kind: FailureKind::UntrustedCertificate(..), .. } => tl!("Certificate not trusted yet").to_string(),
+        // One that signs in in the browser has no password here: why it was refused, where
+        // that's known to need someone else (issue #582).
+        SyncStatus::NeedsPassword { error } if a.config.oauth.is_some() => {
+            i18n::fixed_reason(error).unwrap_or_else(|| tl!("Sign-in needed").to_string())
+        }
         SyncStatus::NeedsPassword { .. } => tl!("Password needed").to_string(),
         SyncStatus::Syncing { folder, progress, .. } => syncing_words(s, &a.config.id, folder, progress.as_ref()),
         SyncStatus::Connecting => tl!("Connecting…").to_string(),

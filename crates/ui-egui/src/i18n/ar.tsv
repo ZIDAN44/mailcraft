@@ -3147,3 +3147,6 @@ count	occurrences	مرات
 	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	تُنسخ المجلدات التي بداخله أيضًا، ويبقى كل شيء هنا. لا تُنسخ الرسائل الموجودة هناك بالفعل مرة أخرى.
 	Calendar, People, Tasks or Notes in a window	التقويم أو الأشخاص أو المهام أو الملاحظات في نافذة
 	“{agent}”, an AI agent, wants to: {command}	يريد وكيل الذكاء الاصطناعي “{agent}”: {command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	لم تمنح Microsoft حق الوصول لـ MailCraft. إذا ذكرت صفحتها أن موافقة المسؤول مطلوبة، فيجب أن يوافق مسؤول مؤسستك على MailCraft أولاً.
+	Sign-in needed	يلزم تسجيل الدخول
+	{email}: the directory can't be searched: {error}	{email}: لا يمكن البحث في الدليل: {error}

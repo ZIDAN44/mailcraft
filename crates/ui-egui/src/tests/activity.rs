@@ -350,3 +350,33 @@ fn keys_being_checked_and_imported_are_said() {
     assert!(a.session.pgp_work_now().0.is_none(), "the check done (its line stays a moment)");
     assert!(texts.iter().any(|t| t == "Importing your OpenPGP key"), "{texts:?}");
 }
+
+/// Issue #582: an account that signs in in the browser was said to need a password it doesn't
+/// have, and a sign-in Microsoft refused to have been cancelled: what's needed is said, in the
+/// window's language.
+#[test]
+fn an_account_signed_in_in_the_browser_needs_no_password() {
+    use mailcraft_engine::model::MICROSOFT_ACCESS_REFUSED;
+    let (mut a, _) = app("activity-browser");
+    let ctx = egui::Context::default();
+    a.session.prefs.work_offline = false;
+    let mut c = mailcraft_engine::model::AccountConfig::guess("zoe@studio.example");
+    c.oauth = Some("microsoft".into());
+    let id = a.session.add_account(c, None).unwrap();
+    let says = |a: &mut MailApp, error: &str, what: &str| {
+        a.session.apply(MailEvent::Status { account: id.clone(), status: SyncStatus::NeedsPassword { error: error.into() } });
+        a.session.notices.clear();
+        let said = words(&settled(&ctx, a));
+        assert!(said.iter().any(|t| t == what), "{what}: {said:?}");
+        assert!(!said.iter().any(|t| t == "Password needed"), "{said:?}");
+    };
+    says(&mut a, "invalid_grant", "Sign-in needed");
+    let refused = format!("sign-in failed: {MICROSOFT_ACCESS_REFUSED} (access_denied)");
+    says(&mut a, &refused, MICROSOFT_ACCESS_REFUSED);
+    crate::i18n::set_current(crate::i18n::Lang::from_code("de").unwrap());
+    let notice = crate::i18n::notice(&format!("zoe@studio.example needs you to sign in again: {refused}"));
+    let directory = crate::i18n::notice(&format!("zoe@studio.example: the directory can't be searched: {refused}"));
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+    assert!(directory.starts_with("zoe@studio.example: Das Verzeichnis") && directory.contains("Administrator"), "{directory}");
+    assert!(notice.starts_with("zoe@studio.example") && notice.contains("Administrator") && !notice.contains("access_denied"), "{notice}");
+}

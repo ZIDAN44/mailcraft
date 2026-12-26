@@ -3142,3 +3142,6 @@ count	occurrences	apariții
 	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Se copiază și folderele din el, iar totul rămâne și aici. Mesajele care sunt deja acolo nu se copiază de două ori.
 	Calendar, People, Tasks or Notes in a window	Calendar, Persoane, Sarcini sau Note într-o fereastră
 	“{agent}”, an AI agent, wants to: {command}	Agentul AI „{agent}” dorește: {command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft nu a dat acces aplicației MailCraft. Dacă pagina spunea că este necesară aprobarea administratorului, administratorul organizației trebuie să aprobe mai întâi MailCraft.
+	Sign-in needed	Este necesară autentificarea
+	{email}: the directory can't be searched: {error}	{email}: nu se poate căuta în director: {error}

@@ -3143,3 +3143,6 @@ count	occurrences	Terminen
 	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Die Ordner darin werden mitkopiert, und alles bleibt auch hier. Nachrichten, die schon dort sind, werden nicht doppelt kopiert.
 	Calendar, People, Tasks or Notes in a window	Kalender, Personen, Aufgaben oder Notizen in einem Fenster
 	“{agent}”, an AI agent, wants to: {command}	Der KI-Agent „{agent}“ möchte: {command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft hat MailCraft keinen Zugriff gegeben. Verlangt die Seite eine Administratorgenehmigung, muss Ihr Administrator MailCraft zuerst genehmigen.
+	Sign-in needed	Anmeldung erforderlich
+	{email}: the directory can't be searched: {error}	{email}: Das Verzeichnis kann nicht durchsucht werden: {error}

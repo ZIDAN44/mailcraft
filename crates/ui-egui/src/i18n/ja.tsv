@@ -3139,3 +3139,6 @@ count	occurrences	回
 	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	中のフォルダーもコピーされ、元のものはここに残ります。すでにあるメッセージは重複してコピーされません。
 	Calendar, People, Tasks or Notes in a window	予定表、連絡先、タスク、メモを別ウィンドウで表示
 	“{agent}”, an AI agent, wants to: {command}	AI エージェント「{agent}」の要求: {command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft が MailCraft にアクセスを許可しませんでした。ページに管理者の承認が必要と表示された場合は、先に組織の管理者が MailCraft を承認する必要があります。
+	Sign-in needed	サインインが必要です
+	{email}: the directory can't be searched: {error}	{email}: ディレクトリを検索できません: {error}

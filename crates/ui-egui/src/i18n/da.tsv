@@ -3138,3 +3138,6 @@ count	occurrences	forekomster
 	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Mapperne i den kopieres også, og alt bliver her. Meddelelser, der allerede er der, kopieres ikke igen.
 	Calendar, People, Tasks or Notes in a window	Kalender, Personer, Opgaver eller Noter i et vindue
 	“{agent}”, an AI agent, wants to: {command}	AI-agenten “{agent}” vil: {command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft gav ikke MailCraft adgang. Hvis siden sagde, at en administrators godkendelse er nødvendig, skal din organisations administrator først godkende MailCraft.
+	Sign-in needed	Du skal logge på
+	{email}: the directory can't be searched: {error}	{email}: Der kan ikke søges i adressekartoteket: {error}

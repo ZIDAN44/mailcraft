@@ -444,6 +444,12 @@ pub const MICROSOFT_IMAP_CLOSED: &str = "Microsoft signed you in, but its mail s
 /// Microsoft Graph, which sends without SMTP.
 pub const MICROSOFT_SMTP_CLOSED: &str = "Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off";
 
+/// Why a sign-in with Microsoft came back refused, for an account that may be an organisation's
+/// (issue #582): its people meet **Need admin approval** there, and going back from it was said to
+/// be a sign-in they had cancelled. The error starts with this, so it can be translated.
+pub const MICROSOFT_ACCESS_REFUSED: &str =
+    "Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.";
+
 /// Where Google's mail servers' app passwords are made.
 pub const GOOGLE_APP_PASSWORDS: &str = "https://myaccount.google.com/apppasswords";
 
