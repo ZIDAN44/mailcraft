@@ -627,6 +627,10 @@ pub struct Session {
     pub(crate) docs_unread: HashSet<&'static str>,
     /// Mail, Calendar, People, Tasks or Notes.
     pub module: pim::Module,
+    /// The modules open in windows of their own (issue #577), and the one asked for again, whose
+    /// window is to come forward.
+    pub module_windows: Vec<pim::Module>,
+    pub module_raised: Option<pim::Module>,
     pub cal_mode: pim::CalMode,
     /// The local day the calendar shows (`None`: today).
     pub cal_day: Option<i64>,

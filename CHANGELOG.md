@@ -49,6 +49,7 @@ on GitHub.
 - A message being written can be printed, and looked over with **Print preview**, from its **⋯** menu (#323)
 - People has **Add an address book…**, for another CardDAV server beside the accounts you have, and a server that keeps contacts alone no longer says each day that no calendars were found (#558)
 - The folders of an Outlook data file (`.pst`) opened here, or of any account kept on this computer, can be copied into another account: right-click a folder, or the data file itself, **Copy to another account…**. The folders in it are made there and filled a few messages at a time; **Activity** says how far it is and can stop it, and copying again goes on where it stopped, with nothing copied twice (but the odd message without a Message-ID). Microsoft 365 shows mail copied there as drafts (#583).
+- **Calendar**, **People**, **Tasks** or **Notes** can be open in a window of its own beside your mail, as Outlook's **Open in New Window**: right-click its button under the folders, or **View › Open in new window**. The window is where you left it, with its own toolbar, search and side pane (#577).
 
 ### Changed
 

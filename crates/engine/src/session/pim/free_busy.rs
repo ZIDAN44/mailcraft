@@ -155,7 +155,7 @@ impl Session {
                 self.free_busy.assisting = None;
             }
         }
-        if self.module != Module::Calendar {
+        if self.module != Module::Calendar && !self.module_windows.contains(&Module::Calendar) {
             return;
         }
         let wanted = self.free_busy_wanted();

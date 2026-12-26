@@ -3154,3 +3154,4 @@ count	occurrences	повторений
 	Copying {folder} to {account}	Копирование {folder} в {account}
 	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 показывает скопированные туда письма как черновики, в том числе в Outlook.
 	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Вложенные папки тоже копируются, а здесь всё остаётся. Сообщения, которые там уже есть, не копируются повторно.
+	Calendar, People, Tasks or Notes in a window	Календарь, люди, задачи или заметки в отдельном окне

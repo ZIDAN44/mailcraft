@@ -242,7 +242,7 @@ impl Session {
         // What it brings is calendars and contacts: those are shown (the contacts, added from
         // People: issue #558).
         if self.module != crate::Module::People {
-            self.module = crate::Module::Calendar;
+            self.show_module(crate::Module::Calendar);
         }
         Ok(id)
     }

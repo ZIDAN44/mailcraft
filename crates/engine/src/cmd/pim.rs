@@ -19,17 +19,15 @@ pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
         // Calendar and People
         CommandSpec::new("view.module", "Mail, Calendar, People, Tasks or Notes", "Navigation", |s, v| {
-            let module = match p::req_str(v, "name")? {
-                "mail" => crate::Module::Mail,
-                "calendar" => crate::Module::Calendar,
-                "people" => crate::Module::People,
-                "notes" => crate::Module::Notes,
-                "tasks" => crate::Module::Tasks,
-                other => return Err(CmdError::Params(format!("unknown module `{other}`"))),
-            };
-            set_module(s, module)
+            set_module(s, module_named(v)?)
         }).agents_free(MOVES)
         .params(r#"{"name": "mail"|"calendar"|"people"|"tasks"|"notes"}"#),
+        CommandSpec::new("view.moduleWindow", "Calendar, People, Tasks or Notes in a window", "Navigation", |s, v| {
+            module_window(s, module_named(v)?, p::bool(v, "on").unwrap_or(true))
+        })
+        // An agent asks: a window opened takes the keyboard from what the user is typing in.
+        .asks()
+        .params(r#"{"name": "calendar"|"people"|"tasks"|"notes", "on"?: bool (false closes its window)}"#),
         // Outlook's keys for its modules: Ctrl+1 Mail, Ctrl+2 Calendar, Ctrl+3 People, Ctrl+5 Notes
         // (Ctrl+4, Tasks: `cmd/tasks.rs`).
         CommandSpec::new("view.mail", "Mail", "Navigation", |s, _| set_module(s, crate::Module::Mail)).agents_free(MOVES).key("Mod+1"),
@@ -699,5 +697,17 @@ fn contact_account(s: &Session, named: Option<&str>, from: Option<&str>) -> Opti
     match named {
         Some(a) => Some(a.to_string()),
         None => s.account_or_shown(from).ok().map(|a| s.account_for_contact(a)),
+    }
+}
+
+/// The module `name` names.
+fn module_named(v: &Value) -> Result<crate::Module, CmdError> {
+    match p::req_str(v, "name")? {
+        "mail" => Ok(crate::Module::Mail),
+        "calendar" => Ok(crate::Module::Calendar),
+        "people" => Ok(crate::Module::People),
+        "notes" => Ok(crate::Module::Notes),
+        "tasks" => Ok(crate::Module::Tasks),
+        other => Err(CmdError::Params(format!("unknown module `{other}`"))),
     }
 }

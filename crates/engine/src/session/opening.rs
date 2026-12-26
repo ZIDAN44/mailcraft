@@ -166,7 +166,7 @@ impl Session {
         if self.index_of(key).is_none() {
             return Err(gone());
         }
-        self.module = crate::Module::Mail;
+        self.show_module(crate::Module::Mail);
         self.open_message(key);
         if self.prefs.reading_pane == ReadingPane::Off {
             self.pop_out(key)?;
@@ -383,5 +383,20 @@ impl Session {
         }
         self.show_subject_waiting(key);
         self.request_pictures();
+    }
+}
+
+impl Session {
+    /// Show `module` in the main window; one open in a window of its own (issue #577) comes
+    /// forward there instead, unless an AI agent asked: that would take the keyboard from what
+    /// the user is typing in.
+    pub(crate) fn show_module(&mut self, module: crate::Module) {
+        if self.module_windows.contains(&module) {
+            if !self.for_agent.get() {
+                self.module_raised = Some(module);
+            }
+        } else {
+            self.module = module;
+        }
     }
 }

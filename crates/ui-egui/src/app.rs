@@ -42,9 +42,9 @@ pub use state::{PaneSizes, SettingsTrouble, UiState};
 #[cfg(not(target_arch = "wasm32"))]
 pub use windows::SharedApp;
 #[cfg(test)]
-pub(crate) use windows::{Draw, item_viewport, work_area};
+pub(crate) use windows::{Draw, item_viewport, module_viewport, work_area};
+pub(crate) use windows::{MainWindow, ModuleView, at_zoom, forget_open, opening, track_place, window_title};
 pub use windows::{Monitors, WindowPlace, after_open, set_monitors};
-pub(crate) use windows::{at_zoom, forget_open, opening, track_place, window_title};
 
 pub struct MailApp {
     pub session: Session,

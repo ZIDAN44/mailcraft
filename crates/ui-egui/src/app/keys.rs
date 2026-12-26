@@ -214,7 +214,8 @@ impl MailApp {
             if subject_box {
                 return true;
             }
-            if self.session.search.is_some() {
+            // (The mail's, not what a window of the calendar's own has.)
+            if self.session.search.is_some() && self.session.module == Module::Mail {
                 self.ui.search_text.clear();
                 self.run("search.clear", json!({}));
             }

@@ -7,6 +7,7 @@ mod columns;
 mod edit_subject;
 mod items;
 pub(super) mod layout;
+mod modules;
 mod own_dialogs;
 mod own_passes;
 mod replies;

@@ -3141,3 +3141,4 @@ count	occurrences	Terminen
 	Copying {folder} to {account}	{folder} wird nach {account} kopiert
 	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 zeigt dorthin kopierte E-Mails als Entwürfe an, auch in Outlook.
 	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Die Ordner darin werden mitkopiert, und alles bleibt auch hier. Nachrichten, die schon dort sind, werden nicht doppelt kopiert.
+	Calendar, People, Tasks or Notes in a window	Kalender, Personen, Aufgaben oder Notizen in einem Fenster

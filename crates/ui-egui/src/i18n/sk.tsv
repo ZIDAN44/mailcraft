@@ -3155,3 +3155,4 @@ count	occurrences	opakovaní
 	Copying {folder} to {account}	Kopíruje sa {folder} do {account}
 	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 zobrazuje poštu, ktorá sa tam skopíruje, ako koncepty, aj v Outlooku.
 	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Skopírujú sa aj priečinky v ňom a všetko zostane aj tu. Správy, ktoré tam už sú, sa neskopírujú dvakrát.
+	Calendar, People, Tasks or Notes in a window	Kalendár, Ľudia, Úlohy alebo Poznámky v okne

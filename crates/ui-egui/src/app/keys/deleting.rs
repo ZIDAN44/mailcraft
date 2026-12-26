@@ -20,6 +20,7 @@ impl Action {
                 }
             }
             Action::InWindow(key, inner) => Action::InWindow(key, Box::new(inner.with_shift())),
+            Action::InModule(m, inner) => Action::InModule(m, Box::new(inner.with_shift())),
             other => other,
         }
     }

@@ -3,11 +3,16 @@
 use crate::*;
 
 mod items;
+mod modules;
 mod passes;
 mod place;
 
 #[cfg(test)]
 pub(crate) use items::item_viewport;
+pub(crate) use modules::has_module_window;
+#[cfg(test)]
+pub(crate) use modules::module_viewport;
+pub(crate) use modules::{MainWindow, ModuleView};
 pub(crate) use passes::Draw;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use passes::Passes;

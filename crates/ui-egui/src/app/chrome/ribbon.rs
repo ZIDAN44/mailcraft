@@ -84,6 +84,58 @@ impl MailApp {
         !self.session.prefs.ribbon_hidden || self.ui.ribbon_peek
     }
 
+    /// The ribbon in the room it has, the main window's or a module's own: its last buttons lose
+    /// their labels when it's too wide, and a right-click customizes it.
+    pub(crate) fn ribbon_bar(&mut self, ui: &mut Ui, acts: &mut Vec<Action>) {
+        let t = self.ui.tokens;
+        // Too wide for the window: its last buttons lose their labels, as few as it
+        // takes (worked out from this frame for the next).
+        // One height on every tab: switching tabs doesn't nudge the window below.
+        let classic = self.session.prefs.classic_ribbon;
+        ui.set_min_height(if classic { RIBBON_H_CLASSIC } else { RIBBON_H });
+        let id = widgets::ribbon_fit_id();
+        let start = widgets::RibbonFit {
+            active: true,
+            classic,
+            icons_from: self.ui.ribbon_icons_from,
+            right: ui.max_rect().left(),
+            left: ui.max_rect().right(),
+            ..Default::default()
+        };
+        ui.ctx().data_mut(|d| d.insert_temp(id, start));
+        // Under its buttons: where its right-click menu hangs (issue #380), never a
+        // place for the keyboard.
+        let back = ui.interact(ui.max_rect(), egui::Id::unique("ribbon-back"), Sense::hover());
+        // Right to left: its rows from the right (egui runs a row in a layout aligned
+        // right from the right), File first.
+        let rtl = i18n::current().rtl();
+        let room = ui.max_rect();
+        ui.with_layout(Layout::top_down(if rtl { Align::Max } else { Align::Min }), |ui| crate::keytips::on_ribbon(ui, |ui| self.ribbon(ui, acts)));
+        card_under_ribbon(ui, &t, room);
+        // A right-click anywhere on it, on a button too (theirs is a click alone):
+        // Customize toolbar, as Outlook's, where it was clicked.
+        let drawn = ui.min_rect();
+        let layer = ui.layer_id();
+        let ctx = ui.ctx().clone();
+        let menu = egui::Id::unique("ribbon-menu");
+        // Where it was, read first: the context can't be asked within its input.
+        let at = ctx.input(|i| i.pointer.secondary_clicked().then(|| i.pointer.interact_pos()).flatten());
+        if let Some(at) = at.filter(|p| drawn.contains(*p) && ctx.layer_id_at(*p) == Some(layer)) {
+            ctx.data_mut(|d| d.insert_temp(menu, at));
+            egui::Popup::open_id(&ctx, menu);
+        }
+        if let Some(at) = ctx.data(|d| d.get_temp::<egui::Pos2>(menu)) {
+            crate::menus::drop_down(&back).id(menu).open_memory(None).at_position(at).show(|ui| crate::app::customize_menu(ui, &self.session, acts));
+        }
+        let fit = ui.ctx().data_mut(|d| std::mem::take(d.get_temp_mut_or_default::<widgets::RibbonFit>(id)));
+        self.ui.ribbon_rect = Some(ui.min_rect());
+        let from = fit.fit(room, rtl);
+        if from != self.ui.ribbon_icons_from.min(fit.count) {
+            self.ui.ribbon_icons_from = from;
+            ui.ctx().request_repaint();
+        }
+    }
+
     /// The hidden ribbon, shown by a click on a tab, goes again with a press anywhere but on it,
     /// the top bar or a menu (its own menus are over it).
     pub(crate) fn ribbon_peek_ends(&mut self, ctx: &egui::Context) {
@@ -245,8 +297,17 @@ fn module_button(ui: &mut Ui, t: &Tokens, module: Module, (m, icon, label, code)
         ui.painter().rect_filled(r, f32::from(crate::sizes::CONTROL_RADIUS), if on { t.accent_soft } else { t.hover });
     }
     icons::paint(ui.painter(), icons::centered(r, 19.0), icon, if on { t.accent } else { t.dim });
-    if resp.on_hover_text(tl!(label)).clicked() {
+    let resp = resp.on_hover_text(tl!(label));
+    if resp.clicked() {
         acts.push(Action::Run("view.module", json!({"name": code})));
+    }
+    if crate::app::windows::has_module_window(ui.ctx(), m) {
+        crate::menus::right_click(&resp, |ui| {
+            if ui.button(tl!("Open in new window")).clicked() {
+                acts.push(Action::Run("view.moduleWindow", json!({"name": code})));
+                ui.close();
+            }
+        });
     }
 }
 

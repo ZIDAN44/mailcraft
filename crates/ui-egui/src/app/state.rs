@@ -246,6 +246,11 @@ pub struct UiState {
     pub(crate) editors: HashMap<u64, rich_edit::Editor>,
     /// The message whose window a dialog for messages belongs to (Save changes, Address Book).
     pub(crate) dialog_for: Option<u64>,
+    /// The modules whose windows the main window showed last, what each has of its own, and what
+    /// the main window has while one stands in for it ([`MailApp::main_window_back`]).
+    pub(crate) modules_shown: Vec<Module>,
+    pub(crate) module_views: HashMap<Module, crate::app::ModuleView>,
+    pub(crate) main_window: Option<Box<crate::app::MainWindow>>,
     /// The message a dialog over one is about, as it was when it opened
     /// ([`MailApp::dialog_keeps_to_its_message`]).
     pub(crate) dialog_about: Option<mailcraft_engine::WrittenAs>,

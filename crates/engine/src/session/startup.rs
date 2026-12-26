@@ -151,6 +151,8 @@ impl Session {
             recipient_groups: Default::default(),
             docs_unread: HashSet::new(),
             module: pim::Module::Mail,
+            module_windows: Vec::new(),
+            module_raised: None,
             cal_mode: pim::CalMode::Week,
             cal_day: None,
             free_slot: None,

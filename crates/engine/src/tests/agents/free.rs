@@ -117,3 +117,18 @@ fn a_command_free_only_sometimes_asks_the_rest_of_the_time() {
     assert!(!asks(&s, "compose.update", json!({"body": "Hi"})) && !asks(&s, "compose.activate", json!({"id": own})));
     assert!(asks(&s, "compose.activate", json!({"id": mine})) && asks(&s, "compose.activate", json!({})), "the user's, or none");
 }
+
+/// An agent showing the calendar, which it may unasked, doesn't bring forward the window the
+/// user has it open in (issue #577): that takes the keyboard from what they're typing in, and the
+/// next Delete would be the calendar's. Opening one asks.
+#[test]
+fn an_agent_takes_the_keyboard_to_no_modules_window() {
+    let mut s = sample_session("agents-module-window");
+    let open = json!({"name": "calendar"});
+    assert!(s.registry().get("view.moduleWindow").unwrap().agents_ask(&s, &open));
+    s.run("view.moduleWindow", &open).unwrap();
+    s.run_for_agent("view.calendar", &json!({})).unwrap();
+    assert_eq!((s.module, s.module_raised), (crate::Module::Mail, None));
+    s.run("view.calendar", &json!({})).unwrap();
+    assert_eq!(s.module_raised, Some(crate::Module::Calendar), "the user's own does");
+}

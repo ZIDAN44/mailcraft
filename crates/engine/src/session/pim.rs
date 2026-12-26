@@ -58,7 +58,7 @@ pub(crate) fn calendar_named<'a>(p: &'a Pim, c: &str) -> Result<Option<&'a Calen
 }
 
 /// The part of the app on screen.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Module {
     #[default]

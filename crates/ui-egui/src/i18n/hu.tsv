@@ -3141,3 +3141,4 @@ count	occurrences	előfordulás
 	Copying {folder} to {account}	{folder} másolása ide: {account}
 	Microsoft 365 shows mail copied there as drafts, in Outlook too.	A Microsoft 365 az oda másolt leveleket piszkozatként mutatja, az Outlookban is.
 	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	A benne lévő mappák is átmásolódnak, és itt is minden megmarad. A már ott lévő üzenetek nem másolódnak át kétszer.
+	Calendar, People, Tasks or Notes in a window	Naptár, Személyek, Feladatok vagy Jegyzetek külön ablakban

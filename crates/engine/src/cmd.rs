@@ -97,11 +97,33 @@ macro_rules! quick_step {
 fn set_module(s: &mut Session, module: crate::Module) -> CmdResult {
     // Leaving Mail ends a search of mail, as Outlook's does (issue #187): it went on behind the
     // calendar, its words still in the box on the way back. A Search Folder's isn't one typed.
-    if module != crate::Module::Mail && s.search.is_some() && s.open_search_folder_name().is_none() {
+    // (One in a window of its own comes forward: the mail and its search stay.)
+    let leaves = module != crate::Module::Mail && !s.module_windows.contains(&module);
+    if leaves && s.search.is_some() && s.open_search_folder_name().is_none() {
         s.run_search("", crate::SearchScope::All);
     }
-    s.module = module;
-    Ok(json!({"module": s.module}))
+    s.show_module(module);
+    Ok(json!({"module": module}))
+}
+
+/// Calendar, People, Tasks or Notes opened in a window of its own, or that window closed.
+fn module_window(s: &mut Session, module: crate::Module, on: bool) -> CmdResult {
+    if module == crate::Module::Mail {
+        return Err(CmdError::Params("mail stays in the main window: open Calendar, People, Tasks or Notes beside it".into()));
+    }
+    let open = s.module_windows.contains(&module);
+    if on && !open {
+        s.module_windows.push(module);
+        // Each is open once: the main window goes back to the mail.
+        if s.module == module {
+            s.module = crate::Module::Mail;
+        }
+    } else if on {
+        s.module_raised = Some(module);
+    } else {
+        s.module_windows.retain(|m| *m != module);
+    }
+    Ok(json!({"module": module, "open": on}))
 }
 
 mod accounts;

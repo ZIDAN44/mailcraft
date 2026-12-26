@@ -3140,3 +3140,4 @@ count	occurrences	회
 	Copying {folder} to {account}	{folder}을(를) {account}(으)로 복사하는 중
 	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365에 복사한 메일은 Outlook에서도 임시 보관 메일로 표시됩니다.
 	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	안에 있는 폴더도 함께 복사되며 여기에도 그대로 남습니다. 이미 있는 메시지는 두 번 복사되지 않습니다.
+	Calendar, People, Tasks or Notes in a window	일정, 사람, 작업 또는 메모를 창에서 열기

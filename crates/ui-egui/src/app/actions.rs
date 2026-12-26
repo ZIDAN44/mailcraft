@@ -244,6 +244,8 @@ pub enum Action {
     /// An action from a message's own window, done to that message whatever the main window shows
     /// ([`MailApp::act_in_window`]).
     InWindow(MessageKey, Box<Action>),
+    /// Done in the window of its own of a module (issue #577).
+    InModule(Module, Box<Action>),
     /// Several, one after another, until one fails.
     InTurn(Vec<Action>),
     /// The window of a message goes on so many messages in the list (issue #391): the next, or
@@ -411,6 +413,7 @@ impl MailApp {
                 inner => self.act(inner),
             },
             Action::InWindow(key, inner) => self.act_in_window(&key, *inner),
+            Action::InModule(m, inner) => self.act_in_module(m, *inner),
             Action::InTurn(steps) => self.act_in_turn(steps),
             Action::StepWindow(key, by) => self.step_window(&key, by),
             // Closing.

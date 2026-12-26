@@ -30,6 +30,12 @@ impl MailApp {
         if widgets::tool_toggle(ui, Icon::Folder, "Folder pane", &t, !s.prefs.folder_pane_minimized).clicked() {
             acts.push(Action::Run("view.folderPane", json!({})));
         }
+        // Beside the mail (issue #577).
+        if crate::app::windows::has_module_window(ui.ctx(), s.module)
+            && widgets::tool_button(ui, Icon::PopOut, "Open in new window", &t, true).clicked()
+        {
+            acts.push(Action::Run("view.moduleWindow", json!({"name": s.module})));
+        }
     }
 
     /// Tasks' toolbar (issue #380): New task, the one picked opened, marked or deleted, Print,
