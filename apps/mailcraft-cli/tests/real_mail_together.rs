@@ -36,6 +36,10 @@ mod subject;
 #[path = "real_mail_together/quick_forward.rs"]
 mod quick_forward;
 
+/// A copy of each message sent to oneself (issue #497), a reply kept with what it answers (565).
+#[path = "real_mail_together/after_sending.rs"]
+mod after_sending;
+
 use std::time::{Duration, Instant};
 
 use mailcraft_engine::Session;
