@@ -234,6 +234,20 @@ fn writing(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
             },
             acts,
         );
+        // Issue #497.
+        switch_row(
+            s,
+            ui,
+            t,
+            false,
+            Switch {
+                label: tl!("Send a copy of every message to me"),
+                about: Some(tl!("Each message you send also goes to the address it's from, in Bcc")),
+                on: s.prefs.bcc_myself,
+                cmd: "options.bccMyself",
+            },
+            acts,
+        );
         // Issue #115: Ctrl+Enter sends at once only when that's chosen.
         setting_by(s, "options.ctrlEnter", ui, t, false, tl!("Ctrl+Enter in a message"), None, |ui| {
             use mailcraft_engine::CtrlEnter;

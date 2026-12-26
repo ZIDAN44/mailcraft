@@ -3121,4 +3121,6 @@ count	occurrences	פעמים
 	The original has a line at its left. Press Enter in it to write between its paragraphs.	להודעה המקורית יש קו משמאל. יש להקיש Enter בתוכה כדי לכתוב בין הפסקאות.
 	Turn off reminders	כיבוי תזכורות
 	Turn on reminders	הפעלת תזכורות
+	Send a copy of every message to me	שליחת עותק של כל הודעה אליי
+	Each message you send also goes to the address it's from, in Bcc	כל הודעה שנשלחת מגיעה גם לכתובת שממנה נשלחה, בעותק מוסתר
 	Save draft as PDF	שמור טיוטה כ-PDF

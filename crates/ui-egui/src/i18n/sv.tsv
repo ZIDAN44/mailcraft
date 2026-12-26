@@ -3121,4 +3121,6 @@ count	occurrences	tillfällen
 	The original has a line at its left. Press Enter in it to write between its paragraphs.	Originalet har ett streck till vänster. Tryck på Retur i det för att skriva mellan styckena.
 	Turn off reminders	Stäng av påminnelser
 	Turn on reminders	Slå på påminnelser
+	Send a copy of every message to me	Skicka en kopia av varje meddelande till mig
+	Each message you send also goes to the address it's from, in Bcc	Varje meddelande du skickar går också till adressen det kommer från, som hemlig kopia
 	Save draft as PDF	Spara utkast som PDF

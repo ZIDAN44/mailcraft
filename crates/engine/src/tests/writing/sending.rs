@@ -436,3 +436,35 @@ fn measure_forward_as_attachment() {
     }
     println!("MEASURE forward as attachment of a message of 20 MB of files: {} ms", began.elapsed().as_millis() / u128::from(runs));
 }
+
+/// Issue #497: with it on, what's sent goes to the address it's from too, whichever that is, once.
+#[test]
+fn a_copy_of_what_is_sent_goes_to_the_sender() {
+    let (mut s, _) = server_account(
+        "bcc-myself",
+        json!({"email": "zoe@example.org", "password": "pw"}),
+        &[("INBOX", FolderRole::Inbox), ("Sent", FolderRole::Sent)],
+    );
+    let sent = |s: &mut Session, to: &str, bcc: &str| {
+        s.run("mail.new", &json!({})).unwrap();
+        s.run("compose.update", &json!({"to": to, "bcc": bcc, "subject": "Plan", "body": "Hello"})).unwrap();
+        s.run("compose.send", &json!({"checked": true})).unwrap();
+        let sent = s.take_jobs().into_iter().find_map(|j| match j {
+            Job::Send { recipients, raw, from, .. } => Some((recipients, String::from_utf8_lossy(&raw).into_owned(), from)),
+            _ => None,
+        });
+        sent.expect("sent")
+    };
+    assert_eq!(sent(&mut s, "ana@soundlab.example", "").0, ["ana@soundlab.example"], "off at first");
+    s.run("options.bccMyself", &json!({"on": true})).unwrap();
+    let (to, raw, from) = sent(&mut s, "ana@soundlab.example", "");
+    assert_eq!(to, ["ana@soundlab.example".to_string(), from.clone()]);
+    assert!(!raw.to_ascii_lowercase().contains("\nbcc:"), "nobody sees it: {raw}");
+    let shouted = from.to_uppercase();
+    assert_eq!(sent(&mut s, &format!("ana@soundlab.example; {shouted}"), "").0.len(), 2, "in To already");
+    assert_eq!(sent(&mut s, "ana@soundlab.example", &shouted).0.len(), 2, "in Bcc already");
+    // To no one is still to no one.
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.update", &json!({"subject": "Plan"})).unwrap();
+    assert!(s.compose_has_no_recipient() && s.run("compose.send", &json!({})).is_err());
+}

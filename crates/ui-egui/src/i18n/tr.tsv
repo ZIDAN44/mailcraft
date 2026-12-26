@@ -3126,4 +3126,6 @@ count	occurrences	kez
 	The original has a line at its left. Press Enter in it to write between its paragraphs.	Özgün iletinin solunda bir çizgi bulunur. Paragraflarının arasına yazmak için içindeyken Enter’a basın.
 	Turn off reminders	Anımsatıcıları kapat
 	Turn on reminders	Anımsatıcıları aç
+	Send a copy of every message to me	Her iletinin bir kopyasını bana gönder
+	Each message you send also goes to the address it's from, in Bcc	Gönderdiğiniz her ileti, gönderildiği adrese de Gizli olarak gider
 	Save draft as PDF	Taslağı PDF olarak kaydet

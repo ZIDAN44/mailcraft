@@ -205,6 +205,13 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             attachment_reminder,
             r#"{"on"?: bool (on, a message that says something is attached but has nothing attached is held by compose.send, {"check": [{"kind": "noAttachment", ...}]})}"#
         ),
+        toggle!(
+            "options.bccMyself",
+            "Send a copy of every message to me",
+            "File › Options › Mail",
+            bcc_myself,
+            r#"{"on"?: bool (every message sent, replies and forwards too, goes to the address it's from in Bcc, unless it's there already)}"#
+        ),
         CommandSpec::new("spelling.addWord", "Add to dictionary", "Message editor › Spelling", |s, v| {
             let word = p::req_str(v, "word")?;
             let w = crate::session::dictionary_word(word).ok_or_else(|| CmdError::Params(format!("`{word}` isn't a word")))?;

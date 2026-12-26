@@ -3134,4 +3134,6 @@ count	occurrences	次
 	The original has a line at its left. Press Enter in it to write between its paragraphs.	原始郵件左側有一條線。在其中按 Enter 可在段落之間書寫。
 	Turn off reminders	關閉提醒
 	Turn on reminders	開啟提醒
+	Send a copy of every message to me	將每封郵件的副本傳送給我
+	Each message you send also goes to the address it's from, in Bcc	您傳送的每封郵件也會以密件副本方式寄到其寄件地址
 	Save draft as PDF	將草稿另存為 PDF

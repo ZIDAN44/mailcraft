@@ -732,6 +732,7 @@ impl Session {
                 if let Some(email) = self.account(&c.account).map(|a| a.config.email.clone()) {
                     self.add_disclaimer(&email, &mut d);
                 }
+                self.bcc_myself(c, &mut d);
                 // The files' and pictures' bytes as they are, the rest as JSON without them: as
                 // JSON, each byte is a number of up to four characters, a 25 MB file 100 MB
                 // written out on the window's thread, twice (found in review).
@@ -756,6 +757,7 @@ impl Session {
         if sending::no_recipient(&d) {
             return Err(CmdError::Params("add at least one recipient".into()));
         }
+        self.bcc_myself(c, &mut d);
         // Where the photos were taken stays with the sender (the draft keeps them as attached).
         if !self.prefs.keep_photo_location {
             for a in &mut d.attachments {

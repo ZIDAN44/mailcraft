@@ -3122,4 +3122,6 @@ count	occurrences	回
 	The original has a line at its left. Press Enter in it to write between its paragraphs.	元のメッセージの左に線が付きます。その中で Enter キーを押すと、段落の間に書き込めます。
 	Turn off reminders	アラームをオフにする
 	Turn on reminders	アラームをオンにする
+	Send a copy of every message to me	すべてのメッセージのコピーを自分に送信する
+	Each message you send also goes to the address it's from, in Bcc	送信する各メッセージは、差出人のアドレスにも BCC で送られます
 	Save draft as PDF	下書きを PDF として保存

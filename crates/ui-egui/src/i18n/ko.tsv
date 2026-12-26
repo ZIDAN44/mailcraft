@@ -3125,4 +3125,6 @@ count	occurrences	회
 	The original has a line at its left. Press Enter in it to write between its paragraphs.	원본 왼쪽에 줄이 표시됩니다. 원본 안에서 Enter 키를 누르면 단락 사이에 쓸 수 있습니다.
 	Turn off reminders	미리 알림 끄기
 	Turn on reminders	미리 알림 켜기
+	Send a copy of every message to me	모든 메시지의 사본을 나에게 보내기
+	Each message you send also goes to the address it's from, in Bcc	보내는 각 메시지는 보낸 주소로도 숨은 참조로 전송됩니다
 	Save draft as PDF	임시 보관 메시지를 PDF로 저장

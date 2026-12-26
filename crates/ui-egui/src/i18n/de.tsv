@@ -3126,4 +3126,6 @@ count	occurrences	Terminen
 	The original has a line at its left. Press Enter in it to write between its paragraphs.	Links neben dem Original steht eine Linie. Drücken Sie darin die Eingabetaste, um zwischen seinen Absätzen zu schreiben.
 	Turn off reminders	Erinnerungen ausschalten
 	Turn on reminders	Erinnerungen einschalten
+	Send a copy of every message to me	Eine Kopie jeder Nachricht an mich senden
+	Each message you send also goes to the address it's from, in Bcc	Jede Nachricht, die Sie senden, geht auch als Bcc an die Adresse, von der sie kommt
 	Save draft as PDF	Entwurf als PDF speichern

@@ -3126,4 +3126,6 @@ count	occurrences	előfordulás
 	The original has a line at its left. Press Enter in it to write between its paragraphs.	Az eredeti bal oldalán egy vonal van. Nyomjon Entert benne, ha a bekezdései közé szeretne írni.
 	Turn off reminders	Emlékeztetők kikapcsolása
 	Turn on reminders	Emlékeztetők bekapcsolása
+	Send a copy of every message to me	Másolat küldése nekem minden üzenetről
+	Each message you send also goes to the address it's from, in Bcc	Minden elküldött üzenet titkos másolatként arra a címre is megy, amelyről küldi
 	Save draft as PDF	Piszkozat mentése PDF-ként

@@ -3140,4 +3140,6 @@ count	occurrences	opakovaní
 	The original has a line at its left. Press Enter in it to write between its paragraphs.	Originál má vľavo čiaru. Stlačením klávesu Enter v ňom môžete písať medzi jeho odseky.
 	Turn off reminders	Vypnúť pripomenutia
 	Turn on reminders	Zapnúť pripomenutia
+	Send a copy of every message to me	Posielať mi kópiu každej správy
+	Each message you send also goes to the address it's from, in Bcc	Každá odoslaná správa ide aj na adresu, z ktorej odchádza, v poli Skrytá kópia
 	Save draft as PDF	Uložiť koncept ako PDF

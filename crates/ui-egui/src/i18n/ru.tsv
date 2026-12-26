@@ -3139,4 +3139,6 @@ count	occurrences	повторений
 	The original has a line at its left. Press Enter in it to write between its paragraphs.	Слева от исходного сообщения проведена линия. Нажмите в нём Enter, чтобы писать между абзацами.
 	Turn off reminders	Отключить напоминания
 	Turn on reminders	Включить напоминания
+	Send a copy of every message to me	Отправлять мне копию каждого письма
+	Each message you send also goes to the address it's from, in Bcc	Каждое отправленное письмо приходит и на адрес, с которого оно отправлено, скрытой копией
 	Save draft as PDF	Сохранить черновик как PDF
