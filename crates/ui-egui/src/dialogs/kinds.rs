@@ -183,6 +183,14 @@ impl Dialog {
         Dialog::AddAccount(Box::new(f))
     }
 
+    /// A CalDAV and CardDAV server beside the accounts there are (issue #558), the user's address
+    /// and name filled in.
+    pub fn add_address_book(s: &Session) -> Dialog {
+        let me = s.current_account().map(|a| &a.config);
+        let (email, name) = me.map(|c| (c.email.clone(), c.name.clone())).unwrap_or_default();
+        Dialog::AddAccount(Box::new(AccountForm { email, name, calendar_only: true, ..Default::default() }))
+    }
+
     /// An item opened (an event, a task, a contact, a person) rather than a question: shown in a
     /// window of its own where there are windows (issue #370), as a message opened is. Its kind,
     /// under which the window's place is kept for the next one of that kind.

@@ -78,6 +78,8 @@ pub struct Data {
     pub contacts_reject_token: bool,
     /// A second calendar of events, "Home" ([`HOME`]), listed after the first.
     pub home: bool,
+    /// Keeps contacts and no calendars: says only where the address books are.
+    pub contacts_only: bool,
     /// Refuse to move items (`MOVE` answers 405), as a server that moves nothing.
     pub no_moves: bool,
     /// Calendars' colours, as the server says them (`calendar-color`, issue #337), by href.

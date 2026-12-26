@@ -191,6 +191,13 @@ pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     let t = st.tokens;
     // New contact is the ribbon's (a second, here, was 75 points from it).
     books(s, st, ui);
+    // A CardDAV server beside the accounts' own (issue #558), as Calendar's Subscribe.
+    if !s.jmap_only {
+        if ui.link(RichText::new(tl!("Add an address book…")).small()).clicked() {
+            acts.push(Action::Dialog(Dialog::add_address_book(s)));
+        }
+        ui.add_space(6.0);
+    }
     let people = shown(s, st);
     if people.at.is_empty() {
         ui.label(RichText::new(tl!(if st.people_query.trim().is_empty() { "No contacts yet." } else { "No one matches." })).color(t.faint));

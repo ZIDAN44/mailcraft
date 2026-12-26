@@ -241,18 +241,27 @@ impl Session {
 /// one is only one more row. Whatever is put in it lists it again.
 impl Session {
     /// Whether `account` has no calendar but an empty one on this computer, while another has
-    /// its own on a server.
+    /// its own on a server (or it's at a server of contacts alone, beside another account).
     pub(crate) fn unused_calendar(&self, account: &str) -> bool {
         self.prefs.hide_empty_local
             && self.pim.get(account).is_some_and(|p| matches!(&p.calendars[..], [c] if c.id == LOCAL) && p.events.is_empty() && p.tasks.is_empty())
-            && self.pim.iter().any(|(a, p)| a != account && !p.own_server_calendars().is_empty())
+            && (self.at_dav_server(account) || self.pim.iter().any(|(a, p)| a != account && !p.own_server_calendars().is_empty()))
     }
 
     /// As [`Session::unused_calendar`], for its address book.
     fn unused_book(&self, account: &str) -> bool {
         self.prefs.hide_empty_local
             && self.pim.get(account).is_some_and(|p| matches!(&p.books[..], [b] if b.id == LOCAL) && p.cards.is_empty())
-            && self.pim.iter().any(|(a, p)| a != account && own_server_book(p))
+            && (self.at_dav_server(account) || self.pim.iter().any(|(a, p)| a != account && own_server_book(p)))
+    }
+
+    /// Whether `account` is a calendars and contacts one whose server was looked at, with a mail
+    /// account beside it (whose own is listed when no server keeps one): what its server doesn't
+    /// keep, it wasn't added for.
+    fn at_dav_server(&self, account: &str) -> bool {
+        self.account(account).is_some_and(|a| a.config.is_calendar_only())
+            && self.pim.get(account).is_some_and(|p| p.dav_checked.is_some())
+            && self.accounts.iter().any(|a| !a.config.is_calendar_only() && self.pim.contains_key(&a.config.id))
     }
 
     /// Each account's address books listed, in the accounts' order.

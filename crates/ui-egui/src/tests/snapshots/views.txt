@@ -549,6 +549,7 @@ Invitations in the Inbox…
 ## people
 File | Home | Send / Receive | View | Search people
 New contact | Edit | Delete | Print | People | Cards | List | Sort by
+Add an address book…
 5 people
 A | a
 b
@@ -574,10 +575,10 @@ o
 p
 S
 q
-r
+r | Pick someone to see their details
 Sam Okafor
 SO | s
-sam@studio.example | Pick someone to see their details
+sam@studio.example
 t
 u
 Z

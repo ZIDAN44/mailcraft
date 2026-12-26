@@ -105,7 +105,7 @@ pub fn sync(dav: &Dav, at: &Where, pim: &Pim, now: i64, local: mailcraft_model::
     // MailCraft asked for calendars) is said the same way: the rest syncs, and signing in again
     // looks again.
     let google = google::own(dav, at);
-    let find = |kind: Kind, given: Option<&str>, errors: &mut Vec<String>| -> Result<Option<(String, Option<String>)>> {
+    let find = |kind: Kind, given: Option<&str>, nothing: &mut Vec<String>, errors: &mut Vec<String>| -> Result<Option<(String, Option<String>)>> {
         let given = given.filter(|g| !g.trim().is_empty());
         let found = match given {
             // Google's: the home of all the account's calendars, else its own one alone (#546).
@@ -121,7 +121,7 @@ pub fn sync(dav: &Dav, at: &Where, pim: &Pim, now: i64, local: mailcraft_model::
         };
         match found {
             Err(NetError::No(e)) if given.is_some() => {
-                errors.push(e);
+                nothing.push(e);
                 Ok(None)
             }
             Err(e) => match dav.permission_refused(&e) {
@@ -134,7 +134,7 @@ pub fn sync(dav: &Dav, at: &Where, pim: &Pim, now: i64, local: mailcraft_model::
             r => r,
         }
     };
-    let mut looked = false;
+    let (mut looked, mut nothing) = (false, Vec::new());
     let (caldav_home, dropped_cal) = stored(pim.caldav_home.as_deref(), at, at.caldav, pim.caldav_found_at.as_deref());
     (out.caldav_home, out.caldav_found_at) = match caldav_home {
         // Google's own calendar alone, as every version before found it: the others looked for
@@ -150,7 +150,7 @@ pub fn sync(dav: &Dav, at: &Where, pim: &Pim, now: i64, local: mailcraft_model::
         Some(h) => (Some(h), pim.caldav_found_at.clone()),
         _ if retry || dropped_cal => {
             looked = true;
-            find(Kind::Calendars, at.caldav, &mut out.errors)?.map_or((None, None), |(h, f)| (Some(h), f))
+            find(Kind::Calendars, at.caldav, &mut nothing, &mut out.errors)?.map_or((None, None), |(h, f)| (Some(h), f))
         }
         _ => (None, None),
     };
@@ -159,10 +159,16 @@ pub fn sync(dav: &Dav, at: &Where, pim: &Pim, now: i64, local: mailcraft_model::
         Some(h) => (Some(h), pim.carddav_found_at.clone()),
         _ if retry || dropped_card => {
             looked = true;
-            find(Kind::Contacts, at.carddav, &mut out.errors)?.map_or((None, None), |(h, f)| (Some(h), f))
+            find(Kind::Contacts, at.carddav, &mut nothing, &mut out.errors)?.map_or((None, None), |(h, f)| (Some(h), f))
         }
         _ => (None, None),
     };
+    // One address given for both, as a calendars and contacts account's is (issue #558): a server
+    // of contacts alone, or of calendars alone, is nothing amiss.
+    let one_of_both = at.caldav.is_some() && at.caldav == at.carddav && out.caldav_home.is_some() != out.carddav_home.is_some();
+    if !one_of_both {
+        out.errors.append(&mut nothing);
+    }
     // A home kept that isn't the account's any more and none found instead: said, rather than
     // syncing nothing without a word (found in review: a mail service's calendars on a server
     // under another name of its were dropped so).

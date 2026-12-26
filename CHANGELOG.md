@@ -47,6 +47,7 @@ on GitHub.
 - **Send a copy of every message to me**, in Mail options, puts the address a message is from in its Bcc (#497)
 - **Keep replies with the message they answer**, in Mail options, files a reply in that message's folder (Discussion 565)
 - A message being written can be printed, and looked over with **Print preview**, from its **⋯** menu (#323)
+- People has **Add an address book…**, for another CardDAV server beside the accounts you have, and a server that keeps contacts alone no longer says each day that no calendars were found (#558)
 
 ### Changed
 

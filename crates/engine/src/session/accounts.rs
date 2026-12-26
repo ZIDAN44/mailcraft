@@ -239,8 +239,11 @@ impl Session {
             ..AccountConfig::default()
         };
         let id = self.add_account(config, password)?;
-        // What it brings is calendars and contacts: those are shown.
-        self.module = crate::Module::Calendar;
+        // What it brings is calendars and contacts: those are shown (the contacts, added from
+        // People: issue #558).
+        if self.module != crate::Module::People {
+            self.module = crate::Module::Calendar;
+        }
         Ok(id)
     }
 

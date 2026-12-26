@@ -191,6 +191,7 @@ impl Data {
             )])),
             "/dav/principals/me/" => {
                 let props = "<c:calendar-home-set><d:href>/dav/cal/</d:href></c:calendar-home-set><card:addressbook-home-set><d:href>/dav/card/</d:href></card:addressbook-home-set>";
+                let props = if self.contacts_only { &props[props.find("<card:").unwrap()..] } else { props };
                 found(multistatus(&[response("/dav/principals/me/", props)]))
             }
             "/dav/cal/" | "/dav/card/" => {
