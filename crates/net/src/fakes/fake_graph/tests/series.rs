@@ -43,14 +43,14 @@ fn weekly() -> Data {
 fn occurrences_deleted_here_are_deleted_on_graph_and_stay_out() {
     let server = serve(weekly());
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let first = crate::graph_pim::sync(&c, &Pim::default(), FIRST - 86_400).unwrap();
+    let first = crate::graph_pim::sync(&c, &Pim::default(), FIRST - 86_400, Zone::UTC).unwrap();
     assert!(first.errors.is_empty(), "{:?}", first.errors);
     let series = first.events.iter().find(|e| e.href == "EV-weekly").unwrap().clone();
     assert_eq!(series.event.exdates, [FIRST + 4 * WEEK], "lost there, out here");
     let mut changed = StoredEvent { dirty: true, ..series };
     changed.event.exdates.extend([FIRST + WEEK, FIRST + 2 * WEEK]);
     let pim = Pim { events: vec![changed], ..Default::default() };
-    let second = crate::graph_pim::sync(&c, &pim, FIRST - 86_000).unwrap();
+    let second = crate::graph_pim::sync(&c, &pim, FIRST - 86_000, Zone::UTC).unwrap();
     assert!(second.errors.is_empty(), "{:?}", second.errors);
     {
         let d = server.data.lock().unwrap();
@@ -64,7 +64,7 @@ fn occurrences_deleted_here_are_deleted_on_graph_and_stay_out() {
     out.sort_unstable();
     assert_eq!(out, [FIRST + WEEK, FIRST + 2 * WEEK, FIRST + 4 * WEEK]);
     // Read again: still out, and nothing more deleted.
-    let third = crate::graph_pim::sync(&c, &Pim { events: vec![back.clone()], ..Default::default() }, FIRST).unwrap();
+    let third = crate::graph_pim::sync(&c, &Pim { events: vec![back.clone()], ..Default::default() }, FIRST, Zone::UTC).unwrap();
     assert_eq!(third.events.iter().find(|e| e.href == "EV-weekly").unwrap().event.exdates.len(), 3);
     assert_eq!(server.data.lock().unwrap().calls.iter().filter(|c| c.starts_with("DELETE")).count(), 2);
 }
@@ -77,10 +77,10 @@ fn an_occurrence_already_gone_on_graph_is_done() {
     d.instances[0].1.retain(|o| o["id"] != "EV-weekly-2");
     let server = serve(d);
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let read = crate::graph_pim::sync(&c, &Pim::default(), FIRST - 86_400).unwrap();
+    let read = crate::graph_pim::sync(&c, &Pim::default(), FIRST - 86_400, Zone::UTC).unwrap();
     let mut changed = StoredEvent { dirty: true, ..read.events.iter().find(|e| e.href == "EV-weekly").unwrap().clone() };
     changed.event.exdates.push(FIRST + WEEK);
-    let sync = crate::graph_pim::sync(&c, &Pim { events: vec![changed], ..Default::default() }, FIRST - 86_000).unwrap();
+    let sync = crate::graph_pim::sync(&c, &Pim { events: vec![changed], ..Default::default() }, FIRST - 86_000, Zone::UTC).unwrap();
     assert!(sync.errors.is_empty(), "{:?}", sync.errors);
     assert_eq!(sync.pushed_events.len(), 1);
     let d = server.data.lock().unwrap();
@@ -111,7 +111,7 @@ fn changed_occurrences_go_both_ways_through_graph() {
     }
     let server = serve(d);
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let read = crate::graph_pim::sync(&c, &Pim::default(), FIRST - 86_400).unwrap();
+    let read = crate::graph_pim::sync(&c, &Pim::default(), FIRST - 86_400, Zone::UTC).unwrap();
     assert!(read.errors.is_empty(), "{:?}", read.errors);
     let parts: Vec<&StoredEvent> = read.events.iter().filter(|e| e.event.uid == "weekly-1").collect();
     assert_eq!(parts.len(), 2, "{parts:?}");
@@ -137,7 +137,7 @@ fn changed_occurrences_go_both_ways_through_graph() {
         ..moved.clone()
     };
     let pim = Pim { events: vec![series, moved, lost], ..Default::default() };
-    let sync = crate::graph_pim::sync(&c, &pim, FIRST - 86_000).unwrap();
+    let sync = crate::graph_pim::sync(&c, &pim, FIRST - 86_000, Zone::UTC).unwrap();
     assert!(sync.errors.is_empty(), "{:?}", sync.errors);
     assert_eq!(sync.refused, ["weekly-1"], "the lost one left to the server's copy");
     {
@@ -182,7 +182,7 @@ fn a_new_series_and_its_changed_occurrence_reach_graph() {
     };
     let part = |event| StoredEvent { calendar: "CAL1".into(), event, dirty: true, ..Default::default() };
     let pim = Pim { events: vec![part(made), part(moved.clone())], ..Default::default() };
-    let first = crate::graph_pim::sync(&c, &pim, FIRST - 86_400).unwrap();
+    let first = crate::graph_pim::sync(&c, &pim, FIRST - 86_400, Zone::UTC).unwrap();
     assert!(first.errors.is_empty() && first.refused.is_empty(), "{:?} {:?}", first.errors, first.refused);
     assert_eq!(first.pushed_events.len(), 1, "the series alone: {:?}", first.pushed_events);
     let series = first.events.iter().find(|e| e.event.summary == "Stand-up").unwrap().clone();
@@ -200,7 +200,7 @@ fn a_new_series_and_its_changed_occurrence_reach_graph() {
     }
     let moved = part(mailcraft_model::ical::CalEvent { uid: series.event.uid.clone(), ..moved });
     let pim = Pim { events: vec![series.clone(), moved], ..Default::default() };
-    let next = crate::graph_pim::sync(&c, &pim, FIRST - 86_000).unwrap();
+    let next = crate::graph_pim::sync(&c, &pim, FIRST - 86_000, Zone::UTC).unwrap();
     assert!(next.errors.is_empty() && next.refused.is_empty(), "{:?} {:?}", next.errors, next.refused);
     let d = server.data.lock().unwrap();
     let there = d.instances[0].1.iter().find(|o| o["id"] == format!("{}-{second}", series.href)).unwrap();

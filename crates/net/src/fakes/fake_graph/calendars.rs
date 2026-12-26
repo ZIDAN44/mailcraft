@@ -127,12 +127,15 @@ impl Data {
             ("GET", ["me", "todo", "lists", list, "tasks"]) => {
                 self.page(self.tasks.iter().filter(|t| t["list"] == *list).cloned().collect(), path, query, base)
             }
+            ("GET", ["me", "todo", "lists", list, "tasks", id]) => {
+                self.tasks.iter().find(|t| t["list"] == *list && t["id"] == *id).map_or_else(not_found, |t| ok(t.clone()))
+            }
             ("POST", ["me", "todo", "lists", list, "tasks"]) => {
                 if !self.task_lists.iter().any(|(id, _)| id == list) {
                     return not_found();
                 }
                 let id = self.id("TD");
-                let mut task = input.clone();
+                let mut task = todo::made(input);
                 task["id"] = json!(id);
                 task["list"] = json!(list);
                 task["@odata.etag"] = json!("t1");
@@ -144,10 +147,15 @@ impl Data {
                 let Some(task) = self.tasks.iter_mut().find(|t| t["list"] == *list && t["id"] == *id) else {
                     return not_found();
                 };
-                merge(task, input);
+                let second = todo::changed(task, input);
                 task["@odata.etag"] = json!("t2");
                 task["lastModifiedDateTime"] = json!("2026-10-20T13:00:00Z");
-                ok(task.clone())
+                let now = task.clone();
+                if let Some(mut second) = second {
+                    second["id"] = json!(self.id("TD"));
+                    self.tasks.push(second);
+                }
+                ok(now)
             }
             ("DELETE", ["me", "todo", "lists", list, "tasks", id]) => {
                 let before = self.tasks.len();
@@ -282,7 +290,7 @@ impl Data {
 }
 
 /// A PATCH's fields over what is stored, each replaced whole.
-fn merge(stored: &mut Value, patch: &Value) {
+pub(super) fn merge(stored: &mut Value, patch: &Value) {
     for (k, v) in patch.as_object().cloned().unwrap_or_default() {
         stored[k.as_str()] = v;
     }
