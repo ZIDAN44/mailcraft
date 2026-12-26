@@ -3139,3 +3139,10 @@ count	occurrences	次
 	Hide empty calendars and contacts on this computer	隐藏此计算机上的空日历和联系人
 	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	如果帐户的服务器不保存日历或联系人，则当其中有内容，或没有任何帐户将其保存在服务器上时，才会列出该帐户自己的日历和联系人。
 	Add an address book…	添加通讯簿…
+	Copy to another account…	复制到其他帐户…
+	Copy folder to another account	将文件夹复制到其他帐户
+	Stop copying a folder	停止复制文件夹
+	Copy “{folder}” to	将“{folder}”复制到
+	Copying {folder} to {account}	正在将 {folder} 复制到 {account}
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	复制到 Microsoft 365 的邮件会显示为草稿，在 Outlook 中也是如此。
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	其中的文件夹也会一并复制，这里的内容保持不变。已在那里的邮件不会重复复制。

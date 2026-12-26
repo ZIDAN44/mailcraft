@@ -3129,3 +3129,10 @@ count	occurrences	keer
 	Hide empty calendars and contacts on this computer	Lege agenda's en contactpersonen op deze computer verbergen
 	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Een account waarvan de server geen agenda of contactpersonen bewaart, toont die van zichzelf zodra er iets in staat, of als geen enkel account ze op een server bewaart.
 	Add an address book…	Adresboek toevoegen…
+	Copy to another account…	Naar een ander account kopiëren…
+	Copy folder to another account	Map naar een ander account kopiëren
+	Stop copying a folder	Kopiëren van een map stoppen
+	Copy “{folder}” to	“{folder}” kopiëren naar
+	Copying {folder} to {account}	{folder} wordt gekopieerd naar {account}
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 toont e-mail die daarheen is gekopieerd als concepten, ook in Outlook.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	De mappen erin worden ook gekopieerd en alles blijft ook hier. Berichten die er al zijn, worden niet dubbel gekopieerd.

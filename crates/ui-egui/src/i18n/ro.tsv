@@ -3133,3 +3133,10 @@ count	occurrences	apariții
 	Hide empty calendars and contacts on this computer	Ascunde calendarele și persoanele de contact goale de pe acest computer
 	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Un cont al cărui server nu păstrează calendar sau persoane de contact le afișează pe ale sale când conțin ceva sau dacă niciun cont nu le păstrează pe un server.
 	Add an address book…	Adăugați o agendă de adrese…
+	Copy to another account…	Copiază în alt cont…
+	Copy folder to another account	Copiază folderul în alt cont
+	Stop copying a folder	Oprește copierea unui folder
+	Copy “{folder}” to	Copiază „{folder}” în
+	Copying {folder} to {account}	Se copiază {folder} în {account}
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 afișează mesajele copiate acolo ca ciorne, și în Outlook.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Se copiază și folderele din el, iar totul rămâne și aici. Mesajele care sunt deja acolo nu se copiază de două ori.

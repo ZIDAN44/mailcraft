@@ -106,6 +106,7 @@ impl Session {
             work_asked: HashMap::new(),
             work_requests: 0,
             transfers: Vec::new(),
+            folder_copy: None,
             rule_copies: Vec::new(),
             rule_copies_saved: Vec::new(),
             archiving: None,

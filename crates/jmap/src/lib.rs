@@ -349,7 +349,14 @@ pub async fn append<H: Http>(c: &Client<H>, st: &State, folder: &str, raw: &[u8]
 
 /// [`append`] unless the folder has a message of this Message-ID (without its angle brackets),
 /// put there meanwhile too: what was made, `None` when it was there.
-pub async fn append_once<H: Http>(c: &Client<H>, st: &State, folder: &str, raw: &[u8], keywords: &[&str], message_id: &str) -> Result<Option<Made>> {
+pub async fn append_once<H: Http>(
+    c: &Client<H>,
+    st: &State,
+    folder: &str,
+    raw: &[u8],
+    keywords: &[&str],
+    message_id: (&str, usize),
+) -> Result<Option<Made>> {
     c.import_once(raw, st.mailbox(folder)?, keywords, message_id).await
 }
 

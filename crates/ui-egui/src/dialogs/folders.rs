@@ -223,6 +223,59 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             }
             !cancel
         }
+        Dialog::CopyFolder { account, folder, filter, chosen, error } => {
+            ui.set_width(crate::sizes::DIALOG_S);
+            let name = match folder {
+                Some(f) => s.folder(account, f).map(crate::i18n::folder),
+                None => s.account(account).map(|a| a.shown_name().to_string()),
+            };
+            title(ui, t, &tf!("Copy “{folder}” to", folder = name.unwrap_or_default()));
+            let r = ui.add(crate::widgets::line_edit(filter).hint_text(tl!("Search folders")).desired_width(f32::INFINITY));
+            if ui.memory(|m| m.focused().is_none()) {
+                r.request_focus();
+            }
+            let needle = filter.to_lowercase();
+            let mut now = false;
+            folder_list(ui, t, |ui| {
+                for a in s.accounts_for_folders(account) {
+                    let id = &a.config.id;
+                    let mut row = |ui: &mut Ui, icon, name: &str, depth, path: Option<&str>| {
+                        let picked = chosen.as_ref().is_some_and(|(a, p)| a == id && p.as_deref() == path);
+                        let r = folder_row(ui, t, icon, name, depth, picked);
+                        if r.clicked() {
+                            *chosen = Some((id.clone(), path.map(str::to_string)));
+                        }
+                        now |= r.double_clicked();
+                    };
+                    // The account itself: its top level.
+                    if needle.is_empty() || a.shown_name().to_lowercase().contains(&needle) {
+                        row(ui, Icon::Folder, a.shown_name(), 0, None);
+                    }
+                    // (No folder goes in one where the account has none in folders, as POP's.)
+                    for f in a.folders.iter().filter(|f| f.delimiter.is_some() && folder_matches(f, &needle)) {
+                        row(ui, crate::panes::nav::role_icon(f.look()), &crate::i18n::folder(f), f.depth() + 1, Some(&f.path));
+                    }
+                }
+            });
+            ui.add_space(4.0);
+            let about = tl!("The folders in it are copied too, and stay here. Messages already there aren't copied twice.");
+            ui.add(egui::Label::new(RichText::new(about).color(t.dim).small()).wrap());
+            // (docs/gaps.md: Microsoft Graph makes a message only as a draft.)
+            if chosen.as_ref().and_then(|(a, _)| s.account(a)).is_some_and(|a| a.config.graph.is_some()) {
+                let drafts = tl!("Microsoft 365 shows mail copied there as drafts, in Outlook too.");
+                ui.add(egui::Label::new(RichText::new(drafts).color(t.warn).small()).wrap());
+            }
+            if let Some(e) = error {
+                field_error(ui, t, e);
+            }
+            let (ok, cancel) = buttons(ui, t, "Copy", chosen.is_some());
+            let enter = super::frame::enter_pressed(ui);
+            if let Some((to, parent)) = chosen.clone().filter(|_| ok || now || enter) {
+                *error = None;
+                acts.push(Action::Submit("folder.copyTo", json!({"account": account, "folder": folder, "to": to, "parent": parent})));
+            }
+            !cancel
+        }
         Dialog::DeleteFolder { account, folder, name, error } => {
             ui.set_width(crate::sizes::DIALOG_S);
             let q = if s.is_feed_group(account, folder) {

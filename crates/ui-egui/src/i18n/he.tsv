@@ -3129,3 +3129,10 @@ count	occurrences	פעמים
 	Hide empty calendars and contacts on this computer	הסתרת לוחות שנה ואנשי קשר ריקים במחשב זה
 	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	חשבון שהשרת שלו לא שומר לוח שנה או אנשי קשר מציג את שלו כשיש בהם משהו, או אם אף חשבון לא שומר אותם בשרת.
 	Add an address book…	הוספת פנקס כתובות…
+	Copy to another account…	העתק לחשבון אחר…
+	Copy folder to another account	העתק תיקייה לחשבון אחר
+	Stop copying a folder	עצור העתקת תיקייה
+	Copy “{folder}” to	העתק את „{folder}” אל
+	Copying {folder} to {account}	מעתיק את {folder} אל {account}
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 מציג דואר שהועתק אליו כטיוטות, גם ב-Outlook.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	גם התיקיות שבתוכה מועתקות, והכול נשאר כאן. הודעות שכבר נמצאות שם אינן מועתקות פעמיים.

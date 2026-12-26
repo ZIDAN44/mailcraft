@@ -304,6 +304,12 @@ impl Pool {
             self.sink.emit(Event::Notice { account: id, message: "the account is not connected".into() });
             return;
         };
+        // Mail put in a folder comes after the changes to folders before it (#583).
+        if matches!(job, Job::FileCopies { .. } | Job::FileMessages { .. }) && self.records_edits(&id) {
+            let to = h.tx.clone();
+            self.edits.after(&self.store, &self.sink, job, to);
+            return;
+        }
         // A message opened while the main connection syncs a folder, or the calendars, doesn't
         // wait for that to end (issue #24).
         let opened = matches!(job, Job::FetchBody { .. }) && h.busy.load(Ordering::Relaxed) && self.configs.get(&id).is_some_and(|c| c.pop.is_none());

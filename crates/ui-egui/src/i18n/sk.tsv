@@ -3148,3 +3148,10 @@ count	occurrences	opakovaní
 	Hide empty calendars and contacts on this computer	Skryť prázdne kalendáre a kontakty v tomto počítači
 	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Účet, ktorého server neuchováva kalendár ani kontakty, zobrazí vlastné, keď v nich niečo je, alebo ak ich žiadny účet neuchováva na serveri.
 	Add an address book…	Pridať adresár…
+	Copy to another account…	Kopírovať do iného konta…
+	Copy folder to another account	Kopírovať priečinok do iného konta
+	Stop copying a folder	Zastaviť kopírovanie priečinka
+	Copy “{folder}” to	Kopírovať „{folder}“ do
+	Copying {folder} to {account}	Kopíruje sa {folder} do {account}
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 zobrazuje poštu, ktorá sa tam skopíruje, ako koncepty, aj v Outlooku.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Skopírujú sa aj priečinky v ňom a všetko zostane aj tu. Správy, ktoré tam už sú, sa neskopírujú dvakrát.

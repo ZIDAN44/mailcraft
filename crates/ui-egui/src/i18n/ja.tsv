@@ -3130,3 +3130,10 @@ count	occurrences	回
 	Hide empty calendars and contacts on this computer	このコンピューターの空の予定表と連絡先を表示しない
 	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	サーバーに予定表や連絡先がないアカウントは、中身があるとき、またはどのアカウントもサーバーに保存していないときに、自分のものを表示します。
 	Add an address book…	アドレス帳を追加…
+	Copy to another account…	別のアカウントにコピー…
+	Copy folder to another account	フォルダーを別のアカウントにコピー
+	Stop copying a folder	フォルダーのコピーを中止
+	Copy “{folder}” to	「{folder}」のコピー先
+	Copying {folder} to {account}	{folder} を {account} にコピー中
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 では、コピーしたメールは Outlook でも下書きとして表示されます。
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	中のフォルダーもコピーされ、元のものはここに残ります。すでにあるメッセージは重複してコピーされません。

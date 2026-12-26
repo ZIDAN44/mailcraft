@@ -331,6 +331,7 @@ impl Session {
             }
         }
         let (root, imap) = self.account(&account).map(|a| (a.config.root_folder.clone(), a.config.is_imap())).unwrap_or_default();
+        self.keep_folders_made(&account, &mut folders);
         mailcraft_model::arrange_folders(&mut folders, root.as_deref(), imap);
         // The pool counts a folder as it syncs it, and lists them all again now and then
         // (Drafts made, a draft's folder synced) with the others' counts from their last

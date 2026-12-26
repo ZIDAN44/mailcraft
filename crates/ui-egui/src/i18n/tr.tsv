@@ -3134,3 +3134,10 @@ count	occurrences	kez
 	Hide empty calendars and contacts on this computer	Bu bilgisayardaki boş takvimleri ve kişileri gizle
 	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Sunucusu takvim veya kişi tutmayan bir hesap, içlerinde bir şey olduğunda ya da hiçbir hesap bunları sunucuda tutmadığında kendininkileri gösterir.
 	Add an address book…	Adres defteri ekle…
+	Copy to another account…	Başka bir hesaba kopyala…
+	Copy folder to another account	Klasörü başka bir hesaba kopyala
+	Stop copying a folder	Klasör kopyalamayı durdur
+	Copy “{folder}” to	“{folder}” öğesini şuraya kopyala
+	Copying {folder} to {account}	{folder}, {account} hesabına kopyalanıyor
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365, oraya kopyalanan postaları Outlook'ta da taslak olarak gösterir.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	İçindeki klasörler de kopyalanır ve her şey burada da kalır. Zaten orada olan iletiler ikinci kez kopyalanmaz.

@@ -3133,3 +3133,10 @@ count	occurrences	ripetizioni
 	Hide empty calendars and contacts on this computer	Nascondi calendari e contatti vuoti su questo computer
 	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Un account il cui server non conserva calendario o contatti mostra i propri quando contengono qualcosa, o se nessun account li conserva su un server.
 	Add an address book…	Aggiungi una rubrica…
+	Copy to another account…	Copia in un altro account…
+	Copy folder to another account	Copia la cartella in un altro account
+	Stop copying a folder	Interrompi la copia di una cartella
+	Copy “{folder}” to	Copia «{folder}» in
+	Copying {folder} to {account}	Copia di {folder} in {account}
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 mostra la posta copiata lì come bozze, anche in Outlook.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Vengono copiate anche le cartelle al suo interno e tutto resta anche qui. I messaggi già presenti non vengono copiati due volte.

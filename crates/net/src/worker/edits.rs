@@ -22,6 +22,9 @@ enum Edit {
     Apply { account: String, op: Op, wake: Option<Sender<Job>>, seen: u64 },
     /// Message files to put into a folder of an account on this computer (issue #38).
     File { account: String, folder: String, paths: Vec<String> },
+    /// A job for the account's thread, once every change before it is with that thread: mail put
+    /// in a folder just made there.
+    After { job: Box<Job>, to: Sender<Job> },
     /// Answered once every change before it is on disk.
     Flush(Sender<()>),
 }
@@ -80,6 +83,11 @@ impl Edits {
                             log::error!("{account}: putting message files in a folder failed unexpectedly");
                         }
                     }
+                    Edit::After { job, to } => {
+                        if let Err(mpsc::SendError(job)) = to.send(*job) {
+                            unsent(&sink, job);
+                        }
+                    }
                     Edit::Flush(done) => {
                         let _ = done.send(());
                     }
@@ -102,6 +110,16 @@ impl Edits {
         }
     }
 
+    /// Hand `job` to the account's thread after the changes before it. They reach that thread from
+    /// this one, so sent straight there it would come before them.
+    pub(super) fn after(&mut self, store: &Store, sink: &Sink, job: Job, to: Sender<Job>) {
+        if let Some(Edit::After { job, to }) = self.hand_over(store, sink, Edit::After { job: Box::new(job), to })
+            && let Err(mpsc::SendError(job)) = to.send(*job)
+        {
+            unsent(sink, job);
+        }
+    }
+
     /// Wait (a while at most) until the changes made so far are on disk: before what reads the
     /// cache as a whole (an export).
     pub(super) fn flush(&self) {
@@ -118,6 +136,22 @@ impl Edits {
         if let Some(t) = self.thread.take() {
             let _ = t.join();
         }
+    }
+}
+
+/// A job put after the changes whose account's thread has stopped: answered for, none of it went.
+fn unsent(sink: &Sink, job: Job) {
+    let why = || "the account's connection stopped".to_string();
+    match job {
+        Job::FileCopies { account, folder, mail, moved, .. } => {
+            let failed = mail.into_iter().map(|(k, _)| (k, why())).collect();
+            sink.emit(Event::CopiesFiled { account, folder, done: Vec::new(), failed, moved });
+        }
+        Job::FileMessages { account, folder, paths } => {
+            let failed = paths.iter().map(|p| (super::imports::filing::file_name(p), why())).collect();
+            sink.emit(Event::MessagesFiled { account, folder, added: 0, failed });
+        }
+        job => log::warn!("{}: a job was dropped, its connection stopped", job.account()),
     }
 }
 

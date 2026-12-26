@@ -207,7 +207,7 @@ impl Session {
     /// Hand `mail`, all for one folder on a server, to the network layer to be uploaded there.
     fn send_copies(&mut self, mail: Vec<Transfer>) {
         let Some(first) = mail.first() else { return };
-        let (account, folder, moved, once) = (first.account.clone(), first.folder.clone(), first.moved, first.rule);
+        let (account, folder, moved, unless) = (first.account.clone(), first.folder.clone(), first.moved, usize::from(first.rule));
         // Put into an Inbox, Junk or Sent by hand, it didn't arrive (or go) there: no rules run on
         // it (one filed it straight out again), nothing announced, as mail moved within an account.
         if self.folder(&account, &folder).is_some_and(|f| matches!(f.role, FolderRole::Inbox | FolderRole::Junk | FolderRole::Sent)) {
@@ -215,14 +215,21 @@ impl Session {
                 self.moved_in.insert((account.clone(), folder.clone(), t.message_id.clone()));
             }
         }
-        self.jobs.push(Job::FileCopies { account, folder, mail: mail.iter().map(|t| (t.key.clone(), t.flags.clone())).collect(), moved, once });
+        self.jobs.push(Job::FileCopies { account, folder, mail: mail.iter().map(|t| (t.key.clone(), t.flags.clone())).collect(), moved, unless });
         self.transfers.extend(mail.into_iter().map(|t| Transfer { sent: true, ..t }));
     }
 
     /// Keep what was filed in `filing`, in `folder` of the local `account`: the folder's list
     /// saved naming it, then, `moved`, each of `from` deleted where it was. Filing that fails
     /// deletes nothing (and takes away the sources it wrote).
-    fn file_and_remove(&mut self, account: &str, folder: &str, filing: Filing, from: Vec<MessageKey>, moved: bool) -> Result<(), CmdError> {
+    pub(super) fn file_and_remove(
+        &mut self,
+        account: &str,
+        folder: &str,
+        filing: Filing,
+        from: Vec<MessageKey>,
+        moved: bool,
+    ) -> Result<(), CmdError> {
         // A long write is kept until what was moved is deleted.
         let _long = filing.finish().map_err(not_kept(folder))?;
         self.reload_folder(account, folder);
@@ -321,6 +328,9 @@ impl Session {
         mut failed: Vec<(MessageKey, String)>,
         moved: bool,
     ) {
+        if self.folder_copies_filed(account, folder, &done, &failed) {
+            return;
+        }
         // Looked up by key (each answer was looked for in the whole list: 10,000 took 0.85 s).
         let answered: HashSet<&MessageKey> = done.iter().chain(failed.iter().map(|(k, _)| k)).collect();
         let done_count = done.len();
@@ -373,5 +383,6 @@ impl Session {
     pub(crate) fn forget_transfers(&mut self, account: &str) {
         self.transfers.retain(|t| t.key.account != account && t.account != account);
         self.forget_rule_copies(account);
+        self.forget_folder_copy(account);
     }
 }

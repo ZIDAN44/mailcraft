@@ -367,6 +367,16 @@ pub enum Dialog {
         chosen: Option<Option<String>>,
         error: Option<String>,
     },
+    /// Copy a folder, or all of an account's, into another account (issue #583).
+    CopyFolder {
+        account: String,
+        /// `None`: all of them.
+        folder: Option<String>,
+        filter: String,
+        /// Where it's to go: the account, and the folder there (`None`: the top level).
+        chosen: Option<(String, Option<String>)>,
+        error: Option<String>,
+    },
     /// Delete a folder for good: one in Deleted Items, or in an account without it. (Any other
     /// goes to Deleted Items at once, with Undo.)
     DeleteFolder {
@@ -490,6 +500,7 @@ fn body(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::reading::Pic
         | Dialog::MoveTo { .. }
         | Dialog::FolderName { .. }
         | Dialog::MoveFolder { .. }
+        | Dialog::CopyFolder { .. }
         | Dialog::DeleteFolder { .. }
         | Dialog::FolderProperties { .. }
         | Dialog::ConfirmEmpty { .. } => folders::draw(ui, d, s, t, acts),

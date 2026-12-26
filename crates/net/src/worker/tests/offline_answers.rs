@@ -89,7 +89,7 @@ fn an_account_offline_is_answered_by_the_pool() {
     assert_eq!(
         said(
             &mut pool,
-            Job::FileCopies { account: "a1".into(), folder: "Archive".into(), mail: vec![(key.clone(), Flags::default())], moved: true, once: false }
+            Job::FileCopies { account: "a1".into(), folder: "Archive".into(), mail: vec![(key.clone(), Flags::default())], moved: true, unless: 0 }
         ),
         [Event::CopiesFiled { account: "a1".into(), folder: "Archive".into(), done: Vec::new(), failed: vec![(key, offline.into())], moved: true }]
     );

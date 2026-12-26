@@ -3134,3 +3134,10 @@ count	occurrences	előfordulás
 	Hide empty calendars and contacts on this computer	A számítógépen lévő üres naptárak és névjegyek elrejtése
 	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Az a fiók, amelynek kiszolgálója nem tárol naptárat vagy névjegyeket, akkor mutatja a sajátját, ha van benne valami, vagy ha egyik fiók sem tárolja őket kiszolgálón.
 	Add an address book…	Címjegyzék hozzáadása…
+	Copy to another account…	Másolás másik fiókba…
+	Copy folder to another account	Mappa másolása másik fiókba
+	Stop copying a folder	Mappa másolásának leállítása
+	Copy “{folder}” to	A(z) „{folder}” másolása ide
+	Copying {folder} to {account}	{folder} másolása ide: {account}
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	A Microsoft 365 az oda másolt leveleket piszkozatként mutatja, az Outlookban is.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	A benne lévő mappák is átmásolódnak, és itt is minden megmarad. A már ott lévő üzenetek nem másolódnak át kétszer.

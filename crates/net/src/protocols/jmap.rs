@@ -170,7 +170,14 @@ pub fn append(c: &Client, st: &State, folder: &str, raw: &[u8], keywords: &[&str
 }
 
 /// Store a message in a folder unless it has one of this Message-ID: what was made.
-pub fn append_once(c: &Client, st: &State, folder: &str, raw: &[u8], keywords: &[&str], message_id: &str) -> Result<Option<mailcraft_jmap::Made>> {
+pub fn append_once(
+    c: &Client,
+    st: &State,
+    folder: &str,
+    raw: &[u8],
+    keywords: &[&str],
+    message_id: (&str, usize),
+) -> Result<Option<mailcraft_jmap::Made>> {
     Ok(block_on(mailcraft_jmap::append_once(&c.0, st, folder, raw, keywords, message_id))?)
 }
 

@@ -42,6 +42,11 @@ impl MailApp {
         // window draws no frame, and mail that came meanwhile was neither shown in the title
         // nor announced until the window was opened again (issue #68).
         self.pump();
+        // A folder being copied to another account goes on with each (issue #583): idle, the
+        // window is drawn every 20 seconds.
+        if self.session.copies_on() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(30));
+        }
         // A notification clicked (issue #273), here or as its link handed over from the
         // notification centre: MailCraft comes forward, at the message it named, minimized or in
         // the notification area too.

@@ -3147,3 +3147,10 @@ letter	Sun	Ne
 	Hide empty calendars and contacts on this computer	Sakrij prazne kalendare i kontakte na ovom računalu
 	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Račun čiji poslužitelj ne čuva kalendar ni kontakte prikazuje svoje kad u njima nešto bude ili ako ih nijedan račun ne čuva na poslužitelju.
 	Add an address book…	Dodaj adresar…
+	Copy to another account…	Kopiraj na drugi račun…
+	Copy folder to another account	Kopiraj mapu na drugi račun
+	Stop copying a folder	Zaustavi kopiranje mape
+	Copy “{folder}” to	Kopiraj „{folder}” u
+	Copying {folder} to {account}	Kopiranje: {folder} na račun {account}
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 prikazuje poštu kopiranu onamo kao skice, i u Outlooku.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Kopiraju se i mape u njoj, a sve ostaje i ovdje. Poruke koje su već tamo ne kopiraju se dvaput.

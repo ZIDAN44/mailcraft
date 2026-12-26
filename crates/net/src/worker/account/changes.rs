@@ -127,7 +127,7 @@ impl Worker {
             }
             Job::SaveDraft { raw, folder, replaces, .. } => self.save_draft(raw, folder, replaces),
             Job::FileMessages { folder, paths, .. } => self.file_messages(folder, paths),
-            Job::FileCopies { folder, mail, moved, once, .. } => self.file_copies(folder, mail, (moved, once)),
+            Job::FileCopies { folder, mail, moved, unless, .. } => self.file_copies(folder, mail, (moved, unless)),
             Job::FlushOutbox { .. } => self.flush_outbox(),
             // The pool raises the account's flag itself, whatever its thread is doing.
             Job::CancelTransfers { .. } => {}

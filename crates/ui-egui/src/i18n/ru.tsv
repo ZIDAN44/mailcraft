@@ -3147,3 +3147,10 @@ count	occurrences	повторений
 	Hide empty calendars and contacts on this computer	Скрывать пустые календари и контакты на этом компьютере
 	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Учётная запись, сервер которой не хранит календарь и контакты, показывает свои, когда в них что-то есть или когда ни одна учётная запись не хранит их на сервере.
 	Add an address book…	Добавить адресную книгу…
+	Copy to another account…	Копировать в другую учётную запись…
+	Copy folder to another account	Копировать папку в другую учётную запись
+	Stop copying a folder	Остановить копирование папки
+	Copy “{folder}” to	Копировать «{folder}» в
+	Copying {folder} to {account}	Копирование {folder} в {account}
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 показывает скопированные туда письма как черновики, в том числе в Outlook.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Вложенные папки тоже копируются, а здесь всё остаётся. Сообщения, которые там уже есть, не копируются повторно.

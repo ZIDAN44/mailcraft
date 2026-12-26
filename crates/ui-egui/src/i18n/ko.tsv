@@ -3133,3 +3133,10 @@ count	occurrences	회
 	Hide empty calendars and contacts on this computer	이 컴퓨터의 빈 일정과 연락처 숨기기
 	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	서버에 일정이나 연락처가 없는 계정은 내용이 있거나 서버에 보관하는 계정이 하나도 없을 때 자체 일정과 연락처를 표시합니다.
 	Add an address book…	주소록 추가…
+	Copy to another account…	다른 계정으로 복사…
+	Copy folder to another account	폴더를 다른 계정으로 복사
+	Stop copying a folder	폴더 복사 중지
+	Copy “{folder}” to	"{folder}" 복사 위치
+	Copying {folder} to {account}	{folder}을(를) {account}(으)로 복사하는 중
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365에 복사한 메일은 Outlook에서도 임시 보관 메일로 표시됩니다.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	안에 있는 폴더도 함께 복사되며 여기에도 그대로 남습니다. 이미 있는 메시지는 두 번 복사되지 않습니다.

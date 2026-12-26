@@ -344,10 +344,17 @@ impl<H: Http> Client<H> {
             .ok_or_else(|| Error::Protocol("JMAP: the import made no message".into()))
     }
 
-    /// [`Client::import`] unless the mailbox has a message of this Message-ID, also one that came
+    /// [`Client::import`] unless the mailbox has a message of this Message-ID (`most` of it, for a
+    /// second message of one), also one that came
     /// there as this one was put: it's made only while nothing changed since the mailbox was
     /// asked (`ifInState`, RFC 8621 §4.8). What was made; `None` when there was one.
-    pub(super) async fn import_once(&self, raw: &[u8], mailbox: &str, keywords: &[&str], message_id: &str) -> Result<Option<crate::Made>> {
+    pub(super) async fn import_once(
+        &self,
+        raw: &[u8],
+        mailbox: &str,
+        keywords: &[&str],
+        (message_id, most): (&str, usize),
+    ) -> Result<Option<crate::Made>> {
         let blob = self.upload(raw).await?;
         let kw: Map<String, Value> = keywords.iter().map(|k| (k.to_string(), Value::Bool(true))).collect();
         let filter = json!({"header": ["Message-ID", message_id]});
@@ -355,7 +362,7 @@ impl<H: Http> Client<H> {
         for tried in 0..IMPORT_TRIES {
             // What comes after this state is refused below.
             let (state, there) = self.newest_of(mailbox, message_id).await?;
-            if !there.is_empty() {
+            if there.len() >= most {
                 return Ok(None);
             }
             // An older one, where the server can search for it: what it found is read, as it
@@ -367,7 +374,7 @@ impl<H: Http> Client<H> {
             };
             if !found.is_empty() {
                 let got = self.mail(vec![("Email/get", json!({"accountId": self.account, "ids": found, "properties": ["id", "messageId"]}))]).await?;
-                if list(got.first(), "list").iter().any(|e| is_of(e, message_id)) {
+                if list(got.first(), "list").iter().filter(|e| is_of(e, message_id)).count() >= most {
                     return Ok(None);
                 }
             }

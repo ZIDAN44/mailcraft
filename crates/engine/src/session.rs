@@ -72,7 +72,7 @@ pub(crate) use writing::{ROWS_READ, TEMPLATE_TEXT_MAX, TEMPLATES_MAX};
 // The message list's arrangement and rows, named here as before.
 #[cfg(test)]
 pub(crate) use mailboxes::arrange_list;
-pub use mailboxes::{ARRANGE_HEADINGS, Arrange, ListFilter, PINNED_HEADING, ROW_ACTIONS_MAX, Row, RowAction};
+pub use mailboxes::{ARRANGE_HEADINGS, Arrange, FolderCopying, ListFilter, PINNED_HEADING, ROW_ACTIONS_MAX, Row, RowAction};
 // Organizing mail's own parts, named here as before.
 pub use opening::SenderMarks;
 pub use organize::{junk, quick_steps, search_folders, server_rules};
@@ -528,6 +528,8 @@ pub struct Session {
     pub(crate) work_requests: u64,
     /// Mail moved or copied into a folder on this computer, waiting for its source (issue #82).
     pub(crate) transfers: Vec<mailboxes::Transfer>,
+    /// A folder being copied into another account (issue #583), one at a time.
+    pub(crate) folder_copy: Option<mailboxes::FolderCopy>,
     /// Messages rules are copying, each moved once its copies are there when a rule moves it too
     /// (issue #494); and those as last saved.
     pub(crate) rule_copies: Vec<organize::RuleCopy>,

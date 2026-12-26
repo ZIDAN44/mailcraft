@@ -176,6 +176,7 @@ impl Session {
         self.free_busy_due();
         self.recipient_groups_due();
         self.archive_waits_due();
+        self.copy_folder_on();
         self.auto_archive_due();
         // The sender check follows contacts saved, accounts and the directory (cheap when not).
         self.keep_senders_when(false);

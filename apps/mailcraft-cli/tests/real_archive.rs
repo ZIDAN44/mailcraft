@@ -185,3 +185,75 @@ fn real_autoarchive_goes_by_each_folder_s_settings() {
     let archive = app.s.accounts.iter().find(|x| x.config.name == "auto").map(|x| x.config.id.clone()).expect("the file in the folder list");
     assert_eq!(subjects_here(&mut app.s, &archive), ["Auto old"], "only what was archived, not what was deleted");
 }
+
+/// Issue #583: an Outlook data file's folders copied into an account on the server: made there
+/// (one named in Cyrillic, one with the server's own separator), all the mail in them as it was
+/// marked and dated; stopped on the way and asked for again, each message is there once.
+#[test]
+#[ignore = "needs a real IMAP server in MAILCRAFT_REAL_ARCHIVE"]
+fn real_a_data_file_is_copied_into_an_account() {
+    let Ok(imap) = std::env::var("MAILCRAFT_REAL_ARCHIVE") else {
+        eprintln!("MAILCRAFT_REAL_ARCHIVE isn't set: skipped");
+        return;
+    };
+    let imap = imap.trim();
+    let smtp = format!("{}:1", imap.rsplit_once(':').unwrap().0);
+    let mut app = App::with_data_files("folder-copy", "pw");
+    // A data file made here, its folders filled.
+    let path = app.dir.join("Old mail.mailcraft").to_string_lossy().to_string();
+    let local = app.s.run("account.newDataFile", &json!({"path": path})).unwrap()["account"].as_str().unwrap().to_string();
+    app.settle(2);
+    for (parent, name) in [(None, "Clients"), (Some("Clients"), "Гавань"), (None, "Tax 2019. Final")] {
+        app.s.run("folder.create", &json!({"account": local, "parent": parent, "name": name})).unwrap();
+        app.settle(1);
+    }
+    let paths: Vec<String> = app.s.account(&local).unwrap().folders.iter().map(|f| f.path.clone()).collect();
+    let harbour = paths.iter().find(|p| p.starts_with("Clients") && p.len() > 8).cloned().expect("the folder in Clients");
+    let mut write = |folder: &str, n: usize| {
+        let files: Vec<String> = (0..n)
+            .map(|i| {
+                let file = app.dir.join(format!("{folder}-{i}.eml").replace(['/', '&', ' '], "_"));
+                std::fs::write(
+                    &file,
+                    message(&format!("{} {i}", if folder == harbour { "Harbour" } else { "Tax" }), "Mon, 2 Nov 2020 10:00:00 +0000"),
+                )
+                .unwrap();
+                file.to_string_lossy().to_string()
+            })
+            .collect();
+        app.s.run("file.addToFolder", &json!({"account": local, "folder": folder, "paths": files})).unwrap();
+        app.settle(4);
+    };
+    write(&harbour, 130);
+    write("Tax 2019. Final", 3);
+    let user = format!("copy{}", std::process::id());
+    let mut server = Imap::connect(imap, &user, "pw");
+    let a = app.add_plain(imap, &smtp, json!({"email": format!("{user}@test.example"), "username": user, "password": "pw"}));
+    app.pump(120, "the folders", |s, _| s.account(&a).is_some_and(|x| !x.folders.is_empty()));
+    app.settle(3);
+    app.s.run("folder.copyTo", &json!({"account": local, "to": a})).unwrap();
+    (0..6).for_each(|_| app.s.tick());
+    app.pump(120, "the first batch there", |s, _| s.copying_folder().is_none_or(|c| c.done >= 50));
+    assert!(app.s.copying_folder().is_some(), "{:?}", app.s.notices.iter().map(|n| n.text.clone()).collect::<Vec<_>>());
+    app.s.run("folder.stopCopy", &json!({})).unwrap();
+    app.settle(4);
+    app.s.run("folder.copyTo", &json!({"account": local, "to": a})).unwrap();
+    let start = std::time::Instant::now();
+    while app.s.copying_folder().is_some() && start.elapsed().as_secs() < 240 {
+        app.s.tick();
+        app.settle(1);
+    }
+    eprintln!("{:?}", app.s.notices.iter().map(|n| n.text.clone()).collect::<Vec<_>>());
+    app.settle(6);
+    let made: Vec<String> = app.s.account(&a).unwrap().folders.iter().map(|f| f.path.clone()).collect();
+    eprintln!("{made:?}\n{}", server.cmd(r#"LIST "" "*""#));
+    let there = made.iter().find(|p| p.contains("Clients") && p.contains('&')).expect("the Cyrillic folder");
+    let mut got = server.subjects(there);
+    got.sort();
+    got.dedup();
+    assert_eq!((got.len(), server.subjects(there).len()), (130, 130), "each once");
+    let tax = made.iter().find(|p| p.contains("Tax 2019")).expect("the folder with a dot");
+    assert_eq!(server.subjects(tax).len(), 3);
+    let kept = app.s.folder_state(&a, there).messages.clone();
+    assert!(kept.iter().all(|m| m.flags.seen && m.date == 1_604_311_200), "{:?}", kept.first().map(|m| (m.flags.clone(), m.date)));
+}

@@ -237,6 +237,16 @@ pub(super) fn folder_row(
             acts.push(Action::Dialog(Dialog::new_folder(account, Some(path))));
             ui.close();
         }
+        // An archive's folder put in the mail account it's to live in (issue #583).
+        let copy_item = |ui: &mut Ui, acts: &mut Vec<Action>| {
+            if feed.is_none() && s.can_copy_folders(account) && ui.button(tl!("Copy to another account…")).clicked() {
+                acts.push(Action::Dialog(Dialog::copy_folder(account, Some(path))));
+                ui.close();
+            }
+        };
+        if !user_folder {
+            copy_item(ui, acts);
+        }
         if user_folder && feed.is_none() {
             if ui.button(tl!("Rename folder…")).clicked() {
                 acts.push(Action::Dialog(Dialog::rename_folder(f)));
@@ -246,6 +256,7 @@ pub(super) fn folder_row(
                 acts.push(Action::Dialog(Dialog::move_folder(f)));
                 ui.close();
             }
+            copy_item(ui, acts);
             // Its place among those beside it (issue #183), as Outlook's Move up and Move down.
             if orderable {
                 for (by, label, id) in [(-1, "Move up", "folder.moveUp"), (1, "Move down", "folder.moveDown")] {

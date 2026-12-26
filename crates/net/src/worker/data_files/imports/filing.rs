@@ -119,7 +119,7 @@ impl Worker {
     /// Copies of messages kept here into a folder of the account's server (issue #82), each
     /// marked as it was; the folder read again. One whose source isn't here, or that the server
     /// won't take, is named with why: nothing is deleted for it. `once`: not where it is already.
-    pub(in crate::worker) fn file_copies(&mut self, folder: String, mail: Vec<(MessageKey, Flags)>, (moved, once): (bool, bool)) {
+    pub(in crate::worker) fn file_copies(&mut self, folder: String, mail: Vec<(MessageKey, Flags)>, (moved, unless): (bool, usize)) {
         if let Err(e) = self.connected_for_job() {
             let failed = mail.into_iter().map(|(k, _)| (k, e.clone())).collect();
             self.sink.emit(Event::CopiesFiled { account: self.id(), folder, done: Vec::new(), failed, moved });
@@ -139,8 +139,8 @@ impl Worker {
                 continue;
             };
             let date = received(&raw, &key);
-            let put = if once {
-                self.put_once(&folder, &raw, &flags, date)
+            let put = if unless > 0 {
+                self.put_once(&folder, &raw, &flags, date, unless)
             } else {
                 self.put(&folder, &raw, &flags, date).map(|()| account::There::default())
             };
@@ -167,7 +167,7 @@ impl Worker {
             // A rule's that were never tried wait for the account, as it's said not to be
             // connected first. The one it was lost on doesn't: a server that hangs up at it would
             // at every sign-in.
-            let wait = if once { std::mem::take(&mut untried) } else { Vec::new() };
+            let wait = if unless > 0 { std::mem::take(&mut untried) } else { Vec::new() };
             failed.extend(untried);
             self.sink.emit(Event::CopiesFiled { account: self.id(), folder: folder.clone(), done, failed, moved });
             // Signed in again before anything else is asked on it.

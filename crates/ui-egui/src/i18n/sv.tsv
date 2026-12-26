@@ -3129,3 +3129,10 @@ count	occurrences	tillfällen
 	Hide empty calendars and contacts on this computer	Dölj tomma kalendrar och kontakter på den här datorn
 	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Ett konto vars server inte har kalender eller kontakter visar sina egna när det finns något i dem, eller om inget konto har dem på en server.
 	Add an address book…	Lägg till en adressbok…
+	Copy to another account…	Kopiera till ett annat konto…
+	Copy folder to another account	Kopiera mappen till ett annat konto
+	Stop copying a folder	Stoppa kopieringen av en mapp
+	Copy “{folder}” to	Kopiera ”{folder}” till
+	Copying {folder} to {account}	Kopierar {folder} till {account}
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 visar e-post som kopieras dit som utkast, även i Outlook.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Mapparna i den kopieras också, och allt finns kvar här. Meddelanden som redan finns där kopieras inte två gånger.

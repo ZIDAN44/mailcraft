@@ -48,6 +48,7 @@ on GitHub.
 - **Keep replies with the message they answer**, in Mail options, files a reply in that message's folder (Discussion 565)
 - A message being written can be printed, and looked over with **Print preview**, from its **⋯** menu (#323)
 - People has **Add an address book…**, for another CardDAV server beside the accounts you have, and a server that keeps contacts alone no longer says each day that no calendars were found (#558)
+- The folders of an Outlook data file (`.pst`) opened here, or of any account kept on this computer, can be copied into another account: right-click a folder, or the data file itself, **Copy to another account…**. The folders in it are made there and filled a few messages at a time; **Activity** says how far it is and can stop it, and copying again goes on where it stopped, with nothing copied twice (but the odd message without a Message-ID). Microsoft 365 shows mail copied there as drafts (#583).
 
 ### Changed
 
@@ -143,6 +144,7 @@ on GitHub.
 - The arrow keys go from the text of a reply into the original and back, and deleting the lines above the original leaves no gap (#571)
 - An event in two of an account's calendars, such as a holiday list put in several shared ones, shows in each of them; it was left out of all but one (#569)
 - Exchange and Microsoft 365: a message's categories are the server's, given in MailCraft or in Outlook, and Outlook's own list of them comes in with its colours; those given in MailCraft before go to the server (#568)
+- Mail copied or moved into a folder made a moment before no longer fails now and then as if the folder weren't there (#583).
 
 ### Security
 

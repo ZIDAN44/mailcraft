@@ -124,14 +124,14 @@ fn copies_of_mail_kept_here_go_into_a_server_folder() {
     let marked = Flags { seen: true, flagged: true, keywords: vec!["work".into(), "to=20do".into(), "not an atom".into()], ..Default::default() };
     let mail = vec![(key(1), marked), (key(2), Flags::default())];
     // Not connected: none goes.
-    pool.submit(Job::FileCopies { account: "a1".into(), folder: "Archive".into(), mail: mail.clone(), moved: true, once: false });
+    pool.submit(Job::FileCopies { account: "a1".into(), folder: "Archive".into(), mail: mail.clone(), moved: true, unless: 0 });
     let seen = until(&pool, "refused", |e| matches!(e, Event::CopiesFiled { .. }));
     let Some(Event::CopiesFiled { done, failed, moved: true, .. }) = seen.last() else { panic!("{seen:?}") };
     assert!(done.is_empty() && failed.len() == 2 && failed.iter().all(|(_, why)| why.contains("offline")), "{failed:?}");
 
     pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
-    pool.submit(Job::FileCopies { account: "a1".into(), folder: "Archive".into(), mail, moved: true, once: false });
+    pool.submit(Job::FileCopies { account: "a1".into(), folder: "Archive".into(), mail, moved: true, unless: 0 });
     let seen = until(&pool, "filed", |e| matches!(e, Event::CopiesFiled { .. }));
     let Some(Event::CopiesFiled { done, failed, folder, moved: true, .. }) = seen.last() else { panic!("{seen:?}") };
     assert_eq!((done.as_slice(), folder.as_str()), (std::slice::from_ref(&key(1)), "Archive"));
@@ -151,4 +151,31 @@ fn copies_of_mail_kept_here_go_into_a_server_folder() {
     let kept = store.load_folder("a1", "Archive").unwrap();
     assert_eq!(kept.messages.len(), 1, "the folder read again");
     assert!(kept.messages[0].flags.seen && kept.messages[0].flags.flagged);
+}
+
+/// Found copying a data file's folders into an account (issue #583), on a real server: mail
+/// copied into a folder just made there reached the server before the folder did ("Mailbox
+/// doesn't exist"), as changes to folders are kept on a thread of their own first.
+#[test]
+fn mail_copied_into_a_folder_just_made_comes_after_it() {
+    let st = State::new();
+    let id = "copies-after-folder";
+    let store = crate::fake::store(id);
+    crate::fakes::fake_dav::looked_for_today(&store, id);
+    let mut pool = Pool::new(store.clone(), std::sync::Arc::new(MemoryCredentials::default()));
+    let account = AccountConfig { smtp: no_smtp(), ..imap_account(id, serve_tcp(&st)) };
+    pool.submit(Job::Start { account, password: Some(Secret("pw".into())) });
+    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    crate::waiting::until_idle(&pool, id);
+    let key = MessageKey { account: "file".into(), folder: "Kept".into(), validity: 1, uid: 1 };
+    store.write_body(&key, b"Subject: Kept\r\nMessage-ID: <k@studio.test>\r\n\r\nHi.\r\n").unwrap();
+    // The folder's change is slow to be kept.
+    let slow = || std::thread::sleep(std::time::Duration::from_millis(400));
+    crate::worker::edits::BETWEEN_WRITES.lock().unwrap().push((id.into(), Box::new(slow)));
+    pool.submit(Job::Apply { account: id.into(), op: mailcraft_model::Op::CreateFolder { path: "Harbour".into() } });
+    pool.submit(Job::FileCopies { account: id.into(), folder: "Harbour".into(), mail: vec![(key, Flags::default())], moved: false, unless: 1 });
+    let seen = until(&pool, "filed", |e| matches!(e, Event::CopiesFiled { .. }));
+    let Some(Event::CopiesFiled { done, failed, .. }) = seen.last() else { panic!("{seen:?}") };
+    assert!(done.len() == 1 && failed.is_empty(), "{failed:?}");
+    assert_eq!(st.lock().unwrap().mailbox("Harbour").unwrap().msgs.len(), 1);
 }

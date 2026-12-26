@@ -564,6 +564,51 @@ fn move_folder_picks_then_moves() {
     assert!(a.ui.dialog.is_none());
 }
 
+/// Issue #583: a folder kept here goes into another account: picked in the dialog (its own account
+/// isn't there), copied, and Activity says so with a way to stop it. A server's folder, kept here
+/// in part, has no such item.
+#[test]
+fn a_folder_is_copied_to_another_account() {
+    let (mut a, _) = app("folder-copy");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let size = egui::vec2(1280.0, 800.0);
+    assert!(!a.session.can_copy_folders("sample"), "nowhere to copy to yet");
+    let local =
+        a.session.run("account.add", &json!({"email": "archive@studio.example", "local": true})).unwrap()["account"].as_str().unwrap().to_string();
+    assert!(a.session.can_copy_folders("sample"));
+    a.ui.dialog = Some(Dialog::copy_folder("sample", Some("Projects/Short film")));
+    frame(&ctx, &mut a, vec![]);
+    frame(&ctx, &mut a, vec![]);
+    let said = drawn_strings(&ctx, &mut a, size);
+    assert!(said.iter().any(|t| t == "Copy “Short film” to"), "{said:?}");
+    let copy = |ctx: &egui::Context, a: &mut MailApp| {
+        named(ctx, a, size).into_iter().find(|n| n.label.as_deref() == Some("Copy") && n.rect.is_some()).map(|n| n.disabled)
+    };
+    assert_eq!(copy(&ctx, &mut a), Some(true), "nothing picked yet");
+    click_named(&ctx, &mut a, "archive@studio.example");
+    frame(&ctx, &mut a, vec![]);
+    assert!(matches!(&a.ui.dialog, Some(Dialog::CopyFolder { chosen: Some((to, None)), .. }) if *to == local), "{:?}", a.ui.dialog);
+    assert_eq!(copy(&ctx, &mut a), Some(false));
+    // Into Microsoft 365, that they're drafts there is said first.
+    let drafts = |a: &mut MailApp| drawn_strings(&ctx, a, size).iter().any(|t| t.contains("copied there as drafts"));
+    assert!(!drafts(&mut a));
+    let graph =
+        |a: &mut MailApp, g: Option<String>| a.session.accounts.iter_mut().filter(|x| x.config.id == local).for_each(|x| x.config.graph = g.clone());
+    graph(&mut a, Some("https://graph.microsoft.com/v1.0".into()));
+    assert!(drafts(&mut a));
+    graph(&mut a, None);
+    click_named(&ctx, &mut a, "Copy");
+    assert!(a.ui.dialog.is_none(), "{:?}", a.ui.dialog);
+    let all = a.session.folder_state("sample", "Projects/Short film").messages.len();
+    for _ in 0..6 {
+        frame(&ctx, &mut a, vec![]);
+        a.session.tick();
+    }
+    assert!(all > 0 && a.session.folder_state(&local, "Short film").messages.len() == all);
+    assert!(a.session.copying_folder().is_none());
+}
+
 /// `n` rules, the fourth moving mail to "Projects/Short film", the others flagging it.
 fn many_rules(n: usize) -> Vec<mailcraft_engine::model::organize::Rule> {
     use mailcraft_engine::model::organize::{Condition, Rule, RuleAction};

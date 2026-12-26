@@ -149,6 +149,8 @@ pub(crate) enum Do {
     RepliesOff(serde_json::Value),
     /// The download of a file a news feed's item comes with, stopped.
     StopFeedFile(u64),
+    /// A folder being copied into another account, stopped (issue #583).
+    StopFolderCopy,
 }
 
 impl Do {
@@ -162,6 +164,7 @@ impl Do {
             Do::Restart => Action::RestartToUpdate,
             Do::Compacting(id) => Action::Dialog(Dialog::Compacting { account: id.clone(), closing: false, since: None }),
             Do::RepliesOff(params) => Action::Run("account.setVacation", params.clone()),
+            Do::StopFolderCopy => Action::Run("folder.stopCopy", json!({})),
             Do::StopFeedFile(download) => Action::Run("feed.stopFile", json!({"download": download})),
         }
     }
@@ -389,6 +392,18 @@ impl Activity {
                 detail: so_far(n),
                 permille: None,
                 action: None,
+                quiet: false,
+            });
+        }
+        if let Some(c) = s.copying_folder() {
+            let to = s.account(c.to).map(|a| a.shown_name().to_string()).unwrap_or_default();
+            self.work.push(Work {
+                key: "folder-copy".into(),
+                icon: Icon::Folder,
+                title: tf!("Copying {folder} to {account}", folder = c.name, account = to),
+                detail: tf!("Messages: {done} of {total}", done = crate::i18n::number(c.done as u64), total = crate::i18n::number(c.total as u64)),
+                permille: mailcraft_engine::model::job::progress::permille(c.done as u64, c.total as u64),
+                action: Some(("Stop", Do::StopFolderCopy)),
                 quiet: false,
             });
         }

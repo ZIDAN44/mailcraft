@@ -488,6 +488,7 @@ impl Dialog {
             Dialog::FolderName { error, .. }
             | Dialog::RenameAccount { error, .. }
             | Dialog::MoveFolder { error, .. }
+            | Dialog::CopyFolder { error, .. }
             | Dialog::DeleteFolder { error, .. }
             | Dialog::NewCategory { error, .. }
             | Dialog::NewTaskList { error, .. } => *error = Some(e),
@@ -602,6 +603,11 @@ impl Dialog {
 
     pub fn move_folder(f: &Folder) -> Dialog {
         Dialog::MoveFolder { account: f.account.clone(), folder: f.path.clone(), filter: String::new(), chosen: None, error: None }
+    }
+
+    /// A folder, or (`None`) all of an account's, to copy into another account.
+    pub fn copy_folder(account: &str, folder: Option<&str>) -> Dialog {
+        Dialog::CopyFolder { account: account.into(), folder: folder.map(Into::into), filter: String::new(), chosen: None, error: None }
     }
 
     /// Delete a folder for good, asked first ([`folder_goes_for_good`]).

@@ -296,6 +296,11 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, minimize: bool, acts: &mut Vec
                     acts.push(Action::Dialog(Dialog::edit_account(config)));
                     ui.close();
                 }
+                // All an Outlook data file has, into the mail account it's to live in (issue #583).
+                if s.can_copy_folders(&config.id) && ui.button(tl!("Copy to another account…")).clicked() {
+                    acts.push(Action::Dialog(Dialog::copy_folder(&config.id, None)));
+                    ui.close();
+                }
                 if ui.button(tl!("Rename account…")).clicked() {
                     acts.push(Action::Dialog(Dialog::rename_account(config)));
                     ui.close();

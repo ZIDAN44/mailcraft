@@ -43,8 +43,10 @@ pub(in crate::worker) struct Made {
 }
 
 impl Worker {
-    /// [`Conn::put`] unless the folder has the message already.
-    pub(in crate::worker) fn put_once(&mut self, folder: &str, raw: &[u8], flags: &Flags, date: Option<i64>) -> Result<There> {
+    /// [`Conn::put`] unless the folder has the message already: `most` of it, as a folder copied
+    /// whole may hold two of one Message-ID (issue #583). A second one isn't taken out again for
+    /// the first.
+    pub(in crate::worker) fn put_once(&mut self, folder: &str, raw: &[u8], flags: &Flags, date: Option<i64>, most: usize) -> Result<There> {
         let id = mailcraft_mime::written_message_id(raw);
         // Nothing to tell it by, or nothing a server's search could be handed.
         let told = !id.is_empty() && id.len() < 900 && id.is_ascii() && !id.contains(|c: char| c.is_control());
@@ -53,14 +55,21 @@ impl Worker {
             return conn.put(&self.jstate, &self.store, &self.acc.id, folder, raw, flags, date).map(|()| There::default());
         }
         // A POP account's folders are on this computer.
-        let here = |s: &Store| s.load_folder(&self.acc.id, folder).is_ok_and(|f| f.messages.iter().any(|m| !m.flags.deleted && m.message_id == id));
-        if matches!(conn, Conn::Pop) && here(&self.store) || there_already(conn, &self.jstate, folder, &id)? {
+        let here = |s: &Store| {
+            s.load_folder(&self.acc.id, folder).is_ok_and(|f| f.messages.iter().filter(|m| !m.flags.deleted && m.message_id == id).count() >= most)
+        };
+        if matches!(conn, Conn::Pop) && here(&self.store) || there_already(conn, &self.jstate, folder, (&id, most))? {
             return Ok(There::default());
+        }
+        if most > 1 && !matches!(conn, Conn::Jmap(_)) {
+            return conn.put(&self.jstate, &self.store, &self.acc.id, folder, raw, flags, date).map(|()| There::default());
         }
         // As [`Conn::put`] does, the id of what was made kept.
         let id_alone = |id: String| mailcraft_jmap::Made { id, blob: String::new() };
         let made = match conn {
-            Conn::Jmap(c) => crate::jmap::append_once(c, &self.jstate, folder, raw, &remote::jmap_keywords(flags), &id)?,
+            Conn::Jmap(c) => {
+                crate::jmap::append_once(c, &self.jstate, folder, raw, &remote::jmap_keywords(flags), (&id, most))?.filter(|_| most == 1)
+            }
             Conn::Ews(c) => Some(id_alone(c.create_marked(raw, self.jstate.mailbox(folder)?, flags.seen, flags.draft)?)),
             Conn::Graph(c) => Some(id_alone(crate::graph::append(c, &self.jstate, folder, raw)?)),
             Conn::Imap(_) | Conn::Pop => {
@@ -157,14 +166,15 @@ impl Worker {
     }
 }
 
-/// Whether the folder has a message of this Message-ID already. A server that won't look says no.
-fn there_already(conn: &mut Conn, jstate: &jmap::State, folder: &str, id: &str) -> Result<bool> {
+/// Whether the folder has `most` messages of this Message-ID already. A server that won't look
+/// says no.
+fn there_already(conn: &mut Conn, jstate: &jmap::State, folder: &str, (id, most): (&str, usize)) -> Result<bool> {
     let found = match conn {
-        Conn::Imap(c) => c.select(folder, true).and_then(|_| of_id(c, id)).map(|f| !f.is_empty()),
+        Conn::Imap(c) => c.select(folder, true).and_then(|_| of_id(c, id)).map(|f| f.len() >= most),
         // Asked as it's put.
         Conn::Jmap(_) | Conn::Pop => return Ok(false),
-        Conn::Ews(c) => jstate.mailbox(folder).map_err(NetError::from).and_then(|f| c.of_message_id(f, id)).map(|f| !f.is_empty()),
-        Conn::Graph(c) => jstate.mailbox(folder).map_err(NetError::from).and_then(|f| c.of_message_id(f, id)).map(|f| !f.is_empty()),
+        Conn::Ews(c) => jstate.mailbox(folder).map_err(NetError::from).and_then(|f| c.of_message_id(f, id)).map(|f| f.len() >= most),
+        Conn::Graph(c) => jstate.mailbox(folder).map_err(NetError::from).and_then(|f| c.of_message_id(f, id)).map(|f| f.len() >= most),
     };
     match found {
         Err(e) if !e.is_fatal() => Ok(false),
