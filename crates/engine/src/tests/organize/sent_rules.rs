@@ -206,3 +206,31 @@ fn a_reply_is_kept_with_the_message_it_answers() {
     assert!(subjects(&mut s, "Projects").contains(&"To a project".to_string()));
     assert!(s.take_new_mail().is_empty(), "not announced");
 }
+
+/// Issue #581: Gmail's archive is All Mail, which has what's in Sent already, so a reply isn't
+/// moved there; an account that only sends through Gmail (its mail comes in with POP, or from
+/// another server) has an archive as any other, and its replies go there.
+#[test]
+fn a_reply_to_archived_mail_goes_there_but_in_gmails_own_folders() {
+    let at = |host: &str| mailcraft_model::ServerConfig { host: host.into(), port: 995, security: mailcraft_model::Security::Tls };
+    for (name, imap, pop, moved) in
+        [("gmail", "imap.gmail.com", None, false), ("pop", "", Some(at("pop.gmail.com")), true), ("elsewhere", "imap.studio.example", None, true)]
+    {
+        let mut s = sample_session(&format!("replies-archive-{name}"));
+        s.apply(Event::FolderChanged { account: "sample".into(), folder: "Sent".into() });
+        s.run("options.repliesInFolder", &json!({"on": true})).unwrap();
+        let archive = s.account("sample").unwrap().folders.iter().find(|f| f.role == FolderRole::Archive).unwrap().path.clone();
+        let mut m = mailcraft_model::Summary::clone(&s.store.as_ref().unwrap().load_folder("sample", "INBOX").unwrap().messages[0]);
+        (m.key.folder, m.key.uid, m.message_id) = (archive, 700, "put-away@project.example".into());
+        file_in(&mut s, m.clone(), None);
+        let config = &mut s.accounts.iter_mut().find(|a| a.config.id == "sample").unwrap().config;
+        config.imap = at(imap);
+        config.pop = pop;
+        config.smtp = at("smtp.gmail.com");
+        s.take_new_mail();
+        (m.key.folder, m.key.uid, m.message_id) = ("Sent".into(), 910, "910@sent.example".into());
+        (m.subject, m.in_reply_to, m.date) = ("About that".into(), "put-away@project.example".into(), NOW);
+        file_in(&mut s, m, None);
+        assert_eq!(!subjects(&mut s, "Sent").contains(&"About that".to_string()), moved, "{name}");
+    }
+}

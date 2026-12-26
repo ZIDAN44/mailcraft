@@ -103,11 +103,6 @@ impl Worker {
         }
     }
 
-    /// Gmail files sent mail itself.
-    fn files_itself(&self) -> bool {
-        mailcraft_model::files_sent_mail_itself(&self.acc.smtp.host)
-    }
-
     /// The folder a sent message's copy goes in: the one it was sent with, else the account's
     /// Sent Items. An IMAP account with none gets one, as Thunderbird, Evolution and Outlook make
     /// one (issue #19: sent mail was kept nowhere, and nothing said so): `Sent`, or `INBOX.Sent`
@@ -116,7 +111,7 @@ impl Worker {
         if let Some(f) = given.or_else(|| self.folders.iter().find(|f| f.role == FolderRole::Sent).map(|f| f.path.clone())) {
             return Ok(Some(f));
         }
-        if self.acc.is_api() || self.files_itself() {
+        if self.acc.is_api() || self.acc.gmail_files_sent() {
             return Ok(None);
         }
         self.role_folder(FolderRole::Sent, "Sent")
@@ -248,7 +243,7 @@ impl Worker {
         {
             self.folders = listed;
         }
-        let folder = if self.acc.is_api() || self.files_itself() {
+        let folder = if self.acc.is_api() || self.acc.gmail_files_sent() {
             self.sent_folder_of(from).or(sent_folder).or_else(|| self.folders.iter().find(|f| f.role == FolderRole::Sent).map(|f| f.path.clone()))
         } else {
             match self.save_sent_copy(id, raw, sent_folder) {
@@ -479,7 +474,7 @@ impl Worker {
             return;
         }
         // Gmail files sent mail itself; elsewhere keep a copy in Sent.
-        if self.files_itself() {
+        if self.acc.gmail_files_sent() {
             return;
         }
         if let Ok(Some(folder)) = self.save_sent_copy(id, raw, sent_folder) {

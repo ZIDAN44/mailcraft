@@ -93,7 +93,7 @@ impl Session {
         let mut found = HashMap::new();
         let Some(a) = self.account(account) else { return found };
         // Gmail's archive is All Mail, which has what's in Sent already.
-        let archive = !mailcraft_model::files_sent_mail_itself(&a.config.smtp.host);
+        let archive = !a.config.gmail_files_sent();
         let snoozed = |f: &Folder| f.display_name().eq_ignore_ascii_case(SNOOZED) && f.depth() <= 1;
         // The Inbox first: a message under a label too is still in the Inbox.
         let place = |f: &&Folder| match f.role {

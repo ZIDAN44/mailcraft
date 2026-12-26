@@ -104,7 +104,8 @@ Mail that can't go right away waits in the **Outbox** (`<account>/outbox/`) and 
 - MailCraft builds each message with `mail-builder`. The message has no Bcc header.
 - It sends over SMTP on port 465 (TLS from the start) or 587 (STARTTLS).
 - It files a copy in **Sent Items** with `APPEND (\Seen)`. Gmail files its own copy, so MailCraft
-  doesn't.
+  doesn't for an account that reads Gmail's folders over IMAP. One that only sends through Gmail
+  (its mail comes in with POP, or from another server) gets a copy as any other.
 - A reply sets `In-Reply-To` and `References`. The original message gets the `\Answered` or
   `$Forwarded` flag.
 - A message waits in the Outbox when MailCraft is offline, the server times out or SMTP answers
