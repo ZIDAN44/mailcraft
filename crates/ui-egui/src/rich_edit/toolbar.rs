@@ -7,7 +7,7 @@ use crate::menus::Choices as _;
 pub(super) fn fmt_button(ui: &mut Ui, t: &Tokens, face: Face<'_>, on: bool, tip: &str) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(vec2(28.0, ROW_H), Sense::click());
     let rect = rect.shrink2(vec2(0.0, (ROW_H - 28.0) / 2.0));
-    crate::widgets::named(ui, &resp, tl!(tip), true, Some(on));
+    crate::widgets::named(ui, &resp, tl!(tip), ui.is_enabled(), Some(on));
     if on || resp.hovered() {
         ui.painter().rect_filled(rect, 4.0, if on { t.accent_soft } else { t.hover });
     }
@@ -19,6 +19,18 @@ pub(super) fn fmt_button(ui: &mut Ui, t: &Tokens, face: Face<'_>, on: bool, tip:
         }
     }
     resp.on_hover_text(tl!(tip))
+}
+
+/// Undo and Redo (issue #574): first on the ribbon, as in Outlook; grey with nothing to undo.
+fn step_buttons(ui: &mut Ui, t: &Tokens, ed: &mut Editor, sending: bool) {
+    let steps = [(Icon::Undo, "Undo (Ctrl+Z)", false), (Icon::Redo, "Redo (Ctrl+Y)", true)];
+    for ((icon, tip, redo), can) in steps.into_iter().zip(ed.can_step) {
+        let r = ui.add_enabled_ui(can && !sending, |ui| fmt_button(ui, t, Face::Icon(icon), false, tip)).inner;
+        if r.clicked() {
+            ed.asked = Some(redo);
+        }
+    }
+    sep(ui, t);
 }
 
 /// The line between two groups of buttons, as tall as a button (egui's own takes the height
@@ -125,6 +137,7 @@ pub(crate) fn ribbon(
     crate::widgets::fitted_toolbar(ui, fit, |ui| {
         fitted_row(ui, fit, |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
+            step_buttons(ui, t, ed, c.sending);
             format_buttons(ui, t, c, (&cur, para), ed.page_ink.unwrap_or(t.text), &mut ops, compact);
             sep(ui, t);
             if !compact

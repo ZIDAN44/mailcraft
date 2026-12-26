@@ -3124,3 +3124,6 @@ count	occurrences	次
 	{when}, with MailCraft closed	{when}，MailCraft 已關閉
 	Your organisation set this account up for you.	您的組織已為您設定好此帳戶。
 	Move to another heading	移至其他標題
+	Redo (Ctrl+Y)	取消復原 (Ctrl+Y)
+	Ctrl+Z	Ctrl+Z
+	Ctrl+Y	Ctrl+Y

@@ -151,7 +151,7 @@ impl MailApp {
                 self.ui.activity.button = None;
                 self.ui.activity.appeared = None;
             }
-            if can_undo && widgets::bar_icon_button(ui, Icon::Back, "Undo (Ctrl+Z)", &t).clicked() {
+            if can_undo && widgets::bar_icon_button(ui, Icon::Undo, "Undo (Ctrl+Z)", &t).clicked() {
                 acts.push(Action::Run("edit.undo", json!({})));
             }
         })

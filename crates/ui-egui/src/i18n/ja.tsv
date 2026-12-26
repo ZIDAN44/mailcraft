@@ -3112,3 +3112,6 @@ count	occurrences	回
 	{when}, with MailCraft closed	{when}（MailCraft は閉じた状態）
 	Your organisation set this account up for you.	このアカウントは組織によって設定されています。
 	Move to another heading	別の見出しに移動
+	Redo (Ctrl+Y)	やり直し (Ctrl+Y)
+	Ctrl+Z	Ctrl+Z
+	Ctrl+Y	Ctrl+Y

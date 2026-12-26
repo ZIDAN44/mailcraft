@@ -3129,3 +3129,6 @@ count	occurrences	wystąpieniach
 	{when}, with MailCraft closed	{when}, przy zamkniętym programie MailCraft
 	Your organisation set this account up for you.	Twoja organizacja skonfigurowała to konto dla Ciebie.
 	Move to another heading	Przenieś pod inny nagłówek
+	Redo (Ctrl+Y)	Ponów (Ctrl+Y)
+	Ctrl+Z	Ctrl+Z
+	Ctrl+Y	Ctrl+Y

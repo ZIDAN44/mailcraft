@@ -263,6 +263,13 @@ pub(super) struct Laid {
     out: Option<Arc<Galley>>,
 }
 
+impl Laid {
+    /// As it was laid out last.
+    pub(super) fn out(&self) -> Option<&Arc<Galley>> {
+        self.out.as_ref()
+    }
+}
+
 /// The text laid out, its centred and right-aligned paragraphs that fit on one line moved over;
 /// given again from `laid` when it's the same.
 pub(super) fn layout_kept(laid: &mut Laid, ui: &Ui, text: &str, lay: Lay<'_>) -> Arc<Galley> {

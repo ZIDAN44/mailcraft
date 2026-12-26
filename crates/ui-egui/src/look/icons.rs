@@ -78,6 +78,9 @@ pub enum Icon {
     Tag,
     Print,
     Back,
+    /// An arrow turning back, and its reverse: the last change undone, and done again.
+    Undo,
+    Redo,
     Info,
     Funnel,
     Calendar,
@@ -180,12 +183,12 @@ impl Pen<'_> {
     }
 }
 
-/// Whether `icon` is an arrow along the way the text goes (back, as Undo's is; a reply; forward):
+/// Whether `icon` is an arrow along the way the text goes (back; undo and redo; a reply; forward):
 /// drawn mirrored in a right-to-left interface (Arabic, Hebrew), where back is to the right, as
 /// those systems' own are. A chevron for Previous or Next is picked by its caller
 /// (`bidi::earlier`, `bidi::later`): the same glyphs show what opens and closes.
 fn along_the_text(icon: Icon) -> bool {
-    matches!(icon, Icon::Back | Icon::Reply | Icon::ReplyAll | Icon::Forward)
+    matches!(icon, Icon::Back | Icon::Undo | Icon::Redo | Icon::Reply | Icon::ReplyAll | Icon::Forward)
 }
 
 /// Paint `icon` into `rect` (square works best) in `color`.
@@ -629,6 +632,18 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             pen.line(&[(8.0, 4.5), (4.5, 8.0), (8.0, 11.5)]);
             pen.line(&[(4.5, 8.0), (11.5, 8.0)]);
         }
+        Icon::Undo => {
+            pen.line(&[(6.0, 2.5), (2.5, 6.0), (6.0, 9.5)]);
+            pen.line(&[(2.5, 6.0), (9.5, 6.0)]);
+            pen.arc(9.5, 9.75, 3.75, -PI / 2.0, PI / 2.0);
+            pen.line(&[(9.5, 13.5), (5.5, 13.5)]);
+        }
+        Icon::Redo => {
+            pen.line(&[(10.0, 2.5), (13.5, 6.0), (10.0, 9.5)]);
+            pen.line(&[(13.5, 6.0), (6.5, 6.0)]);
+            pen.arc(6.5, 9.75, 3.75, -PI / 2.0, -3.0 * PI / 2.0);
+            pen.line(&[(6.5, 13.5), (10.5, 13.5)]);
+        }
         Icon::Info => {
             pen.circle(8.0, 8.0, 6.5);
             pen.line(&[(8.0, 7.0), (8.0, 11.5)]);
@@ -704,7 +719,7 @@ pub fn centered(rect: Rect, size: f32) -> Rect {
 mod tests {
     use super::{Icon, paint};
 
-    /// Back (Undo's too), Reply, Reply all and Forward point the other way in a right-to-left
+    /// Back, Undo, Redo, Reply, Reply all and Forward point the other way in a right-to-left
     /// interface (Arabic, Hebrew), where back is to the right; they pointed the English way there.
     /// Other glyphs, chevrons too, are drawn as they are.
     #[test]
@@ -725,9 +740,9 @@ mod tests {
             }
             points
         }
-        for icon in [Icon::Back, Icon::Reply, Icon::ReplyAll, Icon::Forward, Icon::Search, Icon::Send, Icon::ChevronLeft] {
+        for icon in [Icon::Back, Icon::Undo, Icon::Redo, Icon::Reply, Icon::ReplyAll, Icon::Forward, Icon::Search, Icon::Send, Icon::ChevronLeft] {
             let (ltr, rtl) = (drawn(icon, "en"), drawn(icon, "he"));
-            let mirrored = matches!(icon, Icon::Back | Icon::Reply | Icon::ReplyAll | Icon::Forward);
+            let mirrored = matches!(icon, Icon::Back | Icon::Undo | Icon::Redo | Icon::Reply | Icon::ReplyAll | Icon::Forward);
             assert!(!ltr.is_empty() && ltr.len() == rtl.len(), "{icon:?}");
             for (a, b) in ltr.iter().zip(&rtl) {
                 let x = if mirrored { 16.0 - a.x } else { a.x };

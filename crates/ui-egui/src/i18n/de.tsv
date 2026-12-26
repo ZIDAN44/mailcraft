@@ -3116,3 +3116,6 @@ count	occurrences	Terminen
 	{when}, with MailCraft closed	{when}, bei geschlossenem MailCraft
 	Your organisation set this account up for you.	Ihre Organisation hat dieses Konto für Sie eingerichtet.
 	Move to another heading	Unter eine andere Überschrift verschieben
+	Redo (Ctrl+Y)	Wiederholen (Strg+Y)
+	Ctrl+Z	Strg+Z
+	Ctrl+Y	Strg+Y

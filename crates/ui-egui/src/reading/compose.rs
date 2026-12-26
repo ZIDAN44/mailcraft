@@ -241,6 +241,8 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
     let focus_body = fresh && !focus_to;
     shortcuts(ui, s, c, &f, acts);
     super::quote::select_all(st, ui, c, &mut ed, &mut quote_eds);
+    super::quote::undo_redo(st, ui, c, &mut ed, &mut quote_eds);
+    super::quote::arrows(st, ui, c, &mut ed, &mut quote_eds);
     // Whether the boxes of people take Esc (suggestions shown, chips selected).
     let mut held = false;
     egui::Frame::new().inner_margin(Margin { left: 16, right: 16, top: 8, bottom: 12 }).show(ui, |ui| {

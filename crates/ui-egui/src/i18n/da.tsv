@@ -3111,3 +3111,6 @@ count	occurrences	forekomster
 	{when}, with MailCraft closed	{when}, mens MailCraft var lukket
 	Your organisation set this account up for you.	Din organisation har konfigureret denne konto for dig.
 	Move to another heading	Flyt til en anden overskrift
+	Redo (Ctrl+Y)	Annuller fortryd (Ctrl+Y)
+	Ctrl+Z	Ctrl+Z
+	Ctrl+Y	Ctrl+Y

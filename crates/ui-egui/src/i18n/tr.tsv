@@ -3116,3 +3116,6 @@ count	occurrences	kez
 	{when}, with MailCraft closed	{when}, MailCraft kapalıyken
 	Your organisation set this account up for you.	Kuruluşunuz bu hesabı sizin için ayarladı.
 	Move to another heading	Başka bir başlığa taşı
+	Redo (Ctrl+Y)	Yinele (Ctrl+Y)
+	Ctrl+Z	Ctrl+Z
+	Ctrl+Y	Ctrl+Y

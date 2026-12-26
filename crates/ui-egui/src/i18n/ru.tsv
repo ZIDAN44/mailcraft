@@ -3129,3 +3129,6 @@ count	occurrences	повторений
 	{when}, with MailCraft closed	{when}, MailCraft закрыт
 	Your organisation set this account up for you.	Ваша организация настроила для вас эту учётную запись.
 	Move to another heading	Переместить под другой заголовок
+	Redo (Ctrl+Y)	Повторить (Ctrl+Y)
+	Ctrl+Z	Ctrl+Z
+	Ctrl+Y	Ctrl+Y

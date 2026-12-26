@@ -3116,3 +3116,6 @@ count	occurrences	előfordulás
 	{when}, with MailCraft closed	{when}, bezárt MailCraft mellett
 	Your organisation set this account up for you.	A szervezete beállította Önnek ezt a fiókot.
 	Move to another heading	Áthelyezés másik fejléc alá
+	Redo (Ctrl+Y)	Mégis (Ctrl+Y)
+	Ctrl+Z	Ctrl+Z
+	Ctrl+Y	Ctrl+Y

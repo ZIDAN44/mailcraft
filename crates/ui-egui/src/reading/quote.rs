@@ -9,6 +9,9 @@ use mailcraft_engine::Compose;
 
 use super::*;
 
+mod across;
+pub(super) use across::{arrows, undo_redo};
+
 /// The editors of the blocks of text of the quotes being written: per message, per block.
 pub(crate) type QuoteEditors = HashMap<(u64, usize), rich_edit::Editor>;
 
