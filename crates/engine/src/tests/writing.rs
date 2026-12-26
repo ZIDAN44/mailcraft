@@ -4,7 +4,7 @@ use super::*;
 
 mod check_names;
 mod drafts;
-mod files;
+pub(super) mod files;
 mod fonts;
 mod groups;
 mod identities;

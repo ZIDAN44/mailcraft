@@ -267,6 +267,9 @@ fn the_disclaimer_goes_once_under_everything_sent() {
         &json!({"to": "ann@soundlab.example", "subject": "Plans", "body": "See you\n\n> Earlier\n> Confidential to Studio Example."}),
     )
     .unwrap();
+    // Printed before it goes, it has it too (issue #323; found in review).
+    let printed = crate::tests::writing::files::pdf_text(&s.compose_pdf().unwrap());
+    assert_eq!(printed.matches(DISCLAIMER).count(), 2, "{printed}");
     s.run("compose.send", &json!({})).unwrap();
     let (send_id, raw, from, recipients) = send(&mut s).unwrap();
     assert_eq!(disclaimers(&raw, DISCLAIMER), 1, "{}", String::from_utf8_lossy(&raw));

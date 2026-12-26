@@ -103,6 +103,11 @@ pub enum Action {
     /// The open message as it prints, opened in the PDF viewer to look over and print from
     /// there (issue #323: the system's print dialog shows no pages).
     PrintPreview,
+    /// The message being written, printed as its reader will have it: through the system's print
+    /// dialog, or (`preview`) opened in the PDF viewer (issue #323).
+    PrintWritten {
+        preview: bool,
+    },
     /// Print an event, a contact, a task, or what Calendar, People or Tasks list (issue #329).
     PrintItem(PrintWhat),
     /// Save the open message as a PDF, or as its `.eml` source.
@@ -535,6 +540,7 @@ impl MailApp {
             Action::Print => self.print(PrintTo::Dialog),
             Action::QuickPrint => self.print(PrintTo::Quick),
             Action::PrintPreview => self.print(PrintTo::Preview),
+            Action::PrintWritten { preview } => self.print_written(if preview { PrintTo::Preview } else { PrintTo::Dialog }),
             Action::PrintItem(what) => self.print_item(&what),
             Action::ExportPdf => self.save_message(true),
             Action::SaveMessage => self.save_message(false),

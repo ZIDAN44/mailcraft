@@ -573,7 +573,7 @@ impl Session {
     /// read (else it's refused, saying which), its subject is trimmed and replies go where its
     /// address has them go unless it says; kept, it may be unfinished: only the addresses that
     /// read go, its subject as written, with its Bcc and the message it answers or forwards.
-    pub(super) fn draft_of(&self, c: &Compose, kept: bool) -> Result<mime::Draft, CmdError> {
+    pub(crate) fn draft_of(&self, c: &Compose, kept: bool) -> Result<mime::Draft, CmdError> {
         let parse = |field: &str, s: &str| {
             if kept {
                 Ok(addr::parse_valid(s))
@@ -611,7 +611,7 @@ impl Session {
         })
     }
 
-    pub(super) fn compose_bytes(&mut self, c: &Compose, d: &mime::Draft) -> Result<(Vec<u8>, String), CmdError> {
+    pub(crate) fn compose_bytes(&mut self, c: &Compose, d: &mime::Draft) -> Result<(Vec<u8>, String), CmdError> {
         let (raw, email, _) = self.compose_bytes_with_id(c, d)?;
         Ok((raw, email))
     }

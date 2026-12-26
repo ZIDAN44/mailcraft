@@ -40,6 +40,24 @@ impl Session {
     pub fn message_pdf(&self) -> Result<Vec<u8>, CmdError> {
         let r = self.reading.as_ref().ok_or_else(|| CmdError::Disabled("open a message first".into()))?;
         let m = r.parsed.as_ref().ok_or_else(|| CmdError::Disabled("the message is still downloading".into()))?;
+        Ok(self.pdf_of_message(&r.key, m, None))
+    }
+
+    /// The message being written as a PDF, as its reader will have it to print (issue #323): as
+    /// it stands, finished or not.
+    pub fn compose_pdf(&mut self) -> Result<Vec<u8>, CmdError> {
+        let c = self.compose.clone().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
+        let mut d = self.draft_of(&c, true)?;
+        if let Some(email) = self.account(&c.account).map(|a| a.config.email.clone()) {
+            self.add_disclaimer(&email, &mut d);
+        }
+        let (raw, _) = self.compose_bytes(&c, &d)?;
+        let m = mailcraft_mime::parse(&raw).ok_or_else(|| CmdError::Failed("the message couldn't be read".into()))?;
+        Ok(self.pdf_of_message(&MessageKey::default(), &m, Some(raw)))
+    }
+
+    /// The message `m` as a PDF: `key`'s, or one whose source is `raw`.
+    fn pdf_of_message(&self, key: &MessageKey, m: &mailcraft_mime::Parsed, raw: Option<Vec<u8>>) -> Vec<u8> {
         // In the window's language, the date as MailCraft writes it there (issue #291).
         let w = &self.mail_words.print;
         let mut header = vec![(w.from.clone(), m.from.to_string())];
@@ -58,9 +76,9 @@ impl Session {
         }
         let mut printing = Printing {
             s: self,
-            key: &r.key,
+            key,
             p: m,
-            raw: None,
+            raw: raw.map(Some),
             own: None,
             pictures: Vec::new(),
             by_src: HashMap::new(),
@@ -108,7 +126,7 @@ impl Session {
             files.iter().map(|(name, regular, bold)| print::Typeface { name, regular, bold: bold.as_deref() }).collect();
         let fonts =
             self.print_fonts.as_ref().map(|(r, b)| print::Fonts { regular: r, bold: b.as_deref(), fallbacks: &fallbacks, typefaces: &typefaces });
-        Ok(print::pdf(&doc, fonts))
+        print::pdf(&doc, fonts)
     }
 }
 

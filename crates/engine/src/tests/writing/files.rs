@@ -291,7 +291,7 @@ fn messages_are_attached_whole() {
 
 /// A PDF's text as written: each stream inflated (with no fonts given it's in Helvetica, whose
 /// text reads as it is).
-fn pdf_text(pdf: &[u8]) -> String {
+pub(crate) fn pdf_text(pdf: &[u8]) -> String {
     use std::io::Read as _;
     let mut out = String::new();
     let mut rest = pdf;
@@ -380,4 +380,20 @@ fn a_file_of_the_message_written_is_saved_to_open() {
     assert!(matches!(&r, Err(CmdError::Disabled(m)) if m.contains("could run a program")), "{r:?}");
     assert!(!dir.join("tool.exe").exists());
     assert!(s.run("compose.saveAttachment", &json!({"index": 2, "path": dir.join("x").to_string_lossy()})).is_err(), "no third file");
+}
+
+/// Issue #323: a message being written prints as its reader will have it, unfinished or not, its
+/// picture too.
+#[test]
+fn a_message_being_written_saves_as_pdf() {
+    let mut s = sample_session("compose-pdf");
+    assert!(s.run("compose.exportPdf", &json!({"path": "x.pdf"})).is_err(), "none being written");
+    s.run("mail.new", &json!({})).unwrap();
+    let words = |s: &mut Session| pdf_text(&s.compose_pdf().unwrap());
+    words(&mut s);
+    s.run("compose.update", &json!({"to": "Ana <ana@soundlab.example>; half an addr", "subject": "Mix notes", "body": "Second verse, louder"}))
+        .unwrap();
+    let said = words(&mut s);
+    assert!(said.contains("Mix notes") && said.contains("ana@soundlab.example") && said.contains("Second verse, louder"), "{said}");
+    assert!(s.compose.is_some(), "still being written");
 }

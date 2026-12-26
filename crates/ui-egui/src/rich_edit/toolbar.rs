@@ -213,6 +213,14 @@ pub(crate) fn ribbon(
                     acts.push(Action::Dialog(Dialog::WordCount(count_words(&text), !sel.is_empty())));
                     ui.close();
                 }
+                // As its reader will have it, before it goes (issue #323).
+                ui.separator();
+                for (label, preview) in [(tl!("Print"), false), (tl!("Print preview"), true)] {
+                    if ui.add_enabled(!c.sending, egui::Button::new(label)).clicked() {
+                        acts.push(Action::PrintWritten { preview });
+                        ui.close();
+                    }
+                }
             });
         })
     });

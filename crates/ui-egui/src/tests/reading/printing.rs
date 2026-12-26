@@ -344,3 +344,19 @@ fn what_the_pdfs_font_lacks_is_drawn_with_the_windows_fallbacks() {
     open_saying(&mut a, 9985, "<p>\u{1F4C5} Thursday</p>");
     assert!(!fallback_in_pdf(&a));
 }
+
+/// Issue #323: a message being written is looked over as it prints from its own ⋯ menu, and stays
+/// open as it was.
+#[test]
+fn a_message_being_written_has_a_print_preview() {
+    let (mut a, handed, opened) = printing("print-written", Ok(Printed::Asked));
+    a.session.run("mail.new", &json!({})).unwrap();
+    a.session.run("compose.update", &json!({"to": "ana@soundlab.example", "subject": "Mix: notes?", "body": "Second verse"})).unwrap();
+    a.act(crate::Action::PrintWritten { preview: true });
+    assert!(handed.borrow().is_empty(), "not handed to the printer");
+    let shown = opened.borrow().last().cloned().expect("opened in the viewer");
+    assert!(std::fs::read(&shown).unwrap().starts_with(b"%PDF-"), "{shown:?}");
+    a.act(crate::Action::PrintWritten { preview: false });
+    assert_eq!(handed.borrow().len(), 1, "Print goes to the printer's dialog");
+    assert_eq!(a.session.compose.as_ref().map(|c| c.subject.as_str()), Some("Mix: notes?"));
+}
