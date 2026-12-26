@@ -519,6 +519,15 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Cause:** The message's text takes the keyboard from **F6** only when a screen reader reads it
   (`crates/ui-egui/src/app/keys/panes.rs`).
 
+### 39. Categories on Exchange and Microsoft 365: what isn't done yet
+
+- **Impact:** A category made in MailCraft shows without a colour in Outlook on an Exchange server
+  (EWS); on Microsoft 365 it gets the nearest of Outlook's. A category renamed or given another
+  colour in MailCraft keeps its old ones in Outlook's list, and so does one deleted.
+- **Workaround:** Change the list in Outlook (**Categorize** > **All Categories**) too.
+- **Cause:** Exchange keeps the list as one document of Outlook's, which MailCraft reads and
+  doesn't write; Microsoft Graph can't rename a category.
+
 ## Not planned
 
 These are outside MailCraft's control, or accepted as they are.

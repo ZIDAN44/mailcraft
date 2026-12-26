@@ -267,7 +267,8 @@ impl Worker {
             IncomingServer::Graph(url) => {
                 // Its addresses and the one it signs in as: a meeting may name the user by any.
                 let me = self.acc.addresses().chain([self.acc.username.as_str()]).chain(self.acc.oauth_user.as_deref());
-                let c = crate::graph::Client::connect(url, &secret)?.with_addresses(me);
+                let mut c = crate::graph::Client::connect(url, &secret)?.with_addresses(me);
+                c.categories.listed = self.categories.clone();
                 c.set_shared(&self.acc.shared_mailboxes);
                 self.conn = Some(Conn::Graph(c));
                 self.signed_in();
@@ -310,7 +311,9 @@ impl Worker {
                 };
                 // Its other addresses and its sign-in name: a meeting may name the user by any (#144).
                 let also = self.acc.addresses().skip(1).chain([self.acc.username.as_str()]);
-                let c = crate::ews::Client::connect_as(&url, &user, &secret, &self.acc.email, self.acc.user_agent.as_deref())?.with_addresses(also);
+                let mut c =
+                    crate::ews::Client::connect_as(&url, &user, &secret, &self.acc.email, self.acc.user_agent.as_deref())?.with_addresses(also);
+                c.categories.listed = self.categories.clone();
                 c.set_shared(&self.acc.shared_mailboxes);
                 self.conn = Some(Conn::Ews(Box::new(c)));
                 self.signed_in();

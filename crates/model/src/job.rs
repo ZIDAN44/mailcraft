@@ -191,6 +191,8 @@ pub enum Job {
     /// Work offline (every account's connection closed, changes and mail kept to send later), or
     /// connect again.
     WorkOffline { on: bool },
+    /// The user's list of categories: Exchange and Microsoft 365 keep mail's by name.
+    Categories { list: Vec<crate::organize::Category> },
     /// How much mail is kept on this computer: the newest `messages` of each folder (0: all of
     /// them), and the newest `offline` of them downloaded in full ahead of reading
     /// ([`OFFLINE_ALL`]: every one), each of up to `offline_mb` megabytes (0: any size; larger
@@ -509,6 +511,7 @@ impl Job {
             | Job::FetchFeedFile { .. }
             | Job::StopFeedFile { .. }
             | Job::WorkOffline { .. }
+            | Job::Categories { .. }
             | Job::SetSync { .. }
             | Job::CheckUpdates
             | Job::StopSearch

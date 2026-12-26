@@ -95,6 +95,7 @@ impl Pool {
             }
             Job::SetSync { messages, offline, offline_mb } => self.set_sync(messages, offline, offline_mb),
             Job::WorkOffline { on } => self.work_offline(on),
+            Job::Categories { list } => *self.categories.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = list,
             Job::CancelTransfers { account } => self.cancel_transfers(&account),
             Job::Start { account, password } if self.offline => self.start_when_online(account, password),
             // Looking only when asked (issue #104): not signed in until something is (one set so

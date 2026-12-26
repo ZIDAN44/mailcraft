@@ -137,6 +137,7 @@ on GitHub.
 - Undo and Redo in a reply take back the last change wherever it was made, in your text or the original, and have buttons on the toolbar and in the right-click menu (#573, #574)
 - The arrow keys go from the text of a reply into the original and back, and deleting the lines above the original leaves no gap (#571)
 - An event in two of an account's calendars, such as a holiday list put in several shared ones, shows in each of them; it was left out of all but one (#569)
+- Exchange and Microsoft 365: a message's categories are the server's, given in MailCraft or in Outlook, and Outlook's own list of them comes in with its colours; those given in MailCraft before go to the server (#568)
 
 ### Security
 

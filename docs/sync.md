@@ -146,6 +146,11 @@ messages with strings get stable numbers in their place, used as UIDs under UIDV
     that stopped on the way goes on from there at the next sync (from the start after MailCraft
     was closed). A delta query can't say a flag's reminder (Microsoft 365 refuses its `$expand`,
     #503): the flagged messages of a round are asked for theirs through `$batch`.
+  - Mail's categories (`exchange/categories.rs`, EWS's too) are kept by name on the server and by
+    keyword here: the engine tells the workers its list (`Job::Categories`), by which each side's
+    are named. A folder's categories from before they were synced go up once, before its first
+    sync that reads them (`State::categorized`). The server's own list (Outlook's Color
+    Categories) is read with each full sync, and each name comes into MailCraft's list once.
   - The Inbox is read every 2 minutes, and between the folders of a full sync that takes
     longer.
   - Calendars and contacts are mapped to MailCraft's PIM model. Microsoft To Do task lists and

@@ -82,3 +82,42 @@ fn real_ews_drafts_saved_again_before_listed_are_one_copy() {
     assert_eq!(copies.len(), 1, "one copy of the draft");
     assert!(bodies.iter().all(|b| b.is_empty() || b.contains("One two")), "the newer: {bodies:?}");
 }
+
+/// Issue #568: a message's categories on a real server, both ways: put on by their names beside
+/// the one another program gave, read back in the folder's listing and in the message's details,
+/// and taken off.
+#[test]
+#[ignore = "needs a real Exchange server in MAILCRAFT_REAL_EWS"]
+fn real_ews_categories_go_both_ways() {
+    let Ok(v) = std::env::var("MAILCRAFT_REAL_EWS") else { return };
+    let mut p = v.split_whitespace();
+    let (url, user, password) = (p.next().unwrap(), p.next().unwrap(), p.next().unwrap());
+    let c = crate::ews::Client::connect(url, user, password, user).unwrap();
+    *c.categories.listed.lock().unwrap() = vec![mailcraft_model::organize::Category { name: "Work".into(), keyword: "$label2".into(), color: 1 }];
+    eprintln!("the server's list: {:?}", c.category_list());
+    let store = crate::fake::store("real-ews-categories");
+    let mut st = crate::jmap::State::default();
+    crate::ews::list_folders(&c, &mut st, "x7").unwrap();
+    let raw = format!("From: a@ews.test\r\nTo: {user}\r\nSubject: Categories\r\nMessage-ID: <cat{}@ews.test>\r\n\r\nx\r\n", crate::worker::now());
+    let id = crate::ews::append(&c, &st, "INBOX", raw.as_bytes()).unwrap();
+    let ids = [id.clone()];
+    let mut kept = || {
+        crate::ews::sync_folder(&c, &mut st, &store, "x7", "INBOX", &crate::sync::SyncOptions::default()).unwrap();
+        let n = st.number(&id);
+        store.load_folder("x7", "INBOX").unwrap().messages.iter().find(|m| m.key.uid == n).map(|m| m.flags.keywords.clone()).unwrap()
+    };
+    // Another program's, then the user's own; read as new mail, and again as mail kept here.
+    c.categorize_items(&ids, "red=20category", true).unwrap();
+    c.categorize_items(&ids, "$label2", true).unwrap();
+    let (new, again) = (kept(), kept());
+    c.categorize_items(&ids, "red=20category", false).unwrap();
+    let one = kept();
+    c.categorize_items(&ids, "$label2", false).unwrap();
+    let none = kept();
+    c.call(&format!("<m:DeleteItem DeleteType=\"HardDelete\"><m:ItemIds><t:ItemId Id=\"{}\"/></m:ItemIds></m:DeleteItem>", crate::ews::esc(&id)))
+        .unwrap();
+    assert_eq!(new, ["$label2", "red=20category"]);
+    assert_eq!(again, new);
+    assert_eq!(one, ["$label2"]);
+    assert!(none.is_empty(), "{none:?}");
+}

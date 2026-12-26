@@ -2,6 +2,7 @@
 //! Exchange transports share (`exchange::window`).
 
 use super::*;
+use crate::exchange::categories;
 use crate::exchange::window::{self, Ahead, Window};
 use crate::sync::Midway;
 
@@ -23,7 +24,10 @@ pub fn sync_folder_as(
     midway: &mut dyn Midway,
 ) -> Result<SyncReport> {
     let id = st.mailbox(folder)?.to_string();
-    c.in_folder(&id, || window::sync_folder_as(c, st, store, account, folder, opts, seen, midway))
+    c.in_folder(&id, || {
+        categories::give(c, st, store, (account, seen), folder)?;
+        window::sync_folder_as(c, st, store, account, folder, opts, seen, midway)
+    })
 }
 
 impl Window for Client {
@@ -38,8 +42,8 @@ impl Window for Client {
         self.still_in(id, ids)
     }
 
-    /// EWS says whether it's read, flagged (and done) or a draft, and a flag's day and reminder;
-    /// answered and categories stay as they are.
+    /// EWS says whether it's read, flagged (and done) or a draft, its categories, and a flag's
+    /// day and reminder; answered stays as it is.
     fn merged(&self, kept: &Flags, server: &Flags) -> Flags {
         let mut next = Flags {
             seen: server.seen,
@@ -49,8 +53,17 @@ impl Window for Client {
             reminder: server.reminder,
             ..kept.clone()
         };
+        categories::merged(&mut next, server);
         next.set_keyword(mailcraft_model::FOLLOW_UP_COMPLETE, server.follow_up_complete());
         next
+    }
+
+    fn categories(&self) -> &categories::Categories {
+        &self.categories
+    }
+
+    fn categorize(&self, ids: &[String], keyword: &str, on: bool) -> Result<()> {
+        self.categorize_items(ids, keyword, on)
     }
 
     fn headers_of(&self, missing: &[String], _listed: Vec<El>) -> Result<Vec<El>> {

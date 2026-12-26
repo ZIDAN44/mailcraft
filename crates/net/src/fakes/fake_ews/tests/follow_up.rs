@@ -12,6 +12,8 @@ use mailcraft_store::Store;
 use super::*;
 use crate::waiting::{eventually, until};
 
+mod categories;
+
 fn day(y: i64, m: u32, d: u32) -> i64 {
     mailcraft_model::dates::days_from_civil(y, m, d)
 }

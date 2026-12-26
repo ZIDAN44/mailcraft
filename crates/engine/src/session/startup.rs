@@ -67,6 +67,7 @@ impl Session {
             sent_indexes: HashMap::new(),
             undo_holds: Vec::new(),
             jobs: Vec::new(),
+            told_categories: None,
             cache: HashMap::new(),
             cache_order: Vec::new(),
             echoes: mailboxes::Echoes::default(),

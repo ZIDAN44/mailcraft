@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use std::sync::mpsc;
 
 use super::*;
+use crate::exchange::categories;
 use crate::exchange::window::{self, Ahead, Window};
 use crate::sync::Midway;
 
@@ -59,8 +60,8 @@ impl Window for Client {
         self.still_in(id, ids)
     }
 
-    /// Graph says whether it's read, flagged (and done) or a draft, and a flag's day and reminder;
-    /// it has no answered flag or categories here, which stay as they are.
+    /// Graph says whether it's read, flagged (and done) or a draft, its categories, and a flag's
+    /// day and reminder; it has no answered flag here, which stays as it is.
     fn merged(&self, kept: &Flags, server: &Flags) -> Flags {
         let mut next = Flags {
             seen: server.seen,
@@ -70,8 +71,17 @@ impl Window for Client {
             reminder: server.reminder,
             ..kept.clone()
         };
+        categories::merged(&mut next, server);
         next.set_keyword(mailcraft_model::FOLLOW_UP_COMPLETE, server.follow_up_complete());
         next
+    }
+
+    fn categories(&self) -> &categories::Categories {
+        &self.categories
+    }
+
+    fn categorize(&self, ids: &[String], keyword: &str, on: bool) -> Result<()> {
+        self.categorize_items(ids, keyword, on)
     }
 
     /// A small gap: per-message GETs with internet headers (the listing's entry for one not had).

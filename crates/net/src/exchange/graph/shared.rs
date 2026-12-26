@@ -72,7 +72,7 @@ impl Client {
     /// couldn't be (down a moment, or one the account can't open).
     fn list_shared(&self) {
         // Not from within another mailbox: its folders would be asked for there.
-        if self.anchor.borrow().is_some() || self.shared_listed.get() {
+        if self.in_another_mailbox() || self.shared_listed.get() {
             return;
         }
         if self.shared_tried.get().is_some_and(|at| at.elapsed() < self.shared_again.get()) {
@@ -216,5 +216,12 @@ impl Client {
             }
             Ok(out)
         })
+    }
+}
+
+impl Client {
+    /// Whether requests are aimed at a shared mailbox now, not the account's own.
+    pub(crate) fn in_another_mailbox(&self) -> bool {
+        self.anchor.borrow().is_some()
     }
 }

@@ -181,7 +181,7 @@ fn a_message_closed_as_it_was_saved_is_saved_again() {
     assert_eq!(s.saving.len(), 1);
     s.run("account.useGraph", &json!({"account": ID})).unwrap();
     let jobs = s.take_jobs();
-    assert!(matches!(&jobs[0], Job::StartOver { .. }), "{jobs:?}");
+    assert!(matches!(&jobs[..], [Job::Categories { .. }, Job::StartOver { .. }, ..]), "{jobs:?}");
     let saved: Vec<_> = jobs
         .iter()
         .filter_map(|j| if let Job::SaveDraft { account, raw, replaces, .. } = j { Some((account, raw, replaces)) } else { None })
@@ -302,7 +302,8 @@ fn a_draft_still_to_be_saved_replaces_nothing_of_the_old_server() {
         Job::KeepDraft { account: other, raw, folder, replaces: replaces() },
     ];
     s.run("account.useGraph", &json!({"account": ID})).unwrap();
-    let left: Vec<bool> = s.take_jobs().iter().take(5).map(|j| format!("{j:?}").contains("uid: 41")).collect();
+    // Graph is told the categories first.
+    let left: Vec<bool> = s.take_jobs().iter().skip(1).take(5).map(|j| format!("{j:?}").contains("uid: 41")).collect();
     assert_eq!(left, [false, false, false, false, true]);
 }
 

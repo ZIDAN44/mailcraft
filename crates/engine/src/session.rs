@@ -435,6 +435,8 @@ pub struct Session {
     /// Messages sent that wait in the Outbox to be undone (Undo Send), as they were written.
     pub(crate) undo_holds: Vec<writing::UndoHold>,
     pub(crate) jobs: Vec<Job>,
+    /// The list of categories as the servers that keep mail's by name were told it.
+    told_categories: Option<Vec<mailcraft_model::organize::Category>>,
     pub(crate) cache: HashMap<(String, String), FolderState>,
     /// The cached folders, the least recently used first.
     pub(crate) cache_order: Vec<(String, String)>,
@@ -793,6 +795,7 @@ impl Session {
 
     /// Jobs for the network layer, oldest first.
     pub fn take_jobs(&mut self) -> Vec<Job> {
+        self.tell_categories();
         let jobs = std::mem::take(&mut self.jobs);
         // As the organisation allows them (issue #245); without its rules, as they are.
         if !self.org.require_encryption && !self.org.no_certificate_exceptions {

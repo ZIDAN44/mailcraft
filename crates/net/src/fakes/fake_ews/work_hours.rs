@@ -1,5 +1,5 @@
 //! The fake server's user configurations (`GetUserConfiguration`, `UpdateUserConfiguration`,
-//! `CreateUserConfiguration`): the calendar's work hours document alone, kept as given (its
+//! `CreateUserConfiguration`): the calendar's work hours document, kept as given (its
 //! `XmlData`, base64), as Exchange keeps Outlook's.
 
 use super::*;
@@ -13,6 +13,11 @@ impl Data {
     }
 
     pub(super) fn get_user_configuration(&self, op: &El) -> String {
+        if op.find("UserConfigurationName").and_then(|n| n.attr("Name")) == Some("CategoryList")
+            && let Some(data) = &self.category_list
+        {
+            return ok(format!("<m:UserConfiguration><t:XmlData>{data}</t:XmlData></m:UserConfiguration>"));
+        }
         match &self.work_hours {
             Some(data) if Self::work_hours_named(op) => ok(format!("<m:UserConfiguration><t:XmlData>{data}</t:XmlData></m:UserConfiguration>")),
             _ => err("ErrorItemNotFound"),

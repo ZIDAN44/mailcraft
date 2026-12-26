@@ -199,6 +199,7 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         | Job::CompactDataFile { .. }
         | Job::CancelCompact { .. }
         | Job::WorkOffline { .. }
+        | Job::Categories { .. }
         | Job::SetSync { .. }
         | Job::Index { .. }
         | Job::StopIndex { .. } => {}

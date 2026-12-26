@@ -221,6 +221,7 @@ impl Worker {
             | Job::Remove { .. }
             | Job::StartOver { .. }
             | Job::WorkOffline { .. }
+            | Job::Categories { .. }
             | Job::SetSync { .. } => {}
         }
     }

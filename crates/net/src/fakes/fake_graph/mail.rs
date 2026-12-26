@@ -234,6 +234,9 @@ impl Data {
                         }
                         m.raw = mailcraft_mime::with_subject(&m.raw, subject);
                     }
+                    if let Some(names) = input["categories"].as_array() {
+                        m.categories = names.iter().filter_map(Value::as_str).map(str::to_string).collect();
+                    }
                     if let Some(f) = input["flag"]["flagStatus"].as_str() {
                         m.flagged = f == "flagged";
                         m.complete = f == "complete";
@@ -297,6 +300,23 @@ impl Data {
         }
         self.sent.push(raw);
         (202, Vec::new(), "text/plain")
+    }
+
+    /// `/me/outlook/masterCategories`: the user's list of categories, read, and one put in it (a
+    /// name there already is refused).
+    pub(super) fn on_master_categories(&mut self, method: &str, input: &Value) -> Answer {
+        if method == "GET" {
+            let list: Vec<Value> = self.master.iter().map(|(n, c)| json!({"id": n, "displayName": n, "color": c})).collect();
+            return ok(json!({ "value": list }));
+        }
+        let (Some(name), Some(color)) = (input["displayName"].as_str(), input["color"].as_str()) else {
+            return error(400, "ErrorInvalidRequest", "");
+        };
+        if self.master.iter().any(|(n, _)| n.eq_ignore_ascii_case(name)) {
+            return error(409, "ErrorDuplicateCategory", "A category with that name is there");
+        }
+        self.master.push((name.to_string(), color.to_string()));
+        ok(json!({ "displayName": name, "color": color }))
     }
 
     /// The mailbox's own `workingHours`, as Graph gives them.

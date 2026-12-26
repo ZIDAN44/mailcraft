@@ -191,6 +191,10 @@ pub struct Prefs {
     /// The CalDAV task list the Tasks list shows alone (issue #201); `None`: every task.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tasks_list: Option<String>,
+    /// The categories servers had in their own lists (lower-case names, issue #568), put in
+    /// `categories` once: one deleted here stays so.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub categories_brought: BTreeSet<String>,
     /// Calendars left out of the calendar (`account/calendar id`), as Outlook's unticked ones.
     pub hidden_calendars: BTreeSet<String>,
     /// Calendars left out of the calendar's side pane as well (issue #496), named as those.
@@ -639,6 +643,7 @@ impl Default for Prefs {
             tasks_view: pim::TasksView::All,
             tasks_folded: BTreeSet::new(),
             tasks_list: None,
+            categories_brought: BTreeSet::new(),
             hidden_calendars: BTreeSet::new(),
             unlisted_calendars: BTreeSet::new(),
             silent_calendars: BTreeSet::new(),

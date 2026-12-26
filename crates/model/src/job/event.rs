@@ -96,6 +96,12 @@ pub enum Event {
         #[serde(default, skip_serializing_if = "FailureKind::is_other")]
         kind: FailureKind,
     },
+    /// The categories in an Exchange or Microsoft 365 account's own list (Outlook's Color
+    /// Categories), read as it syncs.
+    CategoriesRead {
+        account: String,
+        list: Vec<crate::organize::Category>,
+    },
     /// The shared mailboxes added to an Exchange or Microsoft 365 account that its folder
     /// listing couldn't open, each one's address and why (said in Account settings); none when
     /// every one opened. Said after each listing of its folders.

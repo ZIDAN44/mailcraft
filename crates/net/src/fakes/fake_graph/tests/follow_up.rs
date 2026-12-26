@@ -7,6 +7,8 @@ use mailcraft_store::Store;
 
 use super::*;
 
+mod categories;
+
 const SET: &str = "Boolean {00062008-0000-0000-C000-000000000046} Id 0x8503";
 const SIGNAL: &str = "SystemTime {00062008-0000-0000-C000-000000000046} Id 0x8560";
 

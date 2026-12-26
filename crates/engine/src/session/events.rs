@@ -122,6 +122,7 @@ impl Session {
                     a.quota = Some((used, limit));
                 }
             }
+            Event::CategoriesRead { list, .. } => self.categories_read(list),
             Event::SharedRefused { account, refused } => {
                 if let Some(a) = self.account_mut(&account) {
                     a.shared_refused = refused;
