@@ -129,6 +129,7 @@ on GitHub.
 - The portable copy's notifications show again on a computer with a shortcut to MailCraft in the Start menu that doesn't carry its app id (an old installation's, or one made by hand): Windows dropped them without a word (#467).
 - What a profile beside a portable copy can't set (a disclaimer, required encryption, a lock) is listed in **File › Info**, where it was left out without a word (#245).
 - A message whose style sheet has rules for a table's own rows and cells (`>`) is laid out as its sender meant: the rules were left out, or taken for the tables inside too, and columns, colours and spaces were lost (#578).
+- A JMAP account (Fastmail, Stalwart) with more folders than its server gives at once syncs: its folders are read some at a time, where the account said the request was too large and showed none (#580).
 
 ### Security
 

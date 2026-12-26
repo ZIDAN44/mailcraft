@@ -53,6 +53,10 @@ pub struct Data {
     pub listeners: Vec<std::sync::mpsc::Sender<String>>,
     /// The next so many `Mailbox/get` calls fail (a server that didn't answer).
     pub fail_mailbox_get: u32,
+    /// The newest mailbox goes after each of the next so many `Mailbox/query` calls.
+    pub fewer_mailboxes: u32,
+    /// The first mailbox gives its place to a new one after each of the next so many.
+    pub swapped_mailboxes: u32,
     /// The account starts with no identity to send from (Stalwart's new accounts); those made
     /// with `Identity/set` are listed (their addresses).
     pub no_identity: bool,
@@ -208,6 +212,7 @@ impl Data {
         }
         match name {
             "Mailbox/get" => self.mailbox_get(name, ids(args, earlier)),
+            "Mailbox/query" => self.mailbox_query(name, args),
             "Mailbox/set" => self.mailbox_set(name, args),
             "Email/query" => self.email_query(name, args),
             "Email/get" => self.email_get(name, ids(args, earlier)),

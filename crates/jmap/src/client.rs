@@ -185,9 +185,52 @@ impl<H: Http> Client<H> {
         self.call(&[CORE, MAIL], calls).await
     }
 
+    /// Every mailbox: all at once, or a page of the server's `maxObjectsInGet` at a time where
+    /// it refuses to give so many (Stalwart past 500 of them, #580: the account couldn't sync).
     pub async fn mailboxes(&self) -> Result<Vec<Mailbox>> {
-        let r = self.mail(vec![("Mailbox/get", json!({"accountId": self.account, "ids": null}))]).await?;
-        Ok(list(r.first(), "list").iter().filter_map(Mailbox::from_json).collect())
+        match self.mail(vec![("Mailbox/get", json!({"accountId": self.account, "ids": null}))]).await {
+            Err(Error::No(why)) if why.starts_with("requestTooLarge") => self.mailboxes_paged().await,
+            r => Ok(list(r?.first(), "list").iter().filter_map(Mailbox::from_json).collect()),
+        }
+    }
+
+    /// Every mailbox, a page at a time. One made or deleted in between moves the others along:
+    /// each is taken once, and the pages are read again when they changed.
+    async fn mailboxes_paged(&self) -> Result<Vec<Mailbox>> {
+        const MOST: usize = 100_000;
+        const TRIES: usize = 3;
+        for tried in 1..=TRIES {
+            let (mut found, mut have, mut seen) = (Vec::new(), HashSet::new(), 0usize);
+            let (mut first, mut moved) = (None, false);
+            while seen < MOST {
+                let r = self
+                    .mail(vec![
+                        ("Mailbox/query", json!({"accountId": self.account, "position": seen, "limit": self.max_get, "calculateTotal": true})),
+                        ("Mailbox/get", json!({"accountId": self.account, "#ids": {"resultOf": "c0", "name": "Mailbox/query", "path": "/ids"}})),
+                    ])
+                    .await?;
+                let given = list(r.first(), "ids").len();
+                let total = r.first().and_then(|q| q.get("total")).and_then(Value::as_u64);
+                // Their number may stay as it was, one deleted and one made: the state doesn't.
+                let state = r.first().and_then(|q| q.get("queryState")).and_then(Value::as_str).map(str::to_string);
+                let now = (total, state);
+                moved |= *first.get_or_insert_with(|| now.clone()) != now;
+                let had = have.len();
+                found.extend(list(r.get(1), "list").iter().filter_map(Mailbox::from_json).filter(|m| have.insert(m.id.clone())));
+                seen += given;
+                // (Nothing new: the end, or a server that gives its first page for each.)
+                if have.len() == had || total.is_some_and(|t| u64::try_from(seen).unwrap_or(u64::MAX) >= t) {
+                    break;
+                }
+            }
+            // Short of what the server counts, a folder missing would be taken for deleted.
+            let short = first.and_then(|(total, _)| total).is_some_and(|t| u64::try_from(have.len()).unwrap_or(u64::MAX) < t);
+            if !moved && !short {
+                return Ok(found);
+            }
+            log::debug!("the mailboxes changed while they were listed ({tried} of {TRIES})");
+        }
+        Err(Error::Protocol("the mailboxes kept changing while they were listed".into()))
     }
 
     /// The newest `limit` ids in a mailbox with their keywords, and its (total, unread) counts.
