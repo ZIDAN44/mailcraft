@@ -3141,4 +3141,6 @@ count	occurrences	wystąpieniach
 	Turn on reminders	Włącz przypomnienia
 	Send a copy of every message to me	Wysyłaj mi kopię każdej wiadomości
 	Each message you send also goes to the address it's from, in Bcc	Każda wysyłana wiadomość trafia też, w polu UDW, na adres, z którego wychodzi
+	Keep replies with the message they answer	Przechowuj odpowiedzi razem z wiadomością, której dotyczą
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Odpowiedź na wiadomość z jednego z Twoich folderów trafia do tego folderu, a nie do folderu Wysłane. Odpowiedzi na wiadomości ze Skrzynki odbiorczej zostają w folderze Wysłane.
 	Save draft as PDF	Zapisz wersję roboczą jako PDF

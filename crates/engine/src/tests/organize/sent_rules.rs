@@ -165,3 +165,44 @@ fn the_first_copy_in_a_new_sent_folder_has_its_rules() {
     s.apply(Event::FolderChanged { account: id.clone(), folder: "Sent".into() });
     assert!(!s.take_jobs().iter().any(|j| matches!(j, Job::Apply { op: Op::Move { .. }, .. })));
 }
+
+/// Discussion 565: a reply sent goes where the message it answers is, when that's a folder of
+/// the user's own; one to mail in the Inbox, and a message that answers nothing, stay in Sent.
+#[test]
+fn a_reply_is_kept_with_the_message_it_answers() {
+    let mut s = sample_session("replies-in-folder");
+    s.apply(Event::FolderChanged { account: "sample".into(), folder: "Sent".into() });
+    let base =
+        |s: &Session, folder: &str| mailcraft_model::Summary::clone(&s.store.as_ref().unwrap().load_folder("sample", folder).unwrap().messages[0]);
+    let mut m = base(&s, "INBOX");
+    (m.key.folder, m.key.uid, m.message_id) = ("Projects".into(), 700, "kept@project.example".into());
+    file_in(&mut s, m, None);
+    let (inbox, project) = (base(&s, "INBOX"), base(&s, "Projects"));
+    assert!(!inbox.message_id.is_empty() && !project.message_id.is_empty());
+    let reply = |s: &mut Session, uid: u32, subject: &str, answers: &str| {
+        let mut m = base(s, "INBOX");
+        m.key.folder = "Sent".into();
+        m.key.uid = uid;
+        m.subject = subject.into();
+        m.message_id = format!("{uid}@sent.example");
+        m.in_reply_to = answers.into();
+        m.flags.seen = true;
+        m.date = NOW;
+        file_in(s, m, None);
+    };
+    reply(&mut s, 910, "Before it's on", &project.message_id);
+    assert!(subjects(&mut s, "Sent").contains(&"Before it's on".to_string()));
+    s.run("options.repliesInFolder", &json!({"on": true})).unwrap();
+    s.take_new_mail();
+    reply(&mut s, 911, "To a project", &project.message_id);
+    reply(&mut s, 912, "To the Inbox", &inbox.message_id);
+    reply(&mut s, 913, "To nothing", "");
+    reply(&mut s, 914, "To mail not here", "gone@nowhere.example");
+    let left = subjects(&mut s, "Sent");
+    for kept in ["Before it's on", "To the Inbox", "To nothing", "To mail not here"] {
+        assert!(left.contains(&kept.to_string()), "{kept}: {left:?}");
+    }
+    assert!(!left.contains(&"To a project".to_string()), "{left:?}");
+    assert!(subjects(&mut s, "Projects").contains(&"To a project".to_string()));
+    assert!(s.take_new_mail().is_empty(), "not announced");
+}

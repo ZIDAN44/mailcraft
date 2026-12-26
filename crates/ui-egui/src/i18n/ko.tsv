@@ -3127,4 +3127,6 @@ count	occurrences	회
 	Turn on reminders	미리 알림 켜기
 	Send a copy of every message to me	모든 메시지의 사본을 나에게 보내기
 	Each message you send also goes to the address it's from, in Bcc	보내는 각 메시지는 보낸 주소로도 숨은 참조로 전송됩니다
+	Keep replies with the message they answer	답장을 원본 메시지와 함께 보관
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	내 폴더에 있는 메시지에 대한 답장은 보낸 편지함이 아니라 그 폴더에 보관됩니다. 받은 편지함 메일에 대한 답장은 보낸 편지함에 남습니다.
 	Save draft as PDF	임시 보관 메시지를 PDF로 저장

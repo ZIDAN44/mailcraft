@@ -3133,4 +3133,6 @@ count	occurrences	次
 	Turn on reminders	打开提醒
 	Send a copy of every message to me	将每封邮件的副本发送给我
 	Each message you send also goes to the address it's from, in Bcc	您发送的每封邮件也会以密件抄送方式发到其发件地址
+	Keep replies with the message they answer	将答复与所答复的邮件放在一起
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	对您某个文件夹中邮件的答复会放入该文件夹，而不是“已发送邮件”。对收件箱中邮件的答复仍留在“已发送邮件”。
 	Save draft as PDF	将草稿另存为 PDF

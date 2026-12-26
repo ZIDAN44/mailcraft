@@ -3128,4 +3128,6 @@ count	occurrences	kez
 	Turn on reminders	Anımsatıcıları aç
 	Send a copy of every message to me	Her iletinin bir kopyasını bana gönder
 	Each message you send also goes to the address it's from, in Bcc	Gönderdiğiniz her ileti, gönderildiği adrese de Gizli olarak gider
+	Keep replies with the message they answer	Yanıtları yanıtladıkları iletiyle birlikte tut
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Klasörlerinizden birindeki iletiye verilen yanıt Gönderilmiş Öğeler yerine o klasöre konur. Gelen Kutusu'ndaki iletilere verilen yanıtlar Gönderilmiş Öğeler'de kalır.
 	Save draft as PDF	Taslağı PDF olarak kaydet

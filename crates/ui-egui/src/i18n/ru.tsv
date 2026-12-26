@@ -3141,4 +3141,6 @@ count	occurrences	повторений
 	Turn on reminders	Включить напоминания
 	Send a copy of every message to me	Отправлять мне копию каждого письма
 	Each message you send also goes to the address it's from, in Bcc	Каждое отправленное письмо приходит и на адрес, с которого оно отправлено, скрытой копией
+	Keep replies with the message they answer	Хранить ответы вместе с письмом, на которое они отвечают
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Ответ на письмо из вашей папки сохраняется в этой папке, а не в папке «Отправленные». Ответы на письма из папки «Входящие» остаются в папке «Отправленные».
 	Save draft as PDF	Сохранить черновик как PDF

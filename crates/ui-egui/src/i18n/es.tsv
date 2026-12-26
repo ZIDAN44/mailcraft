@@ -3128,4 +3128,6 @@ count	occurrences	repeticiones
 	Turn on reminders	Activar avisos
 	Send a copy of every message to me	Enviarme una copia de cada mensaje
 	Each message you send also goes to the address it's from, in Bcc	Cada mensaje que envíe va también a la dirección desde la que sale, en CCO
+	Keep replies with the message they answer	Guardar las respuestas con el mensaje que contestan
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	La respuesta a un mensaje de una de sus carpetas se guarda en esa carpeta, no en Elementos enviados. Las respuestas al correo de la Bandeja de entrada se quedan en Elementos enviados.
 	Save draft as PDF	Guardar borrador como PDF

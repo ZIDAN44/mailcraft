@@ -3123,4 +3123,6 @@ count	occurrences	tillfällen
 	Turn on reminders	Slå på påminnelser
 	Send a copy of every message to me	Skicka en kopia av varje meddelande till mig
 	Each message you send also goes to the address it's from, in Bcc	Varje meddelande du skickar går också till adressen det kommer från, som hemlig kopia
+	Keep replies with the message they answer	Behåll svar tillsammans med meddelandet de besvarar
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Ett svar på ett meddelande i en av dina mappar läggs i den mappen, inte i Skickat. Svar på e-post i Inkorg stannar i Skickat.
 	Save draft as PDF	Spara utkast som PDF

@@ -45,6 +45,7 @@ on GitHub.
 - Options › Mail: "One line above the original in replies" writes "On …, Zoe wrote:" in place of From, Sent, To and Subject (#575)
 - Right-click a calendar to turn its reminders off, such as one shared with you (#567)
 - **Send a copy of every message to me**, in Mail options, puts the address a message is from in its Bcc (#497)
+- **Keep replies with the message they answer**, in Mail options, files a reply in that message's folder (Discussion 565)
 - A message being written can be printed, and looked over with **Print preview**, from its **⋯** menu (#323)
 
 ### Changed

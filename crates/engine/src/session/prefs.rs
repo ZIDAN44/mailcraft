@@ -368,6 +368,9 @@ pub struct Prefs {
     pub attachment_reminder: bool,
     /// Every message sent goes to the address it's from too, in Bcc (issue #497).
     pub bcc_myself: bool,
+    /// A reply is kept in the folder of the message it answers, not in Sent (discussion 565), as
+    /// Outlook's "save the reply in the same folder": not for one in the Inbox.
+    pub replies_in_folder: bool,
     /// The interface's text size in percent (the comment on issue #267): everything in the
     /// window drawn larger or smaller, as a browser zooms; 100 is MailCraft's own.
     #[serde(default = "normal_text", skip_serializing_if = "is_normal_text", deserialize_with = "checked_text_size")]
@@ -708,6 +711,7 @@ impl Default for Prefs {
             reply_quoted: false,
             attachment_reminder: true,
             bcc_myself: false,
+            replies_in_folder: false,
             text_size: NORMAL_TEXT,
             close_to_tray: false,
             start_in_tray: false,

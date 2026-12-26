@@ -3124,4 +3124,6 @@ count	occurrences	回
 	Turn on reminders	アラームをオンにする
 	Send a copy of every message to me	すべてのメッセージのコピーを自分に送信する
 	Each message you send also goes to the address it's from, in Bcc	送信する各メッセージは、差出人のアドレスにも BCC で送られます
+	Keep replies with the message they answer	返信を元のメッセージと一緒に保存する
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	フォルダー内のメッセージへの返信は、送信済みアイテムではなくそのフォルダーに保存されます。受信トレイのメールへの返信は送信済みアイテムに残ります。
 	Save draft as PDF	下書きを PDF として保存

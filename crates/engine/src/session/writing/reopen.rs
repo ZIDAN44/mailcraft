@@ -173,6 +173,20 @@ impl Session {
         })
     }
 
+    /// Which of the messages with these Message-IDs (as [`norm_id`] gives them) `folder` has, as
+    /// this computer keeps its list: read from disk only when it isn't read already.
+    pub(in crate::session) fn held_messages(&self, account: &str, folder: &str, ids: &HashSet<String>) -> Vec<String> {
+        let held = |st: &FolderState| {
+            let ids_there =
+                st.messages.iter().filter_map(|m| ids.get(m.message_id.as_str()).cloned().or_else(|| ids.get(&norm_id(&m.message_id)).cloned()));
+            ids_there.collect()
+        };
+        match self.cache.get(&(account.to_string(), folder.to_string())) {
+            Some(st) => held(st),
+            None => self.store.as_ref().and_then(|s| s.load_folder(account, folder).ok()).map(|st| held(&st)).unwrap_or_default(),
+        }
+    }
+
     /// The message with Message-ID `id` (as [`norm_id`] gives it) in `folder` as this computer
     /// keeps its list.
     fn kept_with_id(&self, account: &str, folder: &str, id: &str) -> Option<MessageKey> {

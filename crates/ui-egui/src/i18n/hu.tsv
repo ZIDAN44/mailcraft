@@ -3128,4 +3128,6 @@ count	occurrences	előfordulás
 	Turn on reminders	Emlékeztetők bekapcsolása
 	Send a copy of every message to me	Másolat küldése nekem minden üzenetről
 	Each message you send also goes to the address it's from, in Bcc	Minden elküldött üzenet titkos másolatként arra a címre is megy, amelyről küldi
+	Keep replies with the message they answer	A válaszok tárolása a megválaszolt üzenettel
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Az egyik mappájában lévő üzenetre adott válasz abba a mappába kerül, nem az Elküldött elemek közé. A Beérkezett üzenetekre adott válaszok az Elküldött elemek között maradnak.
 	Save draft as PDF	Piszkozat mentése PDF-ként

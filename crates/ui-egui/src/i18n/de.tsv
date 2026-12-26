@@ -3128,4 +3128,6 @@ count	occurrences	Terminen
 	Turn on reminders	Erinnerungen einschalten
 	Send a copy of every message to me	Eine Kopie jeder Nachricht an mich senden
 	Each message you send also goes to the address it's from, in Bcc	Jede Nachricht, die Sie senden, geht auch als Bcc an die Adresse, von der sie kommt
+	Keep replies with the message they answer	Antworten bei der beantworteten Nachricht aufbewahren
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Eine Antwort auf eine Nachricht in einem Ihrer Ordner kommt in diesen Ordner, nicht in Gesendete Elemente. Antworten auf Nachrichten im Posteingang bleiben in Gesendete Elemente.
 	Save draft as PDF	Entwurf als PDF speichern

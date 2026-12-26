@@ -3123,4 +3123,6 @@ count	occurrences	forekomster
 	Turn on reminders	Slå påmindelser til
 	Send a copy of every message to me	Send en kopi af hver meddelelse til mig
 	Each message you send also goes to the address it's from, in Bcc	Hver meddelelse, du sender, går også til den adresse, den er fra, i Bcc
+	Keep replies with the message they answer	Behold svar sammen med den meddelelse, de besvarer
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Et svar på en meddelelse i en af dine mapper lægges i den mappe, ikke i Sendt post. Svar på mail i Indbakke bliver i Sendt post.
 	Save draft as PDF	Gem kladde som PDF

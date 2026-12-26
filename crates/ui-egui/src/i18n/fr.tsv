@@ -3128,4 +3128,6 @@ count	occurrences	occurrences
 	Turn on reminders	Activer les rappels
 	Send a copy of every message to me	M’envoyer une copie de chaque message
 	Each message you send also goes to the address it's from, in Bcc	Chaque message que vous envoyez va aussi à l’adresse d’où il part, en Cci
+	Keep replies with the message they answer	Garder les réponses avec le message auquel elles répondent
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	La réponse à un message d’un de vos dossiers va dans ce dossier, pas dans Éléments envoyés. Les réponses au courrier de la Boîte de réception restent dans Éléments envoyés.
 	Save draft as PDF	Enregistrer le brouillon en PDF

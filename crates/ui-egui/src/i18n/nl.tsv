@@ -3123,4 +3123,6 @@ count	occurrences	keer
 	Turn on reminders	Herinneringen inschakelen
 	Send a copy of every message to me	Een kopie van elk bericht naar mij sturen
 	Each message you send also goes to the address it's from, in Bcc	Elk bericht dat u verzendt, gaat ook als Bcc naar het adres waarvan het komt
+	Keep replies with the message they answer	Antwoorden bij het beantwoorde bericht bewaren
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Een antwoord op een bericht in een van uw mappen komt in die map, niet in Verzonden items. Antwoorden op berichten in Postvak IN blijven in Verzonden items.
 	Save draft as PDF	Concept opslaan als pdf

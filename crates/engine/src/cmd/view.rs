@@ -212,6 +212,13 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             bcc_myself,
             r#"{"on"?: bool (every message sent, replies and forwards too, goes to the address it's from in Bcc, unless it's there already)}"#
         ),
+        toggle!(
+            "options.repliesInFolder",
+            "Keep replies with the message they answer",
+            "File › Options › Mail",
+            replies_in_folder,
+            r#"{"on"?: bool (a reply sent is moved from Sent to the folder of the message it answers, unless that's in the Inbox)}"#
+        ),
         CommandSpec::new("spelling.addWord", "Add to dictionary", "Message editor › Spelling", |s, v| {
             let word = p::req_str(v, "word")?;
             let w = crate::session::dictionary_word(word).ok_or_else(|| CmdError::Params(format!("`{word}` isn't a word")))?;

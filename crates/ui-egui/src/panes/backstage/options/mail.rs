@@ -234,7 +234,7 @@ fn writing(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
             },
             acts,
         );
-        // Issue #497.
+        // Issue #497, and discussion 565.
         switch_row(
             s,
             ui,
@@ -245,6 +245,21 @@ fn writing(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
                 about: Some(tl!("Each message you send also goes to the address it's from, in Bcc")),
                 on: s.prefs.bcc_myself,
                 cmd: "options.bccMyself",
+            },
+            acts,
+        );
+        switch_row(
+            s,
+            ui,
+            t,
+            false,
+            Switch {
+                label: tl!("Keep replies with the message they answer"),
+                about: Some(tl!(
+                    "A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items."
+                )),
+                on: s.prefs.replies_in_folder,
+                cmd: "options.repliesInFolder",
             },
             acts,
         );

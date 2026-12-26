@@ -3132,4 +3132,6 @@ count	occurrences	مرات
 	Turn on reminders	تشغيل التذكيرات
 	Send a copy of every message to me	إرسال نسخة من كل رسالة إليّ
 	Each message you send also goes to the address it's from, in Bcc	تذهب كل رسالة ترسلها أيضًا إلى العنوان المرسلة منه، في نسخة مخفية
+	Keep replies with the message they answer	الاحتفاظ بالردود مع الرسالة التي ترد عليها
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	الرد على رسالة في أحد مجلداتك يوضع في ذلك المجلد، وليس في العناصر المرسلة. تبقى الردود على بريد علبة الوارد في العناصر المرسلة.
 	Save draft as PDF	حفظ المسودة كملف PDF

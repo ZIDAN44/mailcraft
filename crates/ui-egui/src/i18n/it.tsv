@@ -3127,4 +3127,6 @@ count	occurrences	ripetizioni
 	Turn on reminders	Attiva promemoria
 	Send a copy of every message to me	Invia a me una copia di ogni messaggio
 	Each message you send also goes to the address it's from, in Bcc	Ogni messaggio che invii va anche all'indirizzo da cui parte, in Ccn
+	Keep replies with the message they answer	Conserva le risposte con il messaggio a cui rispondono
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	La risposta a un messaggio in una delle tue cartelle va in quella cartella, non in Posta inviata. Le risposte ai messaggi in Posta in arrivo restano in Posta inviata.
 	Save draft as PDF	Salva bozza come PDF

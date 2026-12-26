@@ -3127,4 +3127,6 @@ count	occurrences	apariții
 	Turn on reminders	Activează mementourile
 	Send a copy of every message to me	Trimite-mi o copie a fiecărui mesaj
 	Each message you send also goes to the address it's from, in Bcc	Fiecare mesaj trimis ajunge și la adresa de la care pleacă, în Bcc
+	Keep replies with the message they answer	Păstrează răspunsurile cu mesajul la care răspund
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Răspunsul la un mesaj dintr-unul din dosarele dvs. merge în acel dosar, nu în Elemente trimise. Răspunsurile la mesajele din Inbox rămân în Elemente trimise.
 	Save draft as PDF	Salvează ciorna ca PDF
