@@ -49,12 +49,8 @@ impl Session {
             if self.account(account).is_none() {
                 continue;
             }
-            // Not others' calendars, nor ones subscribed to (a holiday list's alarms are its own).
-            let own = |c: &&mailcraft_model::pim::CalendarInfo| {
-                mailcraft_model::pim::shared_calendar_owner(&c.id).is_none() && !mailcraft_model::pim::is_web_calendar(&c.id)
-            };
-            // Nor those left out of the list of calendars (issue #496).
-            for cal in p.calendars.iter().filter(own).filter(|c| self.calendar_listed(account, &c.id)) {
+            // Not those left out of the list of calendars (issue #496).
+            for cal in p.calendars.iter().filter(|c| self.calendar_reminds(account, &c.id) && self.calendar_listed(account, &c.id)) {
                 // Only the series with a reminder somewhere (an exception may have its own).
                 let with: std::collections::BTreeSet<&str> = p
                     .events
@@ -120,6 +116,35 @@ impl Session {
         out.dedup_by(|a, b| a.key == b.key);
         out.truncate(REMINDERS_MAX);
         out
+    }
+
+    /// Whether a calendar's events remind here: not others' calendars, nor ones subscribed to (a
+    /// holiday list's alarms are its own), nor one told not to (issue #567).
+    pub fn calendar_reminds(&self, account: &str, calendar: &str) -> bool {
+        Session::can_remind(calendar) && !self.prefs.silent_calendars.contains(&Session::calendar_key(account, calendar))
+    }
+
+    /// Whether a calendar's events can remind here at all.
+    pub fn can_remind(calendar: &str) -> bool {
+        mailcraft_model::pim::shared_calendar_owner(calendar).is_none() && !mailcraft_model::pim::is_web_calendar(calendar)
+    }
+
+    /// Have a calendar's events remind here, or not (`on`; `None`: the other way). Kept on this
+    /// computer: the reminders in a calendar shared by others are theirs too.
+    pub fn set_calendar_reminds(&mut self, account: &str, named: &str, on: Option<bool>) -> CmdResult {
+        let found = self.pim.get(account).map(|p| super::calendar_named(p, named)).transpose()?.flatten().map(|c| c.id.clone());
+        let id = found.ok_or_else(|| CmdError::Params(format!("no calendar `{named}` in `{account}`")))?;
+        if !Session::can_remind(&id) {
+            return Err(CmdError::Params(format!("`{named}` never reminds: it's someone else's, or subscribed to by its link")));
+        }
+        let on = on.unwrap_or(!self.calendar_reminds(account, &id));
+        let key = Session::calendar_key(account, &id);
+        if on {
+            self.prefs.silent_calendars.remove(&key);
+        } else {
+            self.prefs.silent_calendars.insert(key);
+        }
+        Ok(serde_json::json!({"account": account, "calendar": id, "on": on}))
     }
 
     /// Dismiss reminders: the one named by `key`, or every one due at `now` (`None`).

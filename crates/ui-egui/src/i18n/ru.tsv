@@ -3137,3 +3137,5 @@ count	occurrences	повторений
 	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	В ответах указано, когда отправлено сообщение и кто его написал, вместо полей От, Отправлено, Кому и Тема.
 	Mark the original in replies	Отмечать исходное сообщение в ответах
 	The original has a line at its left. Press Enter in it to write between its paragraphs.	Слева от исходного сообщения проведена линия. Нажмите в нём Enter, чтобы писать между абзацами.
+	Turn off reminders	Отключить напоминания
+	Turn on reminders	Включить напоминания

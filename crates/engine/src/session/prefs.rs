@@ -196,6 +196,9 @@ pub struct Prefs {
     /// Calendars left out of the calendar's side pane as well (issue #496), named as those.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub unlisted_calendars: BTreeSet<String>,
+    /// Calendars whose events don't remind here (issue #567), named as those.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub silent_calendars: BTreeSet<String>,
     /// Day and week show each calendar in a column of its own (Outlook's side-by-side view)
     /// rather than all of them together.
     pub calendars_side_by_side: bool,
@@ -638,6 +641,7 @@ impl Default for Prefs {
             tasks_list: None,
             hidden_calendars: BTreeSet::new(),
             unlisted_calendars: BTreeSet::new(),
+            silent_calendars: BTreeSet::new(),
             calendars_side_by_side: false,
             schedule_work_hours: false,
             calendar_months: 1,

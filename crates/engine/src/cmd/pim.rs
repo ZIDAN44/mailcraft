@@ -391,6 +391,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.set_default_calendar(p::str(v, "account"), p::str(v, "calendar").unwrap_or_default())
         }).on_shown_account()
         .params(r#"{"account"?: string, "calendar": string (id or name; "" for the account's own)}"#),
+        CommandSpec::new("calendar.reminders", "Turn off reminders", "Calendar › Calendars", |s, v| {
+            s.set_calendar_reminds(p::req_str(v, "account")?, p::req_str(v, "calendar")?, p::bool(v, "on"))
+        })
+        .params(r#"{"account": string, "calendar": string (id or name), "on"?: bool (default: the other way; false: none of its events reminds here)}"#),
         CommandSpec::new("calendar.moveLocal", "Move events to the server's calendar", "Calendar › Calendars", |s, v| {
             s.move_local_events(p::str(v, "account"), p::str(v, "calendar"))
         }).on_shown_account()

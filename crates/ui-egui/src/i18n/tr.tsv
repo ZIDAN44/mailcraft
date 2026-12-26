@@ -3124,3 +3124,5 @@ count	occurrences	kez
 	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	Yanıtlar; Kimden, Gönderildi, Kime ve Konu yerine iletinin ne zaman gönderildiğini ve kimin yazdığını belirtir.
 	Mark the original in replies	Yanıtlarda özgün iletiyi işaretle
 	The original has a line at its left. Press Enter in it to write between its paragraphs.	Özgün iletinin solunda bir çizgi bulunur. Paragraflarının arasına yazmak için içindeyken Enter’a basın.
+	Turn off reminders	Anımsatıcıları kapat
+	Turn on reminders	Anımsatıcıları aç

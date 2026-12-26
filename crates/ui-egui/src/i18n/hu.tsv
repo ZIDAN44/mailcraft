@@ -3124,3 +3124,5 @@ count	occurrences	előfordulás
 	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	A válaszok azt írják, mikor küldték az üzenetet és ki írta, a Feladó, Elküldve, Címzett és Tárgy helyett.
 	Mark the original in replies	Az eredeti megjelölése a válaszokban
 	The original has a line at its left. Press Enter in it to write between its paragraphs.	Az eredeti bal oldalán egy vonal van. Nyomjon Entert benne, ha a bekezdései közé szeretne írni.
+	Turn off reminders	Emlékeztetők kikapcsolása
+	Turn on reminders	Emlékeztetők bekapcsolása

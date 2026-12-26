@@ -43,6 +43,7 @@ on GitHub.
 - In **Tasks**, drag a task to another heading and it takes what that stands for, as in Outlook: its status, priority, category, task list or due day, by how the list is arranged. A task's right-click menu has **Status** too (#325).
 - Options › Mail: "Mark the original in replies" puts a line at the left of the message you answer (`> ` in plain text); Enter in it makes room for your own words between its paragraphs (#572)
 - Options › Mail: "One line above the original in replies" writes "On …, Zoe wrote:" in place of From, Sent, To and Subject (#575)
+- Right-click a calendar to turn its reminders off, such as one shared with you (#567)
 
 ### Changed
 
