@@ -44,6 +44,7 @@ pub(super) fn with_cell<R>(
 fn cell_editor(compose: u64, n: usize) -> rich_edit::Editor {
     let mut ed = rich_edit::Editor::new(cell_id(compose, n));
     ed.min_height = Some(0.0);
+    ed.own_lines = Some(Vec::new());
     ed
 }
 
@@ -218,11 +219,28 @@ pub(super) fn show(s: &Session, st: &mut UiState, ui: &mut Ui, c: &mut Compose, 
     let texts = q.cell_texts();
     let mut cells = Cells { c, texts, index, eds, tokens: t, changed: Vec::new(), focus: None };
     let mut shown: Vec<String> = Vec::new();
-    let width = ui.available_width();
+    // Quoted (issue #572): a line at its left, but beside one's own words in it.
+    let (top, left) = (ui.cursor().top(), ui.max_rect().left());
+    let room = if q.quoted { rich_edit::cited::ROOM } else { 0.0 };
+    let width = ui.available_width() - room;
     let allowed = s.pictures_allowed();
     {
         let mut body = Body { s, key: &q.key, p: &q.parsed, allowed, shown: &mut shown, acts, cells: Some(&mut cells), held: None };
-        body.blocks(st, ui, &q.blocks, width, theme::surface_rgb(&t), mime::layout::Align::Left, 0);
+        let mut draw = |ui: &mut Ui| body.blocks(st, ui, &q.blocks, width, theme::surface_rgb(&t), mime::layout::Align::Left, 0);
+        if q.quoted {
+            let at = egui::Rect::from_min_max(egui::pos2(left + room, top), ui.max_rect().max);
+            ui.scope_builder(egui::UiBuilder::new().max_rect(at), draw);
+        } else {
+            draw(ui);
+        }
+    }
+    if q.quoted {
+        let outer = q.outer();
+        let mut own: Vec<egui::Rangef> = Vec::new();
+        for n in (0..outer.len()).filter(|n| outer.get(*n) == Some(&true)) {
+            own.extend(cells.eds.get(&(cells.c.id, n)).and_then(|ed| ed.own_lines.as_ref()).into_iter().flatten());
+        }
+        rich_edit::cited::line(ui, &t, left + room / 2.0 - 1.0, top, ui.min_rect().bottom(), &own);
     }
     let (changed, focus) = (std::mem::take(&mut cells.changed), cells.focus);
     drop(q);

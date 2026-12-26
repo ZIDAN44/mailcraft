@@ -3118,3 +3118,8 @@ count	occurrences	ripetizioni
 	Redo (Ctrl+Y)	Ripeti (Ctrl+Y)
 	Ctrl+Z	Ctrl+Z
 	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	Il {date}, {name} ha scritto:
+	One line above the original in replies	Una riga sopra l’originale nelle risposte
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	Le risposte indicano quando è stato inviato il messaggio e chi l’ha scritto, al posto di Da, Inviato, A e Oggetto.
+	Mark the original in replies	Contrassegna l’originale nelle risposte
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	L’originale ha una linea a sinistra. Premere Invio al suo interno per scrivere tra i paragrafi.

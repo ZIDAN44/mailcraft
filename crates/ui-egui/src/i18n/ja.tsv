@@ -3115,3 +3115,8 @@ count	occurrences	回
 	Redo (Ctrl+Y)	やり直し (Ctrl+Y)
 	Ctrl+Z	Ctrl+Z
 	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	{date}、{name}さんが書きました：
+	One line above the original in replies	返信で元のメッセージの上を1行にする
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	差出人、送信日時、宛先、件名の代わりに、送信日時と書いた人を1行で示します。
+	Mark the original in replies	返信で元のメッセージに印を付ける
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	元のメッセージの左に線が付きます。その中で Enter キーを押すと、段落の間に書き込めます。

@@ -3114,3 +3114,8 @@ count	occurrences	keer
 	Redo (Ctrl+Y)	Opnieuw (Ctrl+Y)
 	Ctrl+Z	Ctrl+Z
 	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	Op {date} schreef {name}:
+	One line above the original in replies	Eén regel boven het origineel in antwoorden
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	Antwoorden vermelden wanneer het bericht is verzonden en wie het schreef, in plaats van Van, Verzonden, Aan en Onderwerp.
+	Mark the original in replies	Het origineel markeren in antwoorden
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	Het origineel heeft een lijn aan de linkerkant. Druk er op Enter om tussen de alinea’s te schrijven.

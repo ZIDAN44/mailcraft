@@ -123,7 +123,7 @@ pub(crate) fn apply(ed: &mut Editor, c: &mut Compose, op: Op) {
         Op::Align(a) => c.styles.relayout(&c.body, sel, |p| p.align = a),
         Op::Indent => c.styles.relayout(&c.body, sel, |p| p.indent = p.indent.saturating_add(1)),
         Op::Outdent => c.styles.relayout(&c.body, sel, |p| p.indent = p.indent.saturating_sub(1)),
-        Op::Clear => c.styles.relayout(&c.body, sel, |p| *p = rich::Para { rule: p.rule, ..Default::default() }),
+        Op::Clear => c.styles.relayout(&c.body, sel, |p| *p = rich::Para { rule: p.rule, quote: p.quote, ..Default::default() }),
         _ => {}
     }
     c.plain = false;

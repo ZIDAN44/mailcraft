@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 
 use mime::layout::{Block, cell_text, text_blocks};
-use mime::rich::{self, Styles};
+use mime::rich::{self, Styles, cited};
 
 use super::*;
 
@@ -28,6 +28,10 @@ pub struct Quote {
     /// The blocks of text changed here, by their place ([`text_blocks`]): text and styles.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub edits: BTreeMap<usize, (String, Styles)>,
+    /// It's quoted (issue #572): a line at its left, but beside what's written between its
+    /// paragraphs ([`mime::rich::cited`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub quoted: bool,
 }
 
 impl Quote {
@@ -43,10 +47,49 @@ impl Quote {
             key,
             parsed: original,
             blocks,
-            html: mime::quote_html(html, given, &parsed.trackers.pictures),
+            html: cited::unmarked(&mime::quote_html(html, given, &parsed.trackers.pictures)),
             given: given.to_vec(),
             edits: BTreeMap::new(),
+            quoted: false,
         })
+    }
+
+    /// The original of a reply saved with it (`html`, what [`Quote::html`] gave), of message
+    /// `key` parsed as `p`.
+    pub(super) fn reopened(key: MessageKey, p: &mime::Parsed, html: String) -> Quote {
+        let (html, quoted, own) = match cited::unquoted(&html) {
+            Some((html, own)) => (html, true, own),
+            None => (html, false, false),
+        };
+        let parsed = mime::with_html(p, &html);
+        let blocks = if parsed.layout.is_empty() { vec![Block::Text(parsed.rich.clone())] } else { parsed.layout.clone() };
+        let mut q = Quote { key, parsed, blocks, html, quoted, ..Default::default() };
+        if own {
+            // One's own words in it, marked in its text.
+            for (n, (text, styles)) in q.cell_texts().into_iter().enumerate() {
+                if let Some((text, mut styles, lines)) = cited::take_marks(&text, &styles) {
+                    for (para, mine) in styles.paras.iter_mut().zip(lines) {
+                        para.quote &= !mine;
+                    }
+                    q.edits.insert(n, (text, styles));
+                }
+            }
+            q.html = q.html.replace(cited::MARK, "");
+        }
+        q
+    }
+
+    /// Which blocks of text stand in the original itself, not in a table's cell: what's written
+    /// between their paragraphs can stand outside the quote.
+    pub fn outer(&self) -> Vec<bool> {
+        let mut out = Vec::new();
+        for b in &self.blocks {
+            match b {
+                Block::Text(_) => out.push(true),
+                Block::Table(_) => out.resize(out.len() + text_blocks(std::slice::from_ref(b)).len(), false),
+            }
+        }
+        out
     }
 
     /// How many blocks of text it has.
@@ -59,7 +102,10 @@ impl Quote {
         if let Some(e) = self.edits.get(&n) {
             return Some(e.clone());
         }
-        text_blocks(&self.blocks).get(n).map(|(lines, align)| cell_text(lines, *align))
+        let (lines, align) = *text_blocks(&self.blocks).get(n)?;
+        let (text, mut styles) = cell_text(lines, align);
+        styles.set_quoted(self.quoted && self.outer().get(n) == Some(&true));
+        Some((text, styles))
     }
 
     /// Every block of text as [`Quote::cell`] gives it, in one walk of its layout (the editor
@@ -67,31 +113,90 @@ impl Quote {
     pub fn cell_texts(&self) -> Vec<(String, Styles)> {
         text_blocks(&self.blocks)
             .into_iter()
+            .zip(self.outer())
             .enumerate()
-            .map(|(n, (lines, align))| self.edits.get(&n).cloned().unwrap_or_else(|| cell_text(lines, align)))
+            .map(|(n, ((lines, align), outer))| {
+                self.edits.get(&n).cloned().unwrap_or_else(|| {
+                    let (text, mut styles) = cell_text(lines, align);
+                    styles.set_quoted(self.quoted && outer);
+                    (text, styles)
+                })
+            })
             .collect()
     }
 
     /// Its text, for the plain-text twin: each block of text on lines of its own.
     pub fn text(&self) -> String {
-        self.cell_texts().into_iter().map(|(t, s)| rich::to_text(&t, &s)).filter(|t| !t.trim().is_empty()).collect::<Vec<_>>().join("\n")
+        let cells = self.cell_texts().into_iter().zip(self.outer()).filter(|((t, _), _)| !t.trim().is_empty());
+        cells
+            .map(|((t, mut s), outer)| {
+                if self.quoted && !outer {
+                    s.set_quoted(true);
+                }
+                rich::to_text(&t, &s)
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     /// Its HTML as it goes out: as it came, or with its changed text written into its layout.
     pub fn html(&self) -> String {
         if self.edits.is_empty() {
-            return self.html.clone();
+            return if self.quoted { cited::quoted(&self.html) } else { self.html.clone() };
         }
         let blocks = text_blocks(&self.blocks);
-        let out = mime::layout::to_html(&self.blocks, &mut |n| {
+        let cell = |n: usize| {
             let (t, s) = match self.edits.get(&n) {
                 Some(e) => e.clone(),
                 None => blocks.get(n).map(|(lines, _)| rich::from_rich(lines)).unwrap_or_default(),
             };
-            rich::to_html(&t, &s)
-        });
+            (t, s)
+        };
+        let out = if self.quoted {
+            self.quoted_html(&cell)
+        } else {
+            mime::layout::to_html(&self.blocks, &mut |n| {
+                let (t, s) = cell(n);
+                rich::to_html(&t, &s)
+            })
+        };
         // Pictures behind its boxes under this message's `cid:`s, as the HTML that came.
         mime::quote_html(&out, &self.given, &[])
+    }
+
+    /// Its changed text (`cell`) in its layout, quoted, one's own words between its paragraphs
+    /// outside the quote.
+    fn quoted_html(&self, cell: &dyn Fn(usize) -> (String, Styles)) -> String {
+        let (mut out, mut part, mut n) = (String::new(), String::new(), 0usize);
+        for b in &self.blocks {
+            let here = std::slice::from_ref(b);
+            if matches!(b, Block::Table(_)) {
+                part.push_str(&mime::layout::to_html(here, &mut |i| {
+                    let (t, s) = cell(n + i);
+                    rich::to_html(&t, &s)
+                }));
+            } else {
+                let (text, mut styles) = cell(n);
+                if !self.edits.contains_key(&n) {
+                    styles.set_quoted(true);
+                }
+                for (quoted, t, s) in cited::runs(&text, &styles) {
+                    if quoted {
+                        part.push_str(&rich::to_html(&t, &s));
+                        continue;
+                    }
+                    if !part.is_empty() {
+                        out.push_str(&cited::quoted(&std::mem::take(&mut part)));
+                    }
+                    out.push_str(&cited::own_words(&rich::to_html(&t, &s)));
+                }
+            }
+            n += text_blocks(here).len();
+        }
+        if !part.is_empty() {
+            out.push_str(&cited::quoted(&part));
+        }
+        out
     }
 
     /// The `cid:`s of the pictures it shows (their pictures go with the message).

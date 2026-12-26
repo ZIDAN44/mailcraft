@@ -41,6 +41,8 @@ on GitHub.
 - What an organisation knows of each person fills its signature's placeholders with nothing for them to type: `details` in the profile, or `SignatureTitle`, `SignaturePhone` and the like for each user by Group Policy (Group Policy Preferences, a logon script), a configuration profile on macOS, or `/etc/mailcraft/users/<login name>.json` on Linux. **File › Info** shows them; what the person types goes first, unless the signature is locked (#479).
 - An organisation's profile can preset each person's own account (`accounts.preset`, with `{user}` for the login name, or `AccountAddress` for each user): MailCraft starts with **Add account** filled in, and only the password is left to type. Locked, the account can't be removed nor its address changed (#478).
 - In **Tasks**, drag a task to another heading and it takes what that stands for, as in Outlook: its status, priority, category, task list or due day, by how the list is arranged. A task's right-click menu has **Status** too (#325).
+- Options › Mail: "Mark the original in replies" puts a line at the left of the message you answer (`> ` in plain text); Enter in it makes room for your own words between its paragraphs (#572)
+- Options › Mail: "One line above the original in replies" writes "On …, Zoe wrote:" in place of From, Sent, To and Subject (#575)
 
 ### Changed
 

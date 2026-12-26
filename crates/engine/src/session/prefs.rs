@@ -349,6 +349,12 @@ pub struct Prefs {
     /// A signature put in starts with the `-- ` line (RFC 3676's delimiter, which mail programs
     /// find a signature by); off (#354), it goes in as Outlook puts one, without.
     pub signature_line: bool,
+    /// A reply has one line over the original ("On …, Zoe wrote:") in place of From, Sent, To
+    /// and Subject (issue #575).
+    pub reply_one_line: bool,
+    /// A reply's original is quoted: a line at its left, `> ` in plain text (issue #572), as
+    /// Outlook's "Prefix each line of the original message" and Thunderbird's quotes.
+    pub reply_quoted: bool,
     /// A message whose text says something is attached ("see attached") but that has nothing
     /// attached is held before it's sent, to look at (issue #406), as Outlook's attachment
     /// reminder. On at first.
@@ -687,6 +693,8 @@ impl Default for Prefs {
             compose_size: None,
             compose_html: false,
             signature_line: true,
+            reply_one_line: false,
+            reply_quoted: false,
             attachment_reminder: true,
             text_size: NORMAL_TEXT,
             close_to_tray: false,

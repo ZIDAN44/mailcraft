@@ -54,6 +54,9 @@ pub fn mail_words() -> MailWords {
             cc: tl!("Cc:").into(),
             subject: tl!("Subject:").into(),
             date: super::date,
+            // In place of those four, when that's chosen (issue #575).
+            wrote: tl!("On {date}, {name} wrote:").into(),
+            ..Default::default()
         },
     }
 }
@@ -128,6 +131,10 @@ mod tests {
                 assert_eq!(label(&format!("{text} x")), Some((field, text.len())), "{}: {text}", lang.code());
                 assert!(!text.contains('\n'), "{}: {text}", lang.code());
             }
+            // The one line in their place is told from what's written.
+            let line = q.wrote.replace("{date}", &(q.date)("Wed 14.10.2026 12:00")).replace("{name}", "Zoe Park");
+            assert!(!line.contains('{') && line.contains("Zoe Park"), "{}: {line}", lang.code());
+            assert!(mailcraft_engine::model::messages::quoted::says_wrote(&line), "{}: {line}", lang.code());
         }
         set_current(Lang::from_code("de").expect("German"));
         let de = mail_words().quote;

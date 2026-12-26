@@ -3127,3 +3127,8 @@ count	occurrences	次
 	Redo (Ctrl+Y)	取消復原 (Ctrl+Y)
 	Ctrl+Z	Ctrl+Z
 	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	{name} 於 {date} 寫道：
+	One line above the original in replies	回覆時原始郵件上方只顯示一行
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	回覆會註明郵件的傳送時間和作者，而不顯示寄件者、傳送時間、收件者和主旨。
+	Mark the original in replies	回覆時標記原始郵件
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	原始郵件左側有一條線。在其中按 Enter 可在段落之間書寫。

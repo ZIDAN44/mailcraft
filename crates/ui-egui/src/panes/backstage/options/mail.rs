@@ -193,6 +193,33 @@ fn writing(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
             },
             acts,
         );
+        // Issues #575 and #572: what a reply has over and beside the original.
+        switch_row(
+            s,
+            ui,
+            t,
+            false,
+            Switch {
+                label: tl!("One line above the original in replies"),
+                about: Some(tl!("Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.")),
+                on: s.prefs.reply_one_line,
+                cmd: "options.replyOneLine",
+            },
+            acts,
+        );
+        switch_row(
+            s,
+            ui,
+            t,
+            false,
+            Switch {
+                label: tl!("Mark the original in replies"),
+                about: Some(tl!("The original has a line at its left. Press Enter in it to write between its paragraphs.")),
+                on: s.prefs.reply_quoted,
+                cmd: "options.replyQuoted",
+            },
+            acts,
+        );
         // Issue #406: held before sending when the text says a file goes and none does.
         switch_row(
             s,

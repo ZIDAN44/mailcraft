@@ -3119,3 +3119,8 @@ count	occurrences	ocorrências
 	Redo (Ctrl+Y)	Refazer (Ctrl+Y)
 	Ctrl+Z	Ctrl+Z
 	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	Em {date}, {name} escreveu:
+	One line above the original in replies	Uma linha acima do original nas respostas
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	As respostas dizem quando a mensagem foi enviada e quem a escreveu, em vez de De, Enviado, Para e Assunto.
+	Mark the original in replies	Marcar o original nas respostas
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	O original tem uma linha à esquerda. Pressione Enter nele para escrever entre os parágrafos.

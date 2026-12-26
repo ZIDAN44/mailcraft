@@ -185,6 +185,20 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             r#"{"on"?: bool (a signature put in starts with the `-- ` line; off, it goes in without one, as Outlook puts it)}"#
         ),
         toggle!(
+            "options.replyOneLine",
+            "One line above the original in replies",
+            "File › Options › Mail",
+            reply_one_line,
+            r#"{"on"?: bool (a reply has "On …, Zoe wrote:" over the original, not From, Sent, To and Subject)}"#
+        ),
+        toggle!(
+            "options.replyQuoted",
+            "Mark the original in replies",
+            "File › Options › Mail",
+            reply_quoted,
+            r#"{"on"?: bool (the original in a reply has a line at its left, `> ` in plain text)}"#
+        ),
+        toggle!(
             "options.attachmentReminder",
             "Remind me of attachments I mention",
             "File › Options › Mail",

@@ -3123,3 +3123,8 @@ count	occurrences	مرات
 	Redo (Ctrl+Y)	إعادة (Ctrl+Y)
 	Ctrl+Z	Ctrl+Z
 	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	في {date}، كتب {name}:
+	One line above the original in replies	سطر واحد فوق الرسالة الأصلية في الردود
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	تذكر الردود وقت إرسال الرسالة ومن كتبها، بدلاً من: من، وتاريخ الإرسال، وإلى، والموضوع.
+	Mark the original in replies	تمييز الرسالة الأصلية في الردود
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	يظهر خط على يسار الرسالة الأصلية. اضغط Enter داخلها للكتابة بين فقراتها.

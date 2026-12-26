@@ -96,12 +96,16 @@ impl Session {
         // Written in HTML, the original goes as it came, its columns and all (the editor's text
         // has no tables), after who sent it to whom and when, which stay the text's.
         let html = raw.as_deref().filter(|_| parsed.had_html).and_then(mime::html_body).unwrap_or_default();
-        let quote = Quote::of(r.key.clone(), original, &parsed, &given, &html).map(Arc::new);
+        let mut words = self.mail_words.quote.clone();
+        // A forward stays as Outlook's, whoever it goes to reading who wrote what to whom.
+        words.one_line = mode != ReplyMode::Forward && self.prefs.reply_one_line;
+        words.quoted = mode != ReplyMode::Forward && self.prefs.reply_quoted;
+        let quote = Quote::of(r.key.clone(), original, &parsed, &given, &html).map(|q| Arc::new(Quote { quoted: words.quoted, ..q }));
         let me = self.me_replying(&account, &from);
         let (d, styles) = if quote.is_some() {
-            mime::reply_head_doc(&parsed, mode, &me, &self.clock, &self.mail_words.quote, sig)
+            mime::reply_head_doc(&parsed, mode, &me, &self.clock, &words, sig)
         } else {
-            mime::reply_doc(&parsed, mode, &me, &self.clock, &self.mail_words.quote, sig)
+            mime::reply_doc(&parsed, mode, &me, &self.clock, &words, sig)
         };
         let id = self.fresh_id();
         let read_receipt = self.read_receipt_from(&account);

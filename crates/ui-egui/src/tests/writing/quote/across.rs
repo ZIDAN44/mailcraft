@@ -197,3 +197,99 @@ fn the_original_stands_right_under_a_short_text() {
     let gap = top.expect("the original") - text.max.y;
     assert!((0.0..40.0).contains(&gap), "{gap} between them");
 }
+
+/// Issue #572: with the original marked, Enter in the middle of one of its paragraphs parts it
+/// around a line of one's own, the cursor in it, what's typed there not quoted; Undo joins it.
+#[test]
+fn enter_in_a_marked_original_makes_room_for_ones_own_words() {
+    let (ctx, mut a, _) = reply("cited-enter");
+    a.run("compose.discard", json!({}));
+    a.run("options.replyQuoted", json!({"on": true}));
+    a.run("mail.reply", json!({}));
+    // Mail with its text outside any table (the newsletter's is all in them).
+    let c = a.session.compose.as_mut().unwrap();
+    let line = |t: &str| vec![mailcraft_engine::mime::Span { text: t.into(), ..Default::default() }];
+    std::sync::Arc::make_mut(c.quote.as_mut().unwrap()).blocks =
+        vec![mailcraft_engine::mime::layout::Block::Text(vec![line("First words"), line("Second")])];
+    frame(&ctx, &mut a, vec![]);
+    frame(&ctx, &mut a, vec![]);
+    let c = a.session.compose.as_ref().unwrap();
+    let (id, q) = (c.id, c.quote.clone().unwrap());
+    assert!(q.quoted && q.outer() == [true]);
+    let n = 0;
+    let was = cell(&a, n);
+    put(&ctx, &mut a, id, Some(n), 2);
+    frame(&ctx, &mut a, vec![key(Key::Enter, Modifiers::NONE)]);
+    frame(&ctx, &mut a, vec![Event::Text("Mine".into())]);
+    frame(&ctx, &mut a, vec![]);
+    let (t, st) = a.session.compose.as_ref().unwrap().quote.as_ref().unwrap().cell(n).unwrap();
+    assert_eq!(t, format!("{}\nMine\n{}", &was[..2], &was[2..]));
+    assert_eq!([0, 1, 2].map(|l| st.para(l).quote), [true, false, true]);
+    let own = a.ui.quote_editors[&(id, n)].own_lines.clone().unwrap();
+    assert_eq!(own.len(), 1, "the line at the left stops beside it: {own:?}");
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![key(Key::Z, Modifiers::COMMAND)]);
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert_eq!(cell(&a, n), was);
+}
+
+/// Found in review: what was undone in one box came back in place of what was undone last in
+/// another; and typing here, there and here again within a second was undone out of order.
+#[test]
+fn only_what_was_undone_last_is_done_again() {
+    let (ctx, mut a, id) = reply("redo-across");
+    let was = (text(&a), cell(&a, 0));
+    let now = |a: &MailApp| (text(a), cell(a, 0));
+    let typed = |a: &mut MailApp, n: Option<usize>, t: &str| {
+        put(&ctx, a, id, n, 0);
+        frame(&ctx, a, vec![Event::Text(t.into())]);
+        frame(&ctx, a, vec![]);
+    };
+    let press = |a: &mut MailApp, k: Key| {
+        frame(&ctx, a, vec![key(k, Modifiers::COMMAND)]);
+        frame(&ctx, a, vec![]);
+    };
+    typed(&mut a, None, "A");
+    typed(&mut a, Some(0), "B");
+    press(&mut a, Key::Z);
+    typed(&mut a, None, "C");
+    press(&mut a, Key::Z);
+    press(&mut a, Key::Y);
+    assert_eq!(now(&a), (format!("CA{}", was.0), was.1.clone()), "C alone");
+    press(&mut a, Key::Y);
+    assert_eq!(now(&a), (format!("CA{}", was.0), was.1.clone()), "B is gone for good");
+    // Here, there and here again at once: undone in that order.
+    typed(&mut a, Some(0), "D");
+    typed(&mut a, None, "E");
+    press(&mut a, Key::Z);
+    assert_eq!(now(&a), (format!("CA{}", was.0), format!("D{}", was.1)));
+}
+
+/// Found in review: with the original marked and the message sent as plain text, or with
+/// something in the original selected, what Enter made room for went out quoted.
+#[test]
+fn enter_in_a_marked_original_is_ones_own_in_plain_text_too() {
+    let (ctx, mut a, _) = reply("cited-plain");
+    a.run("compose.discard", json!({}));
+    a.run("options.replyQuoted", json!({"on": true}));
+    let key_of = a.session.list.iter().find(|m| m.subject == "Sound mix, version 3").map(|m| m.key.to_id()).expect("plain mail");
+    a.run("list.open", json!({"key": key_of}));
+    for (plain, selected) in [(true, 0), (false, 2)] {
+        a.run("mail.reply", json!({}));
+        a.session.compose.as_mut().unwrap().plain = plain;
+        frame(&ctx, &mut a, vec![]);
+        frame(&ctx, &mut a, vec![]);
+        let c = a.session.compose.as_ref().unwrap();
+        let (id, end) = (c.id, c.body.trim_end().chars().count());
+        a.ui.editor.as_mut().unwrap().refocus = Some(end - selected..end);
+        frame(&ctx, &mut a, vec![]);
+        frame(&ctx, &mut a, vec![]);
+        frame(&ctx, &mut a, vec![key(Key::Enter, Modifiers::NONE)]);
+        frame(&ctx, &mut a, vec![Event::Text("Mine".into())]);
+        frame(&ctx, &mut a, vec![]);
+        let (sent, ..) = a.session.compose.as_ref().unwrap().bodies();
+        assert!(sent.contains("\nMine") && !sent.contains("> Mine"), "{plain} {selected} {id}: {sent}");
+        a.run("compose.discard", json!({}));
+    }
+}

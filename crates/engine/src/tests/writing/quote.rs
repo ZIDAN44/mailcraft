@@ -284,3 +284,127 @@ fn files_and_pictures_come_along_each_as_it_was() {
     shown.sort();
     assert_eq!(shown, (0..3).map(|i| (format!("p{i}@x.example"), format!("file {i}"))).collect::<Vec<_>>());
 }
+
+/// Issues #575 and #572: a reply has one line over the original when that's chosen, and the
+/// original quoted, one's own words between its paragraphs outside the quote; a forward stays as
+/// it was. A draft opened again has all of it.
+#[test]
+fn a_reply_quotes_the_original_when_thats_chosen() {
+    let store = temp("quote-cited");
+    crate::sample::seed_if_empty(&store, NOW).unwrap();
+    let mut s = Session::open(Some(store.clone()), mailcraft_model::dates::Clock::new(NOW, 0));
+    s.run("options.replyOneLine", &json!({"on": true})).unwrap();
+    s.run("options.replyQuoted", &json!({"on": true})).unwrap();
+    // Plain text: in the text itself.
+    let k = key_of(&s, "Sound mix, version 3");
+    s.run("list.open", &k).unwrap();
+    s.run("mail.reply", &json!({})).unwrap();
+    let c = s.compose.clone().unwrap();
+    assert!(c.quote.is_none() && !c.body.contains("Subject:") && !c.body.contains("Sent:"), "{}", c.body);
+    let line = c.body.lines().find(|l| l.starts_with("On ") && l.ends_with(" wrote:")).expect("the one line");
+    assert!(line.contains("2026"), "{line}");
+    let (text, html, _) = c.bodies();
+    assert!(text.contains("\n> ") && !text.contains(&format!("> {line}")), "{text}");
+    assert!(html.unwrap_or_default().contains("type=\"cite\""), "the line beside it is formatting");
+    s.run("compose.discard", &json!({})).unwrap();
+    s.run("mail.forward", &json!({})).unwrap();
+    let c = s.compose.clone().unwrap();
+    assert!(c.body.contains("Subject:") && !c.bodies().0.contains("\n> "), "{}", c.body);
+    s.run("compose.discard", &json!({})).unwrap();
+
+    // HTML: as it came, in a quote.
+    open_mill(&mut s);
+    s.run("mail.reply", &json!({})).unwrap();
+    let c = s.compose.as_mut().unwrap();
+    let q = c.quote.clone().unwrap();
+    assert!(q.quoted && q.html().starts_with("<blockquote") && q.html().contains(&q.html));
+    assert!(q.text().lines().all(|l| l.starts_with('>')), "{}", q.text());
+    // One's own line between its paragraphs, in a block outside its tables.
+    let outer = q.outer();
+    let n = (0..q.cells()).find(|n| outer[*n] && q.cell(*n).unwrap().0.starts_with("We will")).expect("text of its own");
+    let (t, mut st) = q.cell(n).unwrap();
+    assert!(st.paras.iter().all(|p| p.quote));
+    let now = t.replacen("We will ", "We will\nMine alone\n", 1);
+    st.edit_at(&t, &now, &Default::default(), None);
+    st.paras[1].quote = false;
+    c.set_quote_cell(n, now, st);
+    let (text, html, _) = c.bodies();
+    let html = html.unwrap();
+    assert!(text.contains("\nMine alone\n"), "{text}");
+    let at = html.find("Mine alone").unwrap();
+    let before = html.get(..at).unwrap();
+    assert_eq!(before.matches("<blockquote").count(), before.matches("</blockquote>").count(), "outside the quote: {html}");
+    assert_eq!(html.matches("<blockquote").count(), html.matches("</blockquote>").count());
+
+    // Saved and opened again.
+    let c = s.compose.clone().unwrap();
+    let d = mailcraft_mime::Draft { subject: "Taken back".into(), body: text, html: Some(html), ..Default::default() };
+    let raw = mailcraft_mime::build(&d, &mailcraft_model::EmailAddress::new("Riley", "riley@studio.example"), NOW, "out@x").unwrap();
+    let item = mailcraft_store::OutboxItem { id: 77, queued: NOW, error: Some("offline".into()), ..Default::default() };
+    store.outbox_add(&c.account, &item, &raw).unwrap();
+    s.apply(Event::Queued { account: c.account.clone(), id: 77, error: "offline".into(), kind: Default::default() });
+    s.run("compose.discard", &json!({})).unwrap();
+    s.run("folder.outbox", &json!({})).unwrap();
+    let key = s.list.iter().find(|m| m.subject == "Taken back").map(|m| m.key.to_id()).expect("in the Outbox");
+    s.run("outbox.edit", &json!({"key": key})).unwrap();
+    let back = s.compose.clone().unwrap();
+    let q = back.quote.clone().expect("its original");
+    assert!(q.quoted);
+    let own: Vec<String> = q
+        .cell_texts()
+        .iter()
+        .flat_map(|(t, st)| t.split('\n').enumerate().filter(|(i, _)| !st.para(*i).quote).map(|(_, l)| l.to_string()).collect::<Vec<_>>())
+        .filter(|l| l.contains("Mine"))
+        .collect();
+    assert_eq!(own, ["Mine alone"]);
+    let rule = back.styles.paras.iter().position(|p| p.rule).expect("the line over it");
+    assert!(back.body.split('\n').nth(rule + 1).unwrap().ends_with("wrote:"), "{}", back.body);
+    let (_, again, _) = back.bodies();
+    let again = again.unwrap();
+    assert!(!again.contains(mailcraft_mime::rich::cited::MARK));
+    assert_eq!(again.matches("Mine alone").count(), 1);
+}
+
+/// `d` in the Outbox, taken back to change.
+fn taken_back(name: &str, d: &mailcraft_mime::Draft) -> crate::Compose {
+    let store = temp(name);
+    crate::sample::seed_if_empty(&store, NOW).unwrap();
+    let mut s = Session::open(Some(store.clone()), mailcraft_model::dates::Clock::new(NOW, 0));
+    let raw = mailcraft_mime::build(d, &mailcraft_model::EmailAddress::new("Riley", "riley@studio.example"), NOW, "out@x").unwrap();
+    let item = mailcraft_store::OutboxItem { id: 77, queued: NOW, error: Some("offline".into()), ..Default::default() };
+    store.outbox_add("sample", &item, &raw).unwrap();
+    s.apply(Event::Queued { account: "sample".into(), id: 77, error: "offline".into(), kind: Default::default() });
+    s.run("folder.outbox", &json!({})).unwrap();
+    let key = s.list.iter().find(|m| m.subject == d.subject).map(|m| m.key.to_id()).expect("in the Outbox");
+    s.run("outbox.edit", &json!({"key": key})).unwrap();
+    s.compose.clone().unwrap()
+}
+
+/// Found in review: the line over the original was put over the first line that reads "… wrote:",
+/// the writer's own too, and into a draft of plain text, which then went out as HTML.
+#[test]
+fn a_line_of_ones_own_saying_who_wrote_gets_no_rule() {
+    let html = "<div>Hello</div><div><br></div><div>Yesterday Ana wrote:</div><div>yes</div><div><br></div>\
+                <hr style=\"border:none; border-top:1px solid #e1e1e1; margin:0.5em 0\"><div>On Monday, Zoe wrote:</div><div>No</div>";
+    let d = mailcraft_mime::Draft { subject: "Ruled".into(), body: "Hello".into(), html: Some(html.into()), ..Default::default() };
+    let c = taken_back("rule-own", &d);
+    let ruled: Vec<&str> = c.body.split('\n').enumerate().skip(1).filter(|(i, _)| c.styles.para(i - 1).rule).map(|(_, l)| l).collect();
+    assert_eq!(ruled, ["On Monday, Zoe wrote:"], "{:?}", c.body);
+    let plain = mailcraft_mime::Draft { subject: "Plain".into(), body: "Yes\n\nOn Monday, Zoe wrote:\n> No".into(), ..Default::default() };
+    let c = taken_back("rule-plain", &plain);
+    assert!(!c.styles.paras.iter().any(|p| p.rule), "{:?}", c.body);
+    assert!(c.bodies().1.is_none(), "still plain text");
+}
+
+/// Found in review: mail from another MailCraft has the marks its reply was given; they aren't
+/// this reply's.
+#[test]
+fn the_original_keeps_no_marks_of_another_mailcraft() {
+    use mailcraft_mime::rich::cited;
+    let came = format!("{}{}", cited::quoted("<p>Older</p>"), cited::own_words("<p>Theirs</p>"));
+    let raw = format!("From: z@x.example\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\n\r\n{came}");
+    let p = mailcraft_mime::parse(raw.as_bytes()).unwrap();
+    let q = crate::Quote::of(Default::default(), p.clone(), &p, &[], &came).expect("a quote");
+    assert_eq!(cited::unquoted(&q.html), None, "{}", q.html);
+    assert!(q.html.contains("<blockquote") && q.html.contains("Older") && q.html.contains("Theirs"));
+}

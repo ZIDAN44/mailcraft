@@ -3133,3 +3133,8 @@ count	occurrences	opakovaní
 	Redo (Ctrl+Y)	Znova (Ctrl+Y)
 	Ctrl+Z	Ctrl+Z
 	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	Dňa {date} {name} píše:
+	One line above the original in replies	Jeden riadok nad originálom v odpovediach
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	Odpovede uvádzajú, kedy bola správa odoslaná a kto ju napísal, namiesto Od, Odoslané, Komu a Predmet.
+	Mark the original in replies	Označiť originál v odpovediach
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	Originál má vľavo čiaru. Stlačením klávesu Enter v ňom môžete písať medzi jeho odseky.

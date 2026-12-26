@@ -3114,3 +3114,8 @@ count	occurrences	forekomster
 	Redo (Ctrl+Y)	Annuller fortryd (Ctrl+Y)
 	Ctrl+Z	Ctrl+Z
 	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	Den {date} skrev {name}:
+	One line above the original in replies	Én linje over originalen i svar
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	Svar angiver, hvornår meddelelsen blev sendt, og hvem der skrev den, i stedet for Fra, Sendt, Til og Emne.
+	Mark the original in replies	Markér originalen i svar
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	Originalen har en streg til venstre. Tryk på Enter i den for at skrive mellem dens afsnit.

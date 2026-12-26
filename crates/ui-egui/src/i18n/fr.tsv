@@ -3119,3 +3119,8 @@ count	occurrences	occurrences
 	Redo (Ctrl+Y)	Rétablir (Ctrl+Y)
 	Ctrl+Z	Ctrl+Z
 	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	Le {date}, {name} a écrit :
+	One line above the original in replies	Une seule ligne au-dessus de l’original dans les réponses
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	Les réponses indiquent quand le message a été envoyé et qui l’a écrit, au lieu de De, Envoyé, À et Objet.
+	Mark the original in replies	Marquer l’original dans les réponses
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	L’original a un trait à sa gauche. Appuyez sur Entrée dedans pour écrire entre ses paragraphes.

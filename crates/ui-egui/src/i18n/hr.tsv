@@ -3132,3 +3132,8 @@ letter	Sun	Ne
 	Redo (Ctrl+Y)	Ponovi (Ctrl+Y)
 	Ctrl+Z	Ctrl+Z
 	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	Dana {date} {name} piše:
+	One line above the original in replies	Jedan redak iznad izvorne poruke u odgovorima
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	Odgovori navode kada je poruka poslana i tko ju je napisao, umjesto polja Od, Poslano, Za i Predmet.
+	Mark the original in replies	Označi izvornu poruku u odgovorima
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	Izvorna poruka ima crtu s lijeve strane. Pritisnite Enter u njoj za pisanje između odlomaka.

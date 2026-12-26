@@ -21,6 +21,7 @@ use crate::theme::{self, Tokens};
 use crate::{Action, Dialog};
 
 mod carets;
+pub(crate) mod cited;
 mod layout;
 mod links;
 mod mention;
@@ -117,6 +118,9 @@ pub(crate) struct Editor {
     pub(crate) can_step: [bool; 2],
     /// Where the text was drawn last.
     origin: Option<egui::Pos2>,
+    /// For a block of a reply's original: where one's own paragraphs in it are drawn (what's
+    /// around the blocks draws the line beside the rest, [`cited::line`]).
+    pub own_lines: Option<Vec<egui::Rangef>>,
     /// The text box this tall at least, when not the room there is (a block of the quoted
     /// original, as tall as its text).
     pub(crate) min_height: Option<f32>,
@@ -160,6 +164,7 @@ impl Editor {
             asked: None,
             can_step: [false; 2],
             origin: None,
+            own_lines: None,
             min_height: None,
             cards: Vec::new(),
             tables: false,
@@ -326,7 +331,7 @@ fn keys(ui: &mut Ui, ed: &mut Editor, c: &mut Compose, acts: &mut Vec<Action>) {
     let cmd = Modifiers::COMMAND;
     let cs = Modifiers::COMMAND | Modifiers::SHIFT;
     let mut ops = Vec::new();
-    let (mut undo_k, mut redo_k, mut link_k, mut book_k) = (false, false, false, false);
+    let (mut undo_k, mut redo_k, mut link_k, mut book_k, mut quoted_k) = (false, false, false, false, false);
     // Lists: Enter on an empty item ends the list, Backspace at an item's start takes its bullet
     // away, Tab and Shift+Tab move it in and out.
     let (line, line_start, line_empty) = line_at(&c.body, ed.sel.start);
@@ -385,6 +390,7 @@ fn keys(ui: &mut Ui, ed: &mut Editor, c: &mut Compose, acts: &mut Vec<Action>) {
         if listed && line_empty && ed.sel.is_empty() && i.consume_key(Modifiers::NONE, Key::Enter) {
             ops.push(if para.list == List::Bullet { Op::Bullets } else { Op::Numbers });
         }
+        quoted_k = para.quote && !c.sending && i.consume_key(Modifiers::NONE, Key::Enter);
         if at_start && (listed || para.indent > 0) && i.consume_key(Modifiers::NONE, Key::Backspace) {
             ops.push(if listed { if para.list == List::Bullet { Op::Bullets } else { Op::Numbers } } else { Op::Outdent });
         }
@@ -398,6 +404,9 @@ fn keys(ui: &mut Ui, ed: &mut Editor, c: &mut Compose, acts: &mut Vec<Action>) {
     spoken::apply_keyed(ui.ctx(), ed, c, ops);
     if undo_k || redo_k {
         step(ed, c, &ctx, redo_k);
+    }
+    if quoted_k {
+        cited::enter(ed, c, &ctx);
     }
     if link_k {
         ed.link = Some(LinkForm::open(c, ed.sel.clone()));
@@ -635,7 +644,9 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
         ed.sel = at..at;
     }
     mention::follow(ui, t, ed, c, &out);
-    if !c.plain {
+    if c.plain {
+        cited::beside(ui, t, c, &out.galley, out.galley_pos);
+    } else {
         decorate(ui, t, ed, c, &out.galley, out.galley_pos);
     }
     spelling::marked(ui, t, ed, c, &out, right_press);
@@ -762,6 +773,8 @@ fn decorate(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, g: &Galle
     // (Nothing is drawn over a card's unseen letters: what stands for them is drawn there.)
     let cards = ed.cards.clone();
     let in_card = |i: usize| cards.iter().any(|c| c.range.contains(&i));
+    // Drawn from the top of the first quoted paragraph to the last's end, one's own left out.
+    let (mut own_lines, mut quoted): (Vec<egui::Rangef>, Option<egui::Rangef>) = (Vec::new(), None);
     for (n, line) in c.body.split('\n').enumerate() {
         let p = if in_card(i) { Default::default() } else { c.styles.para(n) };
         let r = at(i);
@@ -805,7 +818,18 @@ fn decorate(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, g: &Galle
                 pictures.push((i + k, cid));
             }
         }
+        let rows = egui::Rangef::new(r.top(), at(i + count).bottom());
+        if p.quote {
+            quoted = Some(quoted.map_or(rows, |q| egui::Rangef::new(q.min, rows.max)));
+        } else if quoted.is_some() || ed.own_lines.is_some() {
+            own_lines.push(rows);
+        }
         i += count + 1;
+    }
+    if ed.own_lines.is_some() {
+        ed.own_lines = Some(own_lines);
+    } else if let Some(q) = quoted {
+        cited::line(ui, t, origin.x - cited::ROOM / 2.0, q.min, q.max, &own_lines);
     }
     for (at, cid) in pictures {
         let last = c.body.chars().nth(at + 1).is_none_or(|ch| ch == '\n');

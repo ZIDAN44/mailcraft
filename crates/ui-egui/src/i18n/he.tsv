@@ -3114,3 +3114,8 @@ count	occurrences	פעמים
 	Redo (Ctrl+Y)	בצע שוב (Ctrl+Y)
 	Ctrl+Z	Ctrl+Z
 	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	בתאריך {date}, מאת {name}:
+	One line above the original in replies	שורה אחת מעל ההודעה המקורית בתשובות
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	התשובות מציינות מתי ההודעה נשלחה ומי כתב אותה, במקום מאת, נשלח, אל ונושא.
+	Mark the original in replies	סימון ההודעה המקורית בתשובות
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	להודעה המקורית יש קו משמאל. יש להקיש Enter בתוכה כדי לכתוב בין הפסקאות.

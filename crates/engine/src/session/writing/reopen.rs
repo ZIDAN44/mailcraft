@@ -104,10 +104,7 @@ impl Session {
                 // The original under a reply, as it came (with what was changed in it).
                 let own = match mime::split_marked(h, mime::QUOTE_CLASS) {
                     Some((own, q, _)) => {
-                        let parsed = mime::with_html(&p, &q);
-                        let blocks =
-                            if parsed.layout.is_empty() { vec![mime::layout::Block::Text(parsed.rich.clone())] } else { parsed.layout.clone() };
-                        c.quote = Some(Arc::new(Quote { key: key.clone(), parsed, blocks, html: q, ..Default::default() }));
+                        c.quote = Some(Arc::new(Quote::reopened(key.clone(), &p, q)));
                         own
                     }
                     None => h.to_string(),
@@ -116,7 +113,7 @@ impl Session {
             }
             None => c.set_text(p.text.clone()),
         }
-        rule_over_quote(&mut c);
+        rule_over_quote(&mut c, html.as_deref().unwrap_or_default());
         // The message it answers or forwards, for its flag once it's sent: as its copy names it,
         // else (a draft saved elsewhere) the one its In-Reply-To names.
         let named = source.split_once(' ').and_then(|(mode, k)| {
@@ -247,19 +244,37 @@ fn own_text(c: &mut Compose, own: &str) {
 
 /// The line over the original of a reply (an empty paragraph drawn as a rule, which a saved
 /// message's HTML has as `<hr>`): above who sent it to whom and when, in whichever language the
-/// reply was written (`From:`, `Von:`…).
-fn rule_over_quote(c: &mut Compose) {
+/// reply was written (`From:`, `Von:`…), or the one line saying so ("On …, Zoe wrote:") where the
+/// saved `html` has its `<hr>`: anyone may write such a line in their own text.
+fn rule_over_quote(c: &mut Compose, html: &str) {
     let lines: Vec<&str> = c.body.split('\n').collect();
-    let at = (1..lines.len()).find(|&i| {
-        lines.get(i).is_some_and(|l| is_labelled(l, Field::From))
-            && lines.get(i + 1).is_some_and(|l| is_labelled(l, Field::Sent))
-            && lines.get(i - 1).is_some_and(|l| l.trim().is_empty())
-    });
-    let Some(at) = at else { return };
+    let after_empty = |i: &usize| lines.get(i - 1).is_some_and(|l| l.trim().is_empty());
+    let labelled = |i: usize, field| lines.get(i).is_some_and(|l| is_labelled(l, field));
+    let header = (1..lines.len()).filter(after_empty).find(|&i| labelled(i, Field::From) && labelled(i + 1, Field::Sent));
+    let one_line = || {
+        let said = under_rules(html);
+        let is_said = |l: &&str| quoted::says_wrote(l) && said.iter().any(|s| s == l.trim());
+        (1..lines.len()).filter(after_empty).find(|&i| lines.get(i).is_some_and(is_said))
+    };
+    let Some(at) = header.or_else(one_line) else { return };
     c.styles.fit(&c.body);
     if let Some(p) = c.styles.paras.get_mut(at - 1) {
         p.rule = true;
     }
+}
+
+/// The first line of text after each `<hr>` in `html`.
+fn under_rules(html: &str) -> Vec<String> {
+    // (A line saying who wrote is short, its colours and fonts aside.)
+    const FAR: usize = 4000;
+    let after = html.split("<hr").skip(1).take(50).filter_map(|part| part.split_once('>'));
+    after
+        .filter_map(|(_, part)| {
+            let end = (0..=FAR.min(part.len())).rev().find(|i| part.is_char_boundary(*i)).unwrap_or(0);
+            let (text, _) = mime::rich::from_written(&mime::written_rich(part.get(..end)?));
+            text.lines().map(str::trim).find(|l| !l.is_empty()).map(str::to_string)
+        })
+        .collect()
 }
 
 /// Whether a line starts with `field`'s label (`From:`, `Von:`…) and the space after it, as a

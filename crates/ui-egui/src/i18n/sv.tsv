@@ -3114,3 +3114,8 @@ count	occurrences	tillfällen
 	Redo (Ctrl+Y)	Gör om (Ctrl+Y)
 	Ctrl+Z	Ctrl+Z
 	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	Den {date} skrev {name}:
+	One line above the original in replies	En rad ovanför originalet i svar
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	Svar anger när meddelandet skickades och vem som skrev det, i stället för Från, Skickat, Till och Ämne.
+	Mark the original in replies	Markera originalet i svar
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	Originalet har ett streck till vänster. Tryck på Retur i det för att skriva mellan styckena.
