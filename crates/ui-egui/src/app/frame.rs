@@ -321,6 +321,14 @@ impl MailApp {
         self.end_frame(ui, acts);
     }
 
+    /// Whether MailCraft is dark: as chosen, else as the system is.
+    pub(crate) fn is_dark(&self, ctx: &egui::Context) -> bool {
+        self.ui.dark.unwrap_or_else(|| match ctx.system_theme() {
+            Some(theme) => theme == egui::Theme::Dark,
+            None => self.services.system_dark().unwrap_or(false),
+        })
+    }
+
     /// What every frame starts with: the window kept, the fonts, the language and the theme,
     /// what came from the network and the commands' work, the keys. `None` while the fonts load
     /// (nothing is drawn); otherwise the actions so far (File's key tip, files dropped on it).
@@ -390,14 +398,12 @@ impl MailApp {
         if self.session.search.is_none() && !self.ui.search_text.is_empty() && !self.ui.search_focused && self.ui.search_due.is_none() {
             self.ui.search_text.clear();
         }
-        let dark = self.ui.dark.unwrap_or_else(|| match ctx.system_theme() {
-            Some(theme) => theme == egui::Theme::Dark,
-            None => self.services.system_dark().unwrap_or(false),
-        });
+        let dark = self.is_dark(&ctx);
         // The title bars the system draws follow (issue #74). As the system is, the system knows
         // best; except on Linux, where winit knows no system theme and would say dark.
         let said = if cfg!(all(unix, not(target_os = "macos"))) { Some(dark) } else { self.ui.dark };
         super::windows::title_bars_in(&ctx, said);
+        self.services.title_bars(dark);
         // The text size (the comment on issue #267), as egui zooms every window: kept with the
         // preferences, its keys MailCraft's commands rather than egui's own, which kept nothing.
         if ctx.options(|o| o.zoom_with_keyboard) {

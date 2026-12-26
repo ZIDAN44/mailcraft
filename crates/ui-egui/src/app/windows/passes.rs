@@ -113,6 +113,8 @@ impl MailApp {
             self.after_drawing(&ctx, acts);
         });
         self.window_pass_ended(&ctx, caught);
+        let dark = self.is_dark(&ctx);
+        self.services.title_bars(dark);
         if acted {
             // What was done may show here and in the main window (a dialog, a toast, the list).
             ctx.request_repaint();

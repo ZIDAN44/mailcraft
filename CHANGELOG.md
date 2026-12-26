@@ -130,6 +130,7 @@ on GitHub.
 - What a profile beside a portable copy can't set (a disclaimer, required encryption, a lock) is listed in **File › Info**, where it was left out without a word (#245).
 - A message whose style sheet has rules for a table's own rows and cells (`>`) is laid out as its sender meant: the rules were left out, or taken for the tables inside too, and columns, colours and spaces were lost (#578).
 - A JMAP account (Fastmail, Stalwart) with more folders than its server gives at once syncs: its folders are read some at a time, where the account said the request was too large and showed none (#580).
+- A message opened in its own window has its title bar in MailCraft's light or dark from the start, on computers where it stayed black on a light MailCraft until you left the window and came back (#561).
 
 ### Security
 
