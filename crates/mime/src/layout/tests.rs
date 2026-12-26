@@ -527,3 +527,18 @@ mod notices;
 mod outside_body;
 mod row_spans;
 mod templates;
+
+/// A rule for a box's own cells (`.one > div > div > table > …`) leaves the cells nested deeper
+/// alone (#578: each took its 40 pixels on both sides, and a title came out a letter a line),
+/// and still takes its own, a row written without its `<tbody>` among them.
+#[test]
+fn a_rule_for_a_boxs_own_cells_leaves_the_nested_ones() {
+    let rule = "<style>@media (min-width:480px){.one > div > div > table > tbody > tr > td{padding:0 40px !important}}</style>";
+    let nest = |n: usize, inner: &str| format!("{}{inner}{}", "<table><tbody><tr><td>".repeat(n), "</td></tr></tbody></table>".repeat(n));
+    let padded = |html: &str| inline_css(html).matches("padding: 0 40px").count();
+    let between = format!("{rule}<div class=one><div>{}</div></div>", nest(1, &format!("<div>{}</div>", nest(6, "<p>COLUMN TEST</p>"))));
+    assert_eq!(padded(&between), 0, "a table stands between the two boxes");
+    let own = format!("{rule}<div class=one><div><div>{}</div></div></div>", nest(3, "<p>COLUMN TEST</p>"));
+    assert_eq!(padded(&own), 1, "the outermost table's cell alone");
+    assert_eq!(padded(&format!("{rule}<div class=one><div><div><table><tr><td>A</table></div></div></div>")), 1);
+}

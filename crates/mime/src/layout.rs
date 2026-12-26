@@ -482,6 +482,11 @@ fn apply_css(n: &mut Node, sheet: &crate::css::Sheet, chain: &mut Vec<crate::css
     }
     for k in &mut n.kids {
         let Kid::El(kid) = k else { continue };
+        // A row written right in its table is in a `<tbody>` to a selector, as in a browser.
+        let grouped = kid.tag == "tr" && n.tag == "table";
+        if grouped {
+            chain.push(crate::css::El { tag: "tbody".into(), ..Default::default() });
+        }
         chain.push(crate::css::El {
             tag: kid.tag.clone(),
             id: kid.attr("id").map(str::to_string),
@@ -514,6 +519,9 @@ fn apply_css(n: &mut Node, sheet: &crate::css::Sheet, chain: &mut Vec<crate::css
         }
         apply_css(kid, sheet, chain, depth + 1);
         chain.pop();
+        if grouped {
+            chain.pop();
+        }
     }
 }
 

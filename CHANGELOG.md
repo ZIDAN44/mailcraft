@@ -125,6 +125,10 @@ on GitHub.
 - A Google account signed in with Google syncs the other calendars Google gives it too, those shared with it and subscribed to among them, where only its own was there; one that's missing is ticked on Google's own page (see [Microsoft and Google sign-in](docs/oauth.md)) (#546).
 - **Up** and **Down** scroll a long message clicked into, as **Page Up**, **Page Down**, **Home** and **End** do, where they opened another message; one in a window of its own takes them at once, where they did nothing. Until the message is clicked they still go through the message list (#559).
 - A calendar, task list or address book its server failed to give once is read again at the next sync: what had changed in it stayed unseen until something else in it did. One that can't be read at all is said once, not again and again.
+- Mail that came while MailCraft was closed, or as it closed, is taken as new at the next start: an invitation in it goes in the calendar, and one whose text wasn't downloaded ahead yet is asked for. An invitation still waiting for its text as MailCraft closed was forgotten. An account whose mail isn't kept on this computer looks at its new messages' text for invitations too (#20).
+- The portable copy's notifications show again on a computer with a shortcut to MailCraft in the Start menu that doesn't carry its app id (an old installation's, or one made by hand): Windows dropped them without a word (#467).
+- What a profile beside a portable copy can't set (a disclaimer, required encryption, a lock) is listed in **File › Info**, where it was left out without a word (#245).
+- A message whose style sheet has rules for a table's own rows and cells (`>`) is laid out as its sender meant: the rules were left out, or taken for the tables inside too, and columns, colours and spaces were lost (#578).
 
 ### Security
 
@@ -132,9 +136,6 @@ on GitHub.
 - On a Mac, a file opened, saved or dragged out of a message, a note or a feed is marked as downloaded, as Mail and browsers mark theirs: macOS then checks a program before it first runs, one from an archive macOS unpacks too. A message saved as a file is marked as well, on Windows too.
 - More kinds of file that could run something are saved, never opened from MailCraft, among them macOS' Terminal settings, shortcuts, configuration profiles and links to other places (`.terminal`, `.shortcut`, `.mobileconfig`, `.webloc`), Office add-ins and query files (`.xlam`, `.ppam`, `.iqy`, `.slk`), remote desktop connections (`.rdp`), Linux app installers (`.flatpakref`) and Java's `.jnlp`.
 - A video in a message is read, for a frame of it, only once you click it, where showing the message was enough. The click shows the frame, where it said there was no preview, and the file goes to the program that reads it as a video, whatever its name says.
-- Mail that came while MailCraft was closed, or as it closed, is taken as new at the next start: an invitation in it goes in the calendar, and one whose text wasn't downloaded ahead yet is asked for. An invitation still waiting for its text as MailCraft closed was forgotten. An account whose mail isn't kept on this computer looks at its new messages' text for invitations too (#20).
-- The portable copy's notifications show again on a computer with a shortcut to MailCraft in the Start menu that doesn't carry its app id (an old installation's, or one made by hand): Windows dropped them without a word (#467).
-- What a profile beside a portable copy can't set (a disclaimer, required encryption, a lock) is listed in **File › Info**, where it was left out without a word (#245).
 
 ## 0.46.0
 
