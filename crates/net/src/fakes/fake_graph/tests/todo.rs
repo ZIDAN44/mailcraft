@@ -285,3 +285,42 @@ fn a_repeating_task_done_is_its_copy_and_the_next() {
         assert_eq!(there, [(Some(first), true, false), (Some(next), false, true)], "{zone:?}");
     }
 }
+
+/// A repeat that fails to go after its task's new day goes with the next sync, to that day: not
+/// back to the end of the month it was on.
+#[test]
+fn a_repeat_that_failed_goes_to_the_new_day_next_time() {
+    let server = todo_server();
+    let sync = stored(&server, new(Task { due: Some(day("2026-10-31")), rrule: Some("FREQ=MONTHLY".into()), ..Default::default() }), Zone::UTC);
+    let tasks = change(&sync, |t| t.due = Some(day("2026-12-05")));
+    server.data.lock().unwrap().todo_repeats_down = true;
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let sync = crate::graph_pim::sync(&c, &Pim { tasks: tasks.clone(), ..Default::default() }, 1_792_000_000, Zone::UTC).unwrap();
+    assert!(sync.pushed_tasks.is_empty() && sync.errors.len() == 1, "{:?}", sync.errors);
+    assert_eq!(only(&sync), (None, Some(day("2026-12-05")), None));
+    server.data.lock().unwrap().todo_repeats_down = false;
+    let sync = stored(&server, tasks, Zone::UTC);
+    assert_eq!(only(&sync), (None, Some(day("2026-12-05")), Some("FREQ=MONTHLY")));
+}
+
+/// A task changed here and deleted in To Do, or moved to another list there (another item), gives
+/// way to what's there, said once: its change was tried, and refused, at every sync.
+#[test]
+fn a_task_deleted_there_gives_way() {
+    let server = todo_server();
+    let sync = stored(&server, new(Task::default()), Zone::UTC);
+    let tasks = change(&sync, |t| t.title = "Water the ferns".into());
+    server.data.lock().unwrap().tasks.clear();
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let sync = crate::graph_pim::sync(&c, &Pim { tasks, ..Default::default() }, 1_792_000_000, Zone::UTC).unwrap();
+    assert_eq!((sync.refused.as_slice(), sync.errors.len()), (["here".to_string()].as_slice(), 1), "{:?}", sync.errors);
+    assert!(sync.pushed_tasks.is_empty() && sync.list_tasks.is_empty());
+}
+
+/// A weekly task from before 1970 is one all the same.
+#[test]
+fn a_weekly_task_from_before_1970() {
+    let wednesday = day("1969-12-31");
+    let sync = stored(&todo_server(), new(Task { due: Some(wednesday), rrule: Some("FREQ=WEEKLY".into()), ..Default::default() }), Zone::UTC);
+    assert_eq!(only(&sync), (None, Some(wednesday), Some("FREQ=WEEKLY")));
+}

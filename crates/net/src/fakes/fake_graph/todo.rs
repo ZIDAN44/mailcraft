@@ -43,7 +43,9 @@ fn every(task: &Value) -> i64 {
 fn on(pattern: &Value, day: i64) -> bool {
     const DAYS: [&str; 7] = ["thursday", "friday", "saturday", "sunday", "monday", "tuesday", "wednesday"];
     match pattern["type"].as_str() {
-        Some("weekly") => pattern["daysOfWeek"].as_array().is_some_and(|d| d.contains(&json!(DAYS[usize::try_from((day / DAY) % 7).unwrap()]))),
+        Some("weekly") => {
+            pattern["daysOfWeek"].as_array().is_some_and(|d| d.contains(&json!(DAYS[usize::try_from(day.div_euclid(DAY).rem_euclid(7)).unwrap()])))
+        }
         // Its day, or the last of a month without it.
         Some("absoluteMonthly") => {
             let date = |day: i64| i64::from(mailcraft_model::dates::civil_from_days(day / DAY).2);

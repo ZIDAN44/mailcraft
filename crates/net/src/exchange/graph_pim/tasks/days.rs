@@ -97,12 +97,15 @@ pub(super) fn put_days(sent: &mut Value, task: &Task, there: Option<&Value>, zon
         let (theirs, ours) = (rule(t, day_there), task.rrule.as_deref());
         // The same rule, however it's written; one To Do can't keep isn't the same as what it kept.
         let same = theirs.as_deref() == ours
-            || theirs.zip(ours).is_some_and(|(t, o)| recurrence_of_task(o, first).is_some_and(|o| recurrence_of(&t, first) == Some(o)));
-        if (day(t.get("startDateTime"), zone), day_there) == (start, due) && same {
+            || theirs.as_deref().zip(ours).is_some_and(|(t, o)| recurrence_of_task(o, first).is_some_and(|o| recurrence_of(t, first) == Some(o)));
+        // A start day alone is the due day there too.
+        if (day(t.get("startDateTime"), zone), day_there) == (start, due.or(start)) && same {
             return Ok(None);
         }
-        // Every month on the 29th to 31st goes with the task to its new day too.
-        repeat = repeat.map(|r| if same && r.contains("BYMONTHDAY") && lands(&r, first) != Some(first) { plain(&r) } else { r });
+        // Every month on the 29th to 31st goes with the task to its new day too; so it does when
+        // the day went there and its repeat, sent after it, failed: there's none there then.
+        let follows = same || theirs.is_none();
+        repeat = repeat.map(|r| if follows && r.contains("BYMONTHDAY") && lands(&r, first) != Some(first) { plain(&r) } else { r });
     }
     // No day is said of a task To Do has, to take off the one there.
     let mut put = |name: &str, day: Option<i64>, zone: Zone| {
@@ -186,6 +189,15 @@ mod tests {
         }
         there["recurrence"] = repeat;
         assert_eq!(sent(&task, Some(&there), "Europe/Berlin"), (json!({}), None), "the same there");
+    }
+
+    /// To Do gives a task with a start day alone the same due day: unchanged, neither is sent.
+    #[test]
+    fn a_start_day_alone_isnt_sent_unchanged() {
+        let the_day = json!({"dateTime": "2026-10-21T00:00:00", "timeZone": "UTC"});
+        let there = json!({"startDateTime": the_day, "dueDateTime": the_day});
+        let task = Task { start: Some(WEDNESDAY), ..Default::default() };
+        assert_eq!(sent(&task, Some(&there), "UTC"), (json!({}), None));
     }
 
     /// A repeat To Do can't keep, or that ends before the task's new day, is refused before

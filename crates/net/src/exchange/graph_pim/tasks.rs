@@ -310,7 +310,14 @@ pub(super) fn push(c: &Client, pim: &Pim, lists: &[TaskList], zone: Zone, out: &
                 let id = if id.is_empty() { old_id.to_string() } else { id };
                 out.pushed_tasks.push(StoredTask { href: href(&stored.list, &id), etag: s(&value, "@odata.etag"), dirty: false, ..stored.clone() });
             }
-            Err(e) => out.errors.push(format!("{}: {}", stored.task.title, refusal(&e))),
+            Err(e) => {
+                // Deleted there, or moved to another list, where it's another item: what's there
+                // stays, as with a calendar's. Sent as a new one, a task moved would be there twice.
+                if !stored.href.is_empty() && crate::ews::gone(&e) {
+                    out.refused.push(stored.task.uid.clone());
+                }
+                out.errors.push(format!("{}: {}", stored.task.title, refusal(&e)));
+            }
         }
     }
 }

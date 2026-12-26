@@ -143,6 +143,9 @@ impl Data {
                 self.tasks.push(task.clone());
                 answer(201, &task)
             }
+            ("PATCH", ["me", "todo", "lists", _, "tasks", _]) if self.todo_repeats_down && input["recurrence"].is_object() => {
+                error(500, "generalException", "not now")
+            }
             ("PATCH", ["me", "todo", "lists", list, "tasks", id]) => {
                 let Some(task) = self.tasks.iter_mut().find(|t| t["list"] == *list && t["id"] == *id) else {
                     return not_found();
