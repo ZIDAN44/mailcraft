@@ -3137,3 +3137,4 @@ count	occurrences	פעמים
 	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 מציג דואר שהועתק אליו כטיוטות, גם ב-Outlook.
 	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	גם התיקיות שבתוכה מועתקות, והכול נשאר כאן. הודעות שכבר נמצאות שם אינן מועתקות פעמיים.
 	Calendar, People, Tasks or Notes in a window	לוח שנה, אנשים, משימות או הערות בחלון
+	“{agent}”, an AI agent, wants to: {command}	סוכן הבינה המלאכותית “{agent}” רוצה: {command}

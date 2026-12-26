@@ -164,6 +164,9 @@ fn action(s: &Session, t: &Tokens, started: i64, l: &Line, ui: &mut Ui) {
     };
     ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new(when).color(t.dim));
+        if !l.agent.is_empty() {
+            ui.label(l.agent.as_str());
+        }
         ui.label(RichText::new(l.what.as_str()).monospace());
         ui.label(RichText::new(outcome_text(&l.outcome)).color(t.dim));
     });

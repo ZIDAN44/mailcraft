@@ -6,6 +6,7 @@
 use super::*;
 use crate::AgentAnswer;
 
+mod asking;
 mod binding;
 mod by_hand;
 mod changed;
@@ -42,10 +43,11 @@ fn agents_wait_for_the_user_before_running_a_command() {
     let AgentAnswer::Now(Ok(view)) = a.agent_request("ui.inspect", &json!({})) else { panic!("inspected") };
     assert_eq!((&view["item"], &view["dialog"]), (&json!("Contact"), &json!(null)), "{view}");
     a.ui.item = None;
-    assert!(a.agent_may_picture().is_ok());
+    assert!(a.agent_may_picture(&json!({"agent": "painter"})).is_ok());
+    assert!(a.agents_log().any(|l| l.agent == "painter"), "whose picture it was");
     // Read only until the user lets agents ask to run commands: refused at once, nothing asked.
     let AgentAnswer::Now(Err(e)) = a.agent_request("engine.execute", &json!({"command": "view.calendar"})) else { panic!("refused") };
-    assert!(e.contains("read only") && !a.agents_asking(), "{e}");
+    assert!(e.contains("read only") && !a.agents_waiting(), "{e}");
     a.run("options.agentsRun", json!({"on": true}));
     // A command, with a dialog open: asked about beside it, the dialog left as it was.
     a.ui.dialog = Some(Dialog::new_event(&a.session, Some(NOW + 86_400)));
@@ -103,12 +105,12 @@ fn agents_wait_for_the_user_before_running_a_command() {
     a.run("options.agentsAccount", json!({"account": "sample", "on": false}));
     let AgentAnswer::Now(Ok(view)) = a.agent_request("ui.inspect", &json!({})) else { panic!("inspected") };
     assert!(view["view"].is_null() && view["listed"] == 0 && view["accounts"].as_array().is_some_and(Vec::is_empty), "{view}");
-    assert!(a.agent_may_picture().unwrap_err().contains("kept from AI agents"));
+    assert!(a.agent_may_picture(&json!({})).unwrap_err().contains("kept from AI agents"));
     a.run("options.agentsAccount", json!({"account": "sample", "on": true}));
     // Turned off: whatever waits is refused.
     let AgentAnswer::Asking(_) = a.agent_request("engine.execute", &json!({"command": "view.calendar"})) else { panic!("asked") };
     a.agents_refuse_all(crate::AGENTS_OFF);
-    assert!(!a.agents_asking() && a.agent_decisions().first().is_some_and(|(_, r)| r.is_err()));
+    assert!(!a.agents_waiting() && a.agent_decisions().first().is_some_and(|(_, r)| r.is_err()));
 }
 
 #[test]
@@ -227,7 +229,7 @@ fn what_agents_asked_runs_only_as_things_are_now() {
     // Taken back by the agent: gone, unanswered, never run.
     a.run("options.agentsRun", json!({"on": true}));
     let t = asked(&mut a, "view.calendar");
-    assert!(a.agent_withdraw(t) && !a.agents_asking());
+    assert!(a.agent_withdraw(t) && !a.agents_waiting());
     a.agent_decide(t, true, false);
     assert!(a.agent_decisions().is_empty());
     assert_eq!(a.session.module, mailcraft_engine::Module::Mail);

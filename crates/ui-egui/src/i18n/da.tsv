@@ -3137,3 +3137,4 @@ count	occurrences	forekomster
 	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 viser mails, der kopieres dertil, som kladder, også i Outlook.
 	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Mapperne i den kopieres også, og alt bliver her. Meddelelser, der allerede er der, kopieres ikke igen.
 	Calendar, People, Tasks or Notes in a window	Kalender, Personer, Opgaver eller Noter i et vindue
+	“{agent}”, an AI agent, wants to: {command}	AI-agenten “{agent}” vil: {command}

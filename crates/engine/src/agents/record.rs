@@ -60,6 +60,9 @@ impl Outcome {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Line {
     pub at: i64,
+    /// The name the agent gives itself; empty when it gave none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub agent: String,
     /// The tool, or the command's id.
     pub what: String,
     /// Its params, as JSON; empty when it had none.
@@ -140,6 +143,7 @@ impl Record {
     /// MailCraft's tools or commands, not the agent's own words, which the log doesn't have.
     pub fn note(&mut self, (started, closed): (i64, bool), mut line: Line, known: bool) {
         log::info!("AI agents: {}: {}", if known { line.what.as_str() } else { "(no such command)" }, line.outcome.logged());
+        line.agent = cut(&line.agent, NAME_KEPT);
         line.what = cut(&line.what, NAME_KEPT);
         line.params = cut(&line.params, PARAMS_KEPT);
         if let Outcome::Failed(why) = &mut line.outcome {
@@ -188,7 +192,7 @@ mod tests {
     use super::*;
 
     fn line(at: i64, what: &str, outcome: Outcome) -> Line {
-        Line { at, what: what.into(), params: String::new(), outcome }
+        Line { at, agent: String::new(), what: what.into(), params: String::new(), outcome }
     }
     fn names(r: &Record) -> Vec<Vec<&str>> {
         r.sections.iter().map(|s| s.lines.iter().map(|l| l.what.as_str()).collect()).collect()
@@ -272,7 +276,7 @@ mod tests {
     fn an_agents_words_are_cut() {
         let mut r = Record::default();
         let long = "é".repeat(5_000);
-        r.note((0, false), Line { at: 1, what: long.clone(), params: long.clone(), outcome: Outcome::Failed(long) }, false);
+        r.note((0, false), Line { at: 1, agent: long.clone(), what: long.clone(), params: long.clone(), outcome: Outcome::Failed(long) }, false);
         let l = &r.sections[0].lines[0];
         assert_eq!((l.what.chars().count(), l.params.chars().count()), (NAME_KEPT + 1, PARAMS_KEPT + 1));
         assert!(matches!(&l.outcome, Outcome::Failed(w) if w.chars().count() == WHY_KEPT + 1));

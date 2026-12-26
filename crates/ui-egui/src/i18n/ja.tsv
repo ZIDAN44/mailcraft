@@ -3138,3 +3138,4 @@ count	occurrences	回
 	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 では、コピーしたメールは Outlook でも下書きとして表示されます。
 	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	中のフォルダーもコピーされ、元のものはここに残ります。すでにあるメッセージは重複してコピーされません。
 	Calendar, People, Tasks or Notes in a window	予定表、連絡先、タスク、メモを別ウィンドウで表示
+	“{agent}”, an AI agent, wants to: {command}	AI エージェント「{agent}」の要求: {command}

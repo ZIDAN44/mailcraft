@@ -308,9 +308,9 @@ fn a_check_says_how_its_servers_are_encrypted() {
 /// of its own).
 #[test]
 fn the_question_takes_its_heights_from_the_ramp() {
-    let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/app/agents.rs")).unwrap();
+    let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/app/agents/asking.rs")).unwrap();
     assert!(!source.contains("max_height(2") && !source.contains("max_height(1"), "a height of its own");
-    assert!(source.contains("max_height(crate::sizes::SCROLLED_MAX_H)"));
+    assert!(source.contains("let most = crate::sizes::SCROLLED_MAX_H;") && source.contains("max_height(most)"));
 }
 
 /// Found in review: a rule moves, deletes and files mail, yet an agent's rule commands ran

@@ -64,6 +64,8 @@ impl MailApp {
         for a in acts {
             self.act(a);
         }
+        // An AI agent's question, likewise (issue #255).
+        self.agents_asking(ctx, true);
         self.announce(ctx);
         self.flush_jobs();
     }
@@ -725,7 +727,7 @@ impl MailApp {
         super::text_box_menu(&ctx);
         self.activity_panel(&ctx);
         // Commands AI agents asked to run, waiting for the user (issue #255).
-        self.agents_asking_window(&ctx);
+        self.agents_asking(&ctx, false);
         crate::a11y::said(&ctx);
         self.undo_bar(&ctx);
         self.send_receive_window(&ctx);
@@ -829,7 +831,8 @@ impl MailApp {
         self.send_body_work(ctx);
         self.flush_jobs();
         if std::mem::take(&mut self.ui.focus_main) {
-            ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Focus);
+            // (Minimized, or in the notification area, it's brought back.)
+            self.show_window(ctx);
         }
         // A dialog answered is for no message any more: the next one opened for the main
         // window's showed in the window the last was for.

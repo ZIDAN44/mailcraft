@@ -186,7 +186,7 @@ impl Channel {
             if req.method == "ui.screenshot" {
                 if self.shots.load(Ordering::Acquire) >= SHOTS_MAX {
                     reply(&req, Err("too many pictures of the window are waiting".into()));
-                } else if let Err(e) = app.agent_may_picture() {
+                } else if let Err(e) = app.agent_may_picture(&req.params) {
                     reply(&req, Err(e));
                 } else {
                     // Taken once the next frame is drawn: sent from there.

@@ -3146,3 +3146,4 @@ count	occurrences	مرات
 	Microsoft 365 shows mail copied there as drafts, in Outlook too.	يعرض Microsoft 365 الرسائل المنسوخة إليه كمسودات، وفي Outlook أيضًا.
 	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	تُنسخ المجلدات التي بداخله أيضًا، ويبقى كل شيء هنا. لا تُنسخ الرسائل الموجودة هناك بالفعل مرة أخرى.
 	Calendar, People, Tasks or Notes in a window	التقويم أو الأشخاص أو المهام أو الملاحظات في نافذة
+	“{agent}”, an AI agent, wants to: {command}	يريد وكيل الذكاء الاصطناعي “{agent}”: {command}

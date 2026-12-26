@@ -3155,3 +3155,4 @@ letter	Sun	Ne
 	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 prikazuje poštu kopiranu onamo kao skice, i u Outlooku.
 	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Kopiraju se i mape u njoj, a sve ostaje i ovdje. Poruke koje su već tamo ne kopiraju se dvaput.
 	Calendar, People, Tasks or Notes in a window	Kalendar, Kontakti, Zadaci ili Bilješke u prozoru
+	“{agent}”, an AI agent, wants to: {command}	AI agent „{agent}” želi: {command}

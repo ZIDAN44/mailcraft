@@ -3142,3 +3142,4 @@ count	occurrences	occurrences
 	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 affiche les messages qui y sont copiés comme des brouillons, dans Outlook aussi.
 	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Les dossiers qu’il contient sont copiés aussi, et tout reste ici. Les messages déjà présents là-bas ne sont pas copiés deux fois.
 	Calendar, People, Tasks or Notes in a window	Calendrier, Contacts, Tâches ou Notes dans une fenêtre
+	“{agent}”, an AI agent, wants to: {command}	L’agent IA « {agent} » souhaite : {command}

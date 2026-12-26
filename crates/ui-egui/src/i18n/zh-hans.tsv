@@ -3147,3 +3147,4 @@ count	occurrences	次
 	Microsoft 365 shows mail copied there as drafts, in Outlook too.	复制到 Microsoft 365 的邮件会显示为草稿，在 Outlook 中也是如此。
 	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	其中的文件夹也会一并复制，这里的内容保持不变。已在那里的邮件不会重复复制。
 	Calendar, People, Tasks or Notes in a window	在窗口中打开日历、联系人、任务或备注
+	“{agent}”, an AI agent, wants to: {command}	AI 代理“{agent}”想要：{command}
