@@ -3,6 +3,7 @@
 use std::time::{Duration, Instant};
 
 use mailcraft_model::job::{Secret, Vacation};
+use mailcraft_model::zone::Zone;
 use mailcraft_model::{AccountConfig, Event, Job, SyncStatus};
 
 use super::*;
@@ -142,7 +143,7 @@ fn other_peoples_calendars_are_written_where_allowed() {
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
     let (ana, ben) = (shared_calendar_id("ana@contoso.example"), shared_calendar_id("ben@contoso.example"));
     let mut pim = Pim { shared: vec!["ana@contoso.example".into(), "ben@contoso.example".into()], ..Default::default() };
-    let first = crate::graph_pim::sync(&c, &pim, 1_792_000_000).unwrap();
+    let first = crate::graph_pim::sync(&c, &pim, 1_792_000_000, Zone::UTC).unwrap();
     let cals = first.calendars.clone().unwrap();
     let ro = |id: &str| cals.iter().find(|x| x.id == id).map(|x| x.read_only);
     assert_eq!((ro(&ana), ro(&ben)), (Some(false), Some(true)), "Ana lets this account edit, Ben doesn't");
@@ -163,7 +164,7 @@ fn other_peoples_calendars_are_written_where_allowed() {
         },
     ];
     pim.deleted = vec![Tombstone { href: lunch.href.clone(), etag: String::new(), calendar: ana.clone(), ..Default::default() }];
-    let second = crate::graph_pim::sync(&c, &pim, 1_792_000_100).unwrap();
+    let second = crate::graph_pim::sync(&c, &pim, 1_792_000_100, Zone::UTC).unwrap();
     assert!(second.errors.is_empty(), "{:?}", second.errors);
     let d = server.data.lock().unwrap();
     let in_ana = |subject: &str| d.events.iter().any(|e| e["subject"] == subject && e["calendar"] == "user:ana@contoso.example");
@@ -209,7 +210,7 @@ fn exchange_calendars_and_contacts_sync_both_ways() {
         ..Default::default()
     });
     pim.deleted.push(Tombstone { href: "OLD".into(), etag: String::new(), ..Default::default() });
-    let sync = crate::graph_pim::sync(&c, &pim, 1_792_000_000).unwrap();
+    let sync = crate::graph_pim::sync(&c, &pim, 1_792_000_000, Zone::UTC).unwrap();
     assert!(sync.errors.is_empty(), "{:?}", sync.errors);
     {
         let d = server.data.lock().unwrap();
@@ -267,7 +268,7 @@ fn exchange_tasks_sync_both_ways() {
         ..Default::default()
     };
     let pim = Pim { tasks: vec![new], deleted: vec![Tombstone { href: "graph-task:TL1/T-OLD".into(), ..Default::default() }], ..Default::default() };
-    let sync = crate::graph_pim::sync(&c, &pim, 1_792_000_000).unwrap();
+    let sync = crate::graph_pim::sync(&c, &pim, 1_792_000_000, Zone::UTC).unwrap();
     assert!(sync.errors.is_empty(), "{:?}", sync.errors);
     assert_eq!(sync.task_lists.as_deref().map(|l| l[0].name.as_str()), Some("Tasks"));
     let read = sync.list_tasks.iter().find(|t| t.task.title == "From Outlook").unwrap();
@@ -297,7 +298,7 @@ fn exchange_tasks_sync_both_ways() {
         dirty: true,
         ..read.clone()
     };
-    let again = crate::graph_pim::sync(&c, &Pim { tasks: vec![changed], ..Default::default() }, 1_792_000_100).unwrap();
+    let again = crate::graph_pim::sync(&c, &Pim { tasks: vec![changed], ..Default::default() }, 1_792_000_100, Zone::UTC).unwrap();
     assert!(again.errors.is_empty(), "{:?}", again.errors);
     let data = server.data.lock().unwrap();
     assert_eq!(data.tasks.iter().filter(|t| t["id"] == "T1").count(), 1);
@@ -318,7 +319,7 @@ fn graph_without_the_tasks_permission_still_syncs_other_pim() {
     d.contacts.push(json!({"id": "C1", "displayName": "Ana Lima"}));
     let server = serve(d);
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let sync = crate::graph_pim::sync(&c, &mailcraft_model::pim::Pim::default(), 1_792_000_000).unwrap();
+    let sync = crate::graph_pim::sync(&c, &mailcraft_model::pim::Pim::default(), 1_792_000_000, Zone::UTC).unwrap();
     assert_eq!(sync.events.len(), 1);
     assert_eq!(sync.cards.len(), 1);
     assert!(sync.task_lists.is_none());
@@ -345,14 +346,14 @@ fn graph_waits_to_write_tasks_until_other_pim_reads_succeed() {
         new_task_lists: vec!["Later".into()],
         ..Default::default()
     };
-    assert!(crate::graph_pim::sync(&c, &pim, 1_792_000_000).is_err());
+    assert!(crate::graph_pim::sync(&c, &pim, 1_792_000_000, Zone::UTC).is_err());
     {
         let data = server.data.lock().unwrap();
         assert!(data.tasks.is_empty(), "the task isn't written before calendar discovery");
         assert_eq!(data.task_lists, [("TL1".into(), "Tasks".into())], "the new list isn't lost before its acknowledgement");
     }
     server.data.lock().unwrap().calendars_forbidden = false;
-    let sync = crate::graph_pim::sync(&c, &pim, 1_792_000_100).unwrap();
+    let sync = crate::graph_pim::sync(&c, &pim, 1_792_000_100, Zone::UTC).unwrap();
     assert!(sync.errors.is_empty(), "{:?}", sync.errors);
     assert_eq!(sync.made_task_lists, ["Later"]);
     assert_eq!(sync.pushed_tasks.len(), 1);
@@ -370,7 +371,7 @@ fn exchange_calendars_have_the_colours_given_them_in_outlook() {
     d.colors.push(("CAL2".into(), "#ff8c00".into()));
     let server = serve(d);
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let sync = crate::graph_pim::sync(&c, &mailcraft_model::pim::Pim::default(), 1_792_000_000).unwrap();
+    let sync = crate::graph_pim::sync(&c, &mailcraft_model::pim::Pim::default(), 1_792_000_000, Zone::UTC).unwrap();
     let colours: Vec<_> = sync.calendars.unwrap().into_iter().map(|c| (c.id, c.server_color)).collect();
     assert_eq!(colours, [("CAL1".to_string(), None), ("CAL2".to_string(), Some([0xFF, 0x8C, 0x00]))]);
 }
@@ -553,7 +554,7 @@ fn private_and_show_as_go_to_graph_and_back() {
     set_privacy(&mut e, Privacy::Private);
     set_show_as(&mut e, ShowAs::Tentative);
     let pim = Pim { events: vec![StoredEvent { calendar: LOCAL.into(), event: e, dirty: true, ..Default::default() }], ..Default::default() };
-    let sync = crate::graph_pim::sync(&c, &pim, 1_792_000_000).unwrap();
+    let sync = crate::graph_pim::sync(&c, &pim, 1_792_000_000, Zone::UTC).unwrap();
     assert!(sync.errors.is_empty(), "{:?}", sync.errors);
     {
         let d = server.data.lock().unwrap();
@@ -566,7 +567,7 @@ fn private_and_show_as_go_to_graph_and_back() {
     set_privacy(&mut changed.event, Privacy::Public);
     set_show_as(&mut changed.event, ShowAs::WorkingElsewhere);
     changed.dirty = true;
-    let sync = crate::graph_pim::sync(&c, &Pim { events: vec![changed], ..Default::default() }, 1_792_000_100).unwrap();
+    let sync = crate::graph_pim::sync(&c, &Pim { events: vec![changed], ..Default::default() }, 1_792_000_100, Zone::UTC).unwrap();
     assert!(sync.errors.is_empty(), "{:?}", sync.errors);
     let d = server.data.lock().unwrap();
     let on = d.events.iter().find(|e| e["subject"] == "Doctor").unwrap();
@@ -600,7 +601,7 @@ fn private_show_as_and_a_meeting_together_through_graph() {
     set_show_as(&mut e, ShowAs::OutOfOffice);
     e.add_online_meeting(&room, &MeetingLabels::default());
     let pim = Pim { events: vec![StoredEvent { calendar: LOCAL.into(), event: e, dirty: true, ..Default::default() }], ..Default::default() };
-    let sync = crate::graph_pim::sync(&c, &pim, 1_792_000_000).unwrap();
+    let sync = crate::graph_pim::sync(&c, &pim, 1_792_000_000, Zone::UTC).unwrap();
     assert!(sync.errors.is_empty(), "{:?}", sync.errors);
     {
         let d = server.data.lock().unwrap();
@@ -652,7 +653,7 @@ fn reminders_answered_here_are_answered_on_graph() {
         ],
         ..Default::default()
     };
-    let sync = crate::graph_pim::sync(&c, &pim, nov4 - 900).unwrap();
+    let sync = crate::graph_pim::sync(&c, &pim, nov4 - 900, Zone::UTC).unwrap();
     assert!(sync.errors.is_empty(), "{:?}", sync.errors);
     assert_eq!(sync.answered, [("one".to_string(), nov4), ("series".to_string(), nov4), ("gone".to_string(), nov4)]);
     let d = server.data.lock().unwrap();
@@ -731,13 +732,13 @@ fn a_refused_delete_is_said_and_kept() {
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
     let ben = shared_calendar_id("ben@contoso.example");
     let mut pim = Pim { shared: vec!["ben@contoso.example".into()], ..Default::default() };
-    let first = crate::graph_pim::sync(&c, &pim, 1_792_000_000).unwrap();
+    let first = crate::graph_pim::sync(&c, &pim, 1_792_000_000, Zone::UTC).unwrap();
     let href = first.events.iter().find(|e| e.event.summary == "Ben's call").map(|e| e.href.clone()).unwrap();
     pim.deleted = vec![
         Tombstone { href: href.clone(), etag: String::new(), calendar: ben.clone(), ..Default::default() },
         Tombstone { href: "contact:NOT-THERE".into(), etag: String::new(), ..Default::default() },
     ];
-    let second = crate::graph_pim::sync(&c, &pim, 1_792_000_100).unwrap();
+    let second = crate::graph_pim::sync(&c, &pim, 1_792_000_100, Zone::UTC).unwrap();
     assert_eq!(second.deleted, ["contact:NOT-THERE"], "only the one that's gone");
     assert!(second.errors.iter().any(|e| e.contains("403")), "{:?}", second.errors);
     assert!(server.data.lock().unwrap().events.iter().any(|e| e["id"] == "B1"), "still on the server");
@@ -768,18 +769,18 @@ fn a_delete_of_an_id_that_isnt_one_is_said_once() {
         tombstone("contact:", ""),
         tombstone("B1", &shared_calendar_id("ben@contoso.example")),
     ];
-    let first = crate::graph_pim::sync(&c, &pim, 1_792_000_000).unwrap();
+    let first = crate::graph_pim::sync(&c, &pim, 1_792_000_000, Zone::UTC).unwrap();
     assert_eq!(first.deleted, ["MALFORMED-1", "contact:MALFORMED-2", "", "contact:"], "done with, as they can never be deleted");
     let said = |errors: &[String], what: &str| errors.iter().filter(|e| e.contains(what)).count();
     assert_eq!((said(&first.errors, "400"), said(&first.errors, "403")), (2, 1), "{:?}", first.errors);
     // The next sync has only the one that may yet be allowed.
     pim.deleted.retain(|t| !first.deleted.contains(&t.href));
-    let second = crate::graph_pim::sync(&c, &pim, 1_792_000_100).unwrap();
+    let second = crate::graph_pim::sync(&c, &pim, 1_792_000_100, Zone::UTC).unwrap();
     assert!(second.deleted.is_empty(), "{:?}", second.deleted);
     assert_eq!((said(&second.errors, "400"), said(&second.errors, "403")), (0, 1), "{:?}", second.errors);
     // Allowed since: it goes.
     server.data.lock().unwrap().others = vec![("ben@contoso.example".into(), true)];
-    let third = crate::graph_pim::sync(&c, &pim, 1_792_000_200).unwrap();
+    let third = crate::graph_pim::sync(&c, &pim, 1_792_000_200, Zone::UTC).unwrap();
     assert_eq!(third.deleted, ["B1"]);
     assert!(!server.data.lock().unwrap().events.iter().any(|e| e["id"] == "B1"));
 }
