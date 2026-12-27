@@ -75,7 +75,11 @@ fn a_dav_certificate_is_asked_about_and_kept_for_its_host_only() {
     let mut s = Session::open(Some(temp("trust-dav-certificate")), mailcraft_model::dates::Clock::new(NOW, 0));
     let id = s.run("account.add", &json!({"email": "riley@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
     let mut config = s.account(&id).unwrap().config.clone();
-    config.dav = Some(mailcraft_model::DavSettings { caldav: "https://calendar.home.lan/".into(), ..Default::default() });
+    config.dav = Some(mailcraft_model::DavSettings {
+        caldav: "https://calendar.home.lan/".into(),
+        carddav: "https://contacts.home.lan/".into(),
+        username: None,
+    });
     s.update_account(config, None).unwrap();
     s.take_jobs();
 
@@ -102,6 +106,13 @@ fn a_dav_certificate_is_asked_about_and_kept_for_its_host_only() {
     s.apply(Event::CertificateRefused { account: id.clone(), certificate: Box::new(mail_certificate.clone()) });
     assert_eq!(s.ask_certificate.len(), 2, "mail and DAV refusals keep distinct prompt identities");
 
+    let pim = s.pim_mut(&id);
+    pim.caldav_home = Some("https://calendar.home.lan/calendar/".into());
+    pim.carddav_home = Some("https://contacts.home.lan/addressbook/".into());
+    pim.caldav_found_at = Some("https://calendar.home.lan/".into());
+    pim.carddav_found_at = Some("https://contacts.home.lan/".into());
+    pim.dav_checked = Some(NOW);
+    s.save_pim(&id);
     s.run("account.trustCertificate", &json!({"account": id, "fingerprint": print, "dav": true, "host": "Calendar.Home.Lan."})).unwrap();
     let account = &s.account(&id).unwrap().config;
     assert!(account.trusted_certificates.is_empty());
@@ -110,7 +121,11 @@ fn a_dav_certificate_is_asked_about_and_kept_for_its_host_only() {
         [mailcraft_model::TrustedDavCertificate { host: "calendar.home.lan".into(), fingerprint: print.clone() }]
     );
     let pim = s.pim.get(&id).unwrap();
-    assert_eq!((pim.caldav_home.as_deref(), pim.carddav_home.as_deref(), pim.dav_checked), (None, None, None));
+    assert_eq!(pim.caldav_home, None);
+    assert_eq!(pim.carddav_home.as_deref(), Some("https://contacts.home.lan/addressbook/"));
+    assert_eq!(pim.caldav_found_at, None);
+    assert_eq!(pim.carddav_found_at.as_deref(), Some("https://contacts.home.lan/"));
+    assert_eq!(pim.dav_checked, None);
     assert!(s.take_jobs().iter().any(|job| matches!(job, Job::Start { account, .. }
             if account.id == id
                 && account.trusted_dav_certificates == [mailcraft_model::TrustedDavCertificate {

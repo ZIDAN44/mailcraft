@@ -10,6 +10,18 @@
 use super::*;
 use mailcraft_model::ServerConfig;
 
+fn dav_url_has_host(url: &str, host: &str) -> bool {
+    let Some(origin) = mailcraft_model::site::origin_of(url) else { return false };
+    let Some((_, authority)) = origin.split_once("://") else { return false };
+    let authority_host = if authority.starts_with('[') {
+        authority.strip_prefix('[').and_then(|value| value.split_once(']')).map_or(authority, |(host, _)| host)
+    } else {
+        authority.rsplit_once(':').filter(|(_, port)| port.parse::<u16>().is_ok()).map_or(authority, |(host, _)| host)
+    };
+    let host = host.trim().trim_end_matches('.').trim_start_matches('[').trim_end_matches(']');
+    authority_host.trim_end_matches('.').eq_ignore_ascii_case(host)
+}
+
 /// A certificate an account trusts, for showing.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TrustedCertificate {
@@ -170,11 +182,15 @@ impl Session {
             return Err(CmdError::Params("`fingerprint` is a certificate's SHA-256 in hex: 64 characters".into()));
         }
         let mut config = self.config_of(account)?;
+        let dav_addresses =
+            config.dav.as_ref().map_or_else(|| (String::new(), String::new()), |settings| (settings.caldav.clone(), settings.carddav.clone()));
+        let mut dav_host = None;
         if dav {
             let host = host.trim().trim_end_matches('.').to_ascii_lowercase();
             if host.is_empty() || host.len() > 253 || host.contains('/') || host.contains('@') || host.chars().any(char::is_control) {
                 return Err(CmdError::Params("`host` must be the calendar server's host name".into()));
             }
+            dav_host = Some(host.clone());
             let pin = mailcraft_model::TrustedDavCertificate { host: host.clone(), fingerprint: fingerprint.clone() };
             config
                 .trusted_dav_certificates
@@ -190,12 +206,24 @@ impl Session {
             config.trusted_certificates.drain(..over);
         }
         self.update_account(config, None)?;
-        if dav {
+        if let Some(host) = dav_host {
             let pim = self.pim_mut(account);
-            pim.caldav_home = None;
-            pim.carddav_home = None;
-            pim.caldav_found_at = None;
-            pim.carddav_found_at = None;
+            let caldav_refused = [pim.caldav_home.as_deref(), pim.caldav_found_at.as_deref(), Some(dav_addresses.0.as_str())]
+                .into_iter()
+                .flatten()
+                .any(|url| dav_url_has_host(url, &host));
+            let carddav_refused = [pim.carddav_home.as_deref(), pim.carddav_found_at.as_deref(), Some(dav_addresses.1.as_str())]
+                .into_iter()
+                .flatten()
+                .any(|url| dav_url_has_host(url, &host));
+            if caldav_refused {
+                pim.caldav_home = None;
+                pim.caldav_found_at = None;
+            }
+            if carddav_refused {
+                pim.carddav_home = None;
+                pim.carddav_found_at = None;
+            }
             pim.dav_checked = None;
             self.save_pim(account);
         }
