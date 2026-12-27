@@ -61,7 +61,7 @@ pub(super) fn read_events(
     let items = listed(c, parent)?;
     let before = known.calendars.remove(calendar).unwrap_or_default();
     let mut parts: HashMap<&str, Vec<&StoredEvent>> = HashMap::new();
-    for e in pim.events.iter().filter(|e| e.calendar == calendar) {
+    for e in pim.events.iter().chain(&pim.twins).filter(|e| e.calendar == calendar) {
         parts.entry(e.event.uid.as_str()).or_default().push(e);
     }
     let series = |e: &&&StoredEvent| e.event.recurrence_id.is_none();

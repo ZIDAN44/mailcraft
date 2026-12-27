@@ -284,3 +284,123 @@ fn the_list_is_arranged_by_categories() {
     // The Categories column's header arranges by them.
     assert_eq!(crate::ListColumn::Categories.arrange(), Some(crate::Arrange::Categories));
 }
+
+/// Issue #568: Exchange and Microsoft 365 keep mail's categories by name, so they're told the
+/// user's list, again when it changes; their own list's come into it once each.
+#[test]
+fn a_servers_categories_come_in_once_and_ours_are_told() {
+    let mut s = sample_session("cat-server");
+    let told = |s: &mut Session| {
+        s.take_jobs()
+            .into_iter()
+            .filter_map(|j| if let mailcraft_model::Job::Categories { list } = j { Some(list.len()) } else { None })
+            .collect::<Vec<_>>()
+    };
+    assert!(told(&mut s).is_empty(), "no server keeps them by name");
+    s.accounts[0].config.graph = Some("https://graph.microsoft.com/v1.0".into());
+    let n = s.prefs.categories.len();
+    assert_eq!(told(&mut s), [n]);
+    assert!(told(&mut s).is_empty(), "as they have it");
+
+    let own = s.prefs.categories[0].clone();
+    let theirs = || {
+        let list = vec![
+            mailcraft_model::organize::Category::new(&own.name.to_uppercase(), 6),
+            mailcraft_model::organize::Category::new("Client & Co", 7),
+            mailcraft_model::organize::Category::new("a\u{7}b", 1),
+        ];
+        mailcraft_model::Event::CategoriesRead { account: "sample".into(), list }
+    };
+    s.apply(theirs());
+    assert_eq!(s.prefs.categories.len(), n + 1);
+    assert_eq!(s.prefs.categories[0], own, "one here by its name stays as it is");
+    assert_eq!(s.category("Client & Co").map(|c| c.color), Some(7));
+    assert_eq!(told(&mut s), [n + 1]);
+    // Deleted here, and read again with the next sync: it stays deleted.
+    s.run("category.delete", &json!({"name": "Client & Co"})).unwrap();
+    s.apply(theirs());
+    assert!(s.category("Client & Co").is_none());
+}
+
+/// A default category renamed (its keyword isn't made from its name): its mail on Exchange and
+/// Microsoft 365, which has the old name, gets the new one, told by the new list.
+#[test]
+fn a_renamed_categorys_mail_has_its_new_name_on_the_server() {
+    let mut s = sample_session("cat-rename-server");
+    s.accounts[0].config.graph = Some("https://graph.microsoft.com/v1.0".into());
+    let k = key_of(&s, "Character turnarounds");
+    s.run("list.select", &k).unwrap();
+    let old = s.prefs.categories.iter().find(|c| c.keyword == "$label2").cloned().unwrap();
+    s.run("mail.categorize", &json!({"category": old.name, "on": true})).unwrap();
+    s.take_jobs();
+    s.run("category.edit", &json!({"name": old.name, "newName": "Client"})).unwrap();
+    let jobs: Vec<Job> = s.take_jobs();
+    let list = jobs.iter().position(|j| matches!(j, Job::Categories { list } if list.iter().any(|c| c.name == "Client"))).unwrap();
+    let sent = |keyword: &str, on: bool| {
+        jobs.iter().position(|j| matches!(j, Job::Apply { op: Op::SetKeyword { keyword: k, on: o, .. }, .. } if k == keyword && *o == on))
+    };
+    let (off, on) = (sent(&mailcraft_model::keyword_for(&old.name), false).unwrap(), sent("$label2", true).unwrap());
+    assert!(list < off && off < on, "{jobs:?}");
+}
+
+/// Found in review of #568: a category deleted or renamed before the server's list was read again
+/// came back from it; and mail in a default category, put there before the interface's language
+/// was chosen, had the English name on the server, no longer any category's.
+#[test]
+fn a_category_gone_here_stays_gone_and_a_default_one_keeps_its_english_name_too() {
+    let mut s = sample_session("cat-server-back");
+    s.accounts[0].config.graph = Some("https://graph.microsoft.com/v1.0".into());
+    for name in ["Harbour", "Quay"] {
+        s.run("category.create", &json!({"name": name})).unwrap();
+    }
+    s.run("category.delete", &json!({"name": "Harbour"})).unwrap();
+    s.run("category.edit", &json!({"name": "Quay", "newName": "Pier"})).unwrap();
+    let n = s.prefs.categories.len();
+    let list = ["Harbour", "Quay"].map(|n| mailcraft_model::organize::Category::new(n, 1)).to_vec();
+    s.apply(mailcraft_model::Event::CategoriesRead { account: "sample".into(), list });
+    assert_eq!(s.prefs.categories.len(), n);
+
+    let told = |s: &mut Session| {
+        let mut list = None;
+        for j in s.take_jobs() {
+            if let mailcraft_model::Job::Categories { list: l } = j {
+                list = Some(l);
+            }
+        }
+        list.map(|l| l.into_iter().filter(|c| c.keyword == "$label2").map(|c| c.name).collect::<Vec<_>>())
+    };
+    assert_eq!(told(&mut s), Some(vec!["Work".to_string()]));
+    s.prefs.categories = mailcraft_model::organize::default_categories();
+    s.mail_words.categories = ["Wichtig", "Arbeit", "Privat", "Zu erledigen", "Später"].map(String::from);
+    assert!(s.name_default_categories());
+    assert_eq!(told(&mut s), Some(vec!["Arbeit".to_string(), "Work".to_string()]));
+    assert_eq!(told(&mut s), None);
+    // The server's list has the English name, put there from here: no category of its own.
+    let read = |s: &mut Session| {
+        let list = vec![mailcraft_model::organize::Category::new("Work", 1)];
+        s.apply(mailcraft_model::Event::CategoriesRead { account: "sample".into(), list });
+        s.prefs.categories.iter().any(|c| c.name == "Work")
+    };
+    assert!(!read(&mut s));
+    assert_eq!(told(&mut s), None);
+    // With a category of the user's own of that name, it isn't.
+    s.run("category.create", &json!({"name": "work"})).unwrap();
+    assert_eq!(told(&mut s), Some(vec!["Arbeit".to_string()]));
+    s.run("category.delete", &json!({"name": "work"})).unwrap();
+    s.take_jobs();
+    // Renamed, mail is taken out of it under both names, and neither comes back.
+    let key = s.list[0].key.to_id();
+    s.run("mail.categorize", &json!({"keys": [key], "category": "Arbeit", "on": true})).unwrap();
+    s.take_jobs();
+    s.run("category.edit", &json!({"name": "Arbeit", "newName": "Job"})).unwrap();
+    let off: Vec<String> = s
+        .take_jobs()
+        .into_iter()
+        .filter_map(|j| match j {
+            mailcraft_model::Job::Apply { op: mailcraft_model::Op::SetKeyword { keyword, on: false, .. }, .. } => Some(keyword),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(off, ["arbeit", "work"]);
+    assert!(!read(&mut s));
+}

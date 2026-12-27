@@ -57,6 +57,8 @@ pub(super) fn flags(m: &Value) -> Flags {
         _ => {}
     }
     let mut f = Flags::from_imap(names);
+    let categories = m.get("categories").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str);
+    crate::exchange::categories::put_on(&mut f, categories);
     // The day it's due (gap 9): an instant in the zone it names, read as the nearest midnight
     // (Outlook keeps the user's local midnight; Graph says it in UTC unless asked otherwise).
     f.follow_up_due = m
@@ -112,8 +114,13 @@ pub(super) fn flag_patch(op: &Op) -> Option<Value> {
 /// sent twice. One that's gone is fine. Every message is seen to before a refusal is said: one
 /// refused doesn't leave the others without the change.
 pub(super) fn patch_all(c: &Client, ids: impl IntoIterator<Item = String>, patch: Value) -> Result<()> {
+    patch_each(c, ids.into_iter().map(|id| (id, patch.clone())))
+}
+
+/// [`patch_all`], each message with a change of its own.
+pub(crate) fn patch_each(c: &Client, changes: impl IntoIterator<Item = (String, Value)>) -> Result<()> {
     let mut reqs: Vec<(&str, String, Option<Value>)> =
-        ids.into_iter().map(|id| ("PATCH", format!("/me/messages/{}", seg(&id)), Some(patch.clone()))).collect();
+        changes.into_iter().map(|(id, patch)| ("PATCH", format!("/me/messages/{}", seg(&id)), Some(patch))).collect();
     let mut refused = Ok(());
     for round in 1..=PATCH_CONFLICT_ROUNDS {
         let answers = c.batch(&reqs)?;
@@ -140,7 +147,7 @@ mod tests {
     use mailcraft_model::MessageKey;
 
     /// Mark Complete, its Undo and a flag set again reach Graph's one flag status in the order
-    /// the engine sends them; other keywords (categories) stay on this computer.
+    /// the engine sends them; other keywords (categories) go another way ([`crate::exchange::categories`]).
     #[test]
     fn follow_up_changes_as_graph_keeps_them() {
         let keys = vec![MessageKey::default()];

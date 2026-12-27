@@ -3119,3 +3119,33 @@ count	occurrences	kez
 	{when}, with MailCraft closed	{when}, MailCraft kapalıyken
 	Your organisation set this account up for you.	Kuruluşunuz bu hesabı sizin için ayarladı.
 	Move to another heading	Başka bir başlığa taşı
+	Redo (Ctrl+Y)	Yinele (Ctrl+Y)
+	Ctrl+Z	Ctrl+Z
+	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	{date} tarihinde {name} şunu yazdı:
+	One line above the original in replies	Yanıtlarda özgün iletinin üstünde tek satır
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	Yanıtlar; Kimden, Gönderildi, Kime ve Konu yerine iletinin ne zaman gönderildiğini ve kimin yazdığını belirtir.
+	Mark the original in replies	Yanıtlarda özgün iletiyi işaretle
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	Özgün iletinin solunda bir çizgi bulunur. Paragraflarının arasına yazmak için içindeyken Enter’a basın.
+	Turn off reminders	Anımsatıcıları kapat
+	Turn on reminders	Anımsatıcıları aç
+	Send a copy of every message to me	Her iletinin bir kopyasını bana gönder
+	Each message you send also goes to the address it's from, in Bcc	Gönderdiğiniz her ileti, gönderildiği adrese de Gizli olarak gider
+	Keep replies with the message they answer	Yanıtları yanıtladıkları iletiyle birlikte tut
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Klasörlerinizden birindeki iletiye verilen yanıt Gönderilmiş Öğeler yerine o klasöre konur. Gelen Kutusu'ndaki iletilere verilen yanıtlar Gönderilmiş Öğeler'de kalır.
+	Save draft as PDF	Taslağı PDF olarak kaydet
+	Hide empty calendars and contacts on this computer	Bu bilgisayardaki boş takvimleri ve kişileri gizle
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Sunucusu takvim veya kişi tutmayan bir hesap, içlerinde bir şey olduğunda ya da hiçbir hesap bunları sunucuda tutmadığında kendininkileri gösterir.
+	Add an address book…	Adres defteri ekle…
+	Copy to another account…	Başka bir hesaba kopyala…
+	Copy folder to another account	Klasörü başka bir hesaba kopyala
+	Stop copying a folder	Klasör kopyalamayı durdur
+	Copy “{folder}” to	“{folder}” öğesini şuraya kopyala
+	Copying {folder} to {account}	{folder}, {account} hesabına kopyalanıyor
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365, oraya kopyalanan postaları Outlook'ta da taslak olarak gösterir.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	İçindeki klasörler de kopyalanır ve her şey burada da kalır. Zaten orada olan iletiler ikinci kez kopyalanmaz.
+	Calendar, People, Tasks or Notes in a window	Takvim, Kişiler, Görevler veya Notlar bir pencerede
+	“{agent}”, an AI agent, wants to: {command}	“{agent}” adlı yapay zekâ aracısı şunu istiyor: {command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft, MailCraft'a erişim vermedi. Sayfasında yönetici onayı gerektiği yazıyorsa önce kuruluşunuzun yöneticisinin MailCraft'ı onaylaması gerekir.
+	Sign-in needed	Oturum açma gerekli
+	{email}: the directory can't be searched: {error}	{email}: dizinde arama yapılamıyor: {error}

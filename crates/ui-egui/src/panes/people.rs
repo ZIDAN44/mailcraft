@@ -139,12 +139,8 @@ pub(crate) fn shown(s: &Session, st: &mut UiState) -> Arc<PeopleList> {
 /// organisation's shared ones in public folders): a click shows that one alone.
 fn books(s: &Session, st: &mut UiState, ui: &mut Ui) {
     let t = st.tokens;
-    let all: Vec<(String, mailcraft_engine::model::pim::BookInfo, String)> = s
-        .accounts
-        .iter()
-        .filter_map(|a| s.pim.get(&a.config.id).map(|p| (a, p)))
-        .flat_map(|(a, p)| p.books.iter().map(move |b| (a.config.id.clone(), b.clone(), s.account_heading(&a.config.id))))
-        .collect();
+    let all: Vec<(String, mailcraft_engine::model::pim::BookInfo, String)> =
+        s.listed_books().map(|(a, b)| (a.config.id.clone(), b.clone(), s.account_heading(&a.config.id))).collect();
     if all.len() < 2 {
         if st.people_book.is_some() {
             st.people_book = None;
@@ -195,6 +191,13 @@ pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     let t = st.tokens;
     // New contact is the ribbon's (a second, here, was 75 points from it).
     books(s, st, ui);
+    // A CardDAV server beside the accounts' own (issue #558), as Calendar's Subscribe.
+    if !s.jmap_only {
+        if ui.link(RichText::new(tl!("Add an address book…")).small()).clicked() {
+            acts.push(Action::Dialog(Dialog::add_address_book(s)));
+        }
+        ui.add_space(6.0);
+    }
     let people = shown(s, st);
     if people.at.is_empty() {
         ui.label(RichText::new(tl!(if st.people_query.trim().is_empty() { "No contacts yet." } else { "No one matches." })).color(t.faint));

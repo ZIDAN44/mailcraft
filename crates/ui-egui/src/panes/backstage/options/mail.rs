@@ -193,6 +193,33 @@ fn writing(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
             },
             acts,
         );
+        // Issues #575 and #572: what a reply has over and beside the original.
+        switch_row(
+            s,
+            ui,
+            t,
+            false,
+            Switch {
+                label: tl!("One line above the original in replies"),
+                about: Some(tl!("Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.")),
+                on: s.prefs.reply_one_line,
+                cmd: "options.replyOneLine",
+            },
+            acts,
+        );
+        switch_row(
+            s,
+            ui,
+            t,
+            false,
+            Switch {
+                label: tl!("Mark the original in replies"),
+                about: Some(tl!("The original has a line at its left. Press Enter in it to write between its paragraphs.")),
+                on: s.prefs.reply_quoted,
+                cmd: "options.replyQuoted",
+            },
+            acts,
+        );
         // Issue #406: held before sending when the text says a file goes and none does.
         switch_row(
             s,
@@ -204,6 +231,35 @@ fn writing(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
                 about: Some(tl!("A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.")),
                 on: s.prefs.attachment_reminder,
                 cmd: "options.attachmentReminder",
+            },
+            acts,
+        );
+        // Issue #497, and discussion 565.
+        switch_row(
+            s,
+            ui,
+            t,
+            false,
+            Switch {
+                label: tl!("Send a copy of every message to me"),
+                about: Some(tl!("Each message you send also goes to the address it's from, in Bcc")),
+                on: s.prefs.bcc_myself,
+                cmd: "options.bccMyself",
+            },
+            acts,
+        );
+        switch_row(
+            s,
+            ui,
+            t,
+            false,
+            Switch {
+                label: tl!("Keep replies with the message they answer"),
+                about: Some(tl!(
+                    "A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items."
+                )),
+                on: s.prefs.replies_in_folder,
+                cmd: "options.repliesInFolder",
             },
             acts,
         );

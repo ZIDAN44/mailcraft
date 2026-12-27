@@ -13,6 +13,8 @@ pub(crate) mod notified;
 pub(crate) mod organisation;
 pub(crate) mod start;
 pub(crate) mod state_writer;
+#[cfg(target_os = "windows")]
+pub(crate) mod title_bars;
 pub(crate) mod tray;
 pub(crate) mod ui_font;
 pub(super) mod video;
@@ -60,6 +62,9 @@ pub(crate) struct Desktop {
     /// The window draws its own title bar (Windows, issue #22), and what keeps it borderless.
     pub(crate) own_title_bar: bool,
     pub(crate) frame_guard: Option<window_frame::FrameGuard>,
+    /// The title bars Windows draws on the windows of their own (issue #561).
+    #[cfg(target_os = "windows")]
+    pub(crate) title_bars: title_bars::TitleBars,
     /// The window opened on X11 (Linux and the BSDs, `window/display.rs`): through XWayland on a
     /// Wayland desktop too, where attachments drag out as on X11 itself.
     pub(crate) x11: bool,
@@ -122,6 +127,11 @@ impl Services for Desktop {
         if let Some(guard) = &self.frame_guard {
             guard.before_zoom();
         }
+    }
+
+    #[cfg(target_os = "windows")]
+    fn title_bars(&mut self, dark: bool) {
+        self.title_bars.follow(dark);
     }
 
     /// The system's cursor, in physical pixels (winit makes MailCraft per-monitor DPI aware).

@@ -149,6 +149,8 @@ pub(crate) enum Do {
     RepliesOff(serde_json::Value),
     /// The download of a file a news feed's item comes with, stopped.
     StopFeedFile(u64),
+    /// A folder being copied into another account, stopped (issue #583).
+    StopFolderCopy,
 }
 
 impl Do {
@@ -162,6 +164,7 @@ impl Do {
             Do::Restart => Action::RestartToUpdate,
             Do::Compacting(id) => Action::Dialog(Dialog::Compacting { account: id.clone(), closing: false, since: None }),
             Do::RepliesOff(params) => Action::Run("account.setVacation", params.clone()),
+            Do::StopFolderCopy => Action::Run("folder.stopCopy", json!({})),
             Do::StopFeedFile(download) => Action::Run("feed.stopFile", json!({"download": download})),
         }
     }
@@ -392,6 +395,18 @@ impl Activity {
                 quiet: false,
             });
         }
+        if let Some(c) = s.copying_folder() {
+            let to = s.account(c.to).map(|a| a.shown_name().to_string()).unwrap_or_default();
+            self.work.push(Work {
+                key: "folder-copy".into(),
+                icon: Icon::Folder,
+                title: tf!("Copying {folder} to {account}", folder = c.name, account = to),
+                detail: tf!("Messages: {done} of {total}", done = crate::i18n::number(c.done as u64), total = crate::i18n::number(c.total as u64)),
+                permille: mailcraft_engine::model::job::progress::permille(c.done as u64, c.total as u64),
+                action: Some(("Stop", Do::StopFolderCopy)),
+                quiet: false,
+            });
+        }
         if let Some((_, path)) = s.archiving_now() {
             let title = if path.is_empty() {
                 tl!("Deleting old mail").to_string()
@@ -583,6 +598,11 @@ pub(crate) fn account_words(s: &Session, a: &mailcraft_engine::AccountState) -> 
         SyncStatus::Error { kind: FailureKind::MicrosoftNoPasswords, .. } => tl!("Sign in with Microsoft").to_string(),
         SyncStatus::Error { kind: FailureKind::MicrosoftImapClosed, .. } => tl!("Mailbox won't open").to_string(),
         SyncStatus::Error { kind: FailureKind::UntrustedCertificate(..), .. } => tl!("Certificate not trusted yet").to_string(),
+        // One that signs in in the browser has no password here: why it was refused, where
+        // that's known to need someone else (issue #582).
+        SyncStatus::NeedsPassword { error } if a.config.oauth.is_some() => {
+            i18n::fixed_reason(error).unwrap_or_else(|| tl!("Sign-in needed").to_string())
+        }
         SyncStatus::NeedsPassword { .. } => tl!("Password needed").to_string(),
         SyncStatus::Syncing { folder, progress, .. } => syncing_words(s, &a.config.id, folder, progress.as_ref()),
         SyncStatus::Connecting => tl!("Connecting…").to_string(),

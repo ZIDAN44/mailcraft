@@ -9,6 +9,8 @@ use super::*;
 pub struct CancelForm {
     /// The account whose copy it is (empty: the first with one).
     pub account: String,
+    /// The calendar it was opened in.
+    pub calendar: Option<String>,
     pub uid: String,
     pub summary: String,
     /// The occurrence of a series that's deleted alone.
@@ -18,12 +20,19 @@ pub struct CancelForm {
 }
 
 impl CancelForm {
-    pub fn new(account: &str, uid: &str, summary: &str, occurrence: Option<i64>) -> Box<CancelForm> {
-        Box::new(CancelForm { account: account.to_string(), uid: uid.to_string(), summary: summary.to_string(), occurrence, message: String::new() })
+    pub fn new(account: &str, calendar: Option<&str>, uid: &str, summary: &str, occurrence: Option<i64>) -> Box<CancelForm> {
+        Box::new(CancelForm {
+            account: account.to_string(),
+            calendar: calendar.map(str::to_string),
+            uid: uid.to_string(),
+            summary: summary.to_string(),
+            occurrence,
+            message: String::new(),
+        })
     }
 
     fn params(&self, notify: bool) -> serde_json::Value {
-        let mut p = json!({"account": self.account, "uid": self.uid, "notify": notify});
+        let mut p = json!({"account": self.account, "uid": self.uid, "notify": notify, "shownIn": self.calendar});
         if let Some(at) = self.occurrence {
             p["occurrence"] = json!(at);
         }

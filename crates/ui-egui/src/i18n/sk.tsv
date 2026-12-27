@@ -3133,3 +3133,33 @@ count	occurrences	opakovaní
 	{when}, with MailCraft closed	{when}, so zatvoreným MailCraftom
 	Your organisation set this account up for you.	Vaša organizácia vám nastavila tento účet.
 	Move to another heading	Presunúť pod iný nadpis
+	Redo (Ctrl+Y)	Znova (Ctrl+Y)
+	Ctrl+Z	Ctrl+Z
+	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	Dňa {date} {name} píše:
+	One line above the original in replies	Jeden riadok nad originálom v odpovediach
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	Odpovede uvádzajú, kedy bola správa odoslaná a kto ju napísal, namiesto Od, Odoslané, Komu a Predmet.
+	Mark the original in replies	Označiť originál v odpovediach
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	Originál má vľavo čiaru. Stlačením klávesu Enter v ňom môžete písať medzi jeho odseky.
+	Turn off reminders	Vypnúť pripomenutia
+	Turn on reminders	Zapnúť pripomenutia
+	Send a copy of every message to me	Posielať mi kópiu každej správy
+	Each message you send also goes to the address it's from, in Bcc	Každá odoslaná správa ide aj na adresu, z ktorej odchádza, v poli Skrytá kópia
+	Keep replies with the message they answer	Uchovávať odpovede pri správe, na ktorú odpovedajú
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Odpoveď na správu v niektorom z vašich priečinkov ide do toho priečinka, nie do priečinka Odoslaná pošta. Odpovede na správy v priečinku Doručená pošta zostávajú v priečinku Odoslaná pošta.
+	Save draft as PDF	Uložiť koncept ako PDF
+	Hide empty calendars and contacts on this computer	Skryť prázdne kalendáre a kontakty v tomto počítači
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Účet, ktorého server neuchováva kalendár ani kontakty, zobrazí vlastné, keď v nich niečo je, alebo ak ich žiadny účet neuchováva na serveri.
+	Add an address book…	Pridať adresár…
+	Copy to another account…	Kopírovať do iného konta…
+	Copy folder to another account	Kopírovať priečinok do iného konta
+	Stop copying a folder	Zastaviť kopírovanie priečinka
+	Copy “{folder}” to	Kopírovať „{folder}“ do
+	Copying {folder} to {account}	Kopíruje sa {folder} do {account}
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 zobrazuje poštu, ktorá sa tam skopíruje, ako koncepty, aj v Outlooku.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Skopírujú sa aj priečinky v ňom a všetko zostane aj tu. Správy, ktoré tam už sú, sa neskopírujú dvakrát.
+	Calendar, People, Tasks or Notes in a window	Kalendár, Ľudia, Úlohy alebo Poznámky v okne
+	“{agent}”, an AI agent, wants to: {command}	Agent AI „{agent}“ chce: {command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft nedal MailCraftu prístup. Ak bolo na stránke uvedené, že je potrebné schválenie správcom, správca vašej organizácie musí MailCraft najprv schváliť.
+	Sign-in needed	Vyžaduje sa prihlásenie
+	{email}: the directory can't be searched: {error}	{email}: v adresári sa nedá vyhľadávať: {error}

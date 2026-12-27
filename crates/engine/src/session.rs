@@ -72,7 +72,7 @@ pub(crate) use writing::{ROWS_READ, TEMPLATE_TEXT_MAX, TEMPLATES_MAX};
 // The message list's arrangement and rows, named here as before.
 #[cfg(test)]
 pub(crate) use mailboxes::arrange_list;
-pub use mailboxes::{ARRANGE_HEADINGS, Arrange, ListFilter, PINNED_HEADING, ROW_ACTIONS_MAX, Row, RowAction};
+pub use mailboxes::{ARRANGE_HEADINGS, Arrange, FolderCopying, ListFilter, PINNED_HEADING, ROW_ACTIONS_MAX, Row, RowAction};
 // Organizing mail's own parts, named here as before.
 pub use opening::SenderMarks;
 pub use organize::{junk, quick_steps, search_folders, server_rules};
@@ -435,6 +435,8 @@ pub struct Session {
     /// Messages sent that wait in the Outbox to be undone (Undo Send), as they were written.
     pub(crate) undo_holds: Vec<writing::UndoHold>,
     pub(crate) jobs: Vec<Job>,
+    /// The list of categories as the servers that keep mail's by name were told it.
+    told_categories: Option<Vec<mailcraft_model::organize::Category>>,
     pub(crate) cache: HashMap<(String, String), FolderState>,
     /// The cached folders, the least recently used first.
     pub(crate) cache_order: Vec<(String, String)>,
@@ -526,6 +528,8 @@ pub struct Session {
     pub(crate) work_requests: u64,
     /// Mail moved or copied into a folder on this computer, waiting for its source (issue #82).
     pub(crate) transfers: Vec<mailboxes::Transfer>,
+    /// A folder being copied into another account (issue #583), one at a time.
+    pub(crate) folder_copy: Option<mailboxes::FolderCopy>,
     /// Messages rules are copying, each moved once its copies are there when a rule moves it too
     /// (issue #494); and those as last saved.
     pub(crate) rule_copies: Vec<organize::RuleCopy>,
@@ -623,6 +627,10 @@ pub struct Session {
     pub(crate) docs_unread: HashSet<&'static str>,
     /// Mail, Calendar, People, Tasks or Notes.
     pub module: pim::Module,
+    /// The modules open in windows of their own (issue #577), and the one asked for again, whose
+    /// window is to come forward.
+    pub module_windows: Vec<pim::Module>,
+    pub module_raised: Option<pim::Module>,
     pub cal_mode: pim::CalMode,
     /// The local day the calendar shows (`None`: today).
     pub cal_day: Option<i64>,
@@ -691,7 +699,7 @@ impl Session {
         // it names its own).
         let named = params.get("account").and_then(Value::as_str).map(str::to_string).or_else(|| self.event_account.clone());
         let was = std::mem::replace(&mut self.event_account, named);
-        let result = self.run_command(id, params);
+        let result = self.on_copy_shown(params).and_then(|()| self.run_command(id, params));
         self.event_account = was;
         // A file handed over for it that it didn't take (refused before it looked for it).
         self.drop_handed(params);
@@ -793,6 +801,7 @@ impl Session {
 
     /// Jobs for the network layer, oldest first.
     pub fn take_jobs(&mut self) -> Vec<Job> {
+        self.tell_categories();
         let jobs = std::mem::take(&mut self.jobs);
         // As the organisation allows them (issue #245); without its rules, as they are.
         if !self.org.require_encryption && !self.org.no_certificate_exceptions {

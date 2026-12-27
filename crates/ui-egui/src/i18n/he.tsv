@@ -3114,3 +3114,33 @@ count	occurrences	פעמים
 	{when}, with MailCraft closed	{when}, כש-MailCraft סגור
 	Your organisation set this account up for you.	הארגון שלך הגדיר עבורך את החשבון הזה.
 	Move to another heading	העברה לכותרת אחרת
+	Redo (Ctrl+Y)	בצע שוב (Ctrl+Y)
+	Ctrl+Z	Ctrl+Z
+	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	בתאריך {date}, מאת {name}:
+	One line above the original in replies	שורה אחת מעל ההודעה המקורית בתשובות
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	התשובות מציינות מתי ההודעה נשלחה ומי כתב אותה, במקום מאת, נשלח, אל ונושא.
+	Mark the original in replies	סימון ההודעה המקורית בתשובות
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	להודעה המקורית יש קו משמאל. יש להקיש Enter בתוכה כדי לכתוב בין הפסקאות.
+	Turn off reminders	כיבוי תזכורות
+	Turn on reminders	הפעלת תזכורות
+	Send a copy of every message to me	שליחת עותק של כל הודעה אליי
+	Each message you send also goes to the address it's from, in Bcc	כל הודעה שנשלחת מגיעה גם לכתובת שממנה נשלחה, בעותק מוסתר
+	Keep replies with the message they answer	שמירת תשובות עם ההודעה שעליה הן עונות
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	תשובה להודעה באחת התיקיות שלך נשמרת באותה תיקייה ולא בפריטים שנשלחו. תשובות לדואר נכנס נשארות בפריטים שנשלחו.
+	Save draft as PDF	שמור טיוטה כ-PDF
+	Hide empty calendars and contacts on this computer	הסתרת לוחות שנה ואנשי קשר ריקים במחשב זה
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	חשבון שהשרת שלו לא שומר לוח שנה או אנשי קשר מציג את שלו כשיש בהם משהו, או אם אף חשבון לא שומר אותם בשרת.
+	Add an address book…	הוספת פנקס כתובות…
+	Copy to another account…	העתק לחשבון אחר…
+	Copy folder to another account	העתק תיקייה לחשבון אחר
+	Stop copying a folder	עצור העתקת תיקייה
+	Copy “{folder}” to	העתק את „{folder}” אל
+	Copying {folder} to {account}	מעתיק את {folder} אל {account}
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 מציג דואר שהועתק אליו כטיוטות, גם ב-Outlook.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	גם התיקיות שבתוכה מועתקות, והכול נשאר כאן. הודעות שכבר נמצאות שם אינן מועתקות פעמיים.
+	Calendar, People, Tasks or Notes in a window	לוח שנה, אנשים, משימות או הערות בחלון
+	“{agent}”, an AI agent, wants to: {command}	סוכן הבינה המלאכותית “{agent}” רוצה: {command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft לא נתנה ל-MailCraft גישה. אם נכתב בדף שלה שנדרש אישור של מנהל מערכת, מנהל המערכת של הארגון צריך לאשר תחילה את MailCraft.
+	Sign-in needed	נדרשת כניסה
+	{email}: the directory can't be searched: {error}	{email}: אי אפשר לחפש בספרייה: {error}

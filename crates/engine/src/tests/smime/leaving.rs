@@ -126,7 +126,7 @@ fn an_account_moved_to_graph_keeps_its_keys() {
     let new = s.run("account.useGraph", &json!({"account": id})).unwrap()["account"].as_str().unwrap().to_string();
     assert_eq!(new, id, "though another is free before it");
     let jobs = s.take_jobs();
-    assert!(matches!(&jobs[..], [Job::StartOver { account }, .., Job::SignIn { .. }] if *account == id), "{jobs:?}");
+    assert!(matches!(&jobs[..], [Job::Categories { .. }, Job::StartOver { account }, .., Job::SignIn { .. }] if *account == id), "{jobs:?}");
     assert!(s.identity(&new).is_some() && s.pgp_key(&new).is_some() && s.smime_settings(&new).encrypt);
     assert!(s.pgp_settings(&new).known["ana@posteo.example"].trusted());
     let kept: crate::PgpSettings = s.store.as_ref().unwrap().load_account_doc(&new, crate::PGP_DOC).unwrap();

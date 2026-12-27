@@ -3114,3 +3114,33 @@ count	occurrences	forekomster
 	{when}, with MailCraft closed	{when}, mens MailCraft var lukket
 	Your organisation set this account up for you.	Din organisation har konfigureret denne konto for dig.
 	Move to another heading	Flyt til en anden overskrift
+	Redo (Ctrl+Y)	Annuller fortryd (Ctrl+Y)
+	Ctrl+Z	Ctrl+Z
+	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	Den {date} skrev {name}:
+	One line above the original in replies	Én linje over originalen i svar
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	Svar angiver, hvornår meddelelsen blev sendt, og hvem der skrev den, i stedet for Fra, Sendt, Til og Emne.
+	Mark the original in replies	Markér originalen i svar
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	Originalen har en streg til venstre. Tryk på Enter i den for at skrive mellem dens afsnit.
+	Turn off reminders	Slå påmindelser fra
+	Turn on reminders	Slå påmindelser til
+	Send a copy of every message to me	Send en kopi af hver meddelelse til mig
+	Each message you send also goes to the address it's from, in Bcc	Hver meddelelse, du sender, går også til den adresse, den er fra, i Bcc
+	Keep replies with the message they answer	Behold svar sammen med den meddelelse, de besvarer
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Et svar på en meddelelse i en af dine mapper lægges i den mappe, ikke i Sendt post. Svar på mail i Indbakke bliver i Sendt post.
+	Save draft as PDF	Gem kladde som PDF
+	Hide empty calendars and contacts on this computer	Skjul tomme kalendere og kontakter på denne computer
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	En konto, hvis server ikke har kalender eller kontakter, viser sine egne, når der er noget i dem, eller hvis ingen konto har dem på en server.
+	Add an address book…	Tilføj en adressebog…
+	Copy to another account…	Kopiér til en anden konto…
+	Copy folder to another account	Kopiér mappe til en anden konto
+	Stop copying a folder	Stop kopiering af en mappe
+	Copy “{folder}” to	Kopiér ”{folder}” til
+	Copying {folder} to {account}	Kopierer {folder} til {account}
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 viser mails, der kopieres dertil, som kladder, også i Outlook.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Mapperne i den kopieres også, og alt bliver her. Meddelelser, der allerede er der, kopieres ikke igen.
+	Calendar, People, Tasks or Notes in a window	Kalender, Personer, Opgaver eller Noter i et vindue
+	“{agent}”, an AI agent, wants to: {command}	AI-agenten “{agent}” vil: {command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft gav ikke MailCraft adgang. Hvis siden sagde, at en administrators godkendelse er nødvendig, skal din organisations administrator først godkende MailCraft.
+	Sign-in needed	Du skal logge på
+	{email}: the directory can't be searched: {error}	{email}: Der kan ikke søges i adressekartoteket: {error}

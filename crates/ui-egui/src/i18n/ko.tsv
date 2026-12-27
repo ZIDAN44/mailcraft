@@ -3118,3 +3118,33 @@ count	occurrences	회
 	{when}, with MailCraft closed	{when}, MailCraft가 닫힌 상태
 	Your organisation set this account up for you.	조직에서 이 계정을 설정해 두었습니다.
 	Move to another heading	다른 머리글로 이동
+	Redo (Ctrl+Y)	다시 실행(Ctrl+Y)
+	Ctrl+Z	Ctrl+Z
+	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	{date}에 {name}님이 작성:
+	One line above the original in replies	회신에서 원본 위에 한 줄만 표시
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	보낸 사람, 보낸 날짜, 받는 사람, 제목 대신 메시지를 보낸 때와 쓴 사람을 표시합니다.
+	Mark the original in replies	회신에서 원본 표시
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	원본 왼쪽에 줄이 표시됩니다. 원본 안에서 Enter 키를 누르면 단락 사이에 쓸 수 있습니다.
+	Turn off reminders	미리 알림 끄기
+	Turn on reminders	미리 알림 켜기
+	Send a copy of every message to me	모든 메시지의 사본을 나에게 보내기
+	Each message you send also goes to the address it's from, in Bcc	보내는 각 메시지는 보낸 주소로도 숨은 참조로 전송됩니다
+	Keep replies with the message they answer	답장을 원본 메시지와 함께 보관
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	내 폴더에 있는 메시지에 대한 답장은 보낸 편지함이 아니라 그 폴더에 보관됩니다. 받은 편지함 메일에 대한 답장은 보낸 편지함에 남습니다.
+	Save draft as PDF	임시 보관 메시지를 PDF로 저장
+	Hide empty calendars and contacts on this computer	이 컴퓨터의 빈 일정과 연락처 숨기기
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	서버에 일정이나 연락처가 없는 계정은 내용이 있거나 서버에 보관하는 계정이 하나도 없을 때 자체 일정과 연락처를 표시합니다.
+	Add an address book…	주소록 추가…
+	Copy to another account…	다른 계정으로 복사…
+	Copy folder to another account	폴더를 다른 계정으로 복사
+	Stop copying a folder	폴더 복사 중지
+	Copy “{folder}” to	"{folder}" 복사 위치
+	Copying {folder} to {account}	{folder}을(를) {account}(으)로 복사하는 중
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365에 복사한 메일은 Outlook에서도 임시 보관 메일로 표시됩니다.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	안에 있는 폴더도 함께 복사되며 여기에도 그대로 남습니다. 이미 있는 메시지는 두 번 복사되지 않습니다.
+	Calendar, People, Tasks or Notes in a window	일정, 사람, 작업 또는 메모를 창에서 열기
+	“{agent}”, an AI agent, wants to: {command}	AI 에이전트 “{agent}”의 요청: {command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft가 MailCraft에 액세스 권한을 주지 않았습니다. 페이지에 관리자 승인이 필요하다고 표시되었다면 먼저 조직의 관리자가 MailCraft를 승인해야 합니다.
+	Sign-in needed	로그인 필요
+	{email}: the directory can't be searched: {error}	{email}: 디렉터리를 검색할 수 없습니다: {error}

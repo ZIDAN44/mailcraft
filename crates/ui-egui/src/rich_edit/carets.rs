@@ -82,3 +82,35 @@ pub(super) fn selection_rects(g: &Galley, sel: Range<usize>) -> Vec<Rect> {
     }
     out
 }
+
+/// The text box as one of several of a message's, for the arrows that go from one to the next
+/// (`reading/quote/across.rs`): as it was drawn last.
+impl Editor {
+    /// Where its text was drawn.
+    pub(crate) fn shown(&self) -> Option<Rect> {
+        Some(self.laid.out()?.rect.translate(self.origin?.to_vec2()))
+    }
+
+    /// Where the cursor before character `at` is drawn, when it's on the last row (going `down`)
+    /// or the first (going up): an arrow leaves the box there.
+    pub(crate) fn leaving(&self, at: usize, down: bool) -> Option<egui::Pos2> {
+        let g = self.laid.out()?;
+        let r = g.pos_from_cursor(CCursor::new(at));
+        let edge = if down { g.rows.last()?.max_y() <= r.max.y + 1.0 } else { g.rows.first()?.min_y() >= r.min.y - 1.0 };
+        edge.then_some(r.center() + self.origin?.to_vec2())
+    }
+
+    /// The character the cursor comes to at `x` across: on the first row coming `down` to it, on
+    /// the last coming up.
+    pub(crate) fn arriving(&self, x: f32, down: bool) -> usize {
+        let (Some(g), Some(origin)) = (self.laid.out(), self.origin) else { return 0 };
+        let row = if down { g.rows.first() } else { g.rows.last() };
+        let y = row.map_or(0.0, |r| (r.min_y() + r.max_y()) / 2.0);
+        g.cursor_from_pos(egui::vec2(x - origin.x, y)).index.0
+    }
+
+    /// Whether people are suggested for an @mention, which the arrows choose among.
+    pub(crate) fn suggesting(&self) -> bool {
+        mention::open(self)
+    }
+}

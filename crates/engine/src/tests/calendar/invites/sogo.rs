@@ -324,3 +324,209 @@ fn a_meeting_in_two_calendars_stays_in_the_users_own() {
     assert_eq!(synced(&[OWN, TEAM]), [OWN]);
     assert_eq!(synced(&[TEAM]), [OWN]);
 }
+
+/// Issue #569: a holiday in a calendar shared with the user, and in one of their own too (the
+/// same list put in both), shows in each; so do two shared ones'. Its copy here gone, the other is
+/// the event; a calendar no longer shared takes its copy along.
+#[test]
+fn a_holiday_in_two_calendars_shows_in_both() {
+    let holiday = |calendar: &str| {
+        let mut e = meeting("h1", calendar, "ACCEPTED");
+        e.event.attendees.clear();
+        e.event.all_day = true;
+        (e.event.start, e.event.end) = (NOW - NOW.rem_euclid(86_400), NOW - NOW.rem_euclid(86_400) + 86_400);
+        e
+    };
+    let shown = |s: &Session| {
+        let mut cals: Vec<String> = s.agenda(NOW - 86_400, NOW + 86_400).into_iter().filter(|i| i.uid == "h1").map(|i| i.calendar).collect();
+        cals.sort();
+        cals
+    };
+    let both = {
+        let mut b = vec![ANNS.to_string(), OWN.to_string()];
+        b.sort();
+        b
+    };
+    for foreign in [true, false] {
+        let (mut s, id) = super::invite_placing::imap_session(&format!("two-holidays-{foreign}"));
+        synced_as(&mut s, &id, &[ANNS, OWN], vec![holiday(ANNS), holiday(OWN)], foreign);
+        assert_eq!(shown(&s), both, "{foreign}");
+        // Either read again alone: both still, once each.
+        synced_as(&mut s, &id, &[ANNS], vec![holiday(ANNS)], foreign);
+        assert_eq!(shown(&s), both);
+        synced_as(&mut s, &id, &[OWN], vec![holiday(OWN)], foreign);
+        assert_eq!(shown(&s), both);
+        assert_eq!(
+            super::invite_placing::account_parts(&s, &id, "h1").iter().map(|e| e.calendar.as_str()).collect::<Vec<_>>(),
+            [OWN],
+            "the user's to change"
+        );
+        // One hidden, the other's still there.
+        s.run("calendar.show", &json!({"account": id, "calendar": OWN, "shown": false})).unwrap();
+        assert_eq!(shown(&s), [ANNS]);
+        s.run("calendar.show", &json!({"account": id, "calendar": OWN, "shown": true})).unwrap();
+        // Gone from the user's own: the shared one's is the event, found when it's opened.
+        synced_as(&mut s, &id, &[OWN], vec![], foreign);
+        assert_eq!(shown(&s), [ANNS]);
+        assert!(s.find_event("h1").is_some());
+        synced_as(&mut s, &id, &[ANNS], vec![], foreign);
+        assert!(shown(&s).is_empty());
+    }
+}
+
+/// Issue #569: calendars kept by a version that left the other copies out are read once more,
+/// unchanged or not; those read since, only once they change.
+#[test]
+fn calendars_from_before_are_read_once_more() {
+    let (mut s, id) = super::invite_placing::imap_session("holidays-from-before");
+    let store = s.store.clone().unwrap();
+    let clock = s.clock;
+    synced_as(&mut s, &id, &[ANNS, OWN], vec![meeting("m1", OWN, "ACCEPTED")], true);
+    let tags = |s: &Session| s.pim[&id].calendars.iter().map(|c| c.ctag.clone()).collect::<Vec<_>>();
+    s.pim_mut(&id).twins_read = false;
+    s.save_pim(&id);
+    let mut again = Session::open(Some(store.clone()), clock);
+    assert!(tags(&again).iter().all(String::is_empty), "{:?}", tags(&again));
+    synced_as(&mut again, &id, &[ANNS, OWN], vec![meeting("m1", OWN, "ACCEPTED")], true);
+    let later = Session::open(Some(store), clock);
+    assert!(tags(&later).iter().all(|t| t == "1"), "{:?}", tags(&later));
+}
+
+/// Found in review of #569: read again with one of its copies unchanged (not sent again), a
+/// holiday went from that calendar; it reminded, was found and was deleted as the other's.
+#[test]
+fn each_copy_of_a_holiday_is_its_own() {
+    let holiday = |calendar: &str, reminds: bool| {
+        let mut e = meeting("h1", calendar, "ACCEPTED");
+        e.event.attendees.clear();
+        (e.event.start, e.event.end) = (NOW + 600, NOW + 4_200);
+        e.event.extra =
+            if reminds { vec!["BEGIN:VALARM".into(), "ACTION:DISPLAY".into(), "TRIGGER:-PT15M".into(), "END:VALARM".into()] } else { vec![] };
+        e
+    };
+    let shown = |s: &Session| {
+        let mut cals: Vec<String> = s.agenda(NOW - 86_400, NOW + 86_400).into_iter().filter(|i| i.uid == "h1").map(|i| i.calendar).collect();
+        cals.sort();
+        cals
+    };
+    let (mut s, id) = super::invite_placing::imap_session("holiday-copies");
+    synced_as(&mut s, &id, &[ANNS, OWN], vec![holiday(ANNS, true), holiday(OWN, true)], false);
+    let both = shown(&s);
+    assert_eq!(both.len(), 2);
+    // Each kept in turn while the other is sent again.
+    for (sent, kept) in [(ANNS, OWN), (OWN, ANNS)] {
+        let mut sync = DavSync {
+            calendars: Some(s.pim[&id].calendars.clone()),
+            events: vec![holiday(sent, true)],
+            kept: vec![holiday(kept, true).href],
+            synced_calendars: vec![ANNS.into(), OWN.into()],
+            checked: NOW,
+            ..Default::default()
+        };
+        sync.caldav_home = Some("https://mail.mc31.test/SOGo/dav/bob@mc31.test/Calendar/".into());
+        s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(sync) });
+        assert_eq!(shown(&s), both, "{kept} kept");
+    }
+    // Reminded of once, and still with either calendar's reminders off.
+    let due = |s: &Session| s.due_reminders(NOW).iter().filter(|r| r.uid == "h1").count();
+    assert_eq!(due(&s), 1);
+    for cal in [ANNS, OWN] {
+        s.run("calendar.reminders", &json!({"account": id, "calendar": cal, "on": false})).unwrap();
+        assert_eq!(due(&s), 1, "{cal} off");
+        s.run("calendar.reminders", &json!({"account": id, "calendar": cal, "on": true})).unwrap();
+    }
+    let hits = s.run("calendar.search", &json!({"query": "Planning", "account": id})).unwrap();
+    assert_eq!(hits.as_array().map(Vec::len), Some(2), "{hits}");
+    // Opened in Ann's calendar, which is read-only, it isn't deleted from the user's own.
+    let delete = |s: &mut Session, cal: &str| s.run("event.delete", &json!({"account": id, "uid": "h1", "shownIn": cal}));
+    assert!(delete(&mut s, ANNS).is_err());
+    assert_eq!(shown(&s), both);
+    delete(&mut s, OWN).unwrap();
+    assert_eq!(shown(&s), [ANNS]);
+    assert!(s.find_event("h1").is_some_and(|(_, e)| e.calendar == ANNS), "the other is the event now");
+}
+
+/// A weekly series with no guests, in `calendar`; with `moved`, one of its occurrences moved.
+fn series(calendar: &str, moved: Option<i64>) -> Vec<StoredEvent> {
+    let mut e = meeting("h1", calendar, "ACCEPTED");
+    e.event.attendees.clear();
+    e.event.rrule = Some("FREQ=WEEKLY;COUNT=6".into());
+    let mut out = vec![e.clone()];
+    out.extend(moved.map(|at| {
+        e.event.rrule = None;
+        e.event.recurrence_id = Some(at);
+        (e.event.start, e.event.end) = (at + 3_600, at + 7_200);
+        e
+    }));
+    out
+}
+
+/// Found in review of #569: a series in two calendars, one occurrence moved in the other alone:
+/// deleting it (or that occurrence) from the user's own took the other calendar's item off its
+/// server too, as that occurrence was held for the user's series'.
+#[test]
+fn a_series_deleted_from_one_calendar_stays_whole_in_the_other() {
+    let week = NOW + 86_400 + 7 * 86_400;
+    let anns = |s: &Session, id: &str| {
+        let p = &s.pim[id];
+        let all: Vec<&StoredEvent> = p.events.iter().chain(&p.twins).filter(|e| e.calendar == ANNS).collect();
+        assert!(all.iter().all(|e| !e.dirty), "{all:?}");
+        assert!(p.deleted.iter().all(|t| t.calendar == OWN), "{:?}", p.deleted);
+        all.len()
+    };
+    for occurrence in [None, Some(week)] {
+        let (mut s, id) = super::invite_placing::imap_session(&format!("series-copies-{}", occurrence.is_some()));
+        let events: Vec<StoredEvent> = series(OWN, None).into_iter().chain(series(ANNS, Some(week))).collect();
+        synced_as(&mut s, &id, &[ANNS, OWN], events, false);
+        assert!(s.pim[&id].events.iter().all(|e| e.calendar == OWN), "the parts of one copy: {:?}", s.pim[&id].events);
+        assert_eq!(anns(&s, &id), 2);
+        let mut asked = json!({"account": id, "uid": "h1", "shownIn": OWN});
+        if let Some(at) = occurrence {
+            asked["occurrence"] = json!(at);
+        }
+        s.run("event.delete", &asked).unwrap();
+        assert_eq!(anns(&s, &id), 2, "{occurrence:?}");
+        let own = s.pim[&id].events.iter().filter(|e| e.calendar == OWN).count();
+        assert_eq!((own, s.pim[&id].deleted.len()), if occurrence.is_some() { (1, 0) } else { (0, 1) });
+    }
+}
+
+/// Found in review of #569: an event deleted while its change was being stored, with a copy in
+/// another calendar: the copy took the stored one's place on the server.
+#[test]
+fn a_copy_isnt_taken_for_the_one_deleted_while_it_was_stored() {
+    let (mut s, id) = super::invite_placing::imap_session("copy-deleted-stored");
+    let events: Vec<StoredEvent> = series(OWN, None).into_iter().chain(series(ANNS, None)).collect();
+    synced_as(&mut s, &id, &[ANNS, OWN], events, false);
+    s.run("event.update", &json!({"account": id, "uid": "h1", "location": "Harbour"})).unwrap();
+    let mut stored = s.pim[&id].events.iter().find(|e| e.calendar == OWN && e.dirty).cloned().expect("changed here");
+    s.run("event.delete", &json!({"account": id, "uid": "h1", "shownIn": OWN})).unwrap();
+    (stored.etag, stored.dirty) = ("\"new\"".into(), false);
+    let sync = DavSync { pushed_events: vec![stored], checked: NOW, ..Default::default() };
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(sync) });
+    let p = &s.pim[&id];
+    let [copy] = &p.events[..] else { panic!("{:?}", p.events) };
+    assert!(copy.calendar == ANNS && copy.href.starts_with(ANNS) && !copy.dirty, "{copy:?}");
+    assert_eq!(p.deleted.iter().map(|t| t.etag.as_str()).collect::<Vec<_>>(), ["\"new\""], "deleted as it's stored now");
+}
+
+/// Found in review of #569: a holiday brought into the calendar on this computer, and in one
+/// shared with the user: the shared one opens, and the user's outlasts the next sync.
+#[test]
+fn a_copy_opens_beside_one_on_this_computer() {
+    use mailcraft_model::pim::LOCAL;
+    let (mut s, id) = super::invite_placing::imap_session("copy-beside-local");
+    let own = |mut e: StoredEvent| {
+        (e.calendar, e.href, e.etag) = (LOCAL.into(), String::new(), String::new());
+        e
+    };
+    s.pim_mut(&id).events.extend(series(LOCAL, None).into_iter().map(own));
+    synced_as(&mut s, &id, &[ANNS, OWN], series(ANNS, None), true);
+    let here = |s: &Session| s.pim[&id].events.iter().chain(&s.pim[&id].twins).filter(|e| e.calendar == LOCAL).count();
+    assert!(s.is_other_copy(&id, ANNS, "h1") && here(&s) == 1);
+    s.act_on_copy(&id, ANNS, "h1").unwrap();
+    assert!(s.find_event("h1").is_some_and(|(_, e)| e.calendar == ANNS));
+    synced_as(&mut s, &id, &[ANNS, OWN], series(ANNS, None), true);
+    assert_eq!(here(&s), 1);
+    assert!(s.pim[&id].calendars.iter().any(|c| c.id == LOCAL), "its calendar is still listed");
+}

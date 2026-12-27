@@ -86,9 +86,11 @@ included: `find_people` gives what it answered before). `list_commands`,
 
 ## You decide
 
-Each command an agent wants to run is shown in a small window of its own in MailCraft, above the
-rest (a dialog you're filling in stays), MailCraft brought forward and a notification shown as it
-comes up: what it is and what it names in words (the event and its day, the message, whom to,
+Each command an agent wants to run is shown in a small window of its own, over your other apps'
+windows, with a notification that sounds as it comes up. It doesn't take the keyboard, MailCraft
+stays as it is (minimized or behind), and it opens where you left it; closed unanswered, the
+command isn't allowed. It says which agent asks, by the name the agent gives itself (**File ›
+Info** lists it too), what the command is and what it names in words (the event and its day, the message, whom to,
 the account; for **Send**, the message's From, To, Cc, Bcc, where replies go, when it's sent,
 subject and files; for a Quick Step, to whom it forwards and each thing it does; for a rule, what it does and whose
 mail it acts on, as the Rules dialog says it; for a check or a change of an account's settings,

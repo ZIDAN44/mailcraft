@@ -42,6 +42,15 @@ on GitHub.
 - What an organisation knows of each person fills its signature's placeholders with nothing for them to type: `details` in the profile, or `SignatureTitle`, `SignaturePhone` and the like for each user by Group Policy (Group Policy Preferences, a logon script), a configuration profile on macOS, or `/etc/mailcraft/users/<login name>.json` on Linux. **File › Info** shows them; what the person types goes first, unless the signature is locked (#479).
 - An organisation's profile can preset each person's own account (`accounts.preset`, with `{user}` for the login name, or `AccountAddress` for each user): MailCraft starts with **Add account** filled in, and only the password is left to type. Locked, the account can't be removed nor its address changed (#478).
 - In **Tasks**, drag a task to another heading and it takes what that stands for, as in Outlook: its status, priority, category, task list or due day, by how the list is arranged. A task's right-click menu has **Status** too (#325).
+- Options › Mail: "Mark the original in replies" puts a line at the left of the message you answer (`> ` in plain text); Enter in it makes room for your own words between its paragraphs (#572)
+- Options › Mail: "One line above the original in replies" writes "On …, Zoe wrote:" in place of From, Sent, To and Subject (#575)
+- Right-click a calendar to turn its reminders off, such as one shared with you (#567)
+- **Send a copy of every message to me**, in Mail options, puts the address a message is from in its Bcc (#497)
+- **Keep replies with the message they answer**, in Mail options, files a reply in that message's folder (Discussion 565)
+- A message being written can be printed, and looked over with **Print preview**, from its **⋯** menu (#323)
+- People has **Add an address book…**, for another CardDAV server beside the accounts you have, and a server that keeps contacts alone no longer says each day that no calendars were found (#558)
+- The folders of an Outlook data file (`.pst`) opened here, or of any account kept on this computer, can be copied into another account: right-click a folder, or the data file itself, **Copy to another account…**. The folders in it are made there and filled a few messages at a time; **Activity** says how far it is and can stop it, and copying again goes on where it stopped, with nothing copied twice (but the odd message without a Message-ID). Microsoft 365 shows mail copied there as drafts (#583).
+- **Calendar**, **People**, **Tasks** or **Notes** can be open in a window of its own beside your mail, as Outlook's **Open in New Window**: right-click its button under the folders, or **View › Open in new window**. The window is where you left it, with its own toolbar, search and side pane (#577).
 
 ### Changed
 
@@ -58,9 +67,12 @@ on GitHub.
 - The **Scheduling Assistant** fills the meeting's window, as its tab in Outlook: the title, time, place and guests over it, and as many days side by side as the window is wide for (up to seven), where it was a few rows under the guests for one day. A click on another day moves the meeting there (#525).
 - MailCraft takes less memory: the graphics driver is asked for small blocks, as a window of text needs, not a game's.
 - **Reply**, **Reply all** and **Forward** in a message's own window leave it open, to read while you write, as Outlook does. **File › Options › Mail › Close a message's window when replying or forwarding from it** closes it, as before (#461).
+- A mail account whose server keeps no calendar or contacts no longer lists empty ones of its own beside an account that has them on its server; **File › Options › Calendar** lists them again (#496)
+- The question an AI agent's command waits on is a window of its own over your other apps' windows, as Reminders is, and no longer takes the keyboard from what you're typing in, nor brings MailCraft forward. Its notification sounds each time, with MailCraft in front too. It says which agent asks, by the name the agent gives itself, as **File › Info** does for what each did (#255).
 
 ### Fixed
 
+- DAV certificate refusals found during discovery are surfaced even when later calendar or contact sync work fails.
 - A password an AI agent gives as it adds, checks or changes an account is no longer shown in the question MailCraft asks you: it says that there is one. Nor is one inside an address (`https://name:password@server`), there or in what agents asked lately in **File › Info**.
 - The windows that add an account and change its settings stay as wide as they are when no encryption is chosen for a server: they grew in most languages.
 - A file with a very long name keeps its ending when it's attached, saved or opened: it was cut off, and with it what the file opens in.
@@ -126,6 +138,19 @@ on GitHub.
 - A Google account signed in with Google syncs the other calendars Google gives it too, those shared with it and subscribed to among them, where only its own was there; one that's missing is ticked on Google's own page (see [Microsoft and Google sign-in](docs/oauth.md)) (#546).
 - **Up** and **Down** scroll a long message clicked into, as **Page Up**, **Page Down**, **Home** and **End** do, where they opened another message; one in a window of its own takes them at once, where they did nothing. Until the message is clicked they still go through the message list (#559).
 - A calendar, task list or address book its server failed to give once is read again at the next sync: what had changed in it stayed unseen until something else in it did. One that can't be read at all is said once, not again and again.
+- Mail that came while MailCraft was closed, or as it closed, is taken as new at the next start: an invitation in it goes in the calendar, and one whose text wasn't downloaded ahead yet is asked for. An invitation still waiting for its text as MailCraft closed was forgotten. An account whose mail isn't kept on this computer looks at its new messages' text for invitations too (#20).
+- The portable copy's notifications show again on a computer with a shortcut to MailCraft in the Start menu that doesn't carry its app id (an old installation's, or one made by hand): Windows dropped them without a word (#467).
+- What a profile beside a portable copy can't set (a disclaimer, required encryption, a lock) is listed in **File › Info**, where it was left out without a word (#245).
+- A message whose style sheet has rules for a table's own rows and cells (`>`) is laid out as its sender meant: the rules were left out, or taken for the tables inside too, and columns, colours and spaces were lost (#578).
+- A JMAP account (Fastmail, Stalwart) with more folders than its server gives at once syncs: its folders are read some at a time, where the account said the request was too large and showed none (#580).
+- A message opened in its own window has its title bar in MailCraft's light or dark from the start, on computers where it stayed black on a light MailCraft until you left the window and came back (#561).
+- Undo and Redo in a reply take back the last change wherever it was made, in your text or the original, and have buttons on the toolbar and in the right-click menu (#573, #574)
+- The arrow keys go from the text of a reply into the original and back, and deleting the lines above the original leaves no gap (#571)
+- An event in two of an account's calendars, such as a holiday list put in several shared ones, shows in each of them; it was left out of all but one (#569)
+- Exchange and Microsoft 365: a message's categories are the server's, given in MailCraft or in Outlook, and Outlook's own list of them comes in with its colours; those given in MailCraft before go to the server (#568)
+- Mail copied or moved into a folder made a moment before no longer fails now and then as if the folder weren't there (#583).
+- A copy of what you send is kept in **Sent Items** for an account that sends through Gmail but gets its mail with POP, or from another server: there was none, as Gmail keeps its own, which such an account never shows (#581).
+- Going back from Microsoft's **Need admin approval** no longer says that you cancelled the sign-in, nor that a password is needed: MailCraft says that your organisation's administrator has to approve it first, and the page in the browser leads to what to ask them for (#582).
 
 ### Security
 
@@ -133,9 +158,6 @@ on GitHub.
 - On a Mac, a file opened, saved or dragged out of a message, a note or a feed is marked as downloaded, as Mail and browsers mark theirs: macOS then checks a program before it first runs, one from an archive macOS unpacks too. A message saved as a file is marked as well, on Windows too.
 - More kinds of file that could run something are saved, never opened from MailCraft, among them macOS' Terminal settings, shortcuts, configuration profiles and links to other places (`.terminal`, `.shortcut`, `.mobileconfig`, `.webloc`), Office add-ins and query files (`.xlam`, `.ppam`, `.iqy`, `.slk`), remote desktop connections (`.rdp`), Linux app installers (`.flatpakref`) and Java's `.jnlp`.
 - A video in a message is read, for a frame of it, only once you click it, where showing the message was enough. The click shows the frame, where it said there was no preview, and the file goes to the program that reads it as a video, whatever its name says.
-- Mail that came while MailCraft was closed, or as it closed, is taken as new at the next start: an invitation in it goes in the calendar, and one whose text wasn't downloaded ahead yet is asked for. An invitation still waiting for its text as MailCraft closed was forgotten. An account whose mail isn't kept on this computer looks at its new messages' text for invitations too (#20).
-- The portable copy's notifications show again on a computer with a shortcut to MailCraft in the Start menu that doesn't carry its app id (an old installation's, or one made by hand): Windows dropped them without a word (#467).
-- What a profile beside a portable copy can't set (a disclaimer, required encryption, a lock) is listed in **File › Info**, where it was left out without a word (#245).
 
 ## 0.46.0
 

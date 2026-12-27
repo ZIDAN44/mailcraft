@@ -3114,3 +3114,33 @@ count	occurrences	keer
 	{when}, with MailCraft closed	{when}, terwijl MailCraft gesloten was
 	Your organisation set this account up for you.	Uw organisatie heeft dit account voor u ingesteld.
 	Move to another heading	Naar een andere kop verplaatsen
+	Redo (Ctrl+Y)	Opnieuw (Ctrl+Y)
+	Ctrl+Z	Ctrl+Z
+	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	Op {date} schreef {name}:
+	One line above the original in replies	Eén regel boven het origineel in antwoorden
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	Antwoorden vermelden wanneer het bericht is verzonden en wie het schreef, in plaats van Van, Verzonden, Aan en Onderwerp.
+	Mark the original in replies	Het origineel markeren in antwoorden
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	Het origineel heeft een lijn aan de linkerkant. Druk er op Enter om tussen de alinea’s te schrijven.
+	Turn off reminders	Herinneringen uitschakelen
+	Turn on reminders	Herinneringen inschakelen
+	Send a copy of every message to me	Een kopie van elk bericht naar mij sturen
+	Each message you send also goes to the address it's from, in Bcc	Elk bericht dat u verzendt, gaat ook als Bcc naar het adres waarvan het komt
+	Keep replies with the message they answer	Antwoorden bij het beantwoorde bericht bewaren
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Een antwoord op een bericht in een van uw mappen komt in die map, niet in Verzonden items. Antwoorden op berichten in Postvak IN blijven in Verzonden items.
+	Save draft as PDF	Concept opslaan als pdf
+	Hide empty calendars and contacts on this computer	Lege agenda's en contactpersonen op deze computer verbergen
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Een account waarvan de server geen agenda of contactpersonen bewaart, toont die van zichzelf zodra er iets in staat, of als geen enkel account ze op een server bewaart.
+	Add an address book…	Adresboek toevoegen…
+	Copy to another account…	Naar een ander account kopiëren…
+	Copy folder to another account	Map naar een ander account kopiëren
+	Stop copying a folder	Kopiëren van een map stoppen
+	Copy “{folder}” to	“{folder}” kopiëren naar
+	Copying {folder} to {account}	{folder} wordt gekopieerd naar {account}
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 toont e-mail die daarheen is gekopieerd als concepten, ook in Outlook.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	De mappen erin worden ook gekopieerd en alles blijft ook hier. Berichten die er al zijn, worden niet dubbel gekopieerd.
+	Calendar, People, Tasks or Notes in a window	Agenda, Personen, Taken of Notities in een venster
+	“{agent}”, an AI agent, wants to: {command}	AI-agent “{agent}” wil: {command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft gaf MailCraft geen toegang. Stond op de pagina dat goedkeuring van een beheerder nodig is, dan moet de beheerder van uw organisatie MailCraft eerst goedkeuren.
+	Sign-in needed	Aanmelden nodig
+	{email}: the directory can't be searched: {error}	{email}: de adreslijst kan niet worden doorzocht: {error}

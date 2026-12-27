@@ -225,12 +225,12 @@ impl Worker {
             mails: !self.acc.is_calendar_only(),
             own_sign_in: self.acc.dav.as_ref().is_some_and(|d| d.username.is_some()),
         };
-        let sync = crate::dav::sync(&dav, &at, &pim, now(), system_zone());
+        let account = self.id();
+        let sync = crate::dav::sync_with_certificate_refused(&dav, &at, &pim, now(), system_zone(), |certificate| {
+            self.sink.emit(Event::CertificateRefused { account: account.clone(), certificate: Box::new(certificate.clone()) });
+        });
         self.dav_digest = dav.digest();
         let mut sync = sync?;
-        for certificate in std::mem::take(&mut sync.certificate_refused) {
-            self.sink.emit(Event::CertificateRefused { account: self.id(), certificate: Box::new(certificate) });
-        }
         self.stamp(&mut sync, &pim);
         self.sink.emit(Event::DavSynced { account: self.id(), sync: Box::new(sync) });
         Ok(())

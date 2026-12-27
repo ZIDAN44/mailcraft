@@ -46,6 +46,13 @@ pub enum Action {
     /// An action from the form in an item's window of its own (issue #370): done to that form,
     /// which another it opens takes the place of, as in the single dialog it was.
     ForItem(Box<Action>),
+    /// Open the event `uid` as it is in `calendar`, one of those it's in (issue #569).
+    OpenCopy {
+        account: String,
+        calendar: String,
+        uid: String,
+        occurrence: i64,
+    },
     /// Check Names again, a directory it waited on having answered (issue #211).
     RecheckNames,
     /// Check the names typed in the meeting form's guests (issue #253); `true`: again, a
@@ -96,6 +103,11 @@ pub enum Action {
     /// The open message as it prints, opened in the PDF viewer to look over and print from
     /// there (issue #323: the system's print dialog shows no pages).
     PrintPreview,
+    /// The message being written, printed as its reader will have it: through the system's print
+    /// dialog, or (`preview`) opened in the PDF viewer (issue #323).
+    PrintWritten {
+        preview: bool,
+    },
     /// Print an event, a contact, a task, or what Calendar, People or Tasks list (issue #329).
     PrintItem(PrintWhat),
     /// Save the open message as a PDF, or as its `.eml` source.
@@ -232,6 +244,8 @@ pub enum Action {
     /// An action from a message's own window, done to that message whatever the main window shows
     /// ([`MailApp::act_in_window`]).
     InWindow(MessageKey, Box<Action>),
+    /// Done in the window of its own of a module (issue #577).
+    InModule(Module, Box<Action>),
     /// Several, one after another, until one fails.
     InTurn(Vec<Action>),
     /// The window of a message goes on so many messages in the list (issue #391): the next, or
@@ -355,6 +369,10 @@ impl MailApp {
                     self.act(*inner);
                 }
             }
+            Action::OpenCopy { account, calendar, uid, occurrence } => match self.session.act_on_copy(&account, &calendar, &uid) {
+                Ok(()) => Dialog::open_item(&self.session, &account, &uid, occurrence).into_iter().for_each(|d| self.act(Action::Dialog(d))),
+                Err(e) => self.session.notice(e.to_string(), true),
+            },
             Action::ForItem(inner) => match *inner {
                 Action::Submit(id, p) => match self.item_changed_since(id) {
                     Some(why) => {
@@ -395,6 +413,7 @@ impl MailApp {
                 inner => self.act(inner),
             },
             Action::InWindow(key, inner) => self.act_in_window(&key, *inner),
+            Action::InModule(m, inner) => self.act_in_module(m, *inner),
             Action::InTurn(steps) => self.act_in_turn(steps),
             Action::StepWindow(key, by) => self.step_window(&key, by),
             // Closing.
@@ -524,6 +543,7 @@ impl MailApp {
             Action::Print => self.print(PrintTo::Dialog),
             Action::QuickPrint => self.print(PrintTo::Quick),
             Action::PrintPreview => self.print(PrintTo::Preview),
+            Action::PrintWritten { preview } => self.print_written(if preview { PrintTo::Preview } else { PrintTo::Dialog }),
             Action::PrintItem(what) => self.print_item(&what),
             Action::ExportPdf => self.save_message(true),
             Action::SaveMessage => self.save_message(false),

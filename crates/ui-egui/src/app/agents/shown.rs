@@ -62,6 +62,44 @@ pub(super) fn shown(text: &str) -> String {
     cut(text, LINE_SHOWN)
 }
 
+/// What closes a quotation in some language, or looks like it (primes, their full-width and
+/// ornamental forms).
+fn is_quote(c: char) -> bool {
+    matches!(
+        c,
+        '"' | '«' | '»'
+            | '`'
+            | '´'
+            | '\u{02B9}'..='\u{02BF}'
+            | '\u{02DD}'
+            | '\u{02EE}'
+            | '\u{05F3}'..='\u{05F4}'
+            | '\u{2018}'..='\u{201F}'
+            | '\u{2032}'..='\u{2037}'
+            | '\u{2039}'..='\u{203A}'
+            | '\u{2057}'
+            | '\u{275B}'..='\u{2760}'
+            | '\u{276E}'..='\u{276F}'
+            | '\u{2E00}'..='\u{2E0D}'
+            | '\u{2E1C}'..='\u{2E1D}'
+            | '\u{2E20}'..='\u{2E21}'
+            | '\u{2E42}'
+            | '\u{300A}'..='\u{300F}'
+            | '\u{301D}'..='\u{301F}'
+            | '\u{FF02}'
+            | '\u{FF07}'
+            | '\u{FF40}'
+            | '\u{FF62}'..='\u{FF63}'
+            | '\u{1F676}'..='\u{1F678}'
+    )
+}
+
+/// An agent's own name as the question has it, without the quotes of any language it's put in.
+pub(super) fn shown_name(name: &str) -> String {
+    let name: String = name.trim().chars().filter(|c| !is_quote(*c)).collect();
+    cut(&name, 40)
+}
+
 /// [`shown`], with more of it: a command's params where agents' actions are listed.
 pub(super) fn shown_most(text: &str) -> String {
     cut(text, 900)

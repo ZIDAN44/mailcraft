@@ -101,6 +101,7 @@ struct Shared {
     order: changes::Order,
     filing: Arc<changes::Filing>,
     outbox_taken: OutboxTaken,
+    categories: crate::exchange::categories::Listed,
     sieve_port: u16,
 }
 
@@ -211,6 +212,8 @@ pub struct Pool {
     filing: Arc<changes::Filing>,
     /// The Outbox's messages sent or being sent, shared with every worker.
     outbox_taken: OutboxTaken,
+    /// The window's list of categories ([`Job::Categories`]).
+    categories: crate::exchange::categories::Listed,
     /// The accounts removed, for the jobs about their keys still running (`keys.rs`).
     removed: Arc<keys::Removed>,
     /// Each account as it is now, until it's removed or starts over (`lives.rs`).
@@ -280,6 +283,7 @@ impl Pool {
             order: changes::Order::default(),
             filing,
             outbox_taken: OutboxTaken::default(),
+            categories: Default::default(),
             removed: Arc::default(),
             lives: HashMap::new(),
             ldap: ldap::Lines::default(),
@@ -346,6 +350,7 @@ impl Pool {
             order: self.order.clone(),
             filing: self.filing.clone(),
             outbox_taken: self.outbox_taken.clone(),
+            categories: self.categories.clone(),
             sieve_port: self.sieve_port,
         }
     }
@@ -627,6 +632,8 @@ struct Worker {
     no_password: Arc<AtomicBool>,
     /// The Outbox's messages not to be sent by this connection.
     outbox_taken: OutboxTaken,
+    /// The window's list of categories, the pool's (Exchange, Microsoft 365).
+    categories: crate::exchange::categories::Listed,
 }
 
 /// Where an account keeps its folders' own windows.
@@ -647,6 +654,7 @@ impl Worker {
             order: changes::Order::default(),
             filing: Arc::default(),
             outbox_taken: OutboxTaken::default(),
+            categories: Default::default(),
             sieve_port: crate::sieve::PORT,
         };
         Worker::with(acc, auth, shared)
@@ -700,7 +708,7 @@ impl Worker {
 
     /// A connection of `acc`'s, signing in with `auth`, with what it shares with the pool.
     fn with(acc: AccountConfig, auth: Arc<Mutex<Auth>>, shared: Shared) -> Worker {
-        let Shared { store, sink, opts, creds, search, order, filing, outbox_taken, sieve_port } = shared;
+        let Shared { store, sink, opts, creds, search, order, filing, outbox_taken, categories, sieve_port } = shared;
         let folders = store.load_folders(&acc.id).unwrap_or_default();
         let jstate = if acc.is_api() { jmap::State::load(&store, &acc.id) } else { jmap::State::default() };
         // Online only (issue #4): nothing downloaded in full ahead of reading; a message comes
@@ -772,6 +780,7 @@ impl Worker {
             quick_start: None,
             no_password: Arc::default(),
             outbox_taken,
+            categories,
         }
     }
 

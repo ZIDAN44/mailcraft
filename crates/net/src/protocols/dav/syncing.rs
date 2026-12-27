@@ -7,20 +7,15 @@ mod answers;
 mod pushing;
 mod reading;
 
-fn defer_untrusted<T>(result: Result<Option<T>>, certificate_refused: &mut Vec<mailcraft_model::UntrustedCertificate>) -> Result<Option<T>> {
+fn defer_untrusted<T>(
+    result: Result<Option<T>>,
+    certificate_refused: &mut Vec<mailcraft_model::UntrustedCertificate>,
+    notify: &mut dyn FnMut(&mailcraft_model::UntrustedCertificate),
+) -> Result<Option<T>> {
     match result {
         Err(NetError::Untrusted(certificate)) => {
+            notify(&certificate);
             certificate_refused.push(*certificate);
-            Ok(None)
-        }
-        other => other,
-    }
-}
-
-fn ignore_untrusted<T>(result: Result<Option<T>>) -> Result<Option<T>> {
-    match result {
-        Err(NetError::Untrusted(certificate)) => {
-            log::info!("calendar discovery at {} was skipped because its certificate isn't trusted", certificate.host);
             Ok(None)
         }
         other => other,
@@ -114,6 +109,17 @@ fn others_server(kind: Kind, at: &Where) -> Option<String> {
 /// Sync an account's calendars and address books with its server. `pim` is what the engine
 /// last saved; nothing is written here: the result is for the engine to merge.
 pub fn sync(dav: &Dav, at: &Where, pim: &Pim, now: i64, local: mailcraft_model::zone::Zone) -> Result<DavSync> {
+    sync_with_certificate_refused(dav, at, pim, now, local, |_| {})
+}
+
+pub(crate) fn sync_with_certificate_refused(
+    dav: &Dav,
+    at: &Where,
+    pim: &Pim,
+    now: i64,
+    local: mailcraft_model::zone::Zone,
+    mut notify: impl FnMut(&mailcraft_model::UntrustedCertificate),
+) -> Result<DavSync> {
     let mut out = DavSync::default();
     // Where the collections live (looked up once; again a day after finding none, or after
     // signing in again). An address the user gave is followed instead of looking, and what's
@@ -127,8 +133,10 @@ pub fn sync(dav: &Dav, at: &Where, pim: &Pim, now: i64, local: mailcraft_model::
     let google = google::own(dav, at);
     let find = |kind: Kind,
                 given: Option<&str>,
+                nothing: &mut Vec<String>,
                 errors: &mut Vec<String>,
-                certificate_refused: &mut Vec<mailcraft_model::UntrustedCertificate>|
+                certificate_refused: &mut Vec<mailcraft_model::UntrustedCertificate>,
+                notify: &mut dyn FnMut(&mailcraft_model::UntrustedCertificate)|
      -> Result<Option<(String, Option<String>)>> {
         let given = given.filter(|g| !g.trim().is_empty());
         let found = match given {
@@ -138,24 +146,32 @@ pub fn sync(dav: &Dav, at: &Where, pim: &Pim, now: i64, local: mailcraft_model::
                 r => r.map(|h| h.map(|h| (h, None))),
             },
             Some(g) => dav.home_given_at(kind, g).map(Some),
-            None => match (ignore_untrusted(dav.discover(kind, at.email, at.imap_host)), others_server(kind, at)) {
-                (Ok(None), Some(other)) => match dav.home_given_at(kind, &other) {
-                    Ok((home, found_at)) => Ok(Some((home, found_at))),
-                    Err(NetError::Untrusted(_)) => {
-                        log::info!("calendar discovery at {other} was skipped because its certificate isn't trusted");
-                        Ok(None)
-                    }
-                    Err(e) => {
-                        log::info!("nothing at {other}: {e}");
-                        Ok(None)
-                    }
-                },
-                (found, _) => found.map(|h| h.map(|h| (h, None))),
-            },
+            None => {
+                let discovered = dav.discover(kind, at.email, at.imap_host);
+                let discovered = if dav.has_token() { discovered } else { defer_untrusted(discovered, certificate_refused, notify) };
+                match (discovered, others_server(kind, at)) {
+                    (Ok(None), Some(other)) => match dav.home_given_at(kind, &other) {
+                        Ok((home, found_at)) => Ok(Some((home, found_at))),
+                        Err(NetError::Untrusted(certificate)) => {
+                            if !dav.has_token() {
+                                notify(&certificate);
+                                certificate_refused.push(*certificate);
+                            }
+                            log::info!("calendar discovery at {other} was skipped because its certificate isn't trusted");
+                            Ok(None)
+                        }
+                        Err(e) => {
+                            log::info!("nothing at {other}: {e}");
+                            Ok(None)
+                        }
+                    },
+                    (found, _) => found.map(|h| h.map(|h| (h, None))),
+                }
+            }
         };
         let found = match found {
             Err(NetError::No(e)) if given.is_some() => {
-                errors.push(e);
+                nothing.push(e);
                 Ok(None)
             }
             Err(e @ NetError::Untrusted(_)) if given.is_some() && !dav.has_token() => Err(e),
@@ -169,9 +185,9 @@ pub fn sync(dav: &Dav, at: &Where, pim: &Pim, now: i64, local: mailcraft_model::
             },
             r => r,
         };
-        if given.is_some() && !dav.has_token() { defer_untrusted(found, certificate_refused) } else { found }
+        if given.is_some() && !dav.has_token() { defer_untrusted(found, certificate_refused, notify) } else { found }
     };
-    let mut looked = false;
+    let (mut looked, mut nothing) = (false, Vec::new());
     let (caldav_home, dropped_cal) = stored(pim.caldav_home.as_deref(), at, at.caldav, pim.caldav_found_at.as_deref());
     (out.caldav_home, out.caldav_found_at) = match caldav_home {
         // Google's own calendar alone, as every version before found it: the others looked for
@@ -187,7 +203,8 @@ pub fn sync(dav: &Dav, at: &Where, pim: &Pim, now: i64, local: mailcraft_model::
         Some(h) => (Some(h), pim.caldav_found_at.clone()),
         _ if retry || dropped_cal => {
             looked = true;
-            find(Kind::Calendars, at.caldav, &mut out.errors, &mut out.certificate_refused)?.map_or((None, None), |(h, f)| (Some(h), f))
+            find(Kind::Calendars, at.caldav, &mut nothing, &mut out.errors, &mut out.certificate_refused, &mut notify)?
+                .map_or((None, None), |(h, f)| (Some(h), f))
         }
         _ => (None, None),
     };
@@ -196,10 +213,17 @@ pub fn sync(dav: &Dav, at: &Where, pim: &Pim, now: i64, local: mailcraft_model::
         Some(h) => (Some(h), pim.carddav_found_at.clone()),
         _ if retry || dropped_card => {
             looked = true;
-            find(Kind::Contacts, at.carddav, &mut out.errors, &mut out.certificate_refused)?.map_or((None, None), |(h, f)| (Some(h), f))
+            find(Kind::Contacts, at.carddav, &mut nothing, &mut out.errors, &mut out.certificate_refused, &mut notify)?
+                .map_or((None, None), |(h, f)| (Some(h), f))
         }
         _ => (None, None),
     };
+    // One address given for both, as a calendars and contacts account's is (issue #558): a server
+    // of contacts alone, or of calendars alone, is nothing amiss.
+    let one_of_both = at.caldav.is_some() && at.caldav == at.carddav && out.caldav_home.is_some() != out.carddav_home.is_some();
+    if !one_of_both {
+        out.errors.append(&mut nothing);
+    }
     // A home kept that isn't the account's any more and none found instead: said, rather than
     // syncing nothing without a word (found in review: a mail service's calendars on a server
     // under another name of its were dropped so).
@@ -401,22 +425,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn an_untrusted_optional_dav_discovery_is_deferred_to_the_worker() {
+    fn an_untrusted_discovery_is_notified_before_sync_continues() {
         let certificate =
             mailcraft_model::UntrustedCertificate { host: "contacts.example".into(), fingerprint: "ab".repeat(32), dav: true, ..Default::default() };
         let mut refused = Vec::new();
+        let mut notified = Vec::new();
         let found: Result<Option<String>> = Err(NetError::Untrusted(Box::new(certificate.clone())));
 
-        assert!(matches!(defer_untrusted(found, &mut refused), Ok(None)));
+        assert!(matches!(defer_untrusted(found, &mut refused, &mut |certificate| notified.push(certificate.clone())), Ok(None)));
         assert_eq!(refused, [certificate]);
-    }
-
-    #[test]
-    fn an_untrusted_discovery_is_skipped_without_a_prompt() {
-        let certificate =
-            mailcraft_model::UntrustedCertificate { host: "mail.example".into(), fingerprint: "ab".repeat(32), dav: true, ..Default::default() };
-        let found: Result<Option<String>> = Err(NetError::Untrusted(Box::new(certificate)));
-
-        assert!(matches!(ignore_untrusted(found), Ok(None)));
+        assert_eq!(notified, refused, "refusal is reported before later sync work can fail");
     }
 }

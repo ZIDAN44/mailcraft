@@ -45,8 +45,11 @@ pub(crate) fn delete_items(p: &mut Pim, gone: &[StoredEvent]) -> bool {
 /// deleted; one it shares with the rest of the series (CalDAV keeps a series in one item) is
 /// written again without it. True when the server has something to learn.
 pub(crate) fn drop_occurrence(p: &mut Pim, uid: &str, at: i64) -> bool {
-    let gone: Vec<StoredEvent> = p.events.iter().filter(|e| e.event.uid == uid && e.event.recurrence_id == Some(at)).cloned().collect();
-    p.events.retain(|e| !(e.event.uid == uid && e.event.recurrence_id == Some(at)));
+    // The series' own calendar's: another's copy of it is another item, someone else's maybe.
+    let calendar = p.events.iter().find(|e| e.event.uid == uid && e.event.recurrence_id.is_none()).map(|m| m.calendar.clone());
+    let it = |e: &StoredEvent| e.event.uid == uid && e.event.recurrence_id == Some(at) && calendar.as_ref().is_none_or(|c| *c == e.calendar);
+    let gone: Vec<StoredEvent> = p.events.iter().filter(|e| it(e)).cloned().collect();
+    p.events.retain(|e| !it(e));
     let mut remote = false;
     for g in gone.iter().filter(|g| !g.href.is_empty()) {
         match p.events.iter_mut().find(|e| e.event.uid == uid && e.href == g.href) {

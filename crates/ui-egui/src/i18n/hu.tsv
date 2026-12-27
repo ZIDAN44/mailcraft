@@ -3119,3 +3119,33 @@ count	occurrences	előfordulás
 	{when}, with MailCraft closed	{when}, bezárt MailCraft mellett
 	Your organisation set this account up for you.	A szervezete beállította Önnek ezt a fiókot.
 	Move to another heading	Áthelyezés másik fejléc alá
+	Redo (Ctrl+Y)	Mégis (Ctrl+Y)
+	Ctrl+Z	Ctrl+Z
+	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	{name} ezt írta ({date}):
+	One line above the original in replies	Egy sor az eredeti fölött a válaszokban
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	A válaszok azt írják, mikor küldték az üzenetet és ki írta, a Feladó, Elküldve, Címzett és Tárgy helyett.
+	Mark the original in replies	Az eredeti megjelölése a válaszokban
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	Az eredeti bal oldalán egy vonal van. Nyomjon Entert benne, ha a bekezdései közé szeretne írni.
+	Turn off reminders	Emlékeztetők kikapcsolása
+	Turn on reminders	Emlékeztetők bekapcsolása
+	Send a copy of every message to me	Másolat küldése nekem minden üzenetről
+	Each message you send also goes to the address it's from, in Bcc	Minden elküldött üzenet titkos másolatként arra a címre is megy, amelyről küldi
+	Keep replies with the message they answer	A válaszok tárolása a megválaszolt üzenettel
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Az egyik mappájában lévő üzenetre adott válasz abba a mappába kerül, nem az Elküldött elemek közé. A Beérkezett üzenetekre adott válaszok az Elküldött elemek között maradnak.
+	Save draft as PDF	Piszkozat mentése PDF-ként
+	Hide empty calendars and contacts on this computer	A számítógépen lévő üres naptárak és névjegyek elrejtése
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Az a fiók, amelynek kiszolgálója nem tárol naptárat vagy névjegyeket, akkor mutatja a sajátját, ha van benne valami, vagy ha egyik fiók sem tárolja őket kiszolgálón.
+	Add an address book…	Címjegyzék hozzáadása…
+	Copy to another account…	Másolás másik fiókba…
+	Copy folder to another account	Mappa másolása másik fiókba
+	Stop copying a folder	Mappa másolásának leállítása
+	Copy “{folder}” to	A(z) „{folder}” másolása ide
+	Copying {folder} to {account}	{folder} másolása ide: {account}
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	A Microsoft 365 az oda másolt leveleket piszkozatként mutatja, az Outlookban is.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	A benne lévő mappák is átmásolódnak, és itt is minden megmarad. A már ott lévő üzenetek nem másolódnak át kétszer.
+	Calendar, People, Tasks or Notes in a window	Naptár, Személyek, Feladatok vagy Jegyzetek külön ablakban
+	“{agent}”, an AI agent, wants to: {command}	A(z) „{agent}” MI-ügynök ezt szeretné: {command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	A Microsoft nem adott hozzáférést a MailCraftnak. Ha az oldalán az állt, hogy rendszergazdai jóváhagyás szükséges, előbb a szervezet rendszergazdájának kell jóváhagynia a MailCraftot.
+	Sign-in needed	Bejelentkezés szükséges
+	{email}: the directory can't be searched: {error}	{email}: a címtárban nem lehet keresni: {error}

@@ -258,10 +258,16 @@ impl crate::ews::Client {
     /// The work hours document the mailbox keeps, as it is; `None` when it has none (Outlook
     /// never set one).
     fn work_document(&self) -> Result<Option<String>> {
-        let m = crate::ews::into_messages(self.call(
-            "<m:GetUserConfiguration><m:UserConfigurationName Name=\"WorkHours\"><t:DistinguishedFolderId Id=\"calendar\"/></m:UserConfigurationName>\
+        self.calendar_document("WorkHours", XML_MAX)
+    }
+
+    /// The document called `name` that Outlook keeps with the calendar, of `most` bytes at most;
+    /// `None` when there's none.
+    pub(crate) fn calendar_document(&self, name: &str, most: usize) -> Result<Option<String>> {
+        let m = crate::ews::into_messages(self.call(&format!(
+            "<m:GetUserConfiguration><m:UserConfigurationName Name=\"{name}\"><t:DistinguishedFolderId Id=\"calendar\"/></m:UserConfigurationName>\
              <m:UserConfigurationProperties>XmlData</m:UserConfigurationProperties></m:GetUserConfiguration>",
-        )?)
+        ))?)
         .into_iter()
         .next()
         .ok_or_else(|| NetError::Protocol("an empty answer".into()))?;
@@ -270,10 +276,10 @@ impl crate::ews::Client {
         }
         crate::ews::check_message(&m)?;
         let data = m.find("XmlData").map(|x| x.text.trim()).unwrap_or("");
-        if data.len() > XML_MAX * 2 {
-            return Err(NetError::Protocol("the mailbox's work time is too long to read".into()));
+        if data.len() > most.saturating_mul(2) {
+            return Err(NetError::Protocol(format!("the mailbox's {name} is too long to read")));
         }
-        let bytes = mailcraft_mime::decode_base64(data).ok_or_else(|| NetError::Protocol("the mailbox's work time couldn't be read".into()))?;
+        let bytes = mailcraft_mime::decode_base64(data).ok_or_else(|| NetError::Protocol(format!("the mailbox's {name} couldn't be read")))?;
         // A byte-order mark before it, as .NET writes UTF-8.
         let text = String::from_utf8_lossy(&bytes);
         Ok(Some(text.trim_start_matches('\u{feff}').to_string()))

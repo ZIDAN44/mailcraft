@@ -19,17 +19,15 @@ pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
         // Calendar and People
         CommandSpec::new("view.module", "Mail, Calendar, People, Tasks or Notes", "Navigation", |s, v| {
-            let module = match p::req_str(v, "name")? {
-                "mail" => crate::Module::Mail,
-                "calendar" => crate::Module::Calendar,
-                "people" => crate::Module::People,
-                "notes" => crate::Module::Notes,
-                "tasks" => crate::Module::Tasks,
-                other => return Err(CmdError::Params(format!("unknown module `{other}`"))),
-            };
-            set_module(s, module)
+            set_module(s, module_named(v)?)
         }).agents_free(MOVES)
         .params(r#"{"name": "mail"|"calendar"|"people"|"tasks"|"notes"}"#),
+        CommandSpec::new("view.moduleWindow", "Calendar, People, Tasks or Notes in a window", "Navigation", |s, v| {
+            module_window(s, module_named(v)?, p::bool(v, "on").unwrap_or(true))
+        })
+        // An agent asks: a window opened takes the keyboard from what the user is typing in.
+        .asks()
+        .params(r#"{"name": "calendar"|"people"|"tasks"|"notes", "on"?: bool (false closes its window)}"#),
         // Outlook's keys for its modules: Ctrl+1 Mail, Ctrl+2 Calendar, Ctrl+3 People, Ctrl+5 Notes
         // (Ctrl+4, Tasks: `cmd/tasks.rs`).
         CommandSpec::new("view.mail", "Mail", "Navigation", |s, _| set_module(s, crate::Module::Mail)).agents_free(MOVES).key("Mod+1"),
@@ -391,6 +389,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.set_default_calendar(p::str(v, "account"), p::str(v, "calendar").unwrap_or_default())
         }).on_shown_account()
         .params(r#"{"account"?: string, "calendar": string (id or name; "" for the account's own)}"#),
+        CommandSpec::new("calendar.reminders", "Turn off reminders", "Calendar › Calendars", |s, v| {
+            s.set_calendar_reminds(p::req_str(v, "account")?, p::req_str(v, "calendar")?, p::bool(v, "on"))
+        })
+        .params(r#"{"account": string, "calendar": string (id or name), "on"?: bool (default: the other way; false: none of its events reminds here)}"#),
         CommandSpec::new("calendar.moveLocal", "Move events to the server's calendar", "Calendar › Calendars", |s, v| {
             s.move_local_events(p::str(v, "account"), p::str(v, "calendar"))
         }).on_shown_account()
@@ -453,9 +455,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         }).setting("address_book")
         .params(r#"{"source": "all" | "people" | "directory" | "directory:<id>" (an LDAP one) | "book:<account>:<book id>"}"#),
         CommandSpec::new("contact.create", "New contact", "People › New contact", |s, v| {
-            picture_kept(s, p::str(v, "account"), None, v)?;
+            picture_kept(s, contact_account(s, p::str(v, "account"), None).as_deref(), None, v)?;
             let c = card_from(v, mailcraft_model::vcard::Card::default())?;
-            s.create_card(p::str(v, "account"), c)
+            let account = contact_account(s, p::str(v, "account"), None);
+            s.create_card(account.as_deref(), c)
         }).on_shown_account()
         // A card's address counts as someone the user writes to, so mail to and from one that
         // imitates another isn't held or warned of: an agent's is asked about (found in the
@@ -493,6 +496,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 ..Default::default()
             };
             let account = s.reading.as_ref().map(|r| r.key.account.clone());
+            let account = contact_account(s, None, account.as_deref());
             s.create_card(account.as_deref(), card)
         }).on_shown_account()
         .on_open_message()
@@ -684,5 +688,26 @@ fn guest_json(s: &Session, account: &str, email: &str) -> Value {
         crate::GuestTimes::Asking => json!({"email": email, "pending": true}),
         crate::GuestTimes::Unknown(e) => json!({"email": email, "error": e}),
         crate::GuestTimes::Known { from, to, busy, .. } => json!({"email": email, "from": from, "to": to, "busy": busy}),
+    }
+}
+
+/// The account a new contact goes to: `named`; else `from`'s or the one shown, or the one whose
+/// address book is listed when theirs isn't ([`Session::account_for_contact`]).
+fn contact_account(s: &Session, named: Option<&str>, from: Option<&str>) -> Option<String> {
+    match named {
+        Some(a) => Some(a.to_string()),
+        None => s.account_or_shown(from).ok().map(|a| s.account_for_contact(a)),
+    }
+}
+
+/// The module `name` names.
+fn module_named(v: &Value) -> Result<crate::Module, CmdError> {
+    match p::req_str(v, "name")? {
+        "mail" => Ok(crate::Module::Mail),
+        "calendar" => Ok(crate::Module::Calendar),
+        "people" => Ok(crate::Module::People),
+        "notes" => Ok(crate::Module::Notes),
+        "tasks" => Ok(crate::Module::Tasks),
+        other => Err(CmdError::Params(format!("unknown module `{other}`"))),
     }
 }

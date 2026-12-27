@@ -22,6 +22,21 @@ impl MailApp {
         self.print_with(&name, "message.exportPdf", json!({}), to);
     }
 
+    /// The message being written printed (in the browser, downloaded as a PDF), as it stands.
+    pub(super) fn print_written(&mut self, to: PrintTo) {
+        self.paper_for_pdfs();
+        let subject: String = self.session.compose.as_ref().map(|c| c.subject.trim().chars().take(80).collect()).unwrap_or_default();
+        let name = if subject.is_empty() { tl!("New message").to_string() } else { subject };
+        if self.services.downloads() {
+            match self.session.compose_pdf() {
+                Ok(b) => self.services.download(&mailcraft_engine::mime::title_filename_as(&name, ".pdf"), &b),
+                Err(e) => self.session.notice(e.to_string(), true),
+            }
+            return;
+        }
+        self.print_with(&name, "compose.exportPdf", json!({}), to);
+    }
+
     /// What the command `id` writes as a PDF (its `params` and the path), printed as `name`: handed
     /// to the system's printing ([`Self::hand_to_printer`]). Not asked where to save it first
     /// (that's Save as PDF): a copy of MailCraft's own, in its scratch folder.

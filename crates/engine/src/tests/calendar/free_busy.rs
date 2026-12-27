@@ -66,8 +66,9 @@ fn times_are_asked_for_while_the_calendar_shows_them() {
     assert!(asked(&mut s).is_empty());
     assert_eq!(s.free_busy_state(&account, &id), Some(FreeBusyState::Asking));
 
-    // The calendar: Ana's times, from the Monday a week before the week shown to a week past it.
-    s.module = Module::Calendar;
+    // The calendar, in a window of its own beside the mail (issue #577): Ana's times, from the
+    // Monday a week before the week shown to a week past it.
+    s.module_windows = vec![Module::Calendar];
     s.tick();
     let jobs = asked(&mut s);
     assert_eq!(jobs.len(), 1, "{jobs:?}");

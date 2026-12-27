@@ -135,23 +135,23 @@ const WIDTH: f32 = crate::sizes::DIALOG_M;
 /// the system never holds it taller than its reminders.
 const LEAST_HEIGHT: f32 = 100.0;
 /// Room round what it holds: a dialog's margin.
-const MARGIN: i8 = crate::sizes::GAP_L as i8;
+pub(crate) const MARGIN: i8 = crate::sizes::GAP_L as i8;
 /// The kind its place is kept under (`UiState::places`).
 const PLACE: &str = "reminders";
 /// The list of reminders at its tallest: past it, it scrolls.
 const LIST_MOST: f32 = 220.0;
 
-/// Where the window of its own was last left, in egui's points at text size `zoom`, when that's
+/// Where the window of its own of `kind` (this one, an AI agent's question) was last left, in egui's points at text size `zoom`, when that's
 /// somewhere sensible ([`crate::WindowPlace::usable`]; its size isn't kept: it's its reminders').
-fn left_at(places: &std::collections::BTreeMap<String, crate::WindowPlace>, zoom: f32) -> Option<egui::Pos2> {
-    let p = places.get(PLACE)?.at_zoom(zoom);
+pub(crate) fn left_at(places: &std::collections::BTreeMap<String, crate::WindowPlace>, kind: &str, zoom: f32) -> Option<egui::Pos2> {
+    let p = places.get(kind)?.at_zoom(zoom);
     let sized = crate::WindowPlace { w: WIDTH, h: 2.0 * LEAST_HEIGHT, maximized: false, ..p };
     sized.usable().map(|p| egui::pos2(p.x, p.y))
 }
 
 /// The window of its own made as tall as what it holds, `wanted` (issue #299: it was as tall as
 /// a dozen reminders with one, empty below its buttons). Not while maximized or full screen.
-fn fit_height(ui: &Ui, wanted: f32) {
+pub(crate) fn fit_height(ui: &Ui, wanted: f32) {
     let v = ui.input(|i| i.viewport().clone());
     if v.maximized == Some(true) || v.fullscreen == Some(true) || v.minimized == Some(true) {
         return;
@@ -198,7 +198,7 @@ pub fn show(
         let mut builder = own_window(&title, zoom);
         // Where it was left; its size is its own.
         if crate::app::opening(ctx, id)
-            && let Some(at) = left_at(places, zoom)
+            && let Some(at) = left_at(places, PLACE, zoom)
         {
             builder = builder.with_position(at);
         }

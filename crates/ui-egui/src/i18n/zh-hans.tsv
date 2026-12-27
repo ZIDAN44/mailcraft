@@ -3124,3 +3124,33 @@ count	occurrences	次
 	{when}, with MailCraft closed	{when}，MailCraft 已关闭
 	Your organisation set this account up for you.	您的组织已为您设置好此帐户。
 	Move to another heading	移到其他标题
+	Redo (Ctrl+Y)	恢复 (Ctrl+Y)
+	Ctrl+Z	Ctrl+Z
+	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	{name} 于 {date} 写道：
+	One line above the original in replies	回复时原始邮件上方只显示一行
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	回复会注明邮件的发送时间和作者，而不显示发件人、发送时间、收件人和主题。
+	Mark the original in replies	回复时标记原始邮件
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	原始邮件左侧有一条线。在其中按 Enter 可在段落之间书写。
+	Turn off reminders	关闭提醒
+	Turn on reminders	打开提醒
+	Send a copy of every message to me	将每封邮件的副本发送给我
+	Each message you send also goes to the address it's from, in Bcc	您发送的每封邮件也会以密件抄送方式发到其发件地址
+	Keep replies with the message they answer	将答复与所答复的邮件放在一起
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	对您某个文件夹中邮件的答复会放入该文件夹，而不是“已发送邮件”。对收件箱中邮件的答复仍留在“已发送邮件”。
+	Save draft as PDF	将草稿另存为 PDF
+	Hide empty calendars and contacts on this computer	隐藏此计算机上的空日历和联系人
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	如果帐户的服务器不保存日历或联系人，则当其中有内容，或没有任何帐户将其保存在服务器上时，才会列出该帐户自己的日历和联系人。
+	Add an address book…	添加通讯簿…
+	Copy to another account…	复制到其他帐户…
+	Copy folder to another account	将文件夹复制到其他帐户
+	Stop copying a folder	停止复制文件夹
+	Copy “{folder}” to	将“{folder}”复制到
+	Copying {folder} to {account}	正在将 {folder} 复制到 {account}
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	复制到 Microsoft 365 的邮件会显示为草稿，在 Outlook 中也是如此。
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	其中的文件夹也会一并复制，这里的内容保持不变。已在那里的邮件不会重复复制。
+	Calendar, People, Tasks or Notes in a window	在窗口中打开日历、联系人、任务或备注
+	“{agent}”, an AI agent, wants to: {command}	AI 代理“{agent}”想要：{command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft 未授予 MailCraft 访问权限。如果其页面提示需要管理员批准，则须先由你的组织的管理员批准 MailCraft。
+	Sign-in needed	需要登录
+	{email}: the directory can't be searched: {error}	{email}：无法搜索目录：{error}

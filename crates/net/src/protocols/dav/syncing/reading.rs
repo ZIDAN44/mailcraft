@@ -76,7 +76,10 @@ impl Run<'_> {
             }
             let mut have: HashMap<&str, &str> = HashMap::new();
             if events {
-                have.extend(self.pim.events.iter().filter(|e| e.calendar == c.href).map(|e| (e.href.as_str(), e.etag.as_str())));
+                // Its events' copies kept apart too, being in another calendar as well (#569).
+                have.extend(
+                    self.pim.events.iter().chain(&self.pim.twins).filter(|e| e.calendar == c.href).map(|e| (e.href.as_str(), e.etag.as_str())),
+                );
             }
             if tasks {
                 have.extend(self.pim.tasks.iter().filter(|t| t.list == c.href).map(|t| (t.href.as_str(), t.etag.as_str())));

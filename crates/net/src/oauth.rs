@@ -444,6 +444,15 @@ fn request_line(sock: &TcpStream, wait: Duration) -> Option<String> {
     Some(String::from_utf8_lossy(line).into_owned())
 }
 
+/// The page after a refusal by an account that may be an organisation's: what its administrator
+/// can do, as that's who the page before may have asked for (issue #582).
+const NOT_APPROVED: &str = "MailCraft wasn't allowed to sign in. If Microsoft said <b>Need admin approval</b>, your organisation's administrator has to approve MailCraft first: <a href=\"https://github.com/ZIDAN44/mailcraft/blob/main/docs/oauth.md#your-organisation-needs-to-approve-mailcraft\">what to ask for</a>. Otherwise, close this window and try again.";
+
+/// Microsoft gave an account that may be an organisation's no access, and `why`.
+fn access_refused(why: &str) -> String {
+    format!("{} ({why})", mailcraft_model::MICROSOFT_ACCESS_REFUSED)
+}
+
 /// [`authorize`], with how long each connection to the listener may take to send its request
 /// line, and whether a refusal is asked again (the page then says so).
 fn authorize_with(
@@ -475,9 +484,13 @@ fn authorize_with(
     open(&url).map_err(|e| NetError::Protocol(format!("the browser couldn't be opened: {e}")))?;
     listener.set_nonblocking(true)?;
     let deadline = Instant::now() + timeout;
+    // An account that may be an organisation's, whose administrator may have to approve MailCraft.
+    let organisations = p.id == "microsoft" && !mailcraft_model::microsoft_consumer(login_hint);
     let code = loop {
         if Instant::now() > deadline {
-            return Err(NetError::Auth("the sign-in wasn't finished in time".into()));
+            // Its page closed at **Need admin approval** never comes back here.
+            let why = "the sign-in wasn't finished in time";
+            return Err(NetError::Auth(if organisations { access_refused(why) } else { why.into() }));
         }
         let (sock, _) = match listener.accept() {
             Ok(s) => s,
@@ -502,9 +515,12 @@ fn authorize_with(
             let _ = (&sock).write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
             continue;
         }
+        // Going back from Microsoft's **Need admin approval** comes as a refusal like any other.
+        let approval = organisations && matches!(get("error").as_deref(), Some("access_denied" | "consent_required"));
         let (status, page) = match (get("code"), get("error")) {
             (Some(_), _) => ("200 OK", "You're signed in to MailCraft. You can close this window."),
             _ if again => ("400 Bad Request", "MailCraft asks again, without Microsoft To Do. You can close this window."),
+            _ if approval => ("400 Bad Request", NOT_APPROVED),
             _ => ("400 Bad Request", "MailCraft wasn't allowed to sign in. You can close this window and try again."),
         };
         let body = format!("<!doctype html><meta charset=utf-8><title>MailCraft</title><p style=\"font:16px sans-serif;margin:3em\">{page}</p>");
@@ -517,7 +533,11 @@ fn authorize_with(
         );
         match (get("code"), get("error")) {
             (Some(c), _) => break c,
-            (None, e) => return Ok(Signed::Refused(NetError::Auth(format!("{} sign-in was cancelled ({})", p.name, e.unwrap_or_default())))),
+            (None, e) => {
+                let e = e.unwrap_or_default();
+                let why = if approval { access_refused(&e) } else { format!("{} sign-in was cancelled ({e})", p.name) };
+                return Ok(Signed::Refused(NetError::Auth(why)));
+            }
         }
     };
     token_request(
@@ -620,6 +640,47 @@ pub(crate) mod tests {
         let asked: Vec<bool> = seen.iter().map(|r| r.contains(&tasks)).collect();
         assert_eq!(asked, [true, false, true, false, false], "{seen:?}");
         assert!(seen[1].contains(&crate::http::pct("https://graph.microsoft.com/Mail.ReadWrite")), "{}", seen[1]);
+    }
+
+    /// Issue #582: going back from Microsoft's **Need admin approval** said the user had cancelled.
+    /// It says who can approve, in the browser (with where that's explained) and in the window; a
+    /// personal account, another provider and any other error are said as before.
+    #[test]
+    fn a_refusal_says_an_administrator_may_have_to_approve() {
+        let microsoft = Provider { id: "microsoft".into(), name: "Microsoft".into(), ..local("http://127.0.0.1:1/token") };
+        let google = Provider { id: "google".into(), name: "Google".into(), ..microsoft.clone() };
+        let refused = |p: &Provider, hint: &str, error: &'static str| {
+            let (tx, page) = std::sync::mpsc::channel();
+            let mut back = |url: &str| -> std::result::Result<(), String> {
+                let params = query_params(url);
+                let get = |k: &str| params.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone()).unwrap_or_default();
+                let (redirect, state, tx) = (get("redirect_uri"), get("state"), tx.clone());
+                std::thread::spawn(move || {
+                    let r = crate::http::get(&format!("{redirect}?error={error}&state={state}"), 10_000);
+                    let _ = tx.send(r.map(|r| String::from_utf8_lossy(&r.body).into_owned()).unwrap_or_default());
+                });
+                Ok(())
+            };
+            let Err(NetError::Auth(said)) = authorize(p, hint, &mut back, Duration::from_secs(10)) else { panic!("{error}: signed in") };
+            (said, page.recv_timeout(Duration::from_secs(10)).unwrap())
+        };
+        for (hint, error) in [("zoe@studio.example", "access_denied"), ("zoe@studio.example", "consent_required"), ("", "access_denied")] {
+            let (said, page) = refused(&microsoft, hint, error);
+            assert!(said.starts_with(mailcraft_model::MICROSOFT_ACCESS_REFUSED) && said.contains(error), "{said}");
+            assert!(page.contains("Need admin approval") && page.contains("#your-organisation-needs-to-approve-mailcraft"), "{page}");
+        }
+        for (p, hint, error) in [
+            (&microsoft, "zoe@outlook.com", "access_denied"),
+            (&google, "zoe@studio.example", "access_denied"),
+            (&microsoft, "zoe@studio.example", "server_error"),
+        ] {
+            let (said, page) = refused(p, hint, error);
+            assert!(said.contains("was cancelled") && !page.contains("admin approval"), "{hint} {error}: {said} {page}");
+        }
+        // The page closed there: nothing comes back, and it's said once the wait is over.
+        let closed = |hint: &str| authorize(&microsoft, hint, &mut |_: &str| Ok(()), Duration::ZERO).err().unwrap().to_string();
+        assert!(closed("zoe@studio.example").contains(mailcraft_model::MICROSOFT_ACCESS_REFUSED), "{}", closed("zoe@studio.example"));
+        assert!(!closed("zoe@outlook.com").contains("administrator"), "{}", closed("zoe@outlook.com"));
     }
 
     /// Issue #476: a Graph sign-in refused with To Do's permission (an organisation that approved

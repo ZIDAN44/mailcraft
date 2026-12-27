@@ -39,12 +39,12 @@ fn file_both(
     pool.submit(Job::FileMessages { account: id.clone(), folder: folder.into(), paths });
     said.extend(until_telling(pool, "filed", |e| matches!(e, Event::MessagesFiled { .. }), server));
     let Some(Event::MessagesFiled { added, .. }) = said.last().cloned() else { panic!() };
-    pool.submit(Job::FileCopies { account: id.clone(), folder: folder.into(), mail: vec![(kept_here(store), marked())], moved: false, once: false });
+    pool.submit(Job::FileCopies { account: id.clone(), folder: folder.into(), mail: vec![(kept_here(store), marked())], moved: false, unless: 0 });
     said.extend(until_telling(pool, "copied", |e| matches!(e, Event::CopiesFiled { .. }), server));
     let Some(Event::CopiesFiled { done, failed, .. }) = said.last().cloned() else { panic!() };
     assert!(failed.is_empty(), "{failed:?}");
     // A rule's copy of it (issue #494): there already, so it's done and nothing is put.
-    pool.submit(Job::FileCopies { account: id.clone(), folder: folder.into(), mail: vec![(kept_here(store), marked())], moved: false, once: true });
+    pool.submit(Job::FileCopies { account: id.clone(), folder: folder.into(), mail: vec![(kept_here(store), marked())], moved: false, unless: 1 });
     said.extend(until_telling(pool, "copied once", |e| matches!(e, Event::CopiesFiled { .. }), server));
     let Some(Event::CopiesFiled { done: again, failed, .. }) = said.last() else { panic!() };
     assert_eq!((again.len(), failed.len()), (1, 0), "{failed:?}");
@@ -138,7 +138,7 @@ fn a_copy_imap_wont_keep_as_marked_goes_in_without_what_it_wont_keep() {
         a
     };
     let copy = |pool: &mut Pool, flags: Flags| -> Vec<(MessageKey, String)> {
-        pool.submit(Job::FileCopies { account: "a1".into(), folder: "Archive".into(), mail: vec![(key.clone(), flags)], moved: false, once: false });
+        pool.submit(Job::FileCopies { account: "a1".into(), folder: "Archive".into(), mail: vec![(key.clone(), flags)], moved: false, unless: 0 });
         let seen = until(pool, "copied", |e| matches!(e, Event::CopiesFiled { .. }));
         let Some(Event::CopiesFiled { failed, .. }) = seen.last().cloned() else { panic!() };
         failed
@@ -187,7 +187,7 @@ fn copy_draft_and_sent(pool: &mut Pool, store: &Store, account: AccountConfig, s
     pool.submit(Job::Start { account, password: Some(Secret(secret.into())) });
     until_telling(pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }), server);
     for flags in [Flags { draft: true, seen: true, ..Default::default() }, Flags { seen: true, ..Default::default() }] {
-        pool.submit(Job::FileCopies { account: id.clone(), folder: folder.into(), mail: vec![(kept_here(store), flags)], moved: false, once: false });
+        pool.submit(Job::FileCopies { account: id.clone(), folder: folder.into(), mail: vec![(kept_here(store), flags)], moved: false, unless: 0 });
         let said = until_telling(pool, "copied", |e| matches!(e, Event::CopiesFiled { .. }), server);
         let Some(Event::CopiesFiled { failed, .. }) = said.last().cloned() else { panic!() };
         assert!(failed.is_empty(), "{failed:?}");

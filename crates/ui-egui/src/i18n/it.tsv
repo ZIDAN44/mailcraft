@@ -3118,3 +3118,33 @@ count	occurrences	ripetizioni
 	{when}, with MailCraft closed	{when}, con MailCraft chiuso
 	Your organisation set this account up for you.	La tua organizzazione ha configurato questo account per te.
 	Move to another heading	Sposta sotto un'altra intestazione
+	Redo (Ctrl+Y)	Ripeti (Ctrl+Y)
+	Ctrl+Z	Ctrl+Z
+	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	Il {date}, {name} ha scritto:
+	One line above the original in replies	Una riga sopra l’originale nelle risposte
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	Le risposte indicano quando è stato inviato il messaggio e chi l’ha scritto, al posto di Da, Inviato, A e Oggetto.
+	Mark the original in replies	Contrassegna l’originale nelle risposte
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	L’originale ha una linea a sinistra. Premere Invio al suo interno per scrivere tra i paragrafi.
+	Turn off reminders	Disattiva promemoria
+	Turn on reminders	Attiva promemoria
+	Send a copy of every message to me	Invia a me una copia di ogni messaggio
+	Each message you send also goes to the address it's from, in Bcc	Ogni messaggio che invii va anche all'indirizzo da cui parte, in Ccn
+	Keep replies with the message they answer	Conserva le risposte con il messaggio a cui rispondono
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	La risposta a un messaggio in una delle tue cartelle va in quella cartella, non in Posta inviata. Le risposte ai messaggi in Posta in arrivo restano in Posta inviata.
+	Save draft as PDF	Salva bozza come PDF
+	Hide empty calendars and contacts on this computer	Nascondi calendari e contatti vuoti su questo computer
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Un account il cui server non conserva calendario o contatti mostra i propri quando contengono qualcosa, o se nessun account li conserva su un server.
+	Add an address book…	Aggiungi una rubrica…
+	Copy to another account…	Copia in un altro account…
+	Copy folder to another account	Copia la cartella in un altro account
+	Stop copying a folder	Interrompi la copia di una cartella
+	Copy “{folder}” to	Copia «{folder}» in
+	Copying {folder} to {account}	Copia di {folder} in {account}
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 mostra la posta copiata lì come bozze, anche in Outlook.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Vengono copiate anche le cartelle al suo interno e tutto resta anche qui. I messaggi già presenti non vengono copiati due volte.
+	Calendar, People, Tasks or Notes in a window	Calendario, Persone, Attività o Note in una finestra
+	“{agent}”, an AI agent, wants to: {command}	L’agente IA “{agent}” vuole: {command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft non ha dato l'accesso a MailCraft. Se la sua pagina diceva che serve l'approvazione dell'amministratore, l'amministratore dell'organizzazione deve prima approvare MailCraft.
+	Sign-in needed	Accesso necessario
+	{email}: the directory can't be searched: {error}	{email}: impossibile cercare nella directory: {error}

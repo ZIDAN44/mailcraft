@@ -3132,3 +3132,33 @@ count	occurrences	повторений
 	{when}, with MailCraft closed	{when}, MailCraft закрыт
 	Your organisation set this account up for you.	Ваша организация настроила для вас эту учётную запись.
 	Move to another heading	Переместить под другой заголовок
+	Redo (Ctrl+Y)	Повторить (Ctrl+Y)
+	Ctrl+Z	Ctrl+Z
+	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	{date}, {name} пишет:
+	One line above the original in replies	Одна строка над исходным сообщением в ответах
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	В ответах указано, когда отправлено сообщение и кто его написал, вместо полей От, Отправлено, Кому и Тема.
+	Mark the original in replies	Отмечать исходное сообщение в ответах
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	Слева от исходного сообщения проведена линия. Нажмите в нём Enter, чтобы писать между абзацами.
+	Turn off reminders	Отключить напоминания
+	Turn on reminders	Включить напоминания
+	Send a copy of every message to me	Отправлять мне копию каждого письма
+	Each message you send also goes to the address it's from, in Bcc	Каждое отправленное письмо приходит и на адрес, с которого оно отправлено, скрытой копией
+	Keep replies with the message they answer	Хранить ответы вместе с письмом, на которое они отвечают
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Ответ на письмо из вашей папки сохраняется в этой папке, а не в папке «Отправленные». Ответы на письма из папки «Входящие» остаются в папке «Отправленные».
+	Save draft as PDF	Сохранить черновик как PDF
+	Hide empty calendars and contacts on this computer	Скрывать пустые календари и контакты на этом компьютере
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Учётная запись, сервер которой не хранит календарь и контакты, показывает свои, когда в них что-то есть или когда ни одна учётная запись не хранит их на сервере.
+	Add an address book…	Добавить адресную книгу…
+	Copy to another account…	Копировать в другую учётную запись…
+	Copy folder to another account	Копировать папку в другую учётную запись
+	Stop copying a folder	Остановить копирование папки
+	Copy “{folder}” to	Копировать «{folder}» в
+	Copying {folder} to {account}	Копирование {folder} в {account}
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 показывает скопированные туда письма как черновики, в том числе в Outlook.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Вложенные папки тоже копируются, а здесь всё остаётся. Сообщения, которые там уже есть, не копируются повторно.
+	Calendar, People, Tasks or Notes in a window	Календарь, люди, задачи или заметки в отдельном окне
+	“{agent}”, an AI agent, wants to: {command}	ИИ-агент «{agent}» хочет: {command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft не предоставила MailCraft доступ. Если на странице говорилось, что нужно одобрение администратора, администратор вашей организации должен сначала одобрить MailCraft.
+	Sign-in needed	Нужно войти
+	{email}: the directory can't be searched: {error}	{email}: поиск в каталоге невозможен: {error}

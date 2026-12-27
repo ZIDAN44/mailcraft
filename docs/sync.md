@@ -104,7 +104,8 @@ Mail that can't go right away waits in the **Outbox** (`<account>/outbox/`) and 
 - MailCraft builds each message with `mail-builder`. The message has no Bcc header.
 - It sends over SMTP on port 465 (TLS from the start) or 587 (STARTTLS).
 - It files a copy in **Sent Items** with `APPEND (\Seen)`. Gmail files its own copy, so MailCraft
-  doesn't.
+  doesn't for an account that reads Gmail's folders over IMAP. One that only sends through Gmail
+  (its mail comes in with POP, or from another server) gets a copy as any other.
 - A reply sets `In-Reply-To` and `References`. The original message gets the `\Answered` or
   `$Forwarded` flag.
 - A message waits in the Outbox when MailCraft is offline, the server times out or SMTP answers
@@ -146,6 +147,11 @@ messages with strings get stable numbers in their place, used as UIDs under UIDV
     that stopped on the way goes on from there at the next sync (from the start after MailCraft
     was closed). A delta query can't say a flag's reminder (Microsoft 365 refuses its `$expand`,
     #503): the flagged messages of a round are asked for theirs through `$batch`.
+  - Mail's categories (`exchange/categories.rs`, EWS's too) are kept by name on the server and by
+    keyword here: the engine tells the workers its list (`Job::Categories`), by which each side's
+    are named. A folder's categories from before they were synced go up once, before its first
+    sync that reads them (`State::categorized`). The server's own list (Outlook's Color
+    Categories) is read with each full sync, and each name comes into MailCraft's list once.
   - The Inbox is read every 2 minutes, and between the folders of a full sync that takes
     longer.
   - Calendars and contacts are mapped to MailCraft's PIM model. Microsoft To Do task lists and

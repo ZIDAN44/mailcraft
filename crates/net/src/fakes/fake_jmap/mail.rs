@@ -9,9 +9,41 @@ impl Data {
             self.fail_mailbox_get -= 1;
             return ("error".into(), json!({"type": "serverUnavailable"}));
         }
+        // All of them at once are too many past its maxObjectsInGet too, as Stalwart has it (#580).
+        if want.as_ref().map_or(self.mailboxes.len(), Vec::len) > MAX_GET {
+            return ("error".into(), json!({"type": "requestTooLarge", "description": "The number of ids requested by the client is too large."}));
+        }
         let list: Vec<Value> =
             self.mailboxes.iter().filter(|m| want.as_ref().is_none_or(|w| w.contains(&m.id))).map(|m| self.mailbox_json(m)).collect();
         (name.into(), json!({"accountId": ACCOUNT, "state": "s", "list": list, "notFound": []}))
+    }
+
+    /// The mailboxes' `queryState`: another whenever one comes or goes.
+    fn mailbox_state(&self) -> String {
+        self.mailboxes.iter().map(|m| m.id.as_str()).collect::<Vec<_>>().join(".")
+    }
+
+    /// `Mailbox/query`: the ids, a page of them.
+    pub(super) fn mailbox_query(&mut self, name: &str, args: &Value) -> (String, Value) {
+        let limit = args["limit"].as_u64().unwrap_or(1000) as usize;
+        let position = args["position"].as_u64().unwrap_or(0) as usize;
+        // The children first: a page can hold them without the folder they're in.
+        let ids: Vec<&str> = self.mailboxes.iter().rev().skip(position).take(limit).map(|m| m.id.as_str()).collect();
+        let answer =
+            json!({"accountId": ACCOUNT, "queryState": self.mailbox_state(), "ids": ids, "position": position, "total": self.mailboxes.len()});
+        // Another program at work on the folders meanwhile.
+        if self.fewer_mailboxes > 0 {
+            self.fewer_mailboxes -= 1;
+            self.mailboxes.pop();
+        }
+        if self.swapped_mailboxes > 0 {
+            self.swapped_mailboxes -= 1;
+            self.mailboxes.pop();
+            let n = self.mailboxes.len();
+            self.mailbox(&format!("Made {n}"), None, None);
+            self.mailboxes.rotate_right(1);
+        }
+        (name.into(), answer)
     }
 
     /// `Mailbox/set`: mailboxes made, renamed or moved, and destroyed with the mail only in them.

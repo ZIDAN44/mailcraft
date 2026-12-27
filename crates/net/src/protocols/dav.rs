@@ -912,6 +912,7 @@ mod rooms;
 mod syncing;
 pub(crate) use syncing::stored;
 pub use syncing::sync;
+pub(crate) use syncing::sync_with_certificate_refused;
 #[cfg(test)]
 use syncing::{NAME_KEEP, resource_name};
 

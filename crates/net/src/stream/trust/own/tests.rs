@@ -26,10 +26,10 @@ fn unsupported_version(certificate: &CertificateDer<'static>) -> CertificateDer<
 
 fn certificate_version(certificate: &CertificateDer<'static>, version: u8) -> CertificateDer<'static> {
     let mut der = certificate.to_vec();
-    if let Some(offset) = der.windows(5).position(|bytes| bytes == [0xa0, 0x03, 0x02, 0x01, 0x02]) {
-        if let Some(byte) = der.get_mut(offset + 4) {
-            *byte = version;
-        }
+    if let Some(offset) = der.windows(5).position(|bytes| bytes == [0xa0, 0x03, 0x02, 0x01, 0x02])
+        && let Some(byte) = der.get_mut(offset + 4)
+    {
+        *byte = version;
     }
     CertificateDer::from(der)
 }

@@ -50,11 +50,11 @@ const MAX_PAGES: usize = 200;
 /// Folders listed at most.
 const MAX_FOLDERS: usize = 5000;
 const FOLDER_FIELDS: &str = "id,displayName,parentFolderId,childFolderCount,totalItemCount,unreadItemCount";
-const HEADER_FIELDS: &str = "id,isRead,isDraft,flag,subject,from,sender,toRecipients,ccRecipients,replyTo,receivedDateTime,sentDateTime,bodyPreview,hasAttachments,internetMessageId,internetMessageHeaders";
+const HEADER_FIELDS: &str = "id,isRead,isDraft,flag,categories,subject,from,sender,toRecipients,ccRecipients,replyTo,receivedDateTime,sentDateTime,bodyPreview,hasAttachments,internetMessageId,internetMessageHeaders";
 /// `$select` for folder listings. `internetMessageHeaders` is left out on purpose: it is
 /// expensive for the server to produce per item, and listing pages that include it are slow
 /// enough to hit gateway timeouts. [`fill_from_source`] recovers threading later.
-const LIST_FIELDS: &str = "id,subject,from,sender,toRecipients,ccRecipients,replyTo,internetMessageId,receivedDateTime,importance,hasAttachments,bodyPreview,isRead,flag,isDraft";
+const LIST_FIELDS: &str = "id,subject,from,sender,toRecipients,ccRecipients,replyTo,internetMessageId,receivedDateTime,importance,hasAttachments,bodyPreview,isRead,flag,isDraft,categories";
 /// Sent on Exchange calls, including batch entries; Microsoft To Do rejects these preferences.
 const PREFER: &str = "IdType=\"ImmutableId\", outlook.timezone=\"UTC\"";
 
@@ -85,6 +85,8 @@ pub struct Client {
     /// The mailbox requests are aimed at (`/users/{mailbox}/…` instead of `/me/…`) while a
     /// shared mailbox's folder is worked in.
     anchor: RefCell<Option<String>>,
+    /// What's known of mail's categories (issue #568).
+    pub(crate) categories: crate::exchange::categories::Categories,
     /// Kept-alive HTTP/1.1 connection to `base`.
     conn: RefCell<conn::KeepAlive>,
     /// The server refused a file's `contentId` asked by its type: not asked again on this
@@ -158,6 +160,7 @@ impl Client {
             shared_tried: Cell::new(None),
             shared_again: Cell::new(shared::SHARED_AGAIN),
             anchor: RefCell::new(None),
+            categories: Default::default(),
             conn,
             no_content_id: Cell::new(false),
         };
@@ -371,7 +374,9 @@ impl Client {
     fn still_in(&self, folder: &str, ids: &[String]) -> Result<Vec<(String, Flags)>> {
         let reqs: Vec<(&str, String, Option<Value>)> = ids
             .iter()
-            .map(|id| ("GET", format!("/me/messages/{}?$select=id,isRead,isDraft,flag,parentFolderId&{}", seg(id), reminder_expand()), None))
+            .map(|id| {
+                ("GET", format!("/me/messages/{}?$select=id,isRead,isDraft,flag,categories,parentFolderId&{}", seg(id), reminder_expand()), None)
+            })
             .collect();
         Ok(self
             .batch(&reqs)?
@@ -637,7 +642,9 @@ pub fn find_on_server(
             let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(mid) };
             numbers.push(key.uid);
             if have.insert(key.uid) {
-                new.push(message_summary(m, key));
+                let mut s = message_summary(m, key);
+                c.categories.settle(&mut s.flags);
+                new.push(s);
             }
         }
         crate::exchange::window::found(st, store, (account, seen), folder, fs, &numbers, new)
@@ -772,8 +779,14 @@ fn apply_one(c: &Client, st: &State, op: &Op) -> Result<()> {
         Op::SetFlag { keys, .. } | Op::SetFollowUp { keys, .. } | Op::SetReminder { keys, .. } | Op::SetKeyword { keys, .. } => {
             match flag_patch(op) {
                 Some(patch) => patch_all(keys, patch),
-                // Answered and forwarded are Exchange's to set; categories stay on this computer.
-                None => Ok(()),
+                None => match op {
+                    Op::SetKeyword { keyword, on, .. } if !is_system_keyword(keyword) => {
+                        let ids: Vec<String> = ids(keys).into_iter().map(|(id, _)| id).collect();
+                        c.categorize_items(&ids, keyword, *on)
+                    }
+                    // Answered and forwarded are Exchange's to set; a pin stays on this computer.
+                    _ => Ok(()),
+                },
             }
         }
         Op::Move { keys, to } => {
@@ -855,7 +868,9 @@ mod directory;
 mod flags;
 use conn::{backoff_secs, send_through_limits};
 pub use directory::{needs_consent, search_directory, search_directory_full};
+pub(crate) use flags::patch_each;
 use flags::{flag_patch, flags, reminder_expand};
+use mailcraft_model::organize::keywords::is_system_keyword;
 mod shared;
 mod sync;
 pub use sync::{sync_folder, sync_folder_as};

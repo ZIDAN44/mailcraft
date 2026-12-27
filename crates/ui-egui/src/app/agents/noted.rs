@@ -47,7 +47,11 @@ impl MailApp {
         if noted.started == 0 {
             noted.started = at;
         }
-        noted.record.note((noted.started, false), Line { at, what: shown::shown(what), params: shown::shown_most(&params), outcome }, known);
+        noted.record.note(
+            (noted.started, false),
+            Line { at, agent: self.ui.agents.by.clone(), what: shown::shown(what), params: shown::shown_most(&params), outcome },
+            known,
+        );
         noted.changed = true;
     }
 
@@ -60,7 +64,7 @@ impl MailApp {
         let changed = record.count() != had;
         // What was noted with MailCraft closed is as the agent wrote it.
         for l in record.sections.iter_mut().filter(|s| s.closed).flat_map(|s| &mut s.lines) {
-            (l.what, l.params) = (shown::shown(&l.what), shown::shown_most(&l.params));
+            (l.agent, l.what, l.params) = (shown::shown_name(&l.agent), shown::shown(&l.what), shown::shown_most(&l.params));
             if let Outcome::Failed(why) = &mut l.outcome {
                 *why = shown::shown(why);
             }

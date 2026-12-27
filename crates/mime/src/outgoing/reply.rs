@@ -36,7 +36,17 @@ pub struct QuoteWords {
     /// The Sent line's date as the language writes it, from MailCraft's own ([`full_time`]:
     /// `Wed 2026-10-14 12:00`).
     pub date: fn(&str) -> String,
+    /// The one line over the original (`On {date}, {name} wrote:`), when a reply has that in
+    /// place of the others (issue #575).
+    pub wrote: String,
+    /// The original goes under that one line.
+    pub one_line: bool,
+    /// The original is quoted: a line at its left ([`crate::rich::cited`], issue #572).
+    pub quoted: bool,
 }
+
+/// [`QuoteWords::wrote`] in English.
+pub const WROTE: &str = "On {date}, {name} wrote:";
 
 fn same(s: &str) -> String {
     s.to_string()
@@ -45,7 +55,17 @@ fn same(s: &str) -> String {
 impl Default for QuoteWords {
     fn default() -> Self {
         let s = |x: &str| x.to_string();
-        QuoteWords { from: s("From:"), sent: s("Sent:"), to: s("To:"), cc: s("Cc:"), subject: s("Subject:"), date: same }
+        QuoteWords {
+            from: s("From:"),
+            sent: s("Sent:"),
+            to: s("To:"),
+            cc: s("Cc:"),
+            subject: s("Subject:"),
+            date: same,
+            wrote: s(WROTE),
+            one_line: false,
+            quoted: false,
+        }
     }
 }
 
@@ -62,10 +82,34 @@ fn right_to_left(c: char) -> bool {
 }
 
 /// The original under a reply or forward, the way Outlook lays it out: a rule, then who sent it
-/// to whom and when (labels in bold, in `words`' language), then (`body`) the original with its
-/// own formatting.
+/// to whom and when (labels in bold, in `words`' language), or the one line asked for, then
+/// (`body`) the original with its own formatting.
 fn quoted_original(p: &Parsed, clock: &Clock, words: &QuoteWords, body: bool) -> (String, rich::Styles) {
     let sent = (words.date)(&full_time(p.date, clock));
+    // The rule: an empty paragraph drawn as a line.
+    let mut text = String::new();
+    let mut styles = rich::Styles::plain("");
+    if let Some(first) = styles.paras.first_mut() {
+        first.rule = true;
+    }
+    if words.one_line {
+        let name = if p.from.name.trim().is_empty() { &p.from.email } else { &p.from.name };
+        let line = format!("\n{}", label(&words.wrote, WROTE).replace("{date}", &sent).replace("{name}", name.trim()));
+        rich::append(&mut text, &mut styles, &line, &rich::Styles::plain(&line));
+    } else {
+        labelled(p, sent, words, &mut text, &mut styles);
+    }
+    if body {
+        let (orig, mut ost) = quoted_body(p);
+        ost.set_quoted(words.quoted);
+        rich::append(&mut text, &mut styles, "\n\n", &rich::Styles::plain("\n\n"));
+        rich::append(&mut text, &mut styles, &orig, &ost);
+    }
+    (text, styles)
+}
+
+/// Who sent it to whom and when, a line each, its label in bold.
+fn labelled(p: &Parsed, sent: String, words: &QuoteWords, text: &mut String, styles: &mut rich::Styles) {
     let mut lines: Vec<(&str, String)> = vec![(label(&words.from, "From:"), p.from.to_string()), (label(&words.sent, "Sent:"), sent)];
     if !p.to.is_empty() {
         lines.push((label(&words.to, "To:"), mailcraft_model::addr::format_list(&p.to)));
@@ -74,12 +118,6 @@ fn quoted_original(p: &Parsed, clock: &Clock, words: &QuoteWords, body: bool) ->
         lines.push((label(&words.cc, "Cc:"), mailcraft_model::addr::format_list(&p.cc)));
     }
     lines.push((label(&words.subject, "Subject:"), p.subject.clone()));
-    // The rule: an empty paragraph drawn as a line.
-    let mut text = String::new();
-    let mut styles = rich::Styles::plain("");
-    if let Some(first) = styles.paras.first_mut() {
-        first.rule = true;
-    }
     let bold = rich::Style { bold: true, ..Default::default() };
     for (label, value) in lines {
         // A line with its label in Hebrew or Arabic reads from the right: a left-to-right mark
@@ -89,14 +127,8 @@ fn quoted_original(p: &Parsed, clock: &Clock, words: &QuoteWords, body: bool) ->
         let line = format!("\n{label} {value}{end}");
         let mut st = rich::Styles::plain(&line);
         st.restyle(&line, 1..1 + label.chars().count(), |_| bold.clone());
-        rich::append(&mut text, &mut styles, &line, &st);
+        rich::append(text, styles, &line, &st);
     }
-    if body {
-        let (orig, ost) = quoted_body(p);
-        rich::append(&mut text, &mut styles, "\n\n", &rich::Styles::plain("\n\n"));
-        rich::append(&mut text, &mut styles, &orig, &ost);
-    }
-    (text, styles)
 }
 
 /// A message's body as text and styles to edit, with its own formatting. Mail laid out in tables

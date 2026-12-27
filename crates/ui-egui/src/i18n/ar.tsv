@@ -3123,3 +3123,33 @@ count	occurrences	مرات
 	{when}, with MailCraft closed	{when}، وMailCraft مغلق
 	Your organisation set this account up for you.	أعدّت مؤسستك هذا الحساب لك.
 	Move to another heading	نقل إلى عنوان آخر
+	Redo (Ctrl+Y)	إعادة (Ctrl+Y)
+	Ctrl+Z	Ctrl+Z
+	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	في {date}، كتب {name}:
+	One line above the original in replies	سطر واحد فوق الرسالة الأصلية في الردود
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	تذكر الردود وقت إرسال الرسالة ومن كتبها، بدلاً من: من، وتاريخ الإرسال، وإلى، والموضوع.
+	Mark the original in replies	تمييز الرسالة الأصلية في الردود
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	يظهر خط على يسار الرسالة الأصلية. اضغط Enter داخلها للكتابة بين فقراتها.
+	Turn off reminders	إيقاف التذكيرات
+	Turn on reminders	تشغيل التذكيرات
+	Send a copy of every message to me	إرسال نسخة من كل رسالة إليّ
+	Each message you send also goes to the address it's from, in Bcc	تذهب كل رسالة ترسلها أيضًا إلى العنوان المرسلة منه، في نسخة مخفية
+	Keep replies with the message they answer	الاحتفاظ بالردود مع الرسالة التي ترد عليها
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	الرد على رسالة في أحد مجلداتك يوضع في ذلك المجلد، وليس في العناصر المرسلة. تبقى الردود على بريد علبة الوارد في العناصر المرسلة.
+	Save draft as PDF	حفظ المسودة كملف PDF
+	Hide empty calendars and contacts on this computer	إخفاء التقويمات وجهات الاتصال الفارغة على هذا الكمبيوتر
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	الحساب الذي لا يحتفظ خادمه بتقويم أو جهات اتصال يعرض ما لديه عندما يكون فيها شيء، أو إذا لم يحتفظ بها أي حساب على خادم.
+	Add an address book…	إضافة دفتر عناوين…
+	Copy to another account…	نسخ إلى حساب آخر…
+	Copy folder to another account	نسخ المجلد إلى حساب آخر
+	Stop copying a folder	إيقاف نسخ مجلد
+	Copy “{folder}” to	نسخ «{folder}» إلى
+	Copying {folder} to {account}	جارٍ نسخ {folder} إلى {account}
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	يعرض Microsoft 365 الرسائل المنسوخة إليه كمسودات، وفي Outlook أيضًا.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	تُنسخ المجلدات التي بداخله أيضًا، ويبقى كل شيء هنا. لا تُنسخ الرسائل الموجودة هناك بالفعل مرة أخرى.
+	Calendar, People, Tasks or Notes in a window	التقويم أو الأشخاص أو المهام أو الملاحظات في نافذة
+	“{agent}”, an AI agent, wants to: {command}	يريد وكيل الذكاء الاصطناعي “{agent}”: {command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	لم تمنح Microsoft حق الوصول لـ MailCraft. إذا ذكرت صفحتها أن موافقة المسؤول مطلوبة، فيجب أن يوافق مسؤول مؤسستك على MailCraft أولاً.
+	Sign-in needed	يلزم تسجيل الدخول
+	{email}: the directory can't be searched: {error}	{email}: لا يمكن البحث في الدليل: {error}

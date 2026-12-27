@@ -5,7 +5,7 @@ use super::*;
 /// The read, flag and draft state, asked for with every item, the day a flag is due
 /// (`PidLidTaskDueDate`) and its reminder (`PidLidReminderSet`, `PidLidReminderSignalTime`,
 /// `PidLidReminderTime`): [`follow_up`].
-pub(super) const FLAG_FIELDS: &str = "<t:FieldURI FieldURI=\"message:IsRead\"/>\
+pub(super) const FLAG_FIELDS: &str = "<t:FieldURI FieldURI=\"message:IsRead\"/><t:FieldURI FieldURI=\"item:Categories\"/>\
 <t:ExtendedFieldURI PropertyTag=\"0x1090\" PropertyType=\"Integer\"/>\
 <t:ExtendedFieldURI PropertyTag=\"0x0E07\" PropertyType=\"Integer\"/>\
 <t:ExtendedFieldURI PropertySetId=\"00062003-0000-0000-C000-000000000046\" PropertyId=\"33029\" PropertyType=\"SystemTime\"/>\
@@ -29,7 +29,7 @@ pub(super) fn extended(it: &El, tag: &str) -> Option<i64> {
 
 pub(super) fn flags(it: &El) -> Flags {
     let status = extended(it, "0x1090");
-    Flags {
+    let mut f = Flags {
         seen: it.text_of("IsRead").is_some_and(|v| v == "true"),
         flagged: status == Some(2),
         draft: extended(it, "0x0E07").is_some_and(|f| f & 8 != 0),
@@ -38,7 +38,9 @@ pub(super) fn flags(it: &El) -> Flags {
         follow_up_due: follow_up::due_day(it),
         reminder: follow_up::reminder(it),
         ..Default::default()
-    }
+    };
+    crate::exchange::categories::put_on(&mut f, crate::exchange::categories::names_of(it));
+    f
 }
 
 /// A mailbox element as an address (an Exchange-internal address keeps the name only).

@@ -74,6 +74,8 @@ fn block(data: &mut &[u8], depth: usize) -> print::Block {
                     radius: length(data),
                     beside: [length(data), length(data)],
                     borders: [line(data), line(data), line(data), line(data)],
+                    // Past the table's last row too.
+                    rows: [0, 1, 2, 3, 4, u16::MAX][usize::from(byte(data) % 6)],
                 })
                 .collect()
         })

@@ -432,3 +432,24 @@ fn calendars_left_out_are_not_listed() {
     a.session.pim_mut("sample").chosen_calendar = Some(studio.into());
     assert!(a.session.calendar_shown("sample", studio) && listed(&mut a));
 }
+
+/// Issue #567: a calendar's menu turns its reminders off, and on again; one subscribed to by its
+/// link never reminds, and its menu doesn't offer it.
+#[test]
+fn a_calendars_menu_turns_its_reminders_off() {
+    let (mut a, ctx, holidays, _) = with_holidays("calendar-reminders-off");
+    click_at(&ctx, &mut a, holidays, egui::PointerButton::Secondary, Modifiers::NONE);
+    let menu = texts(&ctx, &mut a, vec![]);
+    assert!(!menu.iter().any(|d| d.text.contains("reminders")));
+    texts(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)]);
+    let p = &a.session.pim["sample"];
+    let own = p.default_calendar().unwrap().clone();
+    let row = at(&texts(&ctx, &mut a, vec![]), &own.name);
+    for (label, on) in [("Turn off reminders", false), ("Turn on reminders", true)] {
+        click_at(&ctx, &mut a, row, egui::PointerButton::Secondary, Modifiers::NONE);
+        let item = at(&texts(&ctx, &mut a, vec![]), label);
+        click_at(&ctx, &mut a, item, egui::PointerButton::Primary, Modifiers::NONE);
+        texts(&ctx, &mut a, vec![]);
+        assert_eq!(a.session.calendar_reminds("sample", &own.id), on);
+    }
+}

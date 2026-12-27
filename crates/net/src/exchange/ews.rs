@@ -31,7 +31,7 @@ pub const AUTODISCOVER: &str = mailcraft_model::EWS_AUTODISCOVER;
 /// Largest answer accepted (message sources come base64-encoded inside).
 const MAX_ANSWER: usize = 96 << 20;
 /// Items asked about in one request.
-const BATCH: usize = 50;
+pub(crate) const BATCH: usize = 50;
 /// The longest subject Exchange keeps.
 pub(crate) const SUBJECT_MAX: usize = 255;
 const MAX_FOLDERS: usize = 5000;
@@ -154,6 +154,8 @@ pub struct Client {
     /// The shared mailboxes whose folders were listed: requests about their calendars are
     /// routed to them.
     shared_open: RefCell<Vec<String>>,
+    /// What's known of mail's categories (issue #568).
+    pub(crate) categories: crate::exchange::categories::Categories,
     /// The shared mailboxes added by hand the last listing couldn't open, and why
     /// ([`Client::refused_shared`]).
     shared_refused: RefCell<Vec<(String, String)>>,
@@ -294,6 +296,7 @@ impl Client {
             anchor: RefCell::new(None),
             shared_added: RefCell::new(Vec::new()),
             shared_open: RefCell::new(Vec::new()),
+            categories: Default::default(),
             shared_refused: RefCell::new(Vec::new()),
             discovered: RefCell::new(None),
             shared_roles: RefCell::new(HashMap::new()),
@@ -442,7 +445,9 @@ pub fn find_on_server(
         let Some(i) = it.child("ItemId").and_then(|i| i.attr("Id")) else { continue };
         let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(i) };
         if have.insert(key.uid) {
-            new.push(item_summary(&it, key));
+            let mut s = item_summary(&it, key);
+            c.categories.settle(&mut s.flags);
+            new.push(s);
         }
     }
     crate::exchange::window::found(st, store, (account, seen), folder, fs, &numbers, new)
@@ -560,7 +565,10 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
         Op::SetFollowUp { keys, .. } | Op::SetReminder { keys, .. } | Op::SetKeyword { keys, .. } if follow_up::updates(op).is_some() => {
             update(keys, &follow_up::updates(op).unwrap_or_default())
         }
-        // Answered and forwarded are Exchange's to set; categories stay on this computer.
+        Op::SetKeyword { keys, keyword, on } if !mailcraft_model::organize::keywords::is_system_keyword(keyword) => {
+            each_folder(keys, None, &|chunk| c.categorize_items(chunk, keyword, *on))
+        }
+        // Answered and forwarded are Exchange's to set; a pin stays on this computer.
         Op::SetFlag { .. } | Op::SetFollowUp { .. } | Op::SetReminder { .. } | Op::SetKeyword { .. } => Ok(()),
         Op::Move { keys, to } => {
             let dest = st.mailbox(to)?.to_string();

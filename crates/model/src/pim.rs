@@ -311,6 +311,15 @@ pub struct Pim {
     pub calendars: Vec<CalendarInfo>,
     #[serde(default)]
     pub events: Vec<StoredEvent>,
+    /// Other copies of `events`, in others of the server's calendars (a holiday list put in two,
+    /// issue #569): shown in theirs, and no more; what's done to the event is done to the copy
+    /// in `events`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub twins: Vec<StoredEvent>,
+    /// The calendars were read since `twins` came in: before, those copies weren't kept, and a
+    /// calendar that hasn't changed isn't read again.
+    #[serde(default)]
+    pub twins_read: bool,
     #[serde(default)]
     pub books: Vec<BookInfo>,
     #[serde(default)]
@@ -563,7 +572,7 @@ pub struct DavSync {
     /// Certificates refused while looking for an optional calendar or address book server.
     /// The other DAV service may still sync in the same pass.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub certificate_refused: Vec<crate::certificate::UntrustedCertificate>,
+    pub certificate_refused: Vec<crate::account::UntrustedCertificate>,
     /// Events, tasks and contacts (by uid) whose change the server refused for good (a colleague's event the user's
     /// role there doesn't let them change): what's here gives way to the server's copy, read
     /// again in this sync.

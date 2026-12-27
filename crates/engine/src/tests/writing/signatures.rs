@@ -218,6 +218,8 @@ pub(super) fn german_window(s: &mut Session) {
                 .zip(["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"])
                 .fold(d.to_string(), |d, (en, de)| d.replace(en, de))
         },
+        wrote: "Am {date} schrieb {name}:".into(),
+        ..Default::default()
     };
 }
 

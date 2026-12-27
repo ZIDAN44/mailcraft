@@ -7,7 +7,7 @@ fn german() -> QuoteWords {
         s.replace("Wed", "Mi")
     }
     let s = |x: &str| x.to_string();
-    QuoteWords { from: s("Von:"), sent: s("Gesendet:"), to: s("An:"), cc: s("Cc:"), subject: s("Betreff:"), date }
+    QuoteWords { from: s("Von:"), sent: s("Gesendet:"), to: s("An:"), cc: s("Cc:"), subject: s("Betreff:"), date, ..Default::default() }
 }
 
 fn simple() -> Parsed {

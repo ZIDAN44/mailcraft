@@ -12,6 +12,7 @@ use crate::css::hex;
 use crate::html::escaped;
 use crate::{RichText, Span};
 
+pub mod cited;
 pub mod markup;
 
 /// Where a picture sits in the text.
@@ -116,6 +117,9 @@ pub struct Para {
     /// A horizontal rule (the line above the original under a reply); its text is empty.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub rule: bool,
+    /// Quoted from the message answered ([`cited`]): a line at its left.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub quote: bool,
 }
 
 /// The styles of a text: an index into `palette` per character, and a [`Para`] per paragraph.
@@ -469,9 +473,17 @@ pub fn to_html_in(text: &str, styles: &Styles, font: Option<&str>, size: Option<
     let base = font_size(size).unwrap_or(DEFAULT_SIZE);
     let mut out = format!("<div style=\"font-family: {first}Aptos, Calibri, 'Segoe UI', Arial, sans-serif; font-size: {base}pt\">\n");
     let mut open: Option<(List, u8)> = None;
+    let mut quoted = false;
     for (n, (line, start)) in paragraphs(text).into_iter().enumerate() {
         let p = st.para(n);
         let want = (p.list != List::None).then_some((p.list, p.indent));
+        if p.quote != quoted {
+            if let Some((l, _)) = open.take() {
+                out.push_str(if l == List::Number { "</ol>\n" } else { "</ul>\n" });
+            }
+            out.push_str(&if p.quote { cited::open() } else { cited::CLOSE.to_string() });
+            quoted = p.quote;
+        }
         if want != open {
             if let Some((l, _)) = open.take() {
                 out.push_str(if l == List::Number { "</ol>\n" } else { "</ul>\n" });
@@ -494,12 +506,15 @@ pub fn to_html_in(text: &str, styles: &Styles, font: Option<&str>, size: Option<
     if let Some((l, _)) = open {
         out.push_str(if l == List::Number { "</ol>\n" } else { "</ul>\n" });
     }
+    if quoted {
+        out.push_str(cited::CLOSE);
+    }
     out.push_str("</div>\n");
     out
 }
 
 /// The message as plain text: bullets and numbers written out, indents as spaces, rules as a
-/// line of underscores, links after their text, pictures by name.
+/// line of underscores, links after their text, pictures by name, `> ` before what's quoted.
 pub fn to_text(text: &str, styles: &Styles) -> String {
     let mut st = styles.clone();
     st.fit(text);
@@ -534,7 +549,8 @@ pub fn to_text(text: &str, styles: &Styles) -> String {
             }
             i = j;
         }
-        out.push(format!("{indent}{mark}{s}"));
+        let quote = if p.quote { "> " } else { "" };
+        out.push(format!("{quote}{indent}{mark}{s}"));
     }
     out.join("\n")
 }

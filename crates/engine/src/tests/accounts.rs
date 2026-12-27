@@ -267,7 +267,7 @@ fn exchange_accounts_go_through_microsoft_graph() {
     assert_eq!(a.config.graph.as_deref(), Some(mailcraft_model::GRAPH_URL));
     assert_eq!(a.config.oauth.as_deref(), Some("microsoft"));
     assert!(a.config.is_api() && !a.is_local() && a.config.imap.host.is_empty(), "no IMAP or SMTP");
-    assert!(matches!(s.take_jobs().as_slice(), [Job::SignIn { account }] if account.graph.is_some()));
+    assert!(matches!(s.take_jobs().as_slice(), [Job::Categories { .. }, Job::SignIn { account }] if account.graph.is_some()));
     // Server settings can't turn it into an IMAP account by accident.
     s.run("account.update", &json!({"account": id, "name": "Ana Ruiz"})).unwrap();
     assert_eq!(s.account(&id).unwrap().config.name, "Ana Ruiz");
@@ -289,7 +289,7 @@ fn on_premises_exchange_accounts_go_through_ews() {
     // A server name becomes the usual address.
     assert_eq!(a.config.ews.as_deref(), Some("https://mail.contoso.example/EWS/Exchange.asmx"));
     assert!(a.config.is_api() && !a.is_local() && a.config.imap.host.is_empty() && a.config.oauth.is_none());
-    assert!(matches!(s.take_jobs().as_slice(), [Job::Start { account, password: Some(_) }] if account.ews.is_some()));
+    assert!(matches!(s.take_jobs().as_slice(), [Job::Categories { .. }, Job::Start { account, password: Some(_) }] if account.ews.is_some()));
     // Or found with Autodiscover when it connects.
     let auto =
         s.run("account.add", &json!({"email": "ana@contoso.example", "ews": true, "username": "CONTOSO\\ana", "password": "pw"})).unwrap()["account"]
@@ -796,6 +796,8 @@ fn each_accounts_calendar_has_the_accounts_colour() {
     let mut p = mailcraft_model::pim::Pim::default();
     p.ensure_defaults();
     s.pim.insert(a.clone(), p);
+    // An empty one is listed too, beside the sample's on a server (issue #496).
+    s.prefs.hide_empty_local = false;
     let colour = |s: &Session, account: &str, cal: &str| s.shown_calendars().into_iter().find(|c| c.0 == account && c.1 == cal).map(|c| c.3);
     let (sample, zoe) = (colour(&s, "sample", mailcraft_model::pim::LOCAL).unwrap(), colour(&s, &a, mailcraft_model::pim::LOCAL).unwrap());
     assert_ne!(sample, zoe, "two accounts' calendars, two colours");

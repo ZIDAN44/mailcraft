@@ -79,11 +79,12 @@ impl Data {
             .map(|i| {
                 format!(
                     "<t:Message><t:ItemId Id=\"{}\" ChangeKey=\"ck\"/><t:InternetMessageId>&lt;{}&gt;</t:InternetMessageId>\
-                     <t:DateTimeCreated>{}</t:DateTimeCreated><t:IsRead>{}</t:IsRead>{}</t:Message>",
+                     <t:DateTimeCreated>{}</t:DateTimeCreated><t:IsRead>{}</t:IsRead>{}{}</t:Message>",
                     i.id,
                     mailcraft_mime::written_message_id(&i.raw),
                     i.received,
                     i.read,
+                    super::categories_xml(i),
                     super::follow_up_xml(i)
                 )
             })
@@ -227,6 +228,7 @@ impl Data {
                 draft,
                 received: "2026-10-15T12:00:00Z".into(),
                 complete: false,
+                categories: Vec::new(),
                 due: None,
                 reminder_set: false,
                 reminder_signal: None,
@@ -311,6 +313,12 @@ impl Data {
                 out.push(err("ErrorItemNotFound"));
                 continue;
             };
+            if ch.find("FieldURI").and_then(|f| f.attr("FieldURI")) == Some("item:Categories")
+                && let Some((_, code)) = self.categories_refused.iter().find(|(i, _)| *i == id)
+            {
+                out.push(err(code));
+                continue;
+            }
             for u in ch.child("Updates").map(|u| u.kids.clone()).unwrap_or_default() {
                 if let Some(r) = u.find("IsRead") {
                     it.read = r.text == "true";
@@ -320,6 +328,9 @@ impl Data {
                     && let Some(s) = u.find("Subject")
                 {
                     it.raw = mailcraft_mime::with_subject(&it.raw, &s.text);
+                }
+                if u.find("FieldURI").and_then(|f| f.attr("FieldURI")) == Some("item:Categories") {
+                    it.categories = u.find("Categories").map(|c| c.kids.iter().map(|k| k.text.clone()).collect()).unwrap_or_default();
                 }
                 let uri = u.find("ExtendedFieldURI");
                 if uri.and_then(|e| e.attr("PropertyTag")) == Some("0x1090") {

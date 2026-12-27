@@ -6,6 +6,7 @@ use super::*;
 mod across;
 mod arriving;
 mod echo;
+mod folder_copies;
 mod folder_order;
 mod folding;
 mod nav;
@@ -16,6 +17,8 @@ mod sent_aside;
 pub(crate) use across::{Asked, Transfer};
 pub(crate) use arriving::Arriving;
 pub(crate) use echo::{Echo, Echoes};
+pub(crate) use folder_copies::FolderCopy;
+pub use folder_copies::FolderCopying;
 pub(crate) use folding::FolderFolds;
 pub(crate) use nav::{ListNav, NO_ROW, folder_hash, key_hash, key_hash_in};
 pub use row_buttons::{ROW_ACTIONS_MAX, RowAction};
@@ -536,11 +539,7 @@ impl Session {
     /// The address books Select Names can show besides everyone (`all`) and every contact
     /// (`people`): each account's, as (source, name, the account's address).
     pub fn address_books(&self) -> Vec<(String, String, String)> {
-        self.accounts
-            .iter()
-            .filter_map(|a| self.pim.get(&a.config.id).map(|p| (a, p)))
-            .flat_map(|(a, p)| p.books.iter().map(move |b| (format!("book:{}:{}", a.config.id, b.id), b.name.clone(), a.config.email.clone())))
-            .collect()
+        self.listed_books().map(|(a, b)| (format!("book:{}:{}", a.config.id, b.id), b.name.clone(), a.config.email.clone())).collect()
     }
 
     /// Build the address book from the cache if it isn't built.

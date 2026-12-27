@@ -77,7 +77,7 @@ const PROPS: &str = "singleValueExtendedProperties";
 fn ask(c: &Client, ids: &[String]) -> Result<(HashMap<String, Value>, HashSet<String>)> {
     let reqs: Vec<(&str, String, Option<Value>)> = ids
         .iter()
-        .map(|i| ("GET", format!("/me/messages/{}?$select=id,isRead,isDraft,flag,parentFolderId&{}", seg(i), reminder_expand()), None))
+        .map(|i| ("GET", format!("/me/messages/{}?$select=id,isRead,isDraft,flag,categories,parentFolderId&{}", seg(i), reminder_expand()), None))
         .collect();
     let (mut came, mut unanswered) = (HashMap::new(), HashSet::new());
     for (i, (status, m)) in ids.iter().zip(c.batch(&reqs)?) {

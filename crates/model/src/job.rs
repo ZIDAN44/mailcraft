@@ -191,6 +191,8 @@ pub enum Job {
     /// Work offline (every account's connection closed, changes and mail kept to send later), or
     /// connect again.
     WorkOffline { on: bool },
+    /// The user's list of categories: Exchange and Microsoft 365 keep mail's by name.
+    Categories { list: Vec<crate::organize::Category> },
     /// How much mail is kept on this computer: the newest `messages` of each folder (0: all of
     /// them), and the newest `offline` of them downloaded in full ahead of reading
     /// ([`OFFLINE_ALL`]: every one), each of up to `offline_mb` megabytes (0: any size; larger
@@ -266,9 +268,10 @@ pub enum Job {
     /// Put copies of messages kept here (each by its key, with the flags it's to have) into a
     /// folder of the account, on its server (issue #82: mail copied there, or moved there from
     /// another account). Their sources are read from the cache. Answered by
-    /// [`Event::CopiesFiled`], which says `moved` again. `once`, a rule's: none is put where the
-    /// message is already, as another computer running the same rule may have put it there.
-    FileCopies { account: String, folder: String, mail: Vec<(MessageKey, Flags)>, moved: bool, once: bool },
+    /// [`Event::CopiesFiled`], which says `moved` again. A message isn't put where
+    /// the folder has `unless` of its Message-ID already (0: put as asked): 1, a rule's, as
+    /// another computer running the same rule may have put it there.
+    FileCopies { account: String, folder: String, mail: Vec<(MessageKey, Flags)>, moved: bool, unless: usize },
     /// Read a message file (an Outlook `.msg`) as a standard message, to show it. Answered by
     /// [`Event::MessageFileRead`].
     ReadMessageFile { path: String },
@@ -509,6 +512,7 @@ impl Job {
             | Job::FetchFeedFile { .. }
             | Job::StopFeedFile { .. }
             | Job::WorkOffline { .. }
+            | Job::Categories { .. }
             | Job::SetSync { .. }
             | Job::CheckUpdates
             | Job::StopSearch
