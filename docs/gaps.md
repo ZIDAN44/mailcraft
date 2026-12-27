@@ -191,8 +191,10 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   dragged between its headings, is what there is. A task's files
   (`ATTACH`) are kept as they are, not shown. In Microsoft To Do a repeating task made,
   moved or done here starts on the day it's due, and one moved to a day its repeat hasn't (a
-  Friday, for every Monday and Wednesday) goes to the next it has. A task made from a message in an Exchange account
-  doesn't link to it, as one in a CalDAV task list does.
+  Friday, for every Monday and Wednesday) goes to the next it has. To Do gives a
+  day back as a time in UTC alone: one set 11 hours behind UTC (American Samoa) is a day late on
+  a computer elsewhere, as that's New Zealand's summer midnight too. A task made from a message
+  in an Exchange account doesn't link to it, as one in a CalDAV task list does.
 - **Workaround:** Rename or delete a task list, set due times, make subtasks and see a task's
   files or Microsoft To Do's checklist items in the server's own web page (Nextcloud's Tasks,
   Microsoft To Do) or in Thunderbird.

@@ -135,7 +135,9 @@ fn days_set_elsewhere_are_read_as_those_days() {
         ("America/New_York", "2026-01-19T23:00:00"),
         ("America/New_York", "2026-01-19T18:30:00"),
         ("UTC", "2026-01-19T23:00:00"),
-        // Set in New Zealand in its summer, and in Honolulu.
+        // Set in New Zealand in its summer, and in Honolulu. Set 11 hours behind UTC, on the 19th,
+        // it's the same moment as New Zealand's 20th: read as that, but there (`docs/gaps.md`).
+        ("Pacific/Niue", "2026-01-20T11:00:00"),
         ("UTC", "2026-01-19T11:00:00"),
         ("Europe/Berlin", "2026-01-19T11:00:00"),
         ("America/Los_Angeles", "2026-01-19T11:00:00"),
