@@ -84,8 +84,9 @@ fn repeat_from(rule: &str, first: i64) -> Result<Value> {
 
 /// Put a task's days and repeat into `sent`, its other fields for To Do: a new task, or one To Do
 /// has as `there`, whose days and repeat are left out when they're the same. What's returned is
-/// the repeat, to be sent after it by a request of its own.
-pub(super) fn put_days(sent: &mut Value, task: &Task, there: Option<&Value>, zone: Zone) -> Result<Option<Value>> {
+/// the repeat, to be sent after it by a request of its own. `changed`: the task there isn't the
+/// version last read here, as when its repeat, sent last, failed.
+pub(super) fn put_days(sent: &mut Value, task: &Task, there: Option<&Value>, changed: bool, zone: Zone) -> Result<Option<Value>> {
     let (start, due) = (task.start.map(task_day), task.due.map(task_day));
     let mut repeat = task.rrule.clone();
     let day_there = there.and_then(|t| day(t.get("dueDateTime"), zone));
@@ -103,9 +104,10 @@ pub(super) fn put_days(sent: &mut Value, task: &Task, there: Option<&Value>, zon
             return Ok(None);
         }
         // Every month on the 29th to 31st goes with the task to its new day too; so it does when
-        // the day went there and its repeat, sent after it, failed: there's none there then.
-        let follows = same || theirs.is_none();
-        repeat = repeat.map(|r| if follows && r.contains("BYMONTHDAY") && lands(&r, first) != Some(first) { plain(&r) } else { r });
+        // the day went there and its repeat, sent after it, failed: there's none there then. Not a
+        // repeat just given to the task, nor one To Do can't keep, which is refused as it is.
+        let follows = |r: &str| same || (changed && theirs.is_none() && recurrence_of_task(r, first).is_some());
+        repeat = repeat.map(|r| if follows(&r) && r.contains("BYMONTHDAY") && lands(&r, first) != Some(first) { plain(&r) } else { r });
     }
     // No day is said of a task To Do has, to take off the one there.
     let mut put = |name: &str, day: Option<i64>, zone: Zone| {
@@ -140,7 +142,7 @@ mod tests {
 
     fn sent(task: &Task, there: Option<&Value>, zone: &str) -> (Value, Option<Value>) {
         let mut sent = json!({});
-        let repeat = put_days(&mut sent, task, there, Zone::named(zone).unwrap()).unwrap();
+        let repeat = put_days(&mut sent, task, there, false, Zone::named(zone).unwrap()).unwrap();
         (sent, repeat)
     }
 
@@ -218,10 +220,10 @@ mod tests {
             ("FREQ=WEEKLY;BYDAY=MO,FR;UNTIL=20261022", &daily),
         ] {
             let task = Task { due: Some(WEDNESDAY), rrule: Some(rule.into()), ..Default::default() };
-            assert!(put_days(&mut json!({}), &task, Some(there), Zone::UTC).is_err(), "{rule}");
+            assert!(put_days(&mut json!({}), &task, Some(there), false, Zone::UTC).is_err(), "{rule}");
         }
         let last = Task { due: Some(WEDNESDAY), rrule: Some("FREQ=DAILY;UNTIL=20261021".into()), ..Default::default() };
-        assert!(put_days(&mut json!({}), &last, Some(&daily), Zone::UTC).unwrap().is_some(), "it ends on its day");
+        assert!(put_days(&mut json!({}), &last, Some(&daily), false, Zone::UTC).unwrap().is_some(), "it ends on its day");
     }
 
     /// A rule To Do has and MailCraft can't write is left as it is while it isn't changed.

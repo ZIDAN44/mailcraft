@@ -324,3 +324,26 @@ fn a_weekly_task_from_before_1970() {
     let sync = stored(&todo_server(), new(Task { due: Some(wednesday), rrule: Some("FREQ=WEEKLY".into()), ..Default::default() }), Zone::UTC);
     assert_eq!(only(&sync), (None, Some(wednesday), Some("FREQ=WEEKLY")));
 }
+
+/// A repeat given to a task that had none is that repeat, on its own days: not taken for one that
+/// follows the task's day. One To Do can't keep is refused, the task changed there meanwhile or not.
+#[test]
+fn a_repeat_given_to_a_task_keeps_its_days() {
+    let last = "FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1";
+    for (rule, lands, read) in [("FREQ=MONTHLY;BYMONTHDAY=21", "2026-12-21", "FREQ=MONTHLY"), (last, "2026-12-31", last)] {
+        let server = todo_server();
+        let sync = stored(&server, new(Task { due: Some(day("2026-12-05")), ..Default::default() }), Zone::UTC);
+        let sync = stored(&server, change(&sync, |t| t.rrule = Some(rule.into())), Zone::UTC);
+        assert_eq!(only(&sync), (None, Some(day(lands)), Some(read)), "{rule}");
+    }
+    for etag in ["t1", "before"] {
+        let server = todo_server();
+        let sync = stored(&server, new(Task { due: Some(day("2026-10-21")), ..Default::default() }), Zone::UTC);
+        let mut tasks = change(&sync, |t| t.rrule = Some("FREQ=MONTHLY;BYMONTHDAY=1,15".into()));
+        tasks[0].etag = etag.into();
+        let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+        let sync = crate::graph_pim::sync(&c, &Pim { tasks, ..Default::default() }, 1_792_000_000, Zone::UTC).unwrap();
+        assert!(sync.pushed_tasks.is_empty() && sync.errors.len() == 1, "{etag}: {:?}", sync.errors);
+        assert_eq!(only(&sync), (None, Some(day("2026-10-21")), None), "{etag}");
+    }
+}
