@@ -256,14 +256,15 @@ fn a_repeat_goes_with_the_task_to_its_new_day() {
         let sync = stored(&server, change(&sync, |t| t.due = None), zone);
         assert_eq!(only(&sync), (None, Some(day(lands)), Some(read)), "{rule}, no day");
     }
-    // Every month on the 31st, the last day of a shorter one: on to the next, then to the 5th.
+    // Every month on the 31st, the last day of a shorter one: on to the next, then to the 5th,
+    // every month from there, as the engine has it once moved.
     let server = todo_server();
     let sync = stored(&server, new(Task { due: Some(day("2026-10-31")), rrule: Some("FREQ=MONTHLY".into()), ..Default::default() }), Zone::UTC);
     let last = "FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1";
     assert_eq!(only(&sync), (None, Some(day("2026-10-31")), Some(last)));
     let sync = stored(&server, change(&sync, |t| t.due = Some(day("2026-11-30"))), Zone::UTC);
     assert_eq!(only(&sync), (None, Some(day("2026-11-30")), Some(last)));
-    let sync = stored(&server, change(&sync, |t| t.due = Some(day("2026-12-05"))), Zone::UTC);
+    let sync = stored(&server, change(&sync, |t| (t.due, t.rrule) = (Some(day("2026-12-05")), Some("FREQ=MONTHLY".into()))), Zone::UTC);
     assert_eq!(only(&sync), (None, Some(day("2026-12-05")), Some("FREQ=MONTHLY")));
 }
 
@@ -286,21 +287,28 @@ fn a_repeating_task_done_is_its_copy_and_the_next() {
     }
 }
 
-/// A repeat that fails to go after its task's new day goes with the next sync, to that day: not
-/// back to the end of the month it was on.
+/// A repeat that fails to go after its task's day goes with the next sync, the same as if it
+/// hadn't failed: one just given to a task, and that of a task moved.
 #[test]
-fn a_repeat_that_failed_goes_to_the_new_day_next_time() {
-    let server = todo_server();
-    let sync = stored(&server, new(Task { due: Some(day("2026-10-31")), rrule: Some("FREQ=MONTHLY".into()), ..Default::default() }), Zone::UTC);
-    let tasks = change(&sync, |t| t.due = Some(day("2026-12-05")));
-    server.data.lock().unwrap().todo_repeats_down = true;
-    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let sync = crate::graph_pim::sync(&c, &Pim { tasks: tasks.clone(), ..Default::default() }, 1_792_000_000, Zone::UTC).unwrap();
-    assert!(sync.pushed_tasks.is_empty() && sync.errors.len() == 1, "{:?}", sync.errors);
-    assert_eq!(only(&sync), (None, Some(day("2026-12-05")), None));
-    server.data.lock().unwrap().todo_repeats_down = false;
-    let sync = stored(&server, tasks, Zone::UTC);
-    assert_eq!(only(&sync), (None, Some(day("2026-12-05")), Some("FREQ=MONTHLY")));
+fn a_repeat_that_failed_goes_next_time() {
+    let last = "FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1";
+    for (had, given, lands, read) in [
+        (Some("FREQ=MONTHLY"), "FREQ=MONTHLY", "2026-12-05", "FREQ=MONTHLY"),
+        (None, "FREQ=MONTHLY;BYMONTHDAY=21", "2026-12-21", "FREQ=MONTHLY"),
+        (None, last, "2026-12-31", last),
+    ] {
+        let server = todo_server();
+        let sync = stored(&server, new(Task { due: Some(day("2026-10-31")), rrule: had.map(Into::into), ..Default::default() }), Zone::UTC);
+        let tasks = change(&sync, |t| (t.due, t.rrule) = (Some(day("2026-12-05")), Some(given.into())));
+        server.data.lock().unwrap().todo_repeats_down = true;
+        let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+        let sync = crate::graph_pim::sync(&c, &Pim { tasks: tasks.clone(), ..Default::default() }, 1_792_000_000, Zone::UTC).unwrap();
+        assert!(sync.pushed_tasks.is_empty() && sync.errors.len() == 1, "{:?}", sync.errors);
+        assert_eq!(only(&sync), (None, Some(day("2026-12-05")), None));
+        server.data.lock().unwrap().todo_repeats_down = false;
+        let sync = stored(&server, tasks, Zone::UTC);
+        assert_eq!(only(&sync), (None, Some(day(lands)), Some(read)), "{given}");
+    }
 }
 
 /// A task changed here and deleted in To Do, or moved to another list there (another item), gives
@@ -325,8 +333,8 @@ fn a_weekly_task_from_before_1970() {
     assert_eq!(only(&sync), (None, Some(wednesday), Some("FREQ=WEEKLY")));
 }
 
-/// A repeat given to a task that had none is that repeat, on its own days: not taken for one that
-/// follows the task's day. One To Do can't keep is refused, the task changed there meanwhile or not.
+/// A repeat given to a task that had none is that repeat, on its own days; one To Do can't keep is
+/// refused before anything is sent.
 #[test]
 fn a_repeat_given_to_a_task_keeps_its_days() {
     let last = "FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1";
@@ -336,14 +344,11 @@ fn a_repeat_given_to_a_task_keeps_its_days() {
         let sync = stored(&server, change(&sync, |t| t.rrule = Some(rule.into())), Zone::UTC);
         assert_eq!(only(&sync), (None, Some(day(lands)), Some(read)), "{rule}");
     }
-    for etag in ["t1", "before"] {
-        let server = todo_server();
-        let sync = stored(&server, new(Task { due: Some(day("2026-10-21")), ..Default::default() }), Zone::UTC);
-        let mut tasks = change(&sync, |t| t.rrule = Some("FREQ=MONTHLY;BYMONTHDAY=1,15".into()));
-        tasks[0].etag = etag.into();
-        let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-        let sync = crate::graph_pim::sync(&c, &Pim { tasks, ..Default::default() }, 1_792_000_000, Zone::UTC).unwrap();
-        assert!(sync.pushed_tasks.is_empty() && sync.errors.len() == 1, "{etag}: {:?}", sync.errors);
-        assert_eq!(only(&sync), (None, Some(day("2026-10-21")), None), "{etag}");
-    }
+    let server = todo_server();
+    let sync = stored(&server, new(Task { due: Some(day("2026-10-21")), ..Default::default() }), Zone::UTC);
+    let tasks = change(&sync, |t| t.rrule = Some("FREQ=MONTHLY;BYMONTHDAY=1,15".into()));
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let sync = crate::graph_pim::sync(&c, &Pim { tasks, ..Default::default() }, 1_792_000_000, Zone::UTC).unwrap();
+    assert!(sync.pushed_tasks.is_empty() && sync.errors.len() == 1, "{:?}", sync.errors);
+    assert_eq!(only(&sync), (None, Some(day("2026-10-21")), None));
 }

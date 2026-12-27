@@ -254,7 +254,7 @@ fn recurrence_of_task(rule: &str, start: i64) -> Option<Value> {
 
 /// A MailCraft task as Graph's write shape, new or as To Do has it already (`there`), and its
 /// repeat when that's to be sent after it ([`days::put_days`]).
-fn task_json(task: &Task, there: Option<&Value>, changed: bool, zone: Zone) -> Result<(Value, Option<Value>)> {
+fn task_json(task: &Task, there: Option<&Value>, zone: Zone) -> Result<(Value, Option<Value>)> {
     let patch = there.is_some();
     let html = task.notes.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('\n', "<br>");
     let mut value = json!({
@@ -272,7 +272,7 @@ fn task_json(task: &Task, there: Option<&Value>, changed: bool, zone: Zone) -> R
     if task.completed.is_some() || patch {
         value["completedDateTime"] = optional(task.completed);
     }
-    let repeat = days::put_days(&mut value, task, there, changed, zone)?;
+    let repeat = days::put_days(&mut value, task, there, zone)?;
     Ok((value, repeat))
 }
 
@@ -281,16 +281,14 @@ fn task_json(task: &Task, there: Option<&Value>, changed: bool, zone: Zone) -> R
 /// refused, the task is still to send, and is sent again whole.
 fn store(c: &Client, stored: &StoredTask, zone: Zone) -> Result<Value> {
     if stored.href.is_empty() {
-        return c.post(&path(&stored.list, None), &task_json(&stored.task, None, false, zone)?.0);
+        return c.post(&path(&stored.list, None), &task_json(&stored.task, None, zone)?.0);
     }
     let path = task_path(&stored.href)?;
     let patch = |body: &Value| {
         let bytes = serde_json::to_vec(body).map_err(|e| NetError::Protocol(e.to_string()))?;
         c.send_raw("PATCH", &path, "application/json", bytes)
     };
-    let there = c.get(&path)?;
-    let changed = s(&there, "@odata.etag") != stored.etag;
-    let (body, repeat) = task_json(&stored.task, Some(&there), changed, zone)?;
+    let (body, repeat) = task_json(&stored.task, Some(&c.get(&path)?), zone)?;
     let taken = patch(&body)?;
     repeat.map_or(Ok(taken), |repeat| patch(&json!({ "recurrence": repeat })))
 }
@@ -393,21 +391,21 @@ mod tests {
     #[test]
     fn task_rules_keep_every_constraint() {
         let task = Task { uid: "t".into(), rrule: Some("FREQ=DAILY;BYDAY=MO".into()), ..Default::default() };
-        assert!(task_json(&task, None, false, Zone::UTC).is_err());
+        assert!(task_json(&task, None, Zone::UTC).is_err());
         let daily = Task { rrule: Some("FREQ=DAILY".into()), ..task };
-        assert!(task_json(&daily, None, false, Zone::UTC).is_ok());
+        assert!(task_json(&daily, None, Zone::UTC).is_ok());
         // The same rule written another way is kept: an end as MailCraft's repeat writes it (the
         // day alone), a number with a nought before it, a list's days in another order.
         let due = Some(1_792_000_000);
         for kept in ["FREQ=WEEKLY;BYDAY=MO;UNTIL=20271231", "FREQ=WEEKLY;BYDAY=MO;INTERVAL=02", "FREQ=WEEKLY;BYDAY=WE,MO", "FREQ=DAILY;COUNT=05"] {
             let t = Task { rrule: Some(kept.into()), due, ..daily.clone() };
-            assert!(task_json(&t, None, false, Zone::UTC).is_ok(), "{kept}");
+            assert!(task_json(&t, None, Zone::UTC).is_ok(), "{kept}");
         }
         for lost in ["FREQ=WEEKLY;BYDAY=MO;BYHOUR=9", "FREQ=MONTHLY;BYMONTHDAY=1,15"] {
             let t = Task { rrule: Some(lost.into()), due, ..daily.clone() };
-            assert!(task_json(&t, None, false, Zone::UTC).is_err(), "{lost}");
+            assert!(task_json(&t, None, Zone::UTC).is_err(), "{lost}");
         }
         let padded = Task { rrule: Some("FREQ=WEEKLY;BYDAY=MO;INTERVAL=02".into()), ..daily };
-        assert!(task_json(&padded, None, false, Zone::UTC).is_ok());
+        assert!(task_json(&padded, None, Zone::UTC).is_ok());
     }
 }
