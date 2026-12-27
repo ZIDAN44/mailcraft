@@ -125,7 +125,7 @@ fn what_agents_did_is_in_file_info_and_the_setting_in_options() {
         panic!("read at once")
     };
     assert!(several["messages"][0]["error"].is_string(), "{several}");
-    assert!(a.agents_log().any(|l| l.what == "read_messages" && l.outcome == crate::AgentOutcome::Read));
+    assert!(a.agents_log().any(|l| l.what == "read_messages" && l.outcome == mailcraft_engine::agents::record::Outcome::Read));
     // What the window shows is a read too, and noted as one.
     let _ = a.agent_request("ui.inspect", &json!({}));
     let _ = a.agent_request("agents.read", &json!({"tool": "no_such_tool"}));
