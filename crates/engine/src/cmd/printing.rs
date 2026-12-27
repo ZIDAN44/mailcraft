@@ -319,6 +319,7 @@ impl Printing<'_> {
             background: c.background,
             align: align(c.align),
             span: c.span,
+            rows: c.rows,
             padding: c.padding.map(|p| [pt(p[0]), pt(p[1]), pt(p[2]), pt(p[3])]),
             valign: match c.valign {
                 layout::VAlign::Top => print::VAlign::Top,

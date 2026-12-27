@@ -311,7 +311,7 @@ fn urls() {
         assert_eq!(is_loopback(&Url::parse(url).unwrap().host), here, "{url}");
     }
     assert_eq!(Url::parse("http://h/a b").unwrap().path, "/a%20b");
-    for bad in ["ftp://h/", "http://", "http://user@h/", "http://h:0/", "http://h:x/", "javascript:alert(1)", "http://h h/"] {
+    for bad in ["ftp://h/", "http://", "https://./", "http://user@h/", "http://h:0/", "http://h:x/", "javascript:alert(1)", "http://h h/"] {
         assert!(Url::parse(bad).is_err(), "{bad}");
     }
     let u = Url::parse("https://h.example/a/b/c?q").unwrap();

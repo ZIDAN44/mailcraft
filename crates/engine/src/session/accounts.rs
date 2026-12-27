@@ -128,11 +128,15 @@ impl Session {
                 self.recount_local(&id, None);
             }
         }
-        // What's already cached isn't new.
-        let inboxes: Vec<(String, String)> =
-            self.accounts.iter().filter_map(|a| a.folder(FolderRole::Inbox).map(|f| (a.config.id.clone(), f.path.clone()))).collect();
+        // What was looked at when MailCraft last ran, else what's already cached, isn't new.
+        let inboxes: Vec<(String, Option<String>)> =
+            self.accounts.iter().map(|a| (a.config.id.clone(), a.folder(FolderRole::Inbox).map(|f| f.path.clone()))).collect();
         for (a, f) in inboxes {
-            self.note_new_mail(&a, &f);
+            if !self.resume_arrived(&a, f.as_deref())
+                && let Some(f) = f
+            {
+                self.note_new_mail(&a, &f);
+            }
         }
     }
 
@@ -400,6 +404,9 @@ impl Session {
     /// One whose data file is being imported goes once the import has stopped, with what it
     /// brought in (a part of a file that's still there is worth nothing).
     pub fn remove_account(&mut self, id: &str) -> CmdResult {
+        if let Some(why) = self.account(id).and_then(|a| self.preset_locked(&a.config)) {
+            return Err(CmdError::Disabled(why.into()));
+        }
         if let Some(removing) = self.remove_while_importing(id) {
             return removing;
         }
@@ -717,6 +724,9 @@ impl Session {
         // An account moved to another address is checked as a new one would be: else an
         // organisation's account could be turned into one of any domain.
         let moved = self.account(&id).is_some_and(|a| !a.config.email.eq_ignore_ascii_case(&config.email));
+        if moved && let Some(why) = self.account(&id).and_then(|a| self.preset_locked(&a.config)) {
+            return Err(CmdError::Disabled(why.into()));
+        }
         if moved {
             self.org_allows_account(&config.email).map_err(CmdError::Params)?;
         }
@@ -726,9 +736,8 @@ impl Session {
             return Err(CmdError::Params("a POP account keeps its mail on this computer: it can't be online only".into()));
         }
         // Online only, or kept here again: what's kept moves between memory and the disk first.
-        if a.config.online_only != config.online_only
-            && let Some(store) = self.store.clone()
-        {
+        let elsewhere = a.config.online_only != config.online_only;
+        if elsewhere && let Some(store) = self.store.clone() {
             store.set_online_only(&id, config.keeps_online()).map_err(|e| CmdError::Failed(e.to_string()))?;
         }
         let Some(a) = self.account_mut(&id) else { return Err(CmdError::Params(format!("no account `{id}`"))) };
@@ -741,6 +750,9 @@ impl Session {
         mailcraft_model::arrange_folders(&mut a.folders, config.root_folder.as_deref(), config.is_imap());
         let server = config.has_server();
         self.save_accounts();
+        if elsewhere {
+            self.arrived_elsewhere(&id);
+        }
         if other_user {
             self.pim_mut(&id).leave_server();
             self.save_pim(&id);

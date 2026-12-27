@@ -2060,7 +2060,6 @@ count	occurrences	повторений
 	What AI agents did	Что сделали ИИ-агенты
 	{n} more waiting	Ещё ждут: {n}
 	Looked, changed nothing	Просмотрено, ничего не изменено
-	Ran	Выполнено
 	You didn't allow it	Вы не разрешили
 	Didn't run: {why}	Не выполнено: {why}
 	Let AI agents ask to run commands	Разрешить ИИ-агентам просить выполнить команды
@@ -3126,3 +3125,10 @@ count	occurrences	повторений
 	A feed you no longer follow	Канал, который вы больше не читаете
 	An address made for you alone, as a paid podcast's, is in it too.	В него попадут и адреса, созданные только для вас, например платного подкаста.
 	Its sign-in from the browser goes to {server}	Вход, выполненный в браузере, отправляется на {server}
+	Ran, you allowed it	Выполнено с вашего разрешения
+	Ran without asking you	Выполнено без вопроса
+	Kept for 30 days on this computer, without the text they wrote or read	Хранится 30 дней на этом компьютере, без текста, который они написали или прочитали
+	Since MailCraft started, {when}	С запуска MailCraft, {when}
+	{when}, with MailCraft closed	{when}, MailCraft закрыт
+	Your organisation set this account up for you.	Ваша организация настроила для вас эту учётную запись.
+	Move to another heading	Переместить под другой заголовок

@@ -854,7 +854,7 @@ impl MailApp {
         if let Some(shown) = crate::photos::take_shown(ctx) {
             self.session.want_photos(&shown);
         }
-        // Video thumbnails the cards asked for.
+        // The frame a video's preview asked for.
         for (path, (frame, _)) in self.ui.video_frames.iter_mut().filter(|(_, (f, _))| *f == VideoFrame::Pending) {
             *frame = self.services.video_frame(path);
         }

@@ -58,6 +58,14 @@ pub struct AccountForm {
     pub found_carddav: String,
     /// Its settings checked before it's added (Connect).
     pub check: Check,
+    /// It was opened: the account the person's organisation presets is put in then, once.
+    pub opened: bool,
+    /// The organisation preset the account (issue #478): its password is what's left to give,
+    /// and is typed first.
+    pub preset: bool,
+    pub password_first: bool,
+    /// Its kind of server is the one the organisation names for the address, not picked.
+    pub kind_given: bool,
 }
 
 /// The kind of mail server an account added here works with.
@@ -283,6 +291,47 @@ impl PopKeep {
 }
 
 impl AccountForm {
+    /// The person's own account as their organisation presets it (issue #478), when there's one
+    /// and nothing is typed yet.
+    pub(crate) fn take_preset(&mut self, s: &Session) {
+        // Not in the browser, where nobody is signed in to the computer for it to be theirs.
+        if s.jmap_only || std::mem::replace(&mut self.opened, true) || !self.email.is_empty() || self.calendar_only {
+            return;
+        }
+        let Some(p) = s.preset_account() else { return };
+        self.email.clone_from(&p.address);
+        self.name = p.name.clone().unwrap_or_default();
+        (self.preset, self.password_first) = (true, true);
+        self.guess();
+        if let Some(c) = s.org_account_config(&self.email) {
+            self.take_kind(&c);
+        }
+    }
+
+    /// The kind of server the organisation names for the address, where it isn't IMAP's.
+    pub(crate) fn take_kind(&mut self, c: &AccountConfig) {
+        if let Some(url) = &c.ews {
+            (self.kind, self.ews_url) = (AccountKind::Ews, url.clone());
+        } else if let Some(url) = &c.jmap {
+            (self.kind, self.jmap_url) = (AccountKind::Jmap, url.clone());
+        } else if c.graph.is_some() {
+            self.kind = AccountKind::Graph;
+        } else {
+            return;
+        }
+        self.kind_given = true;
+    }
+
+    /// Another address typed: what the organisation gave for the one before isn't this one's.
+    pub(crate) fn address_changed(&mut self) {
+        self.preset = false;
+        if std::mem::take(&mut self.kind_given) {
+            self.kind = AccountKind::default();
+            self.ews_url.clear();
+            self.jmap_url.clear();
+        }
+    }
+
     pub(crate) fn guess(&mut self) {
         let g = AccountConfig::guess(&self.email);
         self.imap_host = g.imap.host;

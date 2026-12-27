@@ -560,6 +560,10 @@ pub struct DavSync {
     pub left_behind: Vec<String>,
     /// What couldn't be stored or deleted (tried again next time).
     pub errors: Vec<String>,
+    /// Certificates refused while looking for an optional calendar or address book server.
+    /// The other DAV service may still sync in the same pass.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub certificate_refused: Vec<crate::certificate::UntrustedCertificate>,
     /// Events, tasks and contacts (by uid) whose change the server refused for good (a colleague's event the user's
     /// role there doesn't let them change): what's here gives way to the server's copy, read
     /// again in this sync.
@@ -572,6 +576,10 @@ pub struct DavSync {
     /// when it names none; `None`: not asked this time, what was known stays.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_calendar: Option<String>,
+    /// The calendar that's the user's before any other, the server's own ones among them
+    /// (Google's, issue #546): a meeting in it and in others under one uid is this one's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own_calendar: Option<String>,
     /// Asking for it failed: what was known is forgotten, so it's asked again at the next sync,
     /// though the calendars are the same then (they changed this time, or it was never known).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]

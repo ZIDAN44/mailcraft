@@ -186,7 +186,9 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   its day, and stays when the day is changed here, but can't be set or changed here. MailCraft
   makes a task list (**New task list…** in Tasks), but doesn't rename or delete one, nor sync
   checklist items in Microsoft To Do. Subtasks made elsewhere show under their task and keep it
-  when changed here, but a subtask isn't made here, nor moved under another task. A task's files
+  when changed here, but a subtask isn't made here, nor moved under another task. There is no board
+  nor timeline of tasks (Outlook's Tasks has neither): the list arranged by status, with tasks
+  dragged between its headings, is what there is. A task's files
   (`ATTACH`) are kept as they are, not shown. A task made from a message in an Exchange account
   doesn't link to it, as one in a CalDAV task list does.
 - **Workaround:** Rename or delete a task list, set due times, make subtasks and see a task's
@@ -507,6 +509,15 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Cause:** A row is laid out as one table, as wide as its colour and its width: boxes narrower
   than it need the room left over kept beside, between or after them
   (`crates/mime/src/layout/box_row.rs`).
+
+### 38. Scrolling a message reached with F6
+
+- **Impact:** **F6** into the reading pane puts the keyboard on its first button, so the arrows go
+  from control to control there; they scroll the message once it's clicked into (#559).
+- **Workaround:** A message opened in a window of its own scrolls at once; or keys of your own for
+  `reading.scrollDown` and `reading.scrollUp` (`docs/keyboard.md`).
+- **Cause:** The message's text takes the keyboard from **F6** only when a screen reader reads it
+  (`crates/ui-egui/src/app/keys/panes.rs`).
 
 ## Not planned
 

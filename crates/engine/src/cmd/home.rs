@@ -369,8 +369,8 @@ fn row_action(s: &mut Session, v: &Value) -> CmdResult {
     let gone = matches!(action, crate::RowAction::Delete | crate::RowAction::Archive) && done.is_ok() && key.folder != crate::session::OUTBOX;
     let kept = |k: &mailcraft_model::MessageKey| !gone || *k != key;
     s.selection = before.selection.into_iter().filter(&kept).collect();
-    s.focus = before.focus.filter(&kept);
-    s.anchor = before.anchor.filter(&kept);
+    s.focus = before.focus.filter(kept);
+    s.anchor = before.anchor.filter(kept);
     if before.reading.as_ref().is_none_or(|r| kept(&r.key)) {
         s.reading = before.reading;
         s.show_outbox_again();

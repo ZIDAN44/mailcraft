@@ -130,6 +130,45 @@ fn what_agents_did_is_in_file_info_and_the_setting_in_options() {
         assert!(texts.iter().any(|t| t == want), "{want}: {texts:?}");
     }
     assert!(texts.iter().any(|t| t.starts_with("Didn't run: ")), "{texts:?}");
+    // Started again (issue #553): what they did then is there, closed until it's clicked; a start
+    // none did anything in is left out, and what's written has no text of theirs.
+    a.run("options.agentsRun", json!({"on": true}));
+    let AgentAnswer::Asking(ticket) =
+        a.agent_request("engine.execute", &json!({"command": "note.create", "params": {"account": "sample", "text": "gone fishing"}}))
+    else {
+        panic!("asked")
+    };
+    a.agent_decide(ticket, false, false);
+    let kept = serde_json::to_string(a.agents_record_changed().unwrap()).unwrap();
+    assert!(a.agents_record_changed().is_none(), "written once");
+    assert!(kept.contains("(12 characters)") && !kept.contains("fishing"), "{kept}");
+    // Too old, it goes from the disk as MailCraft starts, whatever agents do then; and what was
+    // noted with MailCraft closed has its hidden characters marked.
+    a.session.clock.now += 40 * 86_400;
+    a.agents_record_kept(serde_json::from_str(&kept).unwrap());
+    assert!(a.agents_record_changed().is_some_and(|r| r.sections.is_empty()));
+    a.session.clock.now -= 37 * 86_400;
+    let closed = json!({"sections": [{"started": NOW, "closed": true, "lines": [{"at": NOW, "what": "search_mail", "params": "{\"query\":\"a\u{202e}b\"}", "outcome": "read"}]}]});
+    a.agents_record_kept(serde_json::from_value(closed).unwrap());
+    assert!(a.agents_log().all(|l| !l.params.contains('\u{202e}')) && a.agents_log().count() == 1);
+    a.agents_record_kept(serde_json::from_str(&kept).unwrap());
+    let info = |a: &mut MailApp| {
+        frame(&ctx, a, vec![]);
+        drawn_strings(&ctx, a, egui::vec2(1280.0, 4000.0))
+    };
+    let then = crate::i18n::date(&mailcraft_engine::model::dates::when_text(NOW, &a.session.clock)).to_string();
+    let texts = info(&mut a);
+    assert!(texts.contains(&then) && !texts.iter().any(|t| t == "find_people" || t.starts_with("Since MailCraft")), "{then}: {texts:?}");
+    let _ = a.agent_request("ui.inspect", &json!({}));
+    let texts = info(&mut a);
+    assert!(texts.iter().any(|t| t.starts_with("Since MailCraft started, ")) && !texts.iter().any(|t| t == "find_people"), "{texts:?}");
+    let _tall = super::windows::layout::Dressed::new(egui::vec2(1280.0, 8000.0), "");
+    click_named(&ctx, &mut a, &then);
+    let texts = info(&mut a);
+    for want in ["find_people", r#"{"query":"zo"}"#, "note.create", "You didn't allow it"] {
+        assert!(texts.iter().any(|t| t == want), "{want}: {texts:?}");
+    }
+    drop(_tall);
     // The commands run without asking: each by its name, its id under it, and Forget (in a
     // window tall enough for the end of Options).
     let _tall = super::windows::layout::Dressed::new(egui::vec2(1280.0, 8000.0), "");

@@ -657,7 +657,7 @@ fn tell_of_occurrence(s: &mut Session, uid: &str, at: i64, before: u32) -> Resul
 }
 
 /// Save a note's file where asked, as an attachment is saved: one to be opened by another app is
-/// never a program, and Windows is told it came from elsewhere.
+/// never a program, and the system is told it came from elsewhere.
 fn save_note_file(s: &mut Session, v: &Value) -> CmdResult {
     let uid = p::req_str(v, "uid")?;
     let index = p::u64(v, "index").and_then(|i| usize::try_from(i).ok()).ok_or_else(|| CmdError::Params("`index` is required".into()))?;

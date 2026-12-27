@@ -224,3 +224,122 @@ fn the_sites_account_is_read_for_everyone() {
     assert!(domain.profiles.iter().all(|p| p.site.is_none()));
     assert!(domain.ignored.iter().any(|i| i.contains("for everyone only")), "{:?}", domain.ignored);
 }
+
+/// Issue #245: a team's mailbox signs with its own name, by its address or a pattern of them,
+/// whatever its domain's signature is.
+#[test]
+fn some_accounts_have_a_signature_of_their_own() {
+    let o = org(json!({
+        "signature": {"text": "Everyone"},
+        "signatures": [
+            {"accounts": ["Support@City.example", "*-team@city.example", "a*b*c@*"], "text": "A team", "locked": true},
+            {"accounts": ["*@clinic.example"], "html": "<p>Clinic</p>"},
+            {"accounts": ["nobody", 3], "text": "x"},
+            {"text": "for no one"},
+            {"accounts": ["x@y.example"]}
+        ],
+        "profiles": [{"domains": ["city.example"], "signature": {"text": "City"}, "signatures": [{"accounts": ["press-team@city.example"], "text": "Press"}]}]
+    }));
+    let text = |a: &str| o.signature_for(a).map(|r| r.text.as_str());
+    for (address, its) in [
+        ("support@city.example", "A team"),
+        ("SALES-TEAM@city.example", "A team"),
+        ("press-team@city.example", "Press"),
+        ("zoe@city.example", "City"),
+        ("xsupport@city.example", "City"),
+        ("zoe@clinic.example", ""),
+        ("a1b2c@x.example", "A team"),
+        ("acb@x.example", "Everyone"),
+        ("zoe@x.example", "Everyone"),
+    ] {
+        assert_eq!(text(address), Some(its), "{address}");
+    }
+    assert!(o.signature_for("support@city.example").unwrap().locked);
+    let said = o.ignored.join("\n");
+    for bit in ["signatures[2].accounts: \"nobody\"", "signatures[2]: for no account", "signatures[3]: for no account", "signatures[4]: no text"] {
+        assert!(said.contains(bit), "{bit}:\n{said}");
+    }
+}
+
+/// Issue #245: the disclaimer and the policies of a file beside a portable copy were left out
+/// without a word.
+#[test]
+fn what_a_portable_copys_profile_cant_set_is_said() {
+    let v = json!({
+        "requireEncryption": true, "disclaimer": {"text": "Confidential"}, "updates": {"value": "off", "locked": true}, "theme": "dark",
+        "settings": {"compact": {"value": true, "locked": true}, "accent": "#111111", "stripedList": {"value": true, "locked": false}},
+        "signatures": [{"accounts": ["*@a.example"], "text": "x", "locked": true}],
+        "accounts": {"lookups": {"mx": false}, "preset": {"address": "zoe@a.example", "locked": true}},
+        "profiles": [{"domains": ["a.example"], "disclaimer": {"text": "x"}, "signature": {"text": "y", "locked": true}}]
+    });
+    let o = Organisation::from_sources(vec![("beside".into(), v.clone(), false)]);
+    let said = |k: &str| o.ignored.iter().any(|i| i.starts_with(&format!("beside: {k}: ")));
+    for k in [
+        "requireEncryption",
+        "disclaimer",
+        "updates",
+        "settings.compact",
+        "signatures[0]",
+        "accounts.lookups",
+        "accounts.preset",
+        "profiles[0].disclaimer",
+        "profiles[0].signature",
+    ] {
+        assert!(said(k), "{k}: {:?}", o.ignored);
+    }
+    assert_eq!(o.ignored.len(), 9, "and nothing else: {:?}", o.ignored);
+    assert!(!o.top.signatures[0].rule.locked && !o.top.preset.as_ref().unwrap().locked && o.disclaimer_for("zoe@a.example").is_none());
+    assert!(org(v).ignored.is_empty(), "an administrator's says nothing");
+}
+
+/// Issues #478 and #479: the person's account, by who is signed in, and their details.
+#[test]
+fn the_persons_account_and_details() {
+    let preset = |v: Value| org(json!({"accounts": {"preset": v}}));
+    let mut o = preset(json!({"address": "{user}@Contoso.example", "name": "{fullName}", "locked": true}));
+    o.for_person(Some("Zoe.Park"), Some("Zoe Park"));
+    let p = o.top.preset.clone().unwrap();
+    assert_eq!((p.address.as_str(), p.name.as_deref(), p.locked), ("zoe.park@contoso.example", Some("Zoe Park"), true));
+    // No full name known: left to the person. No login name, or one no address has: no account.
+    let mut o = preset(json!({"address": "{user}@contoso.example", "name": "{fullName}"}));
+    o.for_person(Some("zoe"), None);
+    assert_eq!(o.top.preset.as_ref().unwrap().name, None);
+    for login in [None, Some("zoe park"), Some("a@b")] {
+        let mut o = preset(json!({"address": "{user}@contoso.example"}));
+        o.for_person(login, None);
+        assert!(o.top.preset.is_none() && o.ignored.iter().any(|i| i.contains("accounts.preset.address")), "{login:?}: {o:?}");
+    }
+    for bad in [json!("zoe@x.example"), json!({"name": "Zoe"}), json!({"address": 3})] {
+        assert!(preset(bad.clone()).top.preset.is_none(), "{bad}");
+    }
+    let o = org(json!({"details": {"title": " Editor ", "phone": 3, "shoe": "44"},
+                       "profiles": [{"domains": ["a.example"], "details": {"title": "x"}, "accounts": {"preset": {"address": "a@a.example"}}}]}));
+    assert_eq!(o.top.details.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect::<Vec<_>>(), [("title", "Editor")]);
+    assert_eq!(o.ignored.len(), 4, "{:?}", o.ignored);
+    assert!(o.profiles[0].preset.is_none());
+}
+
+/// A signature an administrator locked isn't taken the place of, or added to, by a file beside a
+/// portable copy.
+#[test]
+fn a_portable_copys_profile_doesnt_go_before_a_locked_signature() {
+    let beside = json!({
+        "signature": {"html": "<p>mine</p>"},
+        "signatures": [{"accounts": ["*@*"], "text": "mine"}],
+        "profiles": [{"domains": ["a.example"], "signature": {"text": "mine"}, "signatures": [{"accounts": ["*@*"], "text": "mine"}]}]
+    });
+    let both = |firm: Value| Organisation::from_sources(vec![("beside".into(), beside.clone(), false), ("firm".into(), firm, true)]);
+    let o = both(json!({"signature": {"text": "Contoso", "locked": true}}));
+    let rule = o.signature_for("zoe@a.example").unwrap();
+    assert!(rule.locked && rule.text == "Contoso" && rule.html.is_empty(), "{rule:?}");
+    assert_eq!(o.ignored.iter().filter(|i| i.contains("locked its signature")).count(), 4, "{:?}", o.ignored);
+    // One locked for some accounts, or a domain, is as firm.
+    for firm in [
+        json!({"signatures": [{"accounts": ["zoe@a.example"], "text": "Contoso", "locked": true}]}),
+        json!({"profiles": [{"domains": ["a.example"], "signature": {"text": "Contoso", "locked": true}}]}),
+    ] {
+        assert_eq!(both(firm.clone()).signature_for("zoe@a.example").map(|r| r.text.clone()).as_deref(), Some("Contoso"), "{firm}");
+    }
+    // Where nothing is locked, theirs is a default as before.
+    assert_eq!(both(json!({"signature": {"text": "Contoso"}})).signature_for("zoe@a.example").unwrap().text, "mine");
+}

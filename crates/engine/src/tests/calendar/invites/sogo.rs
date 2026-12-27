@@ -301,3 +301,26 @@ fn a_meeting_accepted_elsewhere_before_shows_as_busy_at_start() {
     let (_, e) = s.find_event("weekly").unwrap();
     assert_eq!((ical::show_as(&e.event), e.dirty), (ical::ShowAs::Busy, false));
 }
+
+/// #546: Google doesn't say whose a calendar is, but which is the user's before the others: a
+/// meeting in it and in one they may change too stays in theirs, whichever is read.
+#[test]
+fn a_meeting_in_two_calendars_stays_in_the_users_own() {
+    const TEAM: &str = "https://dav.example.org/caldav/v2/team/events/";
+    let (mut s, id) = super::invite_placing::imap_session("google-two-copies");
+    let mut synced = |calendars: &[&str]| {
+        let sync = DavSync {
+            caldav_home: Some("https://dav.example.org/caldav/v2/me/".into()),
+            calendars: Some([OWN, TEAM].map(|c| CalendarInfo { id: c.into(), ctag: "1".into(), ..Default::default() }).into()),
+            events: calendars.iter().map(|c| meeting("m1", c, "NEEDS-ACTION")).collect(),
+            synced_calendars: calendars.iter().map(|c| c.to_string()).collect(),
+            own_calendar: Some(OWN.into()),
+            checked: NOW,
+            ..Default::default()
+        };
+        s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(sync) });
+        super::invite_placing::account_parts(&s, &id, "m1").iter().map(|e| e.calendar.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(synced(&[OWN, TEAM]), [OWN]);
+    assert_eq!(synced(&[TEAM]), [OWN]);
+}

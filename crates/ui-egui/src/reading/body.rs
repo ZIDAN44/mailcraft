@@ -541,10 +541,9 @@ impl Body<'_> {
                                         room,
                                         depth,
                                         values: table::values_in_grid(table),
+                                        stacked: false,
                                     };
-                                    for row in &table.rows {
-                                        self.row(st, ui, row, rows);
-                                    }
+                                    self.rows(st, ui, &table.rows, rows);
                                     slot
                                 });
                                 ui.painter().set(framed.inner, table::backdrop(framed.response.rect, table.radius, fill, behind.as_ref()));

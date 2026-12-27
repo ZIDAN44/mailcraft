@@ -75,13 +75,51 @@ pub fn info(cert: &[u8]) -> Result<CertInfo, Error> {
 
 /// The public-key algorithm and key bytes used to verify a TLS handshake signature.
 pub fn tls_public_key(cert: &[u8]) -> Result<(Vec<u8>, Vec<u8>), Error> {
-    let c = parse(cert)?;
+    let c = match parse(cert) {
+        Ok(c) => c,
+        Err(error) => {
+            let Some(version) = unsupported_version_byte(cert) else { return Err(error) };
+            let mut readable = cert.to_vec();
+            let Some(byte) = readable.get_mut(version) else { return Err(error) };
+            *byte = 2;
+            parse(&readable)?
+        }
+    };
     let spki = c.tbs_certificate().subject_public_key_info();
     let mut algorithm = spki.algorithm.oid.to_der().map_err(|_| Error::Malformed("a certificate's public key can't be read"))?;
     if let Some(parameters) = &spki.algorithm.parameters {
         algorithm.extend(parameters.to_der().map_err(|_| Error::Malformed("a certificate's public key can't be read"))?);
     }
     Ok((algorithm, spki.subject_public_key.raw_bytes().to_vec()))
+}
+
+/// An unsupported version can keep x509-cert from reading the certificate at all. For a pinned
+/// TLS handshake, the key still needs to prove possession; normalize only the encoded version
+/// while reading the public key, never for deciding whether the certificate itself is trusted.
+fn unsupported_version_byte(cert: &[u8]) -> Option<usize> {
+    use der::Reader as _;
+
+    let mut reader = der::SliceReader::new(cert).ok()?;
+    for _ in 0..2 {
+        if der::Header::decode(&mut reader).ok()?.tag() != Tag::Sequence {
+            return None;
+        }
+    }
+    let version_header = der::Header::decode(&mut reader).ok()?;
+    if version_header.tag() != (Tag::ContextSpecific { constructed: true, number: der::TagNumber(0) }) {
+        return None;
+    }
+    let content_start = usize::try_from(reader.position()).ok()?;
+    let encoded = reader.read_slice(version_header.length()).ok()?;
+    let mut value = der::SliceReader::new(encoded).ok()?;
+    let integer = der::Header::decode(&mut value).ok()?;
+    if integer.tag() != Tag::Integer || usize::try_from(integer.length()).ok()? != 1 {
+        return None;
+    }
+    let byte_offset = content_start.checked_add(usize::try_from(value.position()).ok()?)?;
+    let byte = *value.read_slice(integer.length()).ok()?.first()?;
+    value.finish().ok()?;
+    (byte > 2).then_some(byte_offset)
 }
 
 /// A time (a certificate's, a list's, an answer's) in Unix seconds. `der`'s times end in 9999,

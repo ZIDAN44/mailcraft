@@ -4,6 +4,7 @@ use super::opening::FRESH_SECS;
 use super::*;
 
 mod across;
+mod arriving;
 mod echo;
 mod folder_order;
 mod folding;
@@ -13,6 +14,7 @@ mod row_buttons;
 mod rows;
 mod sent_aside;
 pub(crate) use across::{Asked, Transfer};
+pub(crate) use arriving::Arriving;
 pub(crate) use echo::{Echo, Echoes};
 pub(crate) use folding::FolderFolds;
 pub(crate) use nav::{ListNav, NO_ROW, folder_hash, key_hash, key_hash_in};
@@ -287,6 +289,7 @@ impl Session {
         self.reload_folder(account, folder);
         self.note_new_mail(account, folder);
         self.invitations_downloaded(account, folder);
+        self.keep_arrived(account);
         self.follow_up_folder_changed(account, folder);
         self.want_index(account, Some(folder));
         let visible = self.search.is_some() || self.view_folders().iter().any(|(a, f)| a == account && f == folder);
@@ -363,6 +366,10 @@ impl Session {
         self.invitations_arrived(&rest);
         quiet.extend(self.ignore_arrived(&rest));
         let rest: Vec<Summary> = arrived.iter().filter(|m| !quiet.contains(&m.key)).cloned().collect();
+        // What a rule files away is asked for first: moved, its text is no longer here to come.
+        if !self.rules.is_empty() {
+            self.ask_arrived(account);
+        }
         quiet.extend(self.run_rules(&rest));
         // Mail older than a day (a resync after a long time away) isn't "new" any more.
         let cutoff = self.clock.now.saturating_sub(86_400);

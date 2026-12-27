@@ -10,6 +10,7 @@
 //! (`link.rs`), so one clicked in the notification centre comes back to MailCraft too (#273).
 
 mod link;
+mod shortcut;
 mod shown;
 mod sound;
 pub use shown::{POWERSHELL, show};
@@ -19,14 +20,19 @@ pub use sound::for_toast;
 pub const APP_ID: &str = mailcraft_ui_egui::APP_ID;
 
 /// Whether an installed MailCraft has made Windows know [`APP_ID`]: its Start menu shortcut
-/// (the installer's, for everyone or for this user). A portable copy, which writes nothing to
-/// the registry, shows its notifications under that name then; Windows shows a toast for an id
-/// known from the registry alone unreliably (often not at all, or under the bare id).
+/// (the installer's, for everyone or for this user) carries it. A portable copy, which writes
+/// nothing to the registry, shows its notifications under that name then; Windows shows a toast
+/// for an id known from the registry alone unreliably (often not at all, or under the bare id).
+/// One from before 0.36 carries the id MailCraft had then: a toast sent under this one was
+/// dropped, with no sound and nothing said (issue #467).
 pub fn installed() -> bool {
-    let start = |base: Option<std::ffi::OsString>| {
-        base.is_some_and(|b| std::path::Path::new(&b).join(r"Microsoft\Windows\Start Menu\Programs\MailCraft.lnk").is_file())
-    };
-    start(std::env::var_os("ProgramData")) || start(std::env::var_os("APPDATA"))
+    known_from(["ProgramData", "APPDATA"].into_iter().filter_map(std::env::var_os).map(std::path::PathBuf::from))
+}
+
+/// Whether the Start menu under any of these folders has MailCraft's shortcut with its id.
+fn known_from(bases: impl IntoIterator<Item = std::path::PathBuf>) -> bool {
+    let link = r"Microsoft\Windows\Start Menu\Programs\MailCraft.lnk";
+    bases.into_iter().any(|b| shortcut::app_id(&b.join(link)).is_some_and(|id| id.eq_ignore_ascii_case(APP_ID)))
 }
 
 /// Run as [`APP_ID`] when MailCraft's toasts go out under it (`portable`: only when an installed
@@ -76,4 +82,25 @@ fn try_register(data: Option<&std::path::Path>) -> Result<(), String> {
         key.set_string("IconUri", icon.to_string_lossy()).map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Issue #467: an older installed MailCraft's shortcut carries the id it had until 0.36, which
+    /// was taken for this one's, and Windows dropped a portable copy's notifications.
+    #[test]
+    fn a_shortcut_counts_only_with_mailcrafts_id() {
+        let base = std::env::temp_dir().join(format!("mailcraft-shortcut-{}", std::process::id()));
+        let menu = base.join(r"Microsoft\Windows\Start Menu\Programs");
+        std::fs::create_dir_all(&menu).unwrap();
+        let known = || known_from([std::path::PathBuf::from(r"C:\no such"), base.clone()]);
+        assert!(!known(), "none there");
+        for (id, ours) in [(Some("ai.storyteller.mailcraft"), false), (None, false), (Some(APP_ID), true)] {
+            std::fs::write(menu.join("MailCraft.lnk"), shortcut::tests::shortcut(id)).unwrap();
+            assert_eq!(known(), ours, "{id:?}");
+        }
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }

@@ -10,6 +10,7 @@
   <supportedOn>
     <definitions>
       <definition name="SUPPORTED_MailCraft_0_42" displayName="$(string.SUPPORTED_MailCraft_0_42)" />
+      <definition name="SUPPORTED_MailCraft_0_47" displayName="$(string.SUPPORTED_MailCraft_0_47)" />
     </definitions>
   </supportedOn>
   <categories>
@@ -76,6 +77,27 @@
           <item displayName="$(string.AIAgents_Read)"><value><string>read</string></value></item>
           <item displayName="$(string.AIAgents_Ask)"><value><string>ask</string></value></item>
         </enum>
+      </elements>
+    </policy>
+    <policy name="Account" class="Both" displayName="$(string.Account)" explainText="$(string.Account_Help)" presentation="$(presentation.Account)" key="Software\Policies\MailCraft">
+      <parentCategory ref="MailCraft" />
+      <supportedOn ref="SUPPORTED_MailCraft_0_47" />
+      <elements>
+        <text id="AccountAddress" valueName="AccountAddress" maxLength="320" required="true" />
+        <text id="AccountName" valueName="AccountName" maxLength="200" />
+      </elements>
+    </policy>
+    <policy name="SignatureDetails" class="User" displayName="$(string.SignatureDetails)" explainText="$(string.SignatureDetails_Help)" presentation="$(presentation.SignatureDetails)" key="Software\Policies\MailCraft">
+      <parentCategory ref="MailCraft" />
+      <supportedOn ref="SUPPORTED_MailCraft_0_47" />
+      <elements>
+        <text id="SignatureName" valueName="SignatureName" maxLength="200" />
+        <text id="SignatureTitle" valueName="SignatureTitle" maxLength="200" />
+        <text id="SignatureDepartment" valueName="SignatureDepartment" maxLength="200" />
+        <text id="SignaturePhone" valueName="SignaturePhone" maxLength="200" />
+        <text id="SignatureMobile" valueName="SignatureMobile" maxLength="200" />
+        <text id="SignatureOffice" valueName="SignatureOffice" maxLength="200" />
+        <text id="SignatureCompany" valueName="SignatureCompany" maxLength="200" />
       </elements>
     </policy>
   </policies>

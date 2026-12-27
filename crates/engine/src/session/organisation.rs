@@ -14,7 +14,6 @@ mod accounts;
 mod signature;
 
 pub use accounts::{ENCRYPTION_REQUIRED, NO_EXCEPTIONS};
-pub use signature::DETAILS;
 
 /// Said of a setting the organisation locked.
 pub const BY_ORGANISATION: &str = "Set by your organisation";

@@ -25,7 +25,7 @@ impl MailApp {
             }
             return vec![tl!("Messages you're writing are no longer saved in Drafts as you write").to_string()];
         }
-        if matches!(command, "note.update" | "task.update" | "contact.update" | "event.update") {
+        if matches!(command, "note.update" | "task.update" | "task.regroup" | "contact.update" | "event.update") {
             return s.text_replaced(command, params).iter().flat_map(|r| Self::described_field(command, r)).collect();
         }
         if command == "outbox.undoSend" || command == "outbox.edit" {

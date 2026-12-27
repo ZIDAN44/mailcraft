@@ -12,7 +12,7 @@ mod general;
 mod inbox;
 mod mail;
 mod safety;
-pub(super) use agents::log as agents_log;
+pub(super) use agents::{LogView as AgentsLog, log as agents_log};
 
 /// The parts of Options, each a page of its own under it in the rail (one page of thirteen cards
 /// ran seven screens or more, with no way to a part but scrolling).

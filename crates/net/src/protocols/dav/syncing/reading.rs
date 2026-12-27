@@ -5,6 +5,12 @@ use std::collections::HashSet;
 
 use super::*;
 
+/// The tag kept for a collection that couldn't be read, no server's own: it's read again at the
+/// next sync, whatever its tag is then, and a failure that lasts isn't said again. With the
+/// server's tag kept it passed for read, and what had changed in it stayed unseen until something
+/// else did.
+const UNREAD: &str = "mailcraft:unread";
+
 /// What's in a collection by its etags: the items here as they are there (kept), and the others
 /// read (address, etag and data).
 type Changed = (Vec<String>, Vec<(String, String, String)>);
@@ -18,7 +24,11 @@ impl Run<'_> {
         let refetching: HashSet<&str> = refetch.iter().map(String::as_str).collect();
         let (mut calendars, mut lists) = (Vec::new(), Vec::new());
         let mut n = 0;
-        for c in self.dav.all_collections(Kind::Calendars, &home)? {
+        let (all, listed) = match self.google {
+            Some(own) => self.dav.google_calendars(&home, own, self.pim)?,
+            None => (self.dav.all_collections(Kind::Calendars, &home)?, true),
+        };
+        for c in all {
             let (events, tasks) = (holds_events(&c), holds_tasks(&c));
             if !events && !tasks {
                 continue;
@@ -71,7 +81,8 @@ impl Run<'_> {
             if tasks {
                 have.extend(self.pim.tasks.iter().filter(|t| t.list == c.href).map(|t| (t.href.as_str(), t.etag.as_str())));
             }
-            match unreadable(self.changed(Kind::Calendars, &c.href, &have, &refetching), &name, &mut out.errors)? {
+            let said = known.is_some_and(|k| k.ctag == UNREAD) || known_list.is_some_and(|k| k.ctag == UNREAD);
+            match unreadable(self.changed(Kind::Calendars, &c.href, &have, &refetching), &name, said, &mut out.errors)? {
                 Some((kept, got)) => {
                     // Unchanged: the engine keeps what it has.
                     out.kept.extend(kept);
@@ -87,7 +98,24 @@ impl Run<'_> {
                     out.synced_calendars.extend(events.then(|| c.href.clone()));
                     out.synced_task_lists.extend(tasks.then(|| c.href.clone()));
                 }
-                None => out.unchanged_calendars.extend(events.then(|| c.href.clone())),
+                None => {
+                    if let Some(k) = calendars.last_mut().filter(|_| events) {
+                        k.ctag = UNREAD.into();
+                    }
+                    if let Some(k) = lists.last_mut().filter(|_| tasks) {
+                        k.ctag = UNREAD.into();
+                    }
+                    out.unchanged_calendars.extend(events.then(|| c.href.clone()));
+                }
+            }
+        }
+        // Google's others when it doesn't list them: as they were.
+        if !listed {
+            for k in self.pim.calendars.iter().filter(|k| google::is_listed(&k.id)) {
+                if !calendars.iter().any(|c| c.id == k.id) {
+                    out.unchanged_calendars.push(k.id.clone());
+                    calendars.push(k.clone());
+                }
             }
         }
         out.calendars = Some(calendars);
@@ -104,7 +132,7 @@ impl Run<'_> {
         for c in self.dav.collections(Kind::Contacts, &home)? {
             let ctag = ctag(&c);
             let known = self.pim.books.iter().find(|k| k.id == c.href);
-            let info = BookInfo {
+            let mut info = BookInfo {
                 id: c.href.clone(),
                 name: c.props.get("displayname").cloned().unwrap_or_else(|| "Contacts".into()),
                 read_only: c.writable == Some(false),
@@ -116,7 +144,8 @@ impl Run<'_> {
             } else {
                 let have: HashMap<&str, &str> =
                     self.pim.cards.iter().filter(|x| x.book == c.href).map(|x| (x.href.as_str(), x.etag.as_str())).collect();
-                match unreadable(self.changed(Kind::Contacts, &c.href, &have, &refetching), &info.name, &mut out.errors)? {
+                let said = known.is_some_and(|k| k.ctag == UNREAD);
+                match unreadable(self.changed(Kind::Contacts, &c.href, &have, &refetching), &info.name, said, &mut out.errors)? {
                     Some((kept, got)) => {
                         out.kept.extend(kept);
                         for (href, etag, data) in got {
@@ -126,7 +155,10 @@ impl Run<'_> {
                         }
                         out.synced_books.push(c.href.clone());
                     }
-                    None => out.unchanged_books.push(c.href.clone()),
+                    None => {
+                        info.ctag = UNREAD.into();
+                        out.unchanged_books.push(c.href.clone());
+                    }
                 }
             }
             books.push(info);

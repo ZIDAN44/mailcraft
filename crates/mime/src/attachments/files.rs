@@ -115,24 +115,33 @@ const EXECUTABLE_EXTENSIONS: &[&[&str]] = &[
     // Windows: programs and the things that load into them.
     &["exe", "com", "pif", "scr", "dll", "ocx", "cpl", "msc", "sys", "drv", "gadget", "xll"],
     // Windows: installers, app packages and click-to-run deployments.
-    &["msi", "msp", "mst", "msix", "msixbundle", "appx", "appxbundle", "appinstaller"],
+    &["msi", "msp", "mst", "msu", "cab", "msix", "msixbundle", "appx", "appxbundle", "appinstaller"],
     &["application", "appref-ms", "xbap", "vsix"],
     // Windows: batch files, PowerShell and the Windows Script Host.
     &["bat", "cmd", "ps1", "psm1", "psd1", "ps1xml", "psc1"],
-    &["vb", "vbs", "vbe", "js", "jse", "wsf", "wsc", "wsh", "hta", "sct"],
+    &["vb", "vbs", "vbe", "js", "jse", "wsf", "wsc", "wsh", "ws", "hta", "sct"],
+    // Office: add-ins, and the queries and sheets that have Excel fetch or run something. (A
+    // document that may hold macros isn't here: Office asks before it runs them.)
+    &["xla", "xlam", "ppa", "ppam", "wll", "iqy", "oqy", "dqy", "rqy", "odc", "slk"],
     // Windows: registry and setup files, help files, Access databases with code in them.
     &["reg", "inf", "ins", "isp", "chm", "hlp"],
-    &["mde", "mda", "mdz", "ade", "adp", "accde"],
+    &["mde", "mda", "mdz", "ade", "adp", "accde", "accda"],
     // Windows: shortcuts, links and shell files that launch something.
-    &["lnk", "url", "website", "scf", "library-ms", "searchconnector-ms", "settingcontent-ms", "diagcab"],
+    &["lnk", "url", "website", "scf", "library-ms", "searchconnector-ms", "settingcontent-ms", "search-ms"],
+    // Windows: a connection to a remote desktop, a sandbox's settings, troubleshooters, themes.
+    &["rdp", "wsb", "diagcab", "diagpkg", "theme", "themepack", "shb", "shs"],
     // Windows: disk images that mount and run.
     &["iso", "img", "vhd", "vhdx"],
     // macOS: app bundles, disk images, installers, AppleScript and Automator.
-    &["app", "dmg", "pkg", "mpkg", "applescript", "scpt", "workflow", "action", "command", "tool"],
+    &["app", "dmg", "sparseimage", "sparsebundle", "pkg", "mpkg", "xip"],
+    &["applescript", "scpt", "scptd", "workflow", "action", "command", "tool", "terminal", "shortcut"],
+    // macOS: what adds to the system or its settings, and files that only lead somewhere else.
+    &["kext", "prefpane", "saver", "osax", "qlgenerator", "mdimporter", "mobileconfig", "configprofile"],
+    &["fileloc", "webloc", "inetloc", "ftploc", "afploc", "atloc", "mailloc", "newsloc", "vncloc"],
     // Linux and other Unix systems: packages, self-running images, launchers and shells.
-    &["deb", "rpm", "appimage", "run", "bin", "desktop", "sh", "bash", "zsh", "csh", "ksh"],
+    &["deb", "rpm", "flatpakref", "flatpakrepo", "snap", "appimage", "run", "bin", "desktop", "sh", "bash", "zsh", "csh", "ksh"],
     // Anywhere: interpreters and runtimes that an operating system may set up to open.
-    &["jar", "apk", "py", "pyw", "pl", "rb", "php", "lua"],
+    &["jar", "jnlp", "apk", "py", "pyw", "pyz", "pyzw", "pl", "rb", "php", "lua"],
 ];
 
 /// The extension of the picture or PDF that `data` is, from its first bytes: for one sent as just
@@ -169,6 +178,15 @@ pub(crate) fn attachment_name(given: Option<&str>, mime: &str, data: &[u8], inde
         }
         None => format!("attachment-{}{ext}", index.saturating_add(1)),
     }
+}
+
+/// The ending a video attachment is given to a decoder with: its name's when that's a video's,
+/// otherwise `mp4`. Whatever a sender calls a video, it never goes to one as another kind of file.
+pub fn video_extension(name: &str) -> &'static str {
+    const VIDEOS: [&str; 19] =
+        ["mp4", "m4v", "mov", "qt", "webm", "mkv", "avi", "wmv", "asf", "flv", "mpg", "mpeg", "m2v", "ts", "mts", "m2ts", "3gp", "3g2", "ogv"];
+    let ending = name.rsplit_once('.').map(|(_, e)| e.trim().to_ascii_lowercase()).unwrap_or_default();
+    VIDEOS.into_iter().find(|v| *v == ending).unwrap_or("mp4")
 }
 
 /// Whether opening this attachment would run code: a program, script, installer, shortcut, disk
@@ -420,12 +438,36 @@ mod tests {
             "loader.js",
             "update.msi",
             "plugin.xll",
+            // What macOS runs, installs or follows somewhere else.
+            "colours.terminal",
+            "place.fileloc",
+            "Site.WEBLOC",
+            "server.inetloc",
+            "steps.shortcut",
+            "wifi.mobileconfig",
+            "script.scptd",
+            "panel.prefpane",
+            "driver.kext",
+            "clock.saver",
+            "tools.sparseimage",
+            "start.jnlp",
+            // Office's add-ins, and the files that have Excel fetch or run something.
+            "tools.xlam",
+            "tools.xla",
+            "slides.ppam",
+            "words.wll",
+            "rates.iqy",
+            "sums.slk",
+            "server.rdp",
+            "store.flatpakref",
         ];
         for name in run {
             assert!(runs_code(name), "{name} should count as code");
         }
         let safe = [
             "minutes.docx",
+            "macros.docm",
+            "macros.xlsm",
             "sunset.png",
             "readme.txt",
             "sums.ods",
@@ -440,6 +482,22 @@ mod tests {
         ];
         for name in safe {
             assert!(!runs_code(name), "{name} should not count as code");
+        }
+    }
+
+    /// A video goes to a decoder as a video, whatever its name says it is.
+    #[test]
+    fn a_video_is_handed_on_as_a_video() {
+        for (name, ending) in [
+            ("clip.MOV", "mov"),
+            ("a.b.webm", "webm"),
+            ("clip.lnk", "mp4"),
+            ("x.library-ms", "mp4"),
+            ("clip.mp4.exe", "mp4"),
+            ("clip", "mp4"),
+            ("", "mp4"),
+        ] {
+            assert_eq!(video_extension(name), ending, "{name}");
         }
     }
 

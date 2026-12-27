@@ -206,7 +206,7 @@ impl Dav {
     }
 
     pub(super) fn http_send(&self, req: &Request) -> Result<Response> {
-        http::send_dav(req, &self.trusted_certificates)
+        if self.has_token() { http::send(req) } else { http::send_dav(req, &self.trusted_certificates) }
     }
 
     /// Send with password auth: check guard, try Basic or Digest.
@@ -904,6 +904,7 @@ mod bearer;
 pub(crate) use crate::http::digest;
 mod free_busy;
 pub use free_busy::schedule_answers;
+mod google;
 pub(crate) mod guard;
 mod multistatus;
 pub use multistatus::multistatus;

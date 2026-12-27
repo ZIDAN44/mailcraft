@@ -5,6 +5,8 @@
 //! right-to-left interface. Tasks live on this computer, or on the account's server (Exchange's
 //! Tasks folder; a CalDAV server's task lists, listed in the side pane, issue #201).
 
+mod dropping;
+
 use egui::{Align2, Margin, Rect, RichText, Sense, Ui, pos2, vec2};
 use mailcraft_engine::model::dates;
 use mailcraft_engine::model::pim::{TaskPriority, TaskStatus};
@@ -142,6 +144,8 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
                 tops.push(y);
                 y += gap + if matches!(l, TaskLine::Heading { .. }) { HEADING_H } else { ROW };
             }
+            let lines = dropping::Lines { list: &list, tops: &tops, end: y };
+            let top = ui.cursor().top();
             shown::rows(
                 ui,
                 viewport,
@@ -153,7 +157,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
                     Some(TaskLine::Task { account, at, depth, subtasks }) => match shown::task(s, &(account.clone(), *at)) {
                         // By its line: a task in two categories is listed twice, each its own.
                         Some(r) => {
-                            ui.push_id(k, |ui| row(s, &t, st, ui, &r, (*depth, *subtasks), acts));
+                            ui.push_id(k, |ui| row(s, &t, st, ui, &r, (*depth, *subtasks), || lines.key_over(k), acts));
                         }
                         None => {
                             ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::hover());
@@ -162,6 +166,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
                     None => {}
                 },
             );
+            dropping::drop_on(s, &t, ui, top, &lines, acts);
             ui.add_space(10.0);
         });
     });
@@ -234,10 +239,21 @@ fn headings(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
 
 /// One task: its done box, title (and its notes' first line or categories under it), due day,
 /// status and priority; a subtask further in, `sub` saying how deep and, for a task with
-/// subtasks, how many are done of how many (issue #325).
-fn row(s: &Session, t: &Tokens, st: &mut UiState, ui: &mut Ui, r: &ListedTask<'_>, sub: (u8, Option<(usize, usize)>), acts: &mut Vec<Action>) {
+/// subtasks, how many are done of how many (issue #325). `under_heading`: the heading it's under, for
+/// dragging it to another.
+#[allow(clippy::too_many_arguments)]
+fn row(
+    s: &Session,
+    t: &Tokens,
+    st: &mut UiState,
+    ui: &mut Ui,
+    r: &ListedTask<'_>,
+    sub: (u8, Option<(usize, usize)>),
+    under_heading: impl Fn() -> Option<String>,
+    acts: &mut Vec<Action>,
+) {
     let task = r.task;
-    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click_and_drag());
     let picked = st.task.as_deref() == Some(task.uid.as_str());
     if picked {
         ui.painter().rect_filled(rect, 4.0, t.accent_soft);
@@ -360,6 +376,9 @@ fn row(s: &Session, t: &Tokens, st: &mut UiState, ui: &mut Ui, r: &ListedTask<'_
     }
     ui.painter().line_segment([rect.left_bottom(), rect.right_bottom()], egui::Stroke::new(1.0, t.border));
     widgets::named(ui, &resp, &title, true, Some(picked));
+    if resp.drag_started() {
+        dropping::picked_up(&resp, st, &task.uid, &title, under_heading());
+    }
     if resp.clicked() {
         st.task = Some(task.uid.clone());
     }
@@ -379,6 +398,19 @@ fn row(s: &Session, t: &Tokens, st: &mut UiState, ui: &mut Ui, r: &ListedTask<'_
             acts.push(Action::Run("task.complete", json!({"uid": task.uid, "done": !done})));
             ui.close();
         }
+        // Its status, one no other task has too (there's no heading to drag it to, issue #325).
+        crate::menus::submenu(ui, tl!("Status"), |ui| {
+            for status in TaskStatus::ALL {
+                if ui.radio(task.status == status, tl!(crate::pim_dialogs::status_label(status))).clicked() {
+                    if status == TaskStatus::Completed {
+                        acts.push(Action::Run("task.complete", json!({"uid": task.uid})));
+                    } else if task.status != status {
+                        acts.push(Action::Run("task.update", json!({"uid": task.uid, "status": status.code()})));
+                    }
+                    ui.close();
+                }
+            }
+        });
         // The message it was made from (issue #325).
         if task.message_id().is_some() && ui.button(tl!("Open the message")).clicked() {
             acts.push(Action::Run("task.openMessage", json!({"uid": task.uid})));

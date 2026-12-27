@@ -29,6 +29,10 @@ fn messages_save_as_eml_and_pdf() {
     std::fs::create_dir_all(&dir).unwrap();
     let eml = dir.join("m.eml");
     s.run("message.saveAs", &json!({"path": eml.to_string_lossy()})).unwrap();
+    if cfg!(windows) {
+        let zone = std::fs::read_to_string(format!("{}:Zone.Identifier", eml.display())).unwrap_or_default();
+        assert!(zone.contains("ZoneId=3"), "marked, as the attachments in it would be: {zone:?}");
+    }
     assert_eq!(mailcraft_mime::parse(&std::fs::read(&eml).unwrap()).unwrap().subject, "Storyboard review on Thursday");
     let pdf = dir.join("m.pdf");
     let export = |s: &mut Session| {

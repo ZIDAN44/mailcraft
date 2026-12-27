@@ -557,3 +557,59 @@ fn only_the_picked_task_is_lit() {
         assert_eq!(lit(row), want, "{title}");
     }
 }
+
+/// Issue #325: a task is dragged to another heading, and takes what it stands for; a heading it
+/// can't go to takes nothing. A status no task has is its right-click menu's.
+#[test]
+fn a_task_is_dragged_to_another_heading() {
+    let (mut a, _) = app("tasks-dragged");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    a.run("view.module", json!({"name": "tasks"}));
+    a.run("task.arrange", json!({"by": "status"}));
+    let size = egui::vec2(1280.0, 800.0);
+    for _ in 0..3 {
+        sized_frame(&ctx, &mut a, size, vec![]);
+    }
+    let title = "Renew the font licences";
+    let uid = a.session.tasks("").into_iter().find(|t| t.task.title == title).map(|t| t.task.uid.clone()).unwrap();
+    let press =
+        |at: egui::Pos2, pressed: bool| Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    // Dragged onto another task's row: its group's.
+    let drag = |a: &mut MailApp, from: &str, to: &str| {
+        let texts = drawn_text(&ctx, a, size);
+        let at = |t: &str| texts.iter().find(|d| d.text == t).unwrap_or_else(|| panic!("{t}: {texts:?}")).rect.center();
+        let (from, to) = (at(from), at(to));
+        let mut outlined = false;
+        for events in [
+            vec![Event::PointerMoved(from)],
+            vec![press(from, true)],
+            vec![Event::PointerMoved(from + egui::vec2(0.0, 12.0))],
+            vec![Event::PointerMoved(to)],
+            vec![],
+        ] {
+            let out = sized_frame(&ctx, a, size, events);
+            outlined |= out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Rect(r) if r.stroke.color == a.ui.tokens.accent && r.stroke.width == 2.0 && r.rect.width() > 300.0));
+        }
+        sized_frame(&ctx, a, size, vec![press(to, false)]);
+        sized_frame(&ctx, a, size, vec![]);
+        outlined
+    };
+    let status = |a: &MailApp| a.session.find_task(&uid).unwrap().task.status;
+    let busy = a
+        .session
+        .tasks("")
+        .into_iter()
+        .find(|t| t.task.status == mailcraft_engine::model::pim::TaskStatus::InProgress)
+        .map(|t| t.task.title.clone())
+        .unwrap();
+    assert!(drag(&mut a, title, &busy), "the group it goes in is outlined");
+    assert_eq!(status(&a), mailcraft_engine::model::pim::TaskStatus::InProgress);
+    assert!(a.ui.dialog.is_none() && a.ui.task.as_deref() == Some(uid.as_str()));
+    // By due day: Overdue is no day to give it.
+    a.run("task.arrange", json!({"by": "due"}));
+    sized_frame(&ctx, &mut a, size, vec![]);
+    let due = a.session.find_task(&uid).unwrap().task.due;
+    assert!(!drag(&mut a, title, "Order the festival posters"));
+    assert_eq!(a.session.find_task(&uid).unwrap().task.due, due);
+}

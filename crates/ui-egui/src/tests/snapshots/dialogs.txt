@@ -231,44 +231,40 @@ Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Account settings
 Favorites | Inbox | Re: Storyboard review on Thursday
-Email address
-Inbox | 2 | 7 items · 2 unread
-riley@studio.example | Sam Okafor | <sam@studio.example>
+Inbox | 2 | 7 items · 2 unread | Email address
+Sam Okafor | <sam@studio.example>
 SO | Wed Oct 14 11:48
-All | Unread | Flagged | Has files | To: | Zoe Park | ; | Riley Moreno
+All | Unread | Flagged | Has files | riley@studio.example | To: | Zoe Park | ; | Riley Moreno
 Your name
-Today | Riley Moreno
-riley@studio.example (sample)
+Today
+riley@studio.example (sample) | Riley Moreno
 Works for me. I'll book the small screening room from 2 pm and set up the projector. /  / Sam
-SO | User name
-Inbox | 2
+SO
+Inbox | 2 | User name
 riley@studio.example
-Zoe Park | Mail server
+Zoe Park
 ZP
-Storyboard review on Thursday
+Storyboard review on Thursday | Mail server
 IMAP and SMTP
-Junk Email | 1 | Incoming mail (IMAP)
-PS
+Junk Email | 1
+PS | Incoming mail (IMAP)
 imap.example.com | 0 | SSL/TLS
-Sign in with | Automatic
 Yesterday
-Root folder path (optional)
+Sign in with | Automatic
 Ana Lima
-AL
-Search Folders | Sound mix, version 3 | Left empty: found by itself
-Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.
-Last week
-Outgoing mail (SMTP)
-CG
+AL | Root folder path (optional)
+Search Folders | Sound mix, version 3
+Left empty: found by itself
+Last week | Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.
+CG | Outgoing mail (SMTP)
 smtp.example.com | 0 | SSL/TLS
 Sign in with | Automatic
-JW | The outgoing server has its own user name and password
+JW
+The outgoing server has its own user name and password
 Online only: keep none of this account's mail on this computer
-Certificates
 Two weeks ago
-Trust a certificate file…
-SO
-Save | Cancel
+Certificates
+SO | Save | Cancel
 
 ## 8 Vacation
 Home | Send / Receive | View

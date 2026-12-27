@@ -33,6 +33,8 @@ const PUBLIC_SERVICES: &[&str] = &[
     "gmail.com",
     "googlemail.com",
     "google.com",
+    "googleusercontent.com",
+    "googleapis.com",
     "outlook.com",
     "office365.com",
     "hotmail.com",
@@ -185,13 +187,16 @@ impl Own {
             Err(e @ rustls::Error::InvalidCertificate(CertificateError::Revoked)) => return Err(e),
             Err(e) => e,
         };
-        let unsupported_version = format!("{refusal:?}").contains("UnsupportedCertVersion");
+        let unsupported_version = unsupported_version_error(&refusal) && unsupported_version_certificate(end_entity);
         let found = fingerprint(end_entity);
         let revoked = rustls::Error::InvalidCertificate(CertificateError::Revoked);
         if let Some(beneath) = &self.beneath_distrusted {
             match beneath.verify_server_cert(end_entity, intermediates, server_name, &[], now) {
                 Ok(_)
                 | Err(rustls::Error::InvalidCertificate(CertificateError::NotValidForName | CertificateError::NotValidForNameContext { .. })) => {
+                    return Err(revoked);
+                }
+                Err(e) if unsupported_version_error(&e) && self.chain_may_be_beneath_distrusted(end_entity, intermediates) => {
                     return Err(revoked);
                 }
                 Err(_) => {}
@@ -281,6 +286,26 @@ impl Own {
         }
         Err(rustls::Error::InvalidCertificate(CertificateError::BadSignature))
     }
+
+    fn chain_may_be_beneath_distrusted(&self, end_entity: &CertificateDer<'_>, intermediates: &[CertificateDer<'_>]) -> bool {
+        let distrusted_names: Vec<String> =
+            self.usual.distrusted.iter().filter_map(|cert| mailcraft_smime::cert::info(cert).ok().map(|info| info.name)).collect();
+        std::iter::once(end_entity)
+            .chain(intermediates.iter())
+            .any(|cert| mailcraft_smime::cert::info(cert.as_ref()).is_ok_and(|info| distrusted_names.contains(&info.issuer)))
+    }
+}
+
+fn unsupported_version_error(error: &rustls::Error) -> bool {
+    matches!(
+        error,
+        rustls::Error::InvalidCertificate(CertificateError::Other(other))
+            if other.0.downcast_ref::<webpki::Error>() == Some(&webpki::Error::UnsupportedCertVersion)
+    )
+}
+
+fn unsupported_version_certificate(certificate: &CertificateDer<'_>) -> bool {
+    matches!(webpki::EndEntityCert::try_from(certificate), Err(webpki::Error::UnsupportedCertVersion))
 }
 
 impl ServerCertVerifier for Own {
@@ -306,7 +331,10 @@ impl ServerCertVerifier for Own {
     ) -> Result<HandshakeSignatureValid, rustls::Error> {
         match self.usual.verify_tls12_signature(message, cert, dss) {
             Err(error)
-                if self.allow_unsupported_version && self.trusts(&fingerprint(cert)) && format!("{error:?}").contains("UnsupportedCertVersion") =>
+                if self.allow_unsupported_version
+                    && self.trusts(&fingerprint(cert))
+                    && unsupported_version_error(&error)
+                    && unsupported_version_certificate(cert) =>
             {
                 self.verify_pinned_handshake_signature(message, cert, dss, false)
             }
@@ -322,7 +350,10 @@ impl ServerCertVerifier for Own {
     ) -> Result<HandshakeSignatureValid, rustls::Error> {
         match self.usual.verify_tls13_signature(message, cert, dss) {
             Err(error)
-                if self.allow_unsupported_version && self.trusts(&fingerprint(cert)) && format!("{error:?}").contains("UnsupportedCertVersion") =>
+                if self.allow_unsupported_version
+                    && self.trusts(&fingerprint(cert))
+                    && unsupported_version_error(&error)
+                    && unsupported_version_certificate(cert) =>
             {
                 self.verify_pinned_handshake_signature(message, cert, dss, true)
             }

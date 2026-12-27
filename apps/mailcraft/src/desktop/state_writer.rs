@@ -4,7 +4,8 @@
 //! window's thread that took 5–15 ms of a frame every few seconds, and 197 ms while the disk was
 //! busy flushing a 38 GB data file. The window hands over the settings as they are now; the
 //! thread writes the latest of them when they differ from what it wrote last (older ones handed
-//! over meanwhile are skipped), in order. Closing waits for the last one.
+//! over meanwhile are skipped), in order. Closing waits for the last one. What AI agents did is
+//! written the same way (`agents.rs`).
 
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
@@ -214,7 +215,7 @@ fn write_changed(path: &std::path::Path, state: &Value, written: &mut Vec<u8>) -
             Ok(())
         }
         Err(e) => {
-            log::warn!("the settings weren't saved: {e}");
+            log::warn!("not saved: {e}");
             // Why alone, not the file's path once or twice before it.
             let (why, file) = (e.to_string(), path.display().to_string());
             Err(why.rsplit(&format!("{file}: ")).next().unwrap_or(&why).to_string())

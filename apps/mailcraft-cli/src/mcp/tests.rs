@@ -57,6 +57,14 @@ fn the_mcp_server_reads_the_data_folder_without_mailcraft_open() {
     let (said, error) = text(&ask(call(6, "screenshot", json!({}))));
     assert!(error && said.contains("AI agents"), "{said}");
     assert!(text(&ask(call(7, "read_message", json!({"key": "nonsense"})))).1);
+    // Each noted for File › Info (issue #553), in one section: what was read is not.
+    let noted: Value = serde_json::from_slice(&std::fs::read(root.join(record::DOC)).unwrap()).unwrap();
+    let section = &noted["sections"][0];
+    let lines: Vec<(&str, &str)> =
+        section["lines"].as_array().unwrap().iter().map(|l| (l["what"].as_str().unwrap(), l["params"].as_str().unwrap_or_default())).collect();
+    assert_eq!(lines, [("search_mail", r#"{"query":"ambience"}"#), ("list_events", ""), ("read_message", r#"{"key":"nonsense"}"#)]);
+    assert!(section["closed"] == true && noted["sections"].as_array().unwrap().len() == 1 && !noted.to_string().contains("Sound mix"), "{noted}");
+    assert!(section["lines"][2]["outcome"]["failed"].is_string(), "{section}");
     // Arguments a tool doesn't have: refused before anything runs.
     let wrong = ask(call(8, "search_mail", json!({"query": "x", "nonsense": 1})));
     assert!(wrong.get("error").is_some() || text(&wrong).1, "{wrong}");

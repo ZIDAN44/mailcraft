@@ -104,7 +104,7 @@ impl Session {
         if who.partstat == "DELEGATED" {
             let waiting = std::mem::take(&mut self.pim_mut(&account).delegate_answers);
             for k in waiting {
-                if !self.take_invitation(&k) && self.message_ics(&k, None).is_some() {
+                if !self.take_invitation(&k, None) && self.message_ics(&k, None).is_some() {
                     // Not a delegate of this one: it waits on.
                     let p = self.pim_mut(&account);
                     if !p.delegate_answers.contains(&k) {

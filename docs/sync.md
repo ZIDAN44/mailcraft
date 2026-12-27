@@ -67,6 +67,12 @@ Each account's worker repeats these stages:
   where it has IDLE without NOTIFY (Zimbra), the worker leaves IDLE every 2 minutes and asks each
   other folder's `STATUS`, syncing those that changed. On servers without IDLE it checks every
   2 minutes. Every 15 minutes it runs a full sync.
+- **Know new mail over a restart.** The newest message seen in the Inbox is kept with the
+  account's mail (`arrived.json`), with the arrivals whose text is still to be looked through for
+  an invitation, so mail that came while MailCraft was closed is taken as new at the next start.
+  An account whose mail stays on the server keeps those numbers and the Inbox's name, and nothing of
+  the messages; one that does over JMAP, Microsoft Graph or Exchange keeps none, as its messages
+  are numbered afresh at each start.
 - **Handle failures.**
   - A lost connection is retried after a growing pause, from 5 seconds up to 5 minutes.
   - If the server refuses the password, MailCraft asks the user for it (`NeedsPassword`).
@@ -221,7 +227,7 @@ A feed followed (RSS, Atom or JSON Feed) is read by `crates/net/src/protocols/we
   to the file they choose or to a temporary one to open, 4 GB at most and eight at once; a program
   is saved, never opened from MailCraft. It goes on when the item or its feed is removed, and
   Activity lists it, with **Stop**. Nothing of one stopped, by the user or by MailCraft closing,
-  is left. On Windows it's marked as from the internet before it takes its name.
+  is left. On Windows and macOS it's marked as from the internet before it takes its name.
 - Rules made for the feeds, or for one of them, mark, flag, pin, categorise or delete an item; those
   that move or copy aren't for them. They stay when the last feed goes, for those followed next:
   the feeds' account has an id (`feeds-1`) no mail account ever takes. **Focused** isn't for them, on

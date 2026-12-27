@@ -57,6 +57,8 @@ pub struct Backstage {
     pub(crate) find: String,
     /// Info's Security part opened (S/MIME and OpenPGP, closed until it's wanted).
     security_open: bool,
+    /// What AI agents did, as opened there.
+    agents_log: options::AgentsLog,
 }
 
 impl Backstage {
@@ -70,6 +72,7 @@ impl Backstage {
             export: None,
             section: options::Section::default(),
             security_open: false,
+            agents_log: options::AgentsLog::default(),
             find: String::new(),
         }
     }
@@ -200,7 +203,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
                     // the page past a narrow window's edge, where it was cut off rather than wrapped).
                     ui.set_max_width(ui.available_width().min(820.0));
                     match b.page {
-                        Page::Info => info(s, &t, (st.has_files, &st.agents), ui, &mut b, acts),
+                        Page::Info => info(s, &t, (st.has_files, &st.agents.noted), ui, &mut b, acts),
                         Page::Open => open(s, &t, ui, &mut b, acts),
                         Page::Options => options(s, st, ui, b.section, &mut b.find, acts),
                         Page::About => {
@@ -812,4 +815,22 @@ fn addresses_read_as_written() {
     assert_eq!(readable_url("https://p.example/caf%C3%A9/"), "https://p.example/café/");
     assert_eq!(readable_url("https://p.example/%FF%"), "https://p.example/%FF%", "not UTF-8 once decoded");
     assert_eq!(readable_url("%4"), "%4");
+}
+
+/// A part of a page that opens and closes, by its name in a row of its own as wide as the page:
+/// whether it was clicked.
+fn disclosure(ui: &mut Ui, t: &Tokens, name: &str, open: bool, size: f32) -> bool {
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), size + 16.0), egui::Sense::click());
+    crate::widgets::named(ui, &resp, name, true, Some(open));
+    if resp.hovered() {
+        ui.painter().rect_filled(rect, crate::sizes::CONTROL_RADIUS, t.hover_row);
+    }
+    let m = crate::bidi::Mirror::new(rect);
+    let chevron = if open { crate::icons::Icon::ChevronDown } else { m.closed() };
+    let icon = m.rect(egui::Rect::from_center_size(egui::pos2(rect.left() + 12.0, rect.center().y), egui::vec2(14.0, 14.0)));
+    crate::icons::paint(ui.painter(), icon, chevron, t.dim);
+    let name = crate::widgets::one_line(ui, name, crate::theme::semibold(size), t.text, rect.width() - 40.0);
+    let at = m.rect(egui::Rect::from_min_size(egui::pos2(rect.left() + 28.0, rect.center().y - name.size().y / 2.0), name.size()));
+    ui.painter().galley(at.min, name, t.text);
+    resp.clicked()
 }

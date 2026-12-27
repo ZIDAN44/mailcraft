@@ -36,7 +36,7 @@ impl Named {
 }
 
 /// The names read, each with what it sets.
-pub const NAMED: [(&str, &str); 9] = [
+pub const NAMED: [(&str, &str); 18] = [
     ("Profile", "the whole profile, as JSON"),
     ("ProfileFile", "the full path of a profile file"),
     ("Organisation", "the organisation's name"),
@@ -46,7 +46,20 @@ pub const NAMED: [(&str, &str); 9] = [
     ("CertificateExceptions", "0: no certificate trusted by hand"),
     ("WebPictures", "0: pictures from the web never load by themselves, locked"),
     ("AIAgents", "off, read or ask: what AI agents may do, locked"),
+    ("AccountAddress", "the address of the person's account"),
+    ("AccountName", "the name on it"),
+    ("SignatureName", "in signatures: the person's name"),
+    ("SignatureTitle", "in signatures: their job title"),
+    ("SignatureDepartment", "in signatures: their department"),
+    ("SignaturePhone", "in signatures: their phone"),
+    ("SignatureMobile", "in signatures: their mobile"),
+    ("SignatureOffice", "in signatures: their office"),
+    ("SignatureCompany", "in signatures: their company"),
 ];
+
+/// The named values with the person's details, lower-case: `signature`, then the detail's name.
+const DETAIL_NAMES: [&str; 7] =
+    ["signaturename", "signaturetitle", "signaturedepartment", "signaturephone", "signaturemobile", "signatureoffice", "signaturecompany"];
 
 /// What named values set: the profile file's path, the profile's JSON text, and the rest as a
 /// profile; and what of them couldn't be read. `values` are (name, value), names compared
@@ -109,6 +122,18 @@ pub fn from_named(values: &[(String, Named)], at: &str) -> (Option<String>, Opti
                 }
                 _ => bad(&mut ignored),
             },
+            "accountaddress" | "accountname" => match v.text() {
+                Some(t) if !t.is_empty() => set["accounts"]["preset"][if name.len() > 11 { "address" } else { "name" }] = json!(t),
+                _ => bad(&mut ignored),
+            },
+            // The person's details (issue #479): left empty where a directory has none, by the
+            // script that writes them.
+            n if DETAIL_NAMES.contains(&n) => match v {
+                Named::Text(t) if t.trim().is_empty() => {}
+                Named::Text(t) => set["details"][n.trim_start_matches("signature")] = json!(t.trim()),
+                Named::Number(t) => set["details"][n.trim_start_matches("signature")] = json!(t.to_string()),
+                Named::Bool(_) => bad(&mut ignored),
+            },
             // The configuration profile's own keys, and others' values under the same key.
             n if n.starts_with("payload") || n == "pfm_version" => {}
             _ => ignored.push(format!("{at}\\{name}: not one MailCraft reads")),
@@ -159,6 +184,20 @@ mod tests {
         assert_eq!(ignored.len(), 2, "{ignored:?}");
         assert!(set.get("certificateExceptions").is_none());
         // Asking before each command: no command let run without asking.
+        // The person's account and details (issues #478, #479); an empty one isn't said.
+        let text = |n: &str, v: &str| (n.to_string(), Named::Text(v.into()));
+        let person = [
+            text("AccountAddress", "zoe@contoso.example"),
+            text("AccountName", "Zoe Park"),
+            text("SignatureTitle", " Editor "),
+            text("SignatureMobile", ""),
+        ];
+        let (_, _, set, ignored) = from_named(&[&person[..], &[("signaturePhone".into(), Named::Number(4711))]].concat(), "HKCU");
+        assert_eq!(
+            set,
+            json!({"accounts": {"preset": {"address": "zoe@contoso.example", "name": "Zoe Park"}}, "details": {"title": "Editor", "phone": "4711"}})
+        );
+        assert!(ignored.is_empty(), "{ignored:?}");
         let (_, _, set, _) = from_named(&[("AIAgents".to_string(), Named::Text("Ask".into()))], "HKLM");
         assert_eq!(set["settings"]["agentsAlways"], json!({"value": [], "locked": true}));
         assert_eq!(set["settings"]["agentsAlwaysAll"], json!({"value": false, "locked": true}));

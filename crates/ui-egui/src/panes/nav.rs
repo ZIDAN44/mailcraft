@@ -1,9 +1,10 @@
 //! The folder pane: Favorites, then each account's folders as a tree with unread counts, and
 //! after it the shared mailboxes it opens, each a mailbox of its own as Outlook shows them.
 //! Messages dragged from the list drop onto a folder to move them; a folder dragged onto another
-//! moves inside it; an account dragged onto another takes its place. Right-click a folder to
-//! create, rename, move, delete or pin it to Favorites. Favorites, accounts and folders with
-//! folders in them collapse, and stay so from one start to the next.
+//! moves inside it; an account dragged onto another takes its place; held at the pane's top or
+//! bottom, any of them scrolls it. Right-click a folder to create, rename, move, delete or pin it
+//! to Favorites. Favorites, accounts and folders with folders in them collapse, and stay so from
+//! one start to the next.
 
 use egui::{RichText, Sense, Ui, vec2};
 use mailcraft_engine::model::{Folder, FolderRole};
@@ -15,6 +16,7 @@ use crate::list::DragKeys;
 use crate::theme::{self, Tokens};
 use crate::{Action, Dialog};
 
+mod edges;
 mod folder_rows;
 mod mailboxes;
 mod rows;
@@ -355,6 +357,7 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, minimize: bool, acts: &mut Vec
             }
         }
         search_folders(s, t, ui, acts);
+        edges::scroll(ui);
         // Minimize at the end of the first row, drawn last so it takes the click over it; at
         // the top when nothing is there.
         if minimize {

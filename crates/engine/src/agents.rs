@@ -17,6 +17,7 @@ use crate::cmd::asking::AgentRule;
 mod binding;
 mod params;
 mod place;
+pub mod record;
 mod sealed;
 pub use params::agents_params;
 pub use place::AgentsTurn;

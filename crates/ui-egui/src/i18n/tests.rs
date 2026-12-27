@@ -133,6 +133,9 @@ fn tags_templates_and_dates() {
     assert_eq!(lang_from_tag("sv").map(Lang::code), Some("sv"));
     assert_eq!(lang_from_tag("sv-SE").map(Lang::code), Some("sv"));
     assert_eq!(lang_from_tag("sv_SE.UTF-8").map(Lang::code), Some("sv"));
+    assert_eq!(lang_from_tag("hr").map(Lang::code), Some("hr"));
+    assert_eq!(lang_from_tag("hr-HR").map(Lang::code), Some("hr"));
+    assert_eq!(lang_from_tag("hr_HR.UTF-8").map(Lang::code), Some("hr"));
     assert_eq!(lang_from_tag("de-AT").map(Lang::code), Some("de"));
     assert_eq!(lang_from_tag("C"), Some(Lang::EN));
     assert_eq!(lang_from_tag("xx"), None);
@@ -159,6 +162,11 @@ fn tags_templates_and_dates() {
     assert_eq!(number(25_000), "25\u{a0}000", "Swedish groups thousands with non-breaking spaces");
     assert_eq!(date("Sat 14 Nov"), "lör 14 nov");
     assert_eq!((t("Archive"), tc("folder", "Archive")), ("Arkivera", "Arkiv"), "the command, then the folder");
+    set_current(Lang::from_code("hr").unwrap_or(Lang::EN));
+    assert_eq!(number(25_000), "25.000", "Croatian groups thousands with dots");
+    assert_eq!(date("Sat 14 Nov"), "sub 14 stu");
+    assert_eq!((t("January"), crate::calendar::date_month_name(1)), ("Siječanj", "siječnja"), "a month alone, then in a date");
+    assert_eq!((t("Archive"), tc("folder", "Archive")), ("Arhiviraj", "Arhiva"), "the command, then the folder");
     set_current(Lang::EN);
     assert_eq!(date("Wed 21:51"), "Wed 21:51");
 }
@@ -269,6 +277,7 @@ fn the_language_list_reads_in_order() {
         "Deutsch",
         "Español",
         "Français",
+        "Hrvatski",
         "Italiano",
         "Magyar",
         "Nederlands",

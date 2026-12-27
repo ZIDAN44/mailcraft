@@ -198,8 +198,13 @@ someone's OpenPGP key (`pgp.confirmKnown`: your own comparison of its fingerprin
 or import one, from a file or a message (`pgp.importPublic`, `pgp.importAttached`), or your own
 (`pgp.import`), nor import or choose your S/MIME certificate (`security.import`,
 `security.useKey`). Nor can a keyboard shortcut in `keymap.json` run one of these.
-**File › Info › What AI agents did** lists what they read and ran lately (pictures of the window
-and `inspect` too) and what came of it.
+**File › Info › What AI agents did** lists what they read and ran (pictures of the window and
+`inspect` too), with its params, whether you allowed it, and what came of it: a section for each
+time MailCraft was open, and one for the reads with it closed. It's kept for 30 days, 2,000 actions
+at most (what was only read goes first, then what didn't run), in `agents-record.json` in the data folder. Passwords are
+covered there, text written (a message's, a note's) and a file's bytes are kept by their length
+alone, and a web address by its server. `mailcraft.log` has a line for each action while
+MailCraft is open, naming the tool or command and what came of it.
 
 ## The control channel
 

@@ -116,11 +116,13 @@ fn encrypted_connections_only_and_no_certificate_exceptions() {
     s.take_jobs();
     s.run("account.trustCertificate", &json!({"account": id, "fingerprint": "ab".repeat(32)})).unwrap();
     s.take_jobs();
-    s.set_organisation(org(json!({"requireEncryption": true, "certificateExceptions": false})));
-    // Now: held back, its status saying why; no change to it that keeps it unencrypted.
     let mut config = s.account(&id).unwrap().config.clone();
     config.trusted_dav_certificates =
         vec![mailcraft_model::TrustedDavCertificate { host: "calendar.lab.example".into(), fingerprint: "ab".repeat(32) }];
+    s.update_account(config.clone(), None).unwrap();
+    s.take_jobs();
+    s.set_organisation(org(json!({"requireEncryption": true, "certificateExceptions": false})));
+    // Now: held back, its status saying why; no change to it that keeps it unencrypted.
     s.push_job(Job::Start { account: config.clone(), password: None });
     assert!(s.take_jobs().is_empty());
     let status = format!("{:?}", s.account(&id).unwrap().status);
@@ -137,7 +139,8 @@ fn encrypted_connections_only_and_no_certificate_exceptions() {
     assert!(
         account.trusted_certificates.is_empty()
             && account.trusted_dav_certificates.is_empty()
-            && !s.account(&id).unwrap().config.trusted_certificates.is_empty(),
+            && !s.account(&id).unwrap().config.trusted_certificates.is_empty()
+            && s.account(&id).unwrap().config.trusted_dav_certificates == config.trusted_dav_certificates,
         "saved mail and DAV exceptions are excluded from outgoing jobs"
     );
     let refused = s.run("account.trustCertificate", &json!({"account": id, "fingerprint": "cd".repeat(32)})).unwrap_err().to_string();
@@ -468,4 +471,67 @@ fn a_change_refused_keeps_what_was_queued() {
     assert!(s.run("account.offlineSizeLimit", &json!({"mb": 0})).is_err());
     assert_eq!(s.prefs.keep_offline_mb, 2);
     assert_eq!(s.take_jobs(), vec![Job::SyncAll { account: "sample".into() }]);
+}
+
+/// Issue #479: what the organisation knows of the person fills its signature where they gave
+/// nothing, and over theirs where it's locked; changed, the signature follows.
+#[test]
+fn the_organisations_details_fill_its_signature() {
+    let mut s = sample_session("org-known-details");
+    let text = |s: &Session| s.account("sample").unwrap().config.signature_named("Contoso").map(|g| g.text.clone()).unwrap_or_default();
+    let profile = |title: &str, locked: bool| {
+        org(
+            json!({"signature": {"name": "Contoso", "text": "{title}\n{phone}\n{office}", "locked": locked}, "details": {"title": title, "phone": "555"}}),
+        )
+    };
+    s.set_organisation(profile("Editor", false));
+    assert_eq!(text(&s), "Editor\n555");
+    s.run("account.details", &json!({"account": "sample", "title": "Producer"})).unwrap();
+    assert_eq!(text(&s), "Producer\n555", "the person's own first");
+    let c = s.account("sample").unwrap().config.clone();
+    assert_eq!((s.org_detail(&c, "title"), s.org_detail(&c, "office")), (Some(("Editor", false)), None));
+    s.set_organisation(profile("Editor", true));
+    assert_eq!(text(&s), "Editor\n555", "locked, the organisation's");
+    s.set_organisation(profile("Chief editor", false));
+    s.run("account.details", &json!({"account": "sample", "title": ""})).unwrap();
+    assert_eq!(text(&s), "Chief editor\n555");
+    // One the person changed is theirs until the organisation's changes.
+    let mine = json!({"account": "sample", "name": "Contoso", "signature": "Mine"});
+    s.run("account.setSignature", &mine).unwrap();
+    s.set_organisation(profile("Chief editor", false));
+    assert_eq!(text(&s), "Mine");
+    s.set_organisation(profile("Publisher", false));
+    assert_eq!(text(&s), "Publisher\n555");
+}
+
+/// Issue #478: the person's account is offered once, while its domain has none; locked, it
+/// stays, at its address.
+#[test]
+fn the_persons_account_is_offered_once_and_a_locked_one_stays() {
+    let mut s = sample_session("org-preset");
+    let profile = |address: &str| {
+        org(
+            json!({"accounts": {"preset": {"address": address, "name": "Zoe Park", "locked": true}, "servers": {"contoso.example": {"imap": "mail.contoso.example"}}}}),
+        )
+    };
+    s.set_organisation(profile("zoe@contoso.example"));
+    assert_eq!(s.offer_preset().map(|p| p.address).as_deref(), Some("zoe@contoso.example"));
+    s.set_organisation(profile("zoe@contoso.example"));
+    assert!(s.offer_preset().is_none() && s.preset_account().is_some(), "not again by itself, and still there for the form");
+    let id = s.run("account.add", &json!({"email": "zoe@contoso.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    assert!(s.preset_account().is_none());
+    for (command, params) in [("account.remove", json!({"account": id})), ("account.update", json!({"account": id, "email": "sam@contoso.example"}))]
+    {
+        let refused = s.run(command, &params).unwrap_err().to_string();
+        assert!(refused.contains("Set by your organisation"), "{command}: {refused}");
+    }
+    s.run("account.update", &json!({"account": id, "name": "Zoe P."})).unwrap();
+    // Any account of the domain will do, and another address is offered anew.
+    s.set_organisation(profile("sam@contoso.example"));
+    assert!(s.offer_preset().is_none());
+    s.run("account.remove", &json!({"account": id})).unwrap();
+    assert_eq!(s.offer_preset().map(|p| p.address).as_deref(), Some("sam@contoso.example"));
+    // Nothing left to fill in by whoever is here (the browser): never offered.
+    s.set_organisation(profile("{user}@contoso.example"));
+    assert!(s.offer_preset().is_none());
 }

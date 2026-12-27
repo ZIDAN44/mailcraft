@@ -631,6 +631,29 @@ impl Node {
         out
     }
 
+    /// How many rows are left in its group (a `<thead>`, `<tbody>` or `<tfoot>`, or rows in none)
+    /// from each of [`Node::rows`], itself with them: where a cell's `rowspan` ends at the latest.
+    pub(super) fn rows_left(&self) -> Vec<usize> {
+        let (mut out, mut loose) = (Vec::new(), 0usize);
+        for k in &self.kids {
+            let Kid::El(n) = k else { continue };
+            match n.tag.as_str() {
+                "tr" if !n.hidden() => loose += 1,
+                "tbody" | "thead" | "tfoot" => {
+                    out.extend((1..=std::mem::take(&mut loose)).rev());
+                    out.extend((1..=n.rows().len()).rev());
+                }
+                "form" => {
+                    out.extend((1..=std::mem::take(&mut loose)).rev());
+                    out.extend(n.rows_left());
+                }
+                _ => {}
+            }
+        }
+        out.extend((1..=loose).rev());
+        out
+    }
+
     /// The widths a table's columns are given by its `<col>`s (`<col width="100">`, or in their
     /// style; a `<colgroup>`'s own for its columns when it holds none), one for each column they
     /// span, `None` where none is said: Google Sheets sizes a table so, as Gmail sends it (#393).

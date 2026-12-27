@@ -2047,7 +2047,6 @@ count	occurrences	előfordulás
 	What AI agents did	Amit az MI-ügynökök tettek
 	{n} more waiting	Még {n} várakozik
 	Looked, changed nothing	Megnézte, semmit nem változtatott
-	Ran	Lefutott
 	You didn't allow it	Nem lett engedélyezve
 	Didn't run: {why}	Nem futott le: {why}
 	Let AI agents ask to run commands	Az MI-ügynökök kérhetik parancsok futtatását
@@ -3113,3 +3112,10 @@ count	occurrences	előfordulás
 	A feed you no longer follow	Egy már nem követett hírcsatorna
 	An address made for you alone, as a paid podcast's, is in it too.	A csak Önnek készült cím, például egy fizetős podcasté, is benne van.
 	Its sign-in from the browser goes to {server}	A böngészőben végzett bejelentkezése ide megy: {server}
+	Ran, you allowed it	Lefutott, Ön engedélyezte
+	Ran without asking you	Kérdés nélkül lefutott
+	Kept for 30 days on this computer, without the text they wrote or read	30 napig ezen a számítógépen marad, az általuk írt vagy olvasott szöveg nélkül
+	Since MailCraft started, {when}	A MailCraft indulása óta, {when}
+	{when}, with MailCraft closed	{when}, bezárt MailCraft mellett
+	Your organisation set this account up for you.	A szervezete beállította Önnek ezt a fiókot.
+	Move to another heading	Áthelyezés másik fejléc alá
