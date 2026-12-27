@@ -125,3 +125,32 @@ fn a_task_moved_while_it_was_found_gone_is_still_sent() {
     let left: Vec<(&str, &str, bool)> = s.pim[&id].tasks.iter().map(|t| (t.task.uid.as_str(), t.list.as_str(), t.dirty)).collect();
     assert_eq!(left, [("moved", "TL2", true)]);
 }
+
+/// "Every month" from a 29th to 31st is that day or a shorter month's last in To Do: a task done
+/// before it's read back from there goes on to that, not past the month; moved to one, too. On
+/// another server it's as the calendar rules have it.
+#[test]
+fn a_month_without_the_day_isnt_skipped() {
+    let (mut s, id) = account("todo-short-month");
+    synced(&mut s, &id, Some(vec![TaskList { id: "TL1".into(), name: "Tasks".into(), ..Default::default() }]));
+    let mut done = |uid: &str, rule: &str, due: i64, moved: Option<&str>, graph: bool| {
+        s.accounts.iter_mut().find(|a| a.config.id == id).unwrap().config.graph = graph.then(|| mailcraft_model::GRAPH_URL.into());
+        let task = Task { uid: uid.into(), title: "Rent".into(), due: Some(due), rrule: Some(rule.into()), ..Default::default() };
+        s.pim_mut(&id).tasks.push(StoredTask { list: "TL1".into(), href: format!("todo:TL1/{uid}"), task, ..Default::default() });
+        if let Some(to) = moved {
+            s.run("task.update", &json!({"uid": uid, "due": to})).unwrap();
+        }
+        let mut dues = Vec::new();
+        for _ in 0..2 {
+            s.run("task.complete", &json!({"uid": uid})).unwrap();
+            dues.push(s.find_task(uid).unwrap().task.due.unwrap());
+        }
+        dues
+    };
+    let jan = |d| day(2027, 1, d);
+    let last = "FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1";
+    assert_eq!(done("a", "FREQ=MONTHLY", jan(31), None, true), [day(2027, 2, 28), day(2027, 3, 31)]);
+    assert_eq!(done("b", last, jan(31), Some("2027-01-30"), true), [day(2027, 2, 28), day(2027, 3, 30)]);
+    assert_eq!(done("c", "FREQ=MONTHLY;COUNT=5", jan(28), None, true), [day(2027, 2, 28), day(2027, 3, 28)]);
+    assert_eq!(done("d", "FREQ=MONTHLY", jan(31), None, false), [day(2027, 3, 31), day(2027, 5, 31)]);
+}

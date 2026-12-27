@@ -522,6 +522,11 @@ impl Session {
         Ok(serde_json::json!({"uid": uid, "account": account}))
     }
 
+    /// Whether an account's task list is one of Microsoft To Do's.
+    fn in_to_do(&self, account: &str, list: &str) -> bool {
+        !list.is_empty() && self.account(account).is_some_and(|a| a.config.graph.is_some())
+    }
+
     /// Change a task.
     pub fn update_task(&mut self, uid: &str, change: impl FnOnce(&mut Task)) -> CmdResult {
         let account = self.task_account(uid)?;
@@ -530,7 +535,7 @@ impl Session {
         self.task_whole(uid)?;
         let now = self.clock.now;
         let remote = self.tasks_sync(&account) || !list.is_empty();
-        let to_do = !list.is_empty() && self.account(&account).is_some_and(|a| a.config.graph.is_some());
+        let to_do = self.in_to_do(&account, &list);
         let p = self.pim_mut(&account);
         let Some(stored) = p.tasks.iter_mut().find(|t| t.task.uid == uid) else { return Err(CmdError::Params(format!("no task `{uid}`"))) };
         let before = stored.task.clone();
@@ -562,8 +567,12 @@ impl Session {
     pub fn complete_task(&mut self, uid: &str, done: bool) -> CmdResult {
         let Some(r) = self.find_task(uid) else { return Err(CmdError::Params(format!("no task `{uid}`"))) };
         let now = self.clock.now;
+        let to_do = self.in_to_do(&r.account, &r.list);
         let next = match (&r.task.rrule, r.task.due.or(r.task.start)) {
-            (Some(rule), Some(from)) if done && !r.task.is_done() => next_due(rule, from).zip(count_down(rule)),
+            (Some(rule), Some(from)) if done && !r.task.is_done() => {
+                let rule = if to_do { or_months_last(rule, from) } else { rule.clone() };
+                next_due(&rule, from).zip(count_down(&rule))
+            }
             _ => None,
         };
         let Some((next, rule)) = next else { return self.update_task(uid, |t| t.set_done(done, now)) };
@@ -709,6 +718,17 @@ fn due_days(rule: &str, start: i64, after: i64) -> Vec<i64> {
     let e =
         CalEvent { uid: "next".into(), start, end: start.saturating_add(86_400), all_day: true, rrule: Some(rule.to_string()), ..Default::default() };
     ical::occurrences(&[e], after, after.saturating_add(NEXT_WITHIN)).into_iter().map(|o| o.start).collect()
+}
+
+/// To Do's "every month" from `day`: from a 29th to 31st, that day or a shorter month's last, as
+/// it's read from there (`rrule_of` in `net`). Said by itself, it skips the months without it.
+fn or_months_last(rule: &str, day: i64) -> String {
+    let (_, _, date) = mailcraft_model::dates::civil_from_days(day.div_euclid(86_400));
+    if date < 29 || rule.split(';').any(|part| part.starts_with("BY")) {
+        return rule.to_string();
+    }
+    let days = (28..=date).map(|d| d.to_string()).collect::<Vec<_>>().join(",");
+    rule.replacen("FREQ=MONTHLY", &format!("FREQ=MONTHLY;BYMONTHDAY={days};BYSETPOS=-1"), 1)
 }
 
 /// The repeat of a To Do task moved from a day to `day`, when it's another one there. "Every week"

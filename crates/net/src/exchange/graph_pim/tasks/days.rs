@@ -28,12 +28,19 @@ pub(super) fn zone_named(v: &Value) -> Option<Zone> {
 
 /// The day To Do gives, on a computer in `zone`: its date when it's at midnight, in UTC (To Do's
 /// own) or in `zone` (set here, or in To Do by its user), else the nearest midnight in UTC (set
-/// in another zone). The nearest alone was the day before in zones more than 12 hours ahead.
+/// in another zone). The nearest alone was the day before in zones more than 12 hours ahead. Read
+/// elsewhere, 11:00 is New Zealand's midnight in its summer, or that of the few at 11 hours behind.
 pub(super) fn day(v: Option<&Value>, zone: Zone) -> Option<i64> {
     let at = when(v)?;
     let here = zone.local(at);
     let in_utc = v.and_then(zone_named).is_none_or(|z| z == Zone::UTC);
-    Some(if in_utc && at.rem_euclid(DAY) != 0 && here.rem_euclid(DAY) == 0 { here } else { task_day(at) })
+    Some(if in_utc && at.rem_euclid(DAY) != 0 && here.rem_euclid(DAY) == 0 {
+        here
+    } else if in_utc {
+        task_day(at.saturating_add(3600))
+    } else {
+        task_day(at)
+    })
 }
 
 /// A day as To Do takes it: midnight in `zone`, by its Windows name; in UTC when no such name

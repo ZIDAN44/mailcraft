@@ -135,6 +135,11 @@ fn days_set_elsewhere_are_read_as_those_days() {
         ("America/New_York", "2026-01-19T23:00:00"),
         ("America/New_York", "2026-01-19T18:30:00"),
         ("UTC", "2026-01-19T23:00:00"),
+        // Set in New Zealand in its summer, and in Honolulu.
+        ("UTC", "2026-01-19T11:00:00"),
+        ("Europe/Berlin", "2026-01-19T11:00:00"),
+        ("America/Los_Angeles", "2026-01-19T11:00:00"),
+        ("Europe/Berlin", "2026-01-20T10:00:00"),
     ] {
         let server = todo_server();
         let date = json!({"dateTime": format!("{at}.0000000"), "timeZone": "UTC"});
@@ -143,6 +148,20 @@ fn days_set_elsewhere_are_read_as_those_days() {
         }));
         let sync = stored(&server, Vec::new(), Zone::named(here).unwrap());
         assert_eq!(only(&sync), (Some(the_20th), Some(the_20th), None), "{at} read in {here}");
+    }
+}
+
+/// A task made on one computer is due the same day on another, in another zone.
+#[test]
+fn a_day_is_the_same_on_a_computer_elsewhere() {
+    for due in ["2026-01-20", "2026-07-20"].map(day) {
+        for made in zones() {
+            let server = todo_server();
+            stored(&server, new(Task { due: Some(due), ..Default::default() }), made);
+            for read in zones() {
+                assert_eq!(only(&stored(&server, Vec::new(), read)), (None, Some(due), None), "made in {made:?}, read in {read:?}");
+            }
+        }
     }
 }
 
