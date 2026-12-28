@@ -164,10 +164,13 @@ impl Session {
             let over: Vec<MessageKey> = waiting.split_off(room).into_iter().map(|t| t.key).collect();
             let left = over.len();
             self.rule_copies_failed(account, folder, &over);
-            self.notice(
-                format!("{left} messages a rule copies weren't copied to {}: they aren't downloaded yet.", mailcraft_model::utf7::decode(folder)),
-                true,
-            );
+            let to = mailcraft_model::utf7::decode(folder);
+            let said = if left == 1 {
+                format!("1 message a rule copies wasn't copied to {to}: it isn't downloaded yet.")
+            } else {
+                format!("{left} messages a rule copies weren't copied to {to}: they aren't downloaded yet.")
+            };
+            self.notice(said, true);
         }
         if waiting.len() > room {
             return Err(CmdError::Failed(format!(

@@ -1396,8 +1396,8 @@ month	May	mayo
 	Another signature has that name.	Otra firma ya tiene ese nombre.
 	Add to the list	Añadir a la lista
 	All categories…	Todas las categorías…
-	Categories imported: {n} new, {changed} changed	Categorías importadas: {n} nuevas, {changed} cambiadas
-	Categories imported: {n} new, {changed} changed, {skipped} left out (their keyword is another category's here)	Categorías importadas: {n} nuevas, {changed} cambiadas, {skipped} omitidas (su palabra clave es de otra categoría aquí)
+	Categories imported: {n} new, {changed} changed	Categorías importadas. Nuevas: {n}, cambiadas: {changed}
+	Categories imported: {n} new, {changed} changed, {skipped} left out (their keyword is another category's here)	Categorías importadas. Nuevas: {n}, cambiadas: {changed}, omitidas: {skipped} (su palabra clave es de otra categoría aquí)
 	Categories saved in {file}: {n}	Categorías guardadas en {file}: {n}
 	Each category is kept with the mail on the server as a keyword, which other mail programs see too.	Cada categoría se guarda con el correo en el servidor como palabra clave, que también ven otros programas de correo.
 	Edit category	Editar categoría
@@ -3146,3 +3146,48 @@ count	occurrences	repeticiones
 	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft no dio acceso a MailCraft. Si su página decía que se necesita la aprobación del administrador, el administrador de tu organización debe aprobar MailCraft primero.
 	Sign-in needed	Es necesario iniciar sesión
 	{email}: the directory can't be searched: {error}	{email}: no se puede buscar en el directorio: {error}
+	1 task	1 tarea
+	1 note	1 nota
+	Saved 1 attachment in {folder}	Se guardó 1 archivo adjunto en {folder}
+	Kept for 1 day	Se conserva 1 día
+	Kept for 1 day, or until deleted from Deleted Items	Se conserva 1 día, o hasta que se elimine de Elementos eliminados
+	1 item in 1 folder	1 elemento en 1 carpeta
+	{items} items in 1 folder	{items} elementos en 1 carpeta
+	1 item in {folders} folders	1 elemento en {folders} carpetas
+	1 message in 1 folder ({time})	1 mensaje en 1 carpeta ({time})
+	{messages} messages in 1 folder ({time})	{messages} mensajes en 1 carpeta ({time})
+	1 message in {folders} folders ({time})	1 mensaje en {folders} carpetas ({time})
+	1 message couldn't be read	No se pudo leer 1 mensaje
+	1 message couldn't be put back together	No se pudo reconstruir 1 mensaje
+	1 message couldn't be saved	No se pudo guardar 1 mensaje
+	1 folder's list couldn't be saved (its mail is kept, unlisted)	No se pudo guardar la lista de 1 carpeta (su correo se conserva, sin listar)
+	1 attachment couldn't be read	No se pudo leer 1 archivo adjunto
+	1 attachment was too big to bring in	1 archivo adjunto era demasiado grande para importarlo
+	1 attachment was only a link to a file elsewhere	1 archivo adjunto solo era un vínculo a un archivo de otro lugar
+	1 attached message couldn't be read	No se pudo leer 1 mensaje adjunto
+	1 attached message lost some of its files	1 mensaje adjunto perdió algunos de sus archivos
+	1 message was attached too deep inside others	1 mensaje estaba adjunto a demasiada profundidad dentro de otros
+	1 recipient had no address	1 destinatario no tenía dirección
+	1 message text couldn't be converted	No se pudo convertir el texto de 1 mensaje
+	1 message text was in a character set MailCraft can't read	El texto de 1 mensaje estaba en un juego de caracteres que MailCraft no sabe leer
+	1 folder couldn't be read	No se pudo leer 1 carpeta
+	1 folder was nested too deep	1 carpeta estaba anidada a demasiada profundidad
+	1 folder of a kind MailCraft has no place for	1 carpeta de un tipo para el que MailCraft no tiene lugar
+	1 item in such a folder	1 elemento en una carpeta de ese tipo
+	1 contact, calendar item, task or note couldn't be read	No se pudo leer 1 contacto, elemento de calendario, tarea o nota
+	1 item couldn't be used (such as an empty note)	No se pudo usar 1 elemento (como una nota vacía)
+	1 item for another reason	1 elemento por otro motivo
+	Every minute	Cada minuto
+	Every day, old mail is archived by each folder's settings.	Cada día, el correo antiguo se archiva según la configuración de cada carpeta.
+	Still reading 1 message…	Aún se lee 1 mensaje…
+	1 message so far	1 mensaje hasta ahora
+	1 second after it's shown	1 segundo después de mostrarse
+	Mail is deleted from the POP server 1 day after it's downloaded	El correo se elimina del servidor POP 1 día después de descargarse
+	Files and links come from the mail on this computer: 1 of these messages isn't downloaded.	Los datos adjuntos y los vínculos proceden del correo de este equipo: 1 de estos mensajes no está descargado.
+	Group of 1 person	Grupo de 1 persona
+	… and 1 more character	… y 1 carácter más
+	{done} of 1 subtask done	{done} de 1 subtarea hecha
+	1 unread	1 sin leer
+	1 overdue	1 vencida
+	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Reglas importadas: {n}; 1 desactivada, porque su cuenta no está en este equipo
+	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Categorías importadas. Nuevas: {n}, cambiadas: {changed}, omitidas: 1 (su palabra clave es de otra categoría aquí)

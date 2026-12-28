@@ -8,7 +8,7 @@ use super::settings::followed_up;
 use super::shown::{people, shown, whole};
 use crate::*;
 use mailcraft_engine::model::job::Op;
-use mailcraft_engine::model::{MessageKey, Summary};
+use mailcraft_engine::model::{FolderRole, MessageKey, Summary};
 use mailcraft_engine::{Favorite, Undo};
 
 /// A message, by its subject and who it's from.
@@ -22,6 +22,45 @@ impl MailApp {
     pub(super) fn described_key(&self, key: &MessageKey) -> Option<String> {
         let s = &self.session;
         s.known_summary(key).map(message_line).or_else(|| s.outbox_summary(key).as_ref().map(message_line))
+    }
+
+    /// The messages a command names (`named`, their keys): the first by what they are, and how many
+    /// more (found in the eighth review: past the fifth, nothing said there were). For one that
+    /// takes mail of any folder, where they are too, each folder of those only counted among them:
+    /// what isn't in the list in front of the user could be taken for what is. Said under the message
+    /// it's of, in the same line of the question: a notification has room for the first three, and
+    /// where a move goes to is after them.
+    pub(super) fn described_named(&self, command: &str, named: &[&str]) -> Vec<String> {
+        let s = &self.session;
+        let anywhere = mailcraft_engine::agents::KEYS_ANYWHERE.contains(&command);
+        let keys: Vec<MessageKey> = named.iter().filter_map(|k| MessageKey::from_id(k)).collect();
+        let place = |k: &MessageKey| {
+            let account = s.account(&k.account).filter(|_| anywhere)?;
+            let folder = s.folder(&k.account, &k.folder)?;
+            // As the folder pane has them: Deleted Items, whatever its server calls it.
+            let named = if folder.role == FolderRole::Other {
+                crate::dialogs::path_label(&folder.path, folder.delimiter)
+            } else {
+                crate::i18n::folder(folder)
+            };
+            let owner = crate::panes::feeds::heading(account).unwrap_or_else(|| account.shown_name().to_string());
+            Some(tf!("Inside {folder} ({account})", folder = whole(&named), account = whole(&owner)))
+        };
+        let one_place = keys.iter().all(|k| keys.first().is_some_and(|f| (&f.account, &f.folder) == (&k.account, &k.folder)));
+        let under = |line: String, place: Option<String>| place.map_or_else(|| line.clone(), |p| format!("{line}\n{p}"));
+        let mut out: Vec<String> = Vec::new();
+        for k in keys.iter().take(SHOWN) {
+            out.extend(self.described_key(k).map(|m| under(m, place(k).filter(|_| !one_place))));
+        }
+        if named.len() > SHOWN {
+            out.push(tf!("And {count} more", count = named.len() - SHOWN));
+            let mut said = std::collections::HashSet::new();
+            out.extend(keys.iter().skip(SHOWN).filter(|k| said.insert((&k.account, &k.folder))).filter_map(place));
+        } else if one_place && let Some(last) = out.pop() {
+            // All of one folder: said once, under the last.
+            out.push(under(last, keys.first().and_then(place)));
+        }
+        out
     }
 
     /// The occurrence of the event `uid` that starts at `at` in its series, as it is: moved or
@@ -101,6 +140,12 @@ impl MailApp {
             }
             // The message it switches to.
             "compose.activate" => self.described_message(command, params),
+            // Which way it goes, as the run has it: by the first one named.
+            "mail.toggleRead" => {
+                let first = params.get("keys").and_then(|k| k.get(0)).and_then(Value::as_str).and_then(MessageKey::from_id);
+                let seen = first.and_then(|k| s.known_summary(&k).map(|m| m.flags.seen));
+                seen.map(|seen| tf!("Action: {action}", action = tl!(if seen { "Mark unread" } else { "Mark read" }))).into_iter().collect()
+            }
             // Its flag taken off, unless it's given one (the other way isn't how this one goes).
             "mail.flag" => followed_up(params),
             "todo.flag" if !followed_up(params).is_empty() => followed_up(params),

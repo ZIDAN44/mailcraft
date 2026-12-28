@@ -254,7 +254,12 @@ impl MailApp {
             match self.session.run("attachment.saveAll", &json!({"dir": dir.to_string_lossy(), "indices": indices})) {
                 Ok(v) => {
                     let n = v.get("saved").and_then(Value::as_array).map_or(0, Vec::len);
-                    self.session.notice(tf!("Saved {n} attachments in {folder}", n = n, folder = dir.display()), false);
+                    let saved = if n == 1 {
+                        tf!("Saved 1 attachment in {folder}", folder = dir.display())
+                    } else {
+                        tf!("Saved {n} attachments in {folder}", n = n, folder = dir.display())
+                    };
+                    self.session.notice(saved, false);
                 }
                 Err(e) => self.session.notice(e.to_string(), true),
             }

@@ -497,7 +497,11 @@ impl Activity {
 
 /// "120 messages so far", or nothing before the first.
 fn so_far(n: usize) -> String {
-    if n == 0 { String::new() } else { tf!("{n} messages so far", n = i18n::number(u64::try_from(n).unwrap_or(u64::MAX))) }
+    match n {
+        0 => String::new(),
+        1 => tl!("1 message so far").to_string(),
+        n => tf!("{n} messages so far", n = i18n::number(u64::try_from(n).unwrap_or(u64::MAX))),
+    }
 }
 
 /// An account that waits for you to do something: sign in (again, or with Microsoft rather than

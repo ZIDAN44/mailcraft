@@ -177,11 +177,12 @@ pub(super) fn job(sh: &Rcs, id: &str, j: Job) {
             let locked = own.current.iter().chain(&own.older).filter(|e| !opened.iter().any(|o| o.certificate() == e.cert.as_slice())).count();
             unlock(sh, id, opened);
             if locked > 0 {
-                notice(
-                    sh,
-                    id,
-                    format!("{locked} of your certificates have another password and stay locked: give it with Unlock… to read mail sent to them"),
-                );
+                let said = if locked == 1 {
+                    "1 of your certificates has another password and stays locked: give it with Unlock… to read mail sent to it".to_string()
+                } else {
+                    format!("{locked} of your certificates have another password and stay locked: give it with Unlock… to read mail sent to them")
+                };
+                notice(sh, id, said);
             }
             emit(sh, identity(sh, id, &own, false));
         }

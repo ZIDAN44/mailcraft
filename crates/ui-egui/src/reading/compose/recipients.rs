@@ -352,7 +352,7 @@ struct Chip<'a> {
 /// those selected, its menu. Where it's drawn, and whether a click selected it.
 fn chip(ui: &mut Ui, t: &Tokens, c: &Chip<'_>, sel: &mut Selected, done: &mut Vec<ChipDone>) -> (Rect, bool) {
     let Chip { field, i, entry, list, measured: (label, galley, w, person), group } = *c;
-    let in_group = group.map(|n| tf!("Group of {n} people", n = n));
+    let in_group = group.map(|n| if n == 1 { tl!("Group of 1 person").to_string() } else { tf!("Group of {n} people", n = n) });
     let w = w.min(ui.available_width().max(48.0));
     let (rect, resp) = ui.allocate_exact_size(vec2(w, ROW_H - 8.0), if field.is_some() { Sense::click_and_drag() } else { Sense::click() });
     let x_rect = Rect::from_center_size(egui::pos2(rect.right() - 11.0, rect.center().y), vec2(16.0, 16.0));

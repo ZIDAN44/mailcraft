@@ -51,7 +51,7 @@ use changing::keys_by_account;
 pub(crate) use changing::{DraftFollowUp, MOVED_IN_MAX, MovedIn, ReplyWatch, sound_drafts, sound_watches};
 #[cfg(test)]
 pub(crate) use opening::source_lines;
-pub use opening::{AlreadyThere, BodyWork, PreparedBody, SOURCE_SHOWN, SourceView, Toward, brings_events, event_numbers};
+pub use opening::{AlreadyThere, BodyWork, KEYS_ANYWHERE, PreparedBody, SOURCE_SHOWN, SourceView, Toward, brings_events, event_numbers};
 pub use photos::card_photo;
 pub use searching::{
     IndexPass, PersonActivity, PersonFile, PersonLink, PersonMeeting, PersonPeer, PersonThread, SearchProgress, SearchScope, SearchStats, SearchWork,
@@ -359,6 +359,9 @@ pub struct Session {
     chosen: Vec<opening::Chosen>,
     /// The messages whose own windows are acted on ([`Session::stand_in`]), the last one now.
     stood_in: Vec<opening::StoodIn>,
+    /// Mail an AI agent's command names that the list shown hasn't, found in its folders
+    /// ([`Session::found_elsewhere`]): while it runs.
+    named_elsewhere: HashMap<MessageKey, SharedSummary>,
     /// The heading of the list the arrows stopped on, while no message has the focus, and which of
     /// those that say the same ([`Session::on_heading`]).
     pub(crate) heading: Option<(Row, usize)>,
@@ -728,15 +731,20 @@ impl Session {
         {
             let listed = given.as_array().map(Vec::as_slice).unwrap_or_default();
             let keys: Vec<MessageKey> = listed.iter().filter_map(Value::as_str).filter_map(MessageKey::from_id).collect();
-            if keys.is_empty() || keys.len() != listed.len() || keys.iter().any(|k| self.index_of(k).is_none()) {
+            // An AI agent's may name mail of any folder it reads, for the commands that take it so
+            // ([`KEYS_ANYWHERE`]): found in its folder, the window as it was.
+            let anywhere = self.for_agent.get() && KEYS_ANYWHERE.contains(&id);
+            if keys.is_empty() || keys.len() != listed.len() || (!anywhere && keys.iter().any(|k| self.index_of(k).is_none())) {
                 return Err(CmdError::Params("`keys`: messages in the list shown (its folder opened first: folder.open)".into()));
             }
             // An AI agent's acts on those, and what the user selected stays selected (found in
             // the twenty-eighth review: the agent's messages were left selected, and what the
             // user did next was done to them).
             if self.for_agent.get() {
+                self.named_elsewhere = if anywhere { self.found_elsewhere(id, params, &keys)? } else { HashMap::new() };
                 let users = self.choose_instead(keys);
                 let result = self.run_spec(spec, id, params);
+                self.elsewhere_over();
                 let users = self.chosen_before(users);
                 self.give_back_selection(users);
                 return result;

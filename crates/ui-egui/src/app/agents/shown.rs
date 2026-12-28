@@ -105,6 +105,11 @@ pub(super) fn shown_most(text: &str) -> String {
     cut(text, 900)
 }
 
+/// "… and 12 more characters": how much of a text cut short isn't shown.
+pub(super) fn more_characters(n: usize) -> String {
+    if n == 1 { tl!("… and 1 more character").to_string() } else { tf!("… and {n} more characters", n = n) }
+}
+
 /// [`shown`], cut past `most` characters.
 fn cut(text: &str, most: usize) -> String {
     let total = text.chars().count();
@@ -112,7 +117,7 @@ fn cut(text: &str, most: usize) -> String {
     for (i, c) in text.chars().enumerate() {
         if i == most {
             out.push(' ');
-            out.push_str(&tf!("… and {n} more characters", n = total - most));
+            out.push_str(&more_characters(total - most));
             break;
         }
         if hidden(c) {
@@ -306,6 +311,7 @@ impl MailApp {
         if let Some((delete, keep_days, with_trash)) = pop(&c).filter(|p| differs(&|k| pop(k).as_ref() != Some(p))) {
             out.push(match (delete, keep_days) {
                 (true, _) => tl!("Mail is deleted from the POP server once it's downloaded").to_string(),
+                (false, Some(1)) => tl!("Mail is deleted from the POP server 1 day after it's downloaded").to_string(),
                 (false, Some(days)) => tf!("Mail is deleted from the POP server {days} days after it's downloaded", days = days),
                 (false, None) => tl!("A copy of mail stays on the POP server").to_string(),
             });

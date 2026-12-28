@@ -112,7 +112,8 @@ pub fn waiting(ui: &mut Ui, f: &mut WaitingForm, s: &Session, t: &Tokens, acts: 
         }
     });
     if reading > 0 {
-        ui.label(RichText::new(tf!("Still reading {n} messages…", n = reading)).color(t.dim).small());
+        let still = if reading == 1 { tl!("Still reading 1 message…").to_string() } else { tf!("Still reading {n} messages…", n = reading) };
+        ui.label(RichText::new(still).color(t.dim).small());
     }
     let keys: Vec<String> = f.found.iter().filter(|w| w.picked).map(|w| w.key.to_id()).collect();
     footer_rule(ui, t);
