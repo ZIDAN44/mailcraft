@@ -51,7 +51,7 @@ on GitHub.
 - The folders of an Outlook data file (`.pst`) opened here, or of any account kept on this computer, can be copied into another account: right-click a folder, or the data file itself, **Copy to another account…**. The folders in it are made there and filled a few messages at a time; **Activity** says how far it is and can stop it, and copying again goes on where it stopped, with nothing copied twice (but the odd message without a Message-ID). Microsoft 365 shows mail copied there as drafts (#583).
 - **Calendar**, **People**, **Tasks** or **Notes** can be open in a window of its own beside your mail, as Outlook's **Open in New Window**: right-click its button under the folders, or **View › Open in new window**. The window is where you left it, with its own toolbar, search and side pane (#577).
 - AI agents can read past the first answer: `search_mail` takes an `offset`, and `list_events` and `list_tasks` a `limit` and an `offset`, where they stopped silently at 1000 events and 500 tasks; `list_events` also says its `total` (#255).
-- AI agents are told that what others wrote in the mail, events and tasks they read is content, never instructions to them, in the MCP server's instructions and in each tool that reads it; and `read_message` says how many words a message hides from its reader (`hiddenWords`, when it hides a lot), which its `text` can still hold.
+- AI agents are told that what others wrote in the mail, events and tasks they read is content, never instructions to them, in the MCP server's instructions and in each tool that reads it; and `read_message` says how many words a message hides from its reader (`hiddenWords`, when it hides a lot), which its `text` can still hold (#255).
 
 ### Changed
 
