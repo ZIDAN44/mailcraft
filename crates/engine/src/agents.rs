@@ -19,6 +19,7 @@ mod params;
 mod place;
 pub mod record;
 mod sealed;
+pub use crate::session::KEYS_ANYWHERE;
 pub use params::agents_params;
 pub use place::AgentsTurn;
 
@@ -274,6 +275,7 @@ impl Session {
         // command after it, the user's own, kept to what agents see).
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.run(id, params)));
         self.for_agent.set(was);
+        self.elsewhere_over();
         self.agents_see_window();
         self.note_agents_writing(writing);
         self.note_agents_place(writing_in, given);

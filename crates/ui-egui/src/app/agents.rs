@@ -182,7 +182,7 @@ impl MailApp {
         };
         // Bound to what's selected, open and shown now, run unasked as asked (found in the
         // sixth review): one with nothing open, or no folder shown, is refused saying so.
-        let params = match self.agent_bound(command, params) {
+        let params = match self.agent_bound(command, params).and_then(|p| self.session.agent_keys_ready(command, &p).map(|()| p)) {
             Ok(p) => p,
             Err(e) => return AgentAnswer::Now(Err(e)),
         };
@@ -515,14 +515,16 @@ impl MailApp {
             // What was asked about isn't what it would act on now, or would do (an agent, or the
             // user, changed the message, the Quick Step or the note meanwhile): not run, asked
             // about again as it is (GHSA-j6hp-9m89-5m2c).
+            // Each message it names still there, its folder read again: else refused, never run on another.
+            let ready = self.session.agent_keys_ready(&ask.command, &ask.params);
             let (about, binds) = self.agent_question(&ask.command, &ask.params);
-            if ask.about != about || ask.binds != binds {
+            if ready.is_ok() && (ask.about != about || ask.binds != binds) {
                 let again = AgentAsk { about, binds, changed: true, held_from: None, ..ask };
                 self.ui.agents.asks.insert(0, again);
                 return;
             }
             // As things are now, not as they were when it asked.
-            match self.agent_gate(&ask.command, &ask.params) {
+            match ready.and_then(|()| self.agent_gate(&ask.command, &ask.params)) {
                 Ok(_) => {
                     if always {
                         let _ = self.session.run("options.agentsAlways", &json!({"allow": ask.command}));
@@ -591,7 +593,11 @@ impl MailApp {
                     d["why"] = json!(why);
                 }
                 if c.on_selection {
-                    d["keys"] = json!("the messages it acts on, in the list shown: [key]; else those selected");
+                    d["keys"] = json!(if mailcraft_engine::agents::KEYS_ANYWHERE.contains(&c.id) {
+                        "the messages it acts on, any you read (search_mail, list_messages), in any folder, acted on there: [key]; else those selected"
+                    } else {
+                        "the messages it acts on, in the list shown: [key]; else those selected"
+                    });
                 }
                 d
             })
@@ -787,14 +793,10 @@ impl MailApp {
         }
         let keys = params.get("keys").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str);
         let named: Vec<&str> = text("key").into_iter().chain(keys).collect();
-        for k in named.iter().take(SHOWN) {
-            out.extend(mailcraft_engine::model::MessageKey::from_id(k).and_then(|k| self.described_key(&k)));
-        }
-        // How many more (found in the eighth review: past the fifth, nothing said there were).
-        if named.len() > SHOWN {
-            out.push(tf!("And {count} more", count = named.len() - SHOWN));
-        }
-        if command == "mail.delete" && s.prefs.conversations {
+        out.extend(self.described_named(command, &named));
+        // Mail outside the list is deleted alone, as `with_conversations` leaves it.
+        let in_list = |k: &&str| MessageKey::from_id(k).is_some_and(|k| s.index_of(&k).is_some());
+        if command == "mail.delete" && s.prefs.conversations && named.iter().all(in_list) {
             out.push(tl!("Whole conversations, every message in each").to_string());
         }
         // A list row's button, by its name there (found in the fifteenth review: asked about by

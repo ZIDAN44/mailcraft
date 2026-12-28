@@ -562,8 +562,10 @@ impl Session {
 
     pub(crate) fn after_removal(&mut self, next: Option<MessageKey>) {
         // An AI agent's takes nothing from under the user: what they have open stays open, and
-        // nothing is opened for them (found in the twenty-eighth review).
-        if self.for_agent.get() && self.reading.as_ref().is_none_or(|r| self.listed(&r.key)) {
+        // nothing is opened for them (found in the twenty-eighth review). A message read under
+        // `is:unread` has left the list, and is open still.
+        let open = self.reading.as_ref().map(|r| r.key.clone());
+        if self.for_agent.get() && open.is_none_or(|k| self.listed(&k) || !self.gone_from_folder(&k)) {
             self.selection.clear();
             self.focus = None;
             return;
