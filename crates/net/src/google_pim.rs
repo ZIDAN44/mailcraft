@@ -85,6 +85,7 @@ impl GooglePimClient {
         let resp = http::send(&req)?;
         match resp.status {
             401 => Err(NetError::Auth("Google refused the access token: sign in again".into())),
+            403 if is_quota_refusal(&resp.body) => Err(NetError::Later("Google temporarily rate-limited the request; retrying shortly".into())),
             403 => Err(NetError::Auth("Google refused access: ensure Calendar and People APIs are enabled and granted".into())),
             _ => Ok(resp),
         }
@@ -260,12 +261,55 @@ fn pull_events_for_calendar(client: &GooglePimClient, cal_id: &str) -> Result<(V
     Ok((all, new_sync_token))
 }
 
+fn is_quota_refusal(body: &[u8]) -> bool {
+    let Ok(v) = serde_json::from_slice::<Value>(body) else { return false };
+    let reasons = v
+        .get("error")
+        .and_then(|e| e.get("errors"))
+        .and_then(Value::as_array)
+        .map(|arr| arr.iter().filter_map(|item| item.get("reason").and_then(Value::as_str)).collect::<Vec<_>>())
+        .unwrap_or_default();
+    reasons.iter().any(|r| matches!(*r, "rateLimitExceeded" | "userRateLimitExceeded" | "quotaExceeded" | "dailyLimitExceeded"))
+}
+
 fn push_event(client: &GooglePimClient, stored: &StoredEvent) -> Result<StoredEvent> {
-    let payload = encode_google_event(&stored.event);
-    let existing_id = stored.href.strip_prefix(CAL_HREF_PREFIX).and_then(|r| r.split_once('/')).map(|(_, id)| id);
-    let (method, url) = match existing_id {
-        Some(eid) => ("PUT", format!("{}/calendars/{}/events/{}", client.calendar_base, pct(&stored.calendar), pct(eid))),
-        None => ("POST", format!("{}/calendars/{}/events", client.calendar_base, pct(&stored.calendar))),
+    let mut payload = encode_google_event(&stored.event);
+    let existing = stored.href.strip_prefix(CAL_HREF_PREFIX).and_then(|r| r.split_once('/'));
+    let (method, url) = match existing {
+        Some((src_cal, eid)) if src_cal != stored.calendar => {
+            // Event was moved to another calendar: call Google's events.move endpoint first.
+            let move_url =
+                format!("{}/calendars/{}/events/{}/move?destination={}", client.calendar_base, pct(src_cal), pct(eid), pct(&stored.calendar));
+            let moved = client.send("POST", &move_url, None)?;
+            if !moved.ok() {
+                return Err(NetError::No(format!("move HTTP {}", moved.status)));
+            }
+            let moved_v: Value = serde_json::from_slice(&moved.body).map_err(|e| NetError::Protocol(format!("invalid move response: {e}")))?;
+            let moved_id = moved_v.get("id").and_then(Value::as_str).unwrap_or(eid).to_string();
+            let moved_etag = moved_v.get("etag").and_then(Value::as_str).unwrap_or(&stored.etag).to_string();
+            let patch_url = format!("{}/calendars/{}/events/{}", client.calendar_base, pct(&stored.calendar), pct(&moved_id));
+            let resp = client.send("PATCH", &patch_url, Some(&payload))?;
+            if !resp.ok() {
+                return Err(NetError::No(format!("HTTP {}", resp.status)));
+            }
+            let v: Value = serde_json::from_slice(&resp.body).map_err(|e| NetError::Protocol(format!("invalid event response: {e}")))?;
+            let id = v.get("id").and_then(Value::as_str).unwrap_or(&moved_id);
+            let etag = v.get("etag").and_then(Value::as_str).unwrap_or(&moved_etag).to_string();
+            return Ok(StoredEvent {
+                calendar: stored.calendar.clone(),
+                href: format!("{CAL_HREF_PREFIX}{}/{id}", stored.calendar),
+                etag,
+                event: stored.event.clone(),
+                dirty: false,
+            });
+        }
+        Some((_, eid)) => ("PATCH", format!("{}/calendars/{}/events/{}", client.calendar_base, pct(&stored.calendar), pct(eid))),
+        None => {
+            if !stored.event.uid.is_empty() {
+                payload["iCalUID"] = json!(stored.event.uid);
+            }
+            ("POST", format!("{}/calendars/{}/events", client.calendar_base, pct(&stored.calendar)))
+        }
     };
     let resp = client.send(method, &url, Some(&payload))?;
     if !resp.ok() {
@@ -370,11 +414,20 @@ pub fn parse_google_event(cal_id: &str, v: &Value) -> Option<StoredEvent> {
     let (start, all_day_start) = parse_google_time(v.get("start")?)?;
     let (end, all_day_end) = parse_google_time(v.get("end")?).unwrap_or((start.saturating_add(3600), all_day_start));
     let all_day = all_day_start || all_day_end;
-    let rrule = v
-        .get("recurrence")
-        .and_then(Value::as_array)
-        .and_then(|arr| arr.iter().filter_map(Value::as_str).find_map(|s| s.strip_prefix("RRULE:")))
-        .map(str::to_string);
+    let mut rrule: Option<String> = None;
+    let mut exdates = Vec::new();
+    let mut rdates = Vec::new();
+    if let Some(arr) = v.get("recurrence").and_then(Value::as_array) {
+        for line in arr.iter().filter_map(Value::as_str) {
+            if let Some(r) = line.strip_prefix("RRULE:") {
+                rrule = Some(r.to_string());
+            } else if let Some(rest) = line.strip_prefix("EXDATE") {
+                exdates.extend(parse_recurrence_dates(rest));
+            } else if let Some(rest) = line.strip_prefix("RDATE") {
+                rdates.extend(parse_recurrence_dates(rest));
+            }
+        }
+    }
     let event = CalEvent {
         uid,
         summary: v.get("summary").and_then(Value::as_str).unwrap_or("").to_string(),
@@ -384,6 +437,8 @@ pub fn parse_google_event(cal_id: &str, v: &Value) -> Option<StoredEvent> {
         end,
         all_day,
         rrule,
+        exdates,
+        rdates,
         status: v.get("status").and_then(Value::as_str).unwrap_or("confirmed").to_ascii_uppercase(),
         ..CalEvent::default()
     };
@@ -410,9 +465,18 @@ pub fn encode_google_event(ev: &CalEvent) -> Value {
         "start": start,
         "end": end,
     });
+    let mut recurrence = Vec::new();
     if let Some(rrule) = &ev.rrule {
-        obj["recurrence"] = json!([format!("RRULE:{rrule}")]);
+        recurrence.push(format!("RRULE:{rrule}"));
     }
+    if !ev.exdates.is_empty() {
+        recurrence.push(encode_recurrence_dates("EXDATE", &ev.exdates, ev.all_day));
+    }
+    if !ev.rdates.is_empty() {
+        recurrence.push(encode_recurrence_dates("RDATE", &ev.rdates, ev.all_day));
+    }
+    // Always include `recurrence` (empty array clears stale recurrence on PATCH).
+    obj["recurrence"] = json!(recurrence);
     obj
 }
 
@@ -474,12 +538,16 @@ pub fn parse_google_contact(v: &Value) -> Option<StoredCard> {
 pub fn encode_google_contact(card: &Card) -> Value {
     let emails: Vec<Value> = card.emails.iter().map(|e| json!({ "value": e.value, "type": e.kind })).collect();
     let phones: Vec<Value> = card.phones.iter().map(|p| json!({ "value": p.value, "type": p.kind })).collect();
-    let mut obj = json!({
-        "names": [{
-            "displayName": card.display(),
+    let name_entry = if card.given.trim().is_empty() && card.family.trim().is_empty() {
+        json!({ "unstructuredName": card.display() })
+    } else {
+        json!({
             "givenName": card.given,
             "familyName": card.family,
-        }],
+        })
+    };
+    let mut obj = json!({
+        "names": [name_entry],
         "emailAddresses": emails,
         "phoneNumbers": phones,
     });
@@ -549,6 +617,55 @@ fn format_unix_rfc3339(ts: i64) -> String {
     let min = (sod % 3600) / 60;
     let sec = sod % 60;
     format!("{y:04}-{m:02}-{d:02}T{h:02}:{min:02}:{sec:02}Z")
+}
+
+fn parse_recurrence_dates(after_prop: &str) -> Vec<i64> {
+    let Some((_, value_part)) = after_prop.split_once(':') else { return Vec::new() };
+    value_part.split(',').filter_map(parse_ical_date_or_datetime).collect()
+}
+
+fn parse_ical_date_or_datetime(s: &str) -> Option<i64> {
+    let s = s.trim();
+    if s.len() == 8 && s.bytes().all(|b| b.is_ascii_digit()) {
+        let y: i64 = s.get(0..4)?.parse().ok()?;
+        let m: u32 = s.get(4..6)?.parse().ok()?;
+        let d: u32 = s.get(6..8)?.parse().ok()?;
+        return Some(days_from_civil(y, m, d).saturating_mul(86_400));
+    }
+    if s.len() >= 15 && s.as_bytes().get(8) == Some(&b'T') {
+        let y: i64 = s.get(0..4)?.parse().ok()?;
+        let m: u32 = s.get(4..6)?.parse().ok()?;
+        let d: u32 = s.get(6..8)?.parse().ok()?;
+        let h: i64 = s.get(9..11)?.parse().ok()?;
+        let min: i64 = s.get(11..13)?.parse().ok()?;
+        let sec: i64 = s.get(13..15)?.parse().ok()?;
+        let days = days_from_civil(y, m, d);
+        return Some(days.saturating_mul(86_400).saturating_add(h.saturating_mul(3600)).saturating_add(min.saturating_mul(60)).saturating_add(sec));
+    }
+    None
+}
+
+fn encode_recurrence_dates(prop: &str, dates: &[i64], all_day: bool) -> String {
+    if all_day {
+        let joined: Vec<String> = dates
+            .iter()
+            .map(|&ts| {
+                let (y, m, d) = civil_from_days(ts.div_euclid(86_400));
+                format!("{y:04}{m:02}{d:02}")
+            })
+            .collect();
+        format!("{prop};VALUE=DATE:{}", joined.join(","))
+    } else {
+        let joined: Vec<String> = dates
+            .iter()
+            .map(|&ts| {
+                let (y, m, d) = civil_from_days(ts.div_euclid(86_400));
+                let sod = ts.rem_euclid(86_400);
+                format!("{y:04}{m:02}{d:02}T{:02}{:02}{:02}Z", sod / 3600, (sod % 3600) / 60, sod % 60)
+            })
+            .collect();
+        format!("{prop}:{}", joined.join(","))
+    }
 }
 
 fn format_unix_date(ts: i64) -> String {
@@ -628,6 +745,106 @@ mod tests {
         assert_eq!(card.card.emails[0].value, "ada@example.org");
         let card_enc = encode_google_contact(&card.card);
         assert_eq!(card_enc["names"][0]["givenName"], "Ada");
+    }
+
+    #[test]
+    fn encodes_name_only_contacts_with_unstructured_name() {
+        let name_only = Card { uid: "c2".into(), name: "Acme Support".into(), ..Card::default() };
+        let enc = encode_google_contact(&name_only);
+        assert_eq!(enc["names"][0]["unstructuredName"], "Acme Support");
+        assert!(enc["names"][0].get("displayName").is_none());
+    }
+
+    #[test]
+    fn round_trips_rrule_exdate_and_rdate() {
+        let ev_json = json!({
+            "id": "rec1",
+            "summary": "Daily",
+            "start": { "dateTime": "2026-12-24T09:00:00Z" },
+            "end": { "dateTime": "2026-12-24T09:30:00Z" },
+            "recurrence": [
+                "RRULE:FREQ=DAILY",
+                "EXDATE:20261225T090000Z",
+                "RDATE:20261231T100000Z"
+            ]
+        });
+        let parsed = parse_google_event("primary", &ev_json).unwrap();
+        assert_eq!(parsed.event.exdates.len(), 1);
+        assert_eq!(parsed.event.rdates.len(), 1);
+        let encoded = encode_google_event(&parsed.event);
+        let rec = encoded["recurrence"].as_array().unwrap();
+        assert!(rec.iter().any(|v| v == "RRULE:FREQ=DAILY"));
+        assert!(rec.iter().any(|v| v == "EXDATE:20261225T090000Z"));
+        assert!(rec.iter().any(|v| v == "RDATE:20261231T100000Z"));
+        // Removing recurrence sends empty array so PATCH clears stale values.
+        let mut cleared = parsed.event;
+        cleared.rrule = None;
+        cleared.exdates.clear();
+        cleared.rdates.clear();
+        assert_eq!(encode_google_event(&cleared)["recurrence"], json!([]));
+    }
+
+    #[test]
+    fn treats_quota_403_as_retryable_later_error() {
+        let base = spawn_mock(
+            |_line, _body| {
+                (
+                    403,
+                    json!({
+                        "error": { "errors": [{ "reason": "userRateLimitExceeded" }] }
+                    })
+                    .to_string(),
+                )
+            },
+            1,
+        );
+        let client = GooglePimClient::with_bases("tok", &base, &base).unwrap();
+        let err = client.get_json(&format!("{base}/users/me/calendarList")).unwrap_err();
+        assert!(matches!(err, NetError::Later(_)), "expected NetError::Later, got {err:?}");
+    }
+
+    #[test]
+    fn pushes_create_with_ical_uid_patch_on_edit_and_move_on_calendar_change() {
+        use std::sync::{Arc, Mutex};
+        let seen = Arc::new(Mutex::new(Vec::<(String, String)>::new()));
+        let seen_c = seen.clone();
+        let base = spawn_mock(
+            move |line, body| {
+                seen_c.lock().unwrap().push((line.clone(), body.clone()));
+                if line.starts_with("POST /calendars/calA/events ") {
+                    (200, json!({ "id": "srv1", "etag": "\"v1\"" }).to_string())
+                } else if line.starts_with("PATCH /calendars/calA/events/srv1 ") {
+                    (200, json!({ "id": "srv1", "etag": "\"v2\"" }).to_string())
+                } else if line.starts_with("POST /calendars/calA/events/srv1/move?destination=calB ") {
+                    (200, json!({ "id": "srv1", "etag": "\"v3\"" }).to_string())
+                } else if line.starts_with("PATCH /calendars/calB/events/srv1 ") {
+                    (200, json!({ "id": "srv1", "etag": "\"v4\"" }).to_string())
+                } else {
+                    (404, "{}".into())
+                }
+            },
+            4,
+        );
+        let client = GooglePimClient::with_bases("tok", &base, &base).unwrap();
+        let ev = CalEvent { uid: "local-uid-1".into(), summary: "Hello".into(), start: 1_800_000_000, end: 1_800_003_600, ..Default::default() };
+        let created = push_event(&client, &StoredEvent { calendar: "calA".into(), event: ev.clone(), dirty: true, ..Default::default() }).unwrap();
+        assert_eq!(created.href, "gcal:calA/srv1");
+
+        let mut edited = created.clone();
+        edited.event.summary = "Updated".into();
+        let patched = push_event(&client, &edited).unwrap();
+        assert_eq!(patched.etag, "\"v2\"");
+
+        let mut moved = patched;
+        moved.calendar = "calB".into();
+        let moved_res = push_event(&client, &moved).unwrap();
+        assert_eq!(moved_res.href, "gcal:calB/srv1");
+
+        let log = seen.lock().unwrap();
+        assert!(log[0].1.contains("\"iCalUID\":\"local-uid-1\""), "create must send iCalUID: {}", log[0].1);
+        assert!(log[1].0.starts_with("PATCH /calendars/calA/events/srv1 "), "edit must use PATCH: {}", log[1].0);
+        assert!(!log[1].1.contains("iCalUID"), "edit must not overwrite iCalUID: {}", log[1].1);
+        assert!(log[2].0.contains("/move?destination=calB"), "move must use move endpoint: {}", log[2].0);
     }
 
     #[test]
