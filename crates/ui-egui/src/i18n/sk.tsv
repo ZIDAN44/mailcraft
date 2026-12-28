@@ -2948,7 +2948,7 @@ count	occurrences	opakovaní
 	Show the number of unread messages	Zobraziť počet neprečítaných správ
 	Show the number of all messages	Zobraziť počet všetkých správ
 	What the folder pane counts	Čo počíta tabla priečinkov
-	Looking through the Inbox…	Prehľadáva sa doručená pošta…
+	Looking through the Inbox…	Prehľadáva sa Doručená pošta…
 	Your browser opens to sign in as {email}.	Otvorí sa prehliadač na prihlásenie ako {email}.
 	Copy to new event	Kopírovať do novej udalosti
 	Add a directory	Pridať adresár
@@ -2968,7 +2968,7 @@ count	occurrences	opakovaní
 	People in “{name}” are no longer found from MailCraft. Nothing changes in the directory itself.	MailCraft už nenájde ľudí z adresára „{name}“. V samotnom adresári sa nič nezmení.
 	Search base (optional)	Základ hľadania (voliteľné)
 	Search base: {base}	Základ hľadania: {base}
-	Left empty: where the server says people are	Ak je prázdne: tam, kde sú ľudia podľa servera
+	Left empty: where the server says people are	Ak zostane prázdne, použije sa miesto, ktoré uvádza server
 	Directory server (LDAP)	Server adresára (LDAP)
 	Without encryption, others on the network can see whom you look up and change what the directory answers.	Bez šifrovania môžu iní v sieti vidieť, koho hľadáte, a zmeniť odpovede adresára.
 	The directory answered, and people were found in it.	Adresár odpovedal a našli sa v ňom ľudia.
@@ -2981,7 +2981,7 @@ count	occurrences	opakovaní
 	not encrypted	nešifrované
 	not searched: your organisation requires encryption	neprehľadáva sa: vaša organizácia vyžaduje šifrovanie
 	The directory doesn't say where its people are: fill in the search base	Adresár neuvádza, kde sú jeho ľudia: vyplňte základ hľadania
-	give the server's name alone, such as ldap.example.org	Zadajte iba názov servera, napríklad ldap.example.org
+	give the server's name alone, such as ldap.example.org	zadajte iba názov servera, napríklad ldap.example.org
 	type the directory's password	zadajte heslo adresára
 	Type the user name the directory asks for	Zadajte používateľské meno, ktoré adresár vyžaduje
 	Give a port from 1 to 65535	Zadajte port od 1 do 65535
@@ -3028,7 +3028,7 @@ count	occurrences	opakovaní
 	Sign-in	Prihlásenie
 	Signed in with Kerberos, or NTLM where there's none: your password itself is never sent.	Prihlasuje sa cez Kerberos, alebo cez NTLM, kde nie je: samotné heslo sa nikdy neposiela.
 	User name and password	Používateľské meno a heslo
-	Windows account	Účet Windows
+	Windows account	Konto Windows
 	Enter the password for {file}.	Zadajte heslo súboru {file}.
 	File password	Heslo súboru
 	Other servers	Ďalšie servery
@@ -3049,7 +3049,7 @@ count	occurrences	opakovaní
 	Choose a certificate to sign in with	Vybrať certifikát na prihlásenie
 	choose the certificate the directory is signed in to with	vyberte certifikát, ktorým sa prihlasuje do adresára
 	a certificate signs in only over an encrypted connection: choose SSL/TLS or STARTTLS	certifikát prihlasuje iba cez šifrované pripojenie: vyberte SSL/TLS alebo STARTTLS
-	type the user name of your Windows account	zadajte používateľské meno svojho účtu Windows
+	type the user name of your Windows account	zadajte používateľské meno svojho konta Windows
 	that certificate isn't one for signing in to servers	tento certifikát nie je určený na prihlasovanie k serverom
 	the search filter is too long	vyhľadávací filter je príliš dlhý
 	the search filter has too many brackets inside one another	vyhľadávací filter má priveľa vnorených zátvoriek
@@ -3127,8 +3127,8 @@ count	occurrences	opakovaní
 	Ran without asking you	Spustené bez opýtania
 	Kept for 30 days on this computer, without the text they wrote or read	Uchované 30 dní v tomto počítači, bez textu, ktorý napísali alebo prečítali
 	Since MailCraft started, {when}	Od spustenia MailCraftu, {when}
-	{when}, with MailCraft closed	{when}, so zatvoreným MailCraftom
-	Your organisation set this account up for you.	Vaša organizácia vám nastavila tento účet.
+	{when}, with MailCraft closed	{when}, pri zatvorenom MailCrafte
+	Your organisation set this account up for you.	Vaša organizácia vám nastavila toto konto.
 	Move to another heading	Presunúť pod iný nadpis
 	Redo (Ctrl+Y)	Znova (Ctrl+Y)
 	Ctrl+Z	Ctrl+Z
@@ -3146,7 +3146,7 @@ count	occurrences	opakovaní
 	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Odpoveď na správu v niektorom z vašich priečinkov ide do toho priečinka, nie do priečinka Odoslaná pošta. Odpovede na správy v priečinku Doručená pošta zostávajú v priečinku Odoslaná pošta.
 	Save draft as PDF	Uložiť koncept ako PDF
 	Hide empty calendars and contacts on this computer	Skryť prázdne kalendáre a kontakty v tomto počítači
-	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Účet, ktorého server neuchováva kalendár ani kontakty, zobrazí vlastné, keď v nich niečo je, alebo ak ich žiadny účet neuchováva na serveri.
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Konto, ktorého server neuchováva kalendár ani kontakty, zobrazí vlastné, keď v nich niečo je, alebo ak ich žiadne konto neuchováva na serveri.
 	Add an address book…	Pridať adresár…
 	Copy to another account…	Kopírovať do iného konta…
 	Copy folder to another account	Kopírovať priečinok do iného konta
