@@ -35,6 +35,8 @@ const TASKS_MAX: usize = 500;
 const REFERENCES_MAX: usize = 50;
 /// The most messages one `read_messages` call reads.
 const KEYS_MAX: usize = 20;
+/// The most characters its keys hold together: far more than twenty messages' take.
+const KEYS_CHARS_MAX: usize = 20_000;
 /// The longest a span of days asked for the calendar may be.
 const DAYS_MAX: i64 = 366;
 
@@ -632,42 +634,43 @@ impl Session {
         self.agent_message_of(text(args, "key").ok_or("say which message (its key)")?)
     }
 
-    /// The messages `keys` name, in that order, each once and as [`Session::agent_message_of`]
-    /// reads it: one that can't be read is its key and why, beside the others. They hold
-    /// [`TEXT_MAX`] characters between them, recipients and files' names too (a message can have
-    /// any number): the first is read whatever it holds, and from the first one that no longer
-    /// fits, the keys left are `notRead`.
+    /// The messages `keys` name, in that order, each once (however its key is spelt) and as
+    /// [`Session::agent_message_of`] reads it: one that can't be read is its key and why, beside
+    /// the others. They hold [`TEXT_MAX`] characters between them, recipients, files' names and
+    /// what can't be read too (a message can have any number): the first message is read whatever
+    /// it holds, and from the first one that no longer fits, the keys left are `notRead`.
     fn agent_messages_read(&mut self, args: &Value) -> Result<Value, String> {
         let keys = args.get("keys").and_then(Value::as_array).filter(|k| !k.is_empty()).ok_or("say which messages (their keys)")?;
         if keys.len() > KEYS_MAX {
             return Err(format!("at most {KEYS_MAX} messages in one call, not {}", keys.len()));
         }
+        // What can't be read and what's left say their keys again: of any length, so would the answer be.
+        if keys.iter().map(|k| k.to_string().chars().count()).sum::<usize>() > KEYS_CHARS_MAX {
+            return Err(format!("the keys are too long: at most {KEYS_CHARS_MAX} characters together"));
+        }
         let (mut messages, mut not_read, mut seen) = (Vec::new(), Vec::new(), std::collections::HashSet::new());
-        let mut spent = None;
+        let (mut spent, mut read_one) = (0usize, false);
         for k in keys {
-            let Some(id) = k.as_str().map(str::trim).filter(|s| !s.is_empty()) else {
-                messages.push(json!({"key": k, "error": "say which message (its key)"}));
-                continue;
-            };
-            if !seen.insert(id) {
+            let id = k.as_str().map(str::trim).filter(|s| !s.is_empty());
+            let key = id.map_or_else(|| k.clone(), |id| json!(id));
+            if id.is_some_and(|id| !seen.insert(MessageKey::from_id(id).map_or_else(|| id.to_string(), |k| k.to_id()))) {
                 continue;
             }
             if !not_read.is_empty() {
-                not_read.push(id);
+                not_read.push(key);
                 continue;
             }
-            match self.agent_message_of(id) {
-                Ok(m) => {
-                    let holds = spent.unwrap_or(0usize).saturating_add(m.to_string().chars().count());
-                    if spent.is_some() && holds > TEXT_MAX {
-                        not_read.push(id);
-                    } else {
-                        spent = Some(holds);
-                        messages.push(m);
-                    }
-                }
-                Err(e) => messages.push(json!({"key": id, "error": e})),
+            let read = id.ok_or_else(|| "say which message (its key)".to_string()).and_then(|id| self.agent_message_of(id));
+            let first = read.is_ok() && !read_one;
+            let item = read.unwrap_or_else(|e| json!({"key": key, "error": e}));
+            let holds = spent.saturating_add(item.to_string().chars().count());
+            if holds > TEXT_MAX && !first {
+                not_read.push(key);
+                continue;
             }
+            spent = holds;
+            read_one |= first;
+            messages.push(item);
         }
         let mut answer = json!({"messages": messages});
         if !not_read.is_empty() {

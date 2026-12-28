@@ -136,3 +136,55 @@ fn read_messages_counts_the_recipients_too() {
     assert_eq!(r["messages"].as_array().map(Vec::len), Some(1), "{}", r.to_string().len());
     assert_eq!(r["notRead"], json!([keys[1], keys[2]]));
 }
+
+/// Everything of a message counts, its files' names as well as its text.
+#[test]
+fn read_messages_counts_the_files_names_too() {
+    let mut s = sample_session("agents-several-files");
+    let keys = inbox_keys(&mut s, 2);
+    let store = s.store.clone().unwrap();
+    let files: String = (0..400).map(|n| format!("--b\r\nContent-Type: application/zip; name=\"{n}{}.zip\"\r\n\r\nx\r\n", "a".repeat(200))).collect();
+    for key in &keys {
+        let key = mailcraft_model::MessageKey::from_id(key).unwrap();
+        let raw = format!("Subject: Files\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n{files}--b--\r\n");
+        store.write_body(&key, raw.as_bytes()).unwrap();
+    }
+    let r = s.agent_read("read_messages", &json!({"keys": keys})).unwrap();
+    assert_eq!(r["messages"].as_array().map(Vec::len), Some(1), "{}", r.to_string().len());
+    assert_eq!(r["notRead"], json!([keys[1]]));
+}
+
+/// A key's numbers can be spelt more than one way (`042`, `+42`): it's still one message.
+#[test]
+fn read_messages_reads_a_key_spelt_two_ways_once() {
+    let mut s = sample_session("agents-several-spelt");
+    let key = inbox_keys(&mut s, 1).remove(0);
+    let [account, validity, uid, folder] = key.splitn(4, ':').collect::<Vec<_>>().try_into().unwrap();
+    let other = format!("{account}:{validity}:00{uid}:{folder}");
+    assert_eq!(s.agent_read("read_message", &json!({"key": other})).unwrap()["key"], json!(key), "the same message");
+    let r = s.agent_read("read_messages", &json!({"keys": [key, other]})).unwrap();
+    assert_eq!((r["messages"].as_array().map(Vec::len), r.get("notRead")), (Some(1), None), "{r}");
+}
+
+/// What can't be read says its key again, and so does what's left: they count too, and keys of
+/// any length made an answer of any size.
+#[test]
+fn read_messages_counts_what_cant_be_read_and_refuses_keys_too_long() {
+    let mut s = sample_session("agents-several-long-keys");
+    let key = inbox_keys(&mut s, 1).remove(0);
+    let store = s.store.clone().unwrap();
+    let body = format!("Subject: Long\r\n\r\n{}", "a".repeat(crate::agents::TEXT_MAX - 2_000));
+    store.write_body(&mailcraft_model::MessageKey::from_id(&key).unwrap(), body.as_bytes()).unwrap();
+    let bad = "x".repeat(1_500);
+    let r = s.agent_read("read_messages", &json!({"keys": [key, bad]})).unwrap();
+    assert_eq!((r["messages"].as_array().map(Vec::len), &r["notRead"]), (Some(1), &json!([bad])), "{}", r.to_string().len());
+    // Asked for again, it's told; and before the message, both are.
+    let r = s.agent_read("read_messages", &json!({"keys": r["notRead"]})).unwrap();
+    assert!(r["messages"][0]["error"].is_string() && r.get("notRead").is_none());
+    let r = s.agent_read("read_messages", &json!({"keys": [bad, key]})).unwrap();
+    assert_eq!((r["messages"].as_array().map(Vec::len), r.get("notRead")), (Some(2), None), "{}", r.to_string().len());
+
+    let long: Vec<String> = (0..20).map(|n| format!("{n}{}", "x".repeat(6_000))).collect();
+    let refused = s.agent_read("read_messages", &json!({"keys": long})).unwrap_err();
+    assert!(refused.contains("too long") && refused.len() < 200, "{refused}");
+}
