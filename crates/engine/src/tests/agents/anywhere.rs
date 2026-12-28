@@ -271,3 +271,47 @@ fn read_or_unread_goes_by_the_first_named_wherever_the_window_is() {
         assert!(held(&mut s, SHORT, &m1).unwrap().flags.seen && held(&mut s, SHORT, &m2).unwrap().flags.seen, "{shown}");
     }
 }
+
+/// Mail elsewhere isn't looked for over the whole list shown, message by message: with a folder of
+/// tens of thousands shown, a couple of thousand of them held the window up for seconds.
+#[test]
+fn mail_elsewhere_isnt_looked_for_over_the_whole_list() {
+    let (mut s, [k1, k2, k3]) = setup("agents-anywhere-scans");
+    let keys = json!([k1.to_id(), k2.to_id(), k3.to_id()]);
+    let before = s.nav.scans();
+    s.agent_keys_ready("mail.move", &json!({"keys": keys, "folder": "Archive"})).unwrap();
+    assert_eq!(s.as_agent().known_summary(&k1).map(|m| m.key.clone()), Some(k1));
+    assert_eq!(s.nav.scans(), before, "checked before it's asked about");
+    for (id, params) in [
+        ("mail.flag", json!({"keys": keys, "on": true})),
+        ("mail.toggleRead", json!({"keys": keys})),
+        ("mail.categorize", json!({"keys": keys, "keyword": "work"})),
+        ("mail.copy", json!({"keys": keys, "folder": "Archive"})),
+        ("mail.move", json!({"keys": keys, "folder": "Archive"})),
+    ] {
+        let before = s.nav.scans();
+        s.run_for_agent(id, &params).unwrap();
+        assert_eq!(s.nav.scans(), before, "{id}");
+    }
+    // In the folder shown, kept out of the list by its filter.
+    s.run("list.filter", &json!({"value": "unread"})).unwrap();
+    let read: Vec<String> = s.folder_state("sample", "INBOX").messages.iter().filter(|m| m.flags.seen).map(|m| m.key.to_id()).collect();
+    assert!(!read.is_empty() && !s.list.is_empty());
+    let before = s.nav.scans();
+    s.run_for_agent("mail.flag", &json!({"keys": read, "on": true})).unwrap();
+    assert_eq!(s.nav.scans(), before, "filtered");
+}
+
+/// Checking an agent's keys leaves the user's commands theirs, and an account kept from agents is
+/// refused though no agent's command is running.
+#[test]
+fn checking_keys_leaves_the_users_commands_theirs() {
+    let (mut s, [k1, ..]) = setup("agents-anywhere-theirs");
+    let gone = MessageKey { uid: 999_999, ..k1.clone() };
+    s.agent_keys_ready("mail.flag", &json!({"keys": [k1.to_id()]})).unwrap();
+    assert!(s.agent_keys_ready("mail.flag", &json!({"keys": [gone.to_id()]})).is_err());
+    assert!(!s.for_agent.get());
+    s.run("options.agentsAccount", &json!({"account": "sample", "on": false})).unwrap();
+    assert!(!s.for_agent.get());
+    assert!(s.agent_keys_ready("mail.flag", &json!({"keys": [k1.to_id()]})).is_err(), "kept from agents, whoever checks");
+}

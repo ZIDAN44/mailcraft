@@ -153,7 +153,7 @@ impl Session {
     /// say whose folder it goes to (one account's mail went to another's server, unsaid). Each is kept as it's found: reading the next
     /// folder can let go of one read before, so each folder's are found together.
     pub(crate) fn found_elsewhere(&mut self, id: &str, params: &Value, keys: &[MessageKey]) -> Result<HashMap<MessageKey, SharedSummary>, CmdError> {
-        let mut unlisted: Vec<&MessageKey> = keys.iter().filter(|k| self.index_of(k).is_none()).collect();
+        let mut unlisted: Vec<&MessageKey> = keys.iter().filter(|k| !self.listed(k)).collect();
         if !unlisted.is_empty() && keys.iter().all(|k| k.folder == OUTBOX) {
             return Err(CmdError::Params("`keys`: the Outbox's messages are named with the Outbox shown (folder.outbox first)".into()));
         }
@@ -176,8 +176,9 @@ impl Session {
         let mut found = HashMap::with_capacity(unlisted.len());
         for k in unlisted {
             let none = || CmdError::Params(format!("`keys`: `{}` names no message an AI agent reads", k.to_id()));
-            // An account kept from agents is told apart from no message by nothing.
-            if !self.reaches(&k.account) || self.folder(&k.account, &k.folder).is_none() {
+            // An account kept from agents is told apart from no message by nothing. Asked of the
+            // account, not of who runs this ([`Session::reaches`]): it's always for an agent.
+            if !self.agent_sees(&k.account) || self.folder(&k.account, &k.folder).is_none() {
                 return Err(none());
             }
             self.folders_ready(&[(k.account.clone(), k.folder.clone())])?;
@@ -199,12 +200,10 @@ impl Session {
         }
         let named = params.get("keys").and_then(Value::as_array).into_iter().flatten();
         let keys: Vec<MessageKey> = named.filter_map(Value::as_str).filter_map(MessageKey::from_id).collect();
-        let was = self.for_agent.replace(true);
-        let found = self.found_elsewhere(id, params, &keys);
-        self.for_agent.set(was);
-        found.map_err(|e| e.to_string())?;
+        self.found_elsewhere(id, params, &keys).map_err(|e| e.to_string())?;
         // A folder read after another can let go of it: each named as it's kept.
-        if keys.iter().any(|k| self.known_summary(k).is_none()) {
+        let s = self.as_agent();
+        if keys.iter().any(|k| s.known_summary(k).is_none()) {
             return Err("`keys`: their folders hold too much mail to name each message at once: name those of fewer folders".into());
         }
         Ok(())
