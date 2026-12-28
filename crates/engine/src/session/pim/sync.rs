@@ -455,7 +455,8 @@ fn merge_task_lists(
     kept: &HashSet<&str>,
     refused: &HashSet<&str>,
 ) {
-    for t in p.tasks.iter_mut().filter(|t| !t.list.is_empty() && refused.contains(t.task.uid.as_str())) {
+    // Not one moved to another list since: it has no item there yet, and is still to be made.
+    for t in p.tasks.iter_mut().filter(|t| !t.list.is_empty() && !t.href.is_empty() && refused.contains(t.task.uid.as_str())) {
         t.dirty = false;
     }
     let listed: HashSet<&str> = lists.iter().map(|l| l.id.as_str()).collect();

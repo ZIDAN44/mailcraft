@@ -156,7 +156,9 @@ messages with strings get stable numbers in their place, used as UIDs under UIDV
     longer.
   - Calendars and contacts are mapped to MailCraft's PIM model. Microsoft To Do task lists and
     their tasks are read and written through the `/todo` endpoints, with the delegated
-    `Tasks.ReadWrite` permission.
+    `Tasks.ReadWrite` permission. What To Do does with a task's days and repeat, which Graph's
+    docs don't say, is in `graph_pim/tasks/days.rs`: a task changed here is read first, and its
+    days and repeat are sent only when they differ from those there.
 - **EWS** (`crates/net/src/exchange/ews.rs`), Exchange Web Services, serves on-premises Exchange
   2010 SP2 and later.
   - It signs in with NTLMv2 (Windows sign-in) or Basic, and finds the server with Autodiscover.

@@ -233,6 +233,8 @@ pub struct Data {
     /// Microsoft's documentation allows).
     pub delta_gone_status: Option<u16>,
     pub delta_refused: bool,
+    /// A To Do task's repeat, sent to one already there, fails on the server.
+    pub todo_repeats_down: bool,
     /// The bearer token and headers of the request being answered.
     bearer: String,
     headers: Vec<(String, String)>,
@@ -667,3 +669,4 @@ mod directory;
 mod mail;
 #[cfg(test)]
 mod tests;
+mod todo;

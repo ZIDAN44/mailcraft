@@ -69,7 +69,7 @@ impl Session {
             // Let go of since (a change saved to disk read it again): built again from disk.
             let Some(st) = self.cache.get(&(a.to_string(), f.to_string())) else { return false };
             for m in st.messages.iter().filter(|m| uids.contains(&m.key.uid)) {
-                match self.index_of(&m.key) {
+                match self.place_of(&m.key) {
                     Some(i) => changed.push((i, SharedSummary::clone(m))),
                     // Let in by the filter now: where it goes is the list's to work out.
                     None if filtered && !m.flags.deleted && self.filter_keeps(filter, m) => return false,

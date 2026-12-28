@@ -43,6 +43,15 @@ pub struct ListedTask<'a> {
     pub at: usize,
 }
 
+impl<'a> ListedTask<'a> {
+    /// What puts those that tie (a task in two accounts) in one order too: the accounts come in none
+    /// of their own, and an agent reads the tasks a page at a time. Borrowed (the uid was copied for
+    /// every task, every frame).
+    fn last(&self) -> (&'a str, &'a str, &'a str) {
+        (self.task.uid.as_str(), self.account, self.list)
+    }
+}
+
 /// How tasks are listed (Outlook's Arrange by for tasks). Done ones go last whichever it is.
 /// Those but A to Z and Last changed put them under headings, as Outlook's do (issue #325):
 /// [`Session::task_lines`].
@@ -191,16 +200,29 @@ impl Session {
         // No due day sorts after every due day.
         let due = |r: &ListedTask<'_>| r.task.due.unwrap_or(i64::MAX);
         let rank = |r: &ListedTask<'_>| std::cmp::Reverse(r.task.priority);
-        // The uid borrowed (it was copied for every task, every frame).
         match self.prefs.tasks_order {
             // Under their headings, by due day ([`Session::task_lines`]).
             TasksOrder::Due | TasksOrder::Categories | TasksOrder::Status | TasksOrder::List => {
-                out.sort_by_cached_key(|r| (r.task.is_done(), due(r), rank(r), title(r), r.task.uid.as_str()))
+                out.sort_by_cached_key(|r| (r.task.is_done(), due(r), rank(r), title(r), r.last()))
             }
-            TasksOrder::Priority => out.sort_by_cached_key(|r| (r.task.is_done(), rank(r), due(r), title(r), r.task.uid.as_str())),
-            TasksOrder::Title => out.sort_by_cached_key(|r| (r.task.is_done(), title(r), r.task.uid.as_str())),
-            TasksOrder::Modified => out.sort_by_key(|r| (r.task.is_done(), std::cmp::Reverse(r.task.modified), r.task.uid.as_str())),
+            TasksOrder::Priority => out.sort_by_cached_key(|r| (r.task.is_done(), rank(r), due(r), title(r), r.last())),
+            TasksOrder::Title => out.sort_by_cached_key(|r| (r.task.is_done(), title(r), r.last())),
+            TasksOrder::Modified => out.sort_by_key(|r| (r.task.is_done(), std::cmp::Reverse(r.task.modified), r.last())),
         }
+        out
+    }
+
+    /// Every task matching a search, for AI agents: whatever the window shows (its view, the task
+    /// list shown alone), which an agent would take for all there are. In one order however the
+    /// window arranges them ([`ListedTask::last`]), so they can be read a part at a time:
+    /// done ones last, by due day.
+    pub(crate) fn tasks_in_any_view(&self, query: &str) -> Vec<ListedTask<'_>> {
+        let mut out = self.tasks_where(query, |_| true);
+        out.sort_by_cached_key(|r| {
+            let due = r.task.due.unwrap_or(i64::MAX);
+            let title = r.task.title.trim().to_lowercase();
+            (r.task.is_done(), due, std::cmp::Reverse(r.task.priority), title, r.last())
+        });
         out
     }
 
@@ -247,22 +269,26 @@ impl Session {
     /// The tasks a search finds, of the view shown (done ones left out when the list hides
     /// them), in no order; of the task list shown alone, when one is.
     fn tasks_matching(&self, query: &str) -> Vec<ListedTask<'_>> {
-        let words: Vec<String> = fold_all(query).split(' ').filter(|w| !w.is_empty()).map(str::to_string).collect();
         let view = self.prefs.tasks_view;
         let hide_done = self.prefs.tasks_hide_done && view == TasksView::All;
         let today = mailcraft_model::dates::today(&self.clock);
         let only = self.shown_task_list();
+        self.tasks_where(query, |t| only.is_none_or(|l| t.list == l) && !(hide_done && t.task.is_done()) && view.shows(&t.task, today))
+    }
+
+    /// The tasks a search finds, of those `keep` takes, in no order.
+    fn tasks_where(&self, query: &str, keep: impl Fn(&StoredTask) -> bool) -> Vec<ListedTask<'_>> {
+        let words: Vec<String> = fold_all(query).split(' ').filter(|w| !w.is_empty()).map(str::to_string).collect();
         self.pim
             .iter()
             .filter(|(a, _)| self.reaches(a))
             .flat_map(|(a, p)| {
-                p.tasks
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, t)| only.is_none_or(|l| t.list == l))
-                    .filter(move |(_, t)| !(hide_done && t.task.is_done()) && view.shows(&t.task, today))
-                    .filter(|(_, t)| task_matches(&t.task, &words))
-                    .map(|(at, t)| ListedTask { account: a, list: &t.list, task: &t.task, at })
+                p.tasks.iter().enumerate().filter(|(_, t)| keep(t) && task_matches(&t.task, &words)).map(|(at, t)| ListedTask {
+                    account: a,
+                    list: &t.list,
+                    task: &t.task,
+                    at,
+                })
             })
             .collect()
     }
@@ -522,6 +548,11 @@ impl Session {
         Ok(serde_json::json!({"uid": uid, "account": account}))
     }
 
+    /// Whether an account's task list is one of Microsoft To Do's.
+    fn in_to_do(&self, account: &str, list: &str) -> bool {
+        !list.is_empty() && self.account(account).is_some_and(|a| a.config.graph.is_some())
+    }
+
     /// Change a task.
     pub fn update_task(&mut self, uid: &str, change: impl FnOnce(&mut Task)) -> CmdResult {
         let account = self.task_account(uid)?;
@@ -530,6 +561,7 @@ impl Session {
         self.task_whole(uid)?;
         let now = self.clock.now;
         let remote = self.tasks_sync(&account) || !list.is_empty();
+        let to_do = self.in_to_do(&account, &list);
         let p = self.pim_mut(&account);
         let Some(stored) = p.tasks.iter_mut().find(|t| t.task.uid == uid) else { return Err(CmdError::Params(format!("no task `{uid}`"))) };
         let before = stored.task.clone();
@@ -538,6 +570,13 @@ impl Session {
         t.uid = before.uid.clone();
         check_task(&t, Some(&before))?;
         tidy(&mut t, now);
+        if to_do
+            && t.rrule == before.rrule
+            && let Some((from, day)) = before.due.or(before.start).zip(t.due.or(t.start)).filter(|(from, day)| from != day)
+            && let Some(rule) = t.rrule.as_deref().and_then(|rule| rule_moved(rule, from, day))
+        {
+            t.rrule = Some(rule);
+        }
         if t == before {
             return Ok(serde_json::json!({"uid": uid, "changed": false}));
         }
@@ -554,8 +593,12 @@ impl Session {
     pub fn complete_task(&mut self, uid: &str, done: bool) -> CmdResult {
         let Some(r) = self.find_task(uid) else { return Err(CmdError::Params(format!("no task `{uid}`"))) };
         let now = self.clock.now;
+        let to_do = self.in_to_do(&r.account, &r.list);
         let next = match (&r.task.rrule, r.task.due.or(r.task.start)) {
-            (Some(rule), Some(from)) if done && !r.task.is_done() => next_due(rule, from).zip(count_down(rule)),
+            (Some(rule), Some(from)) if done && !r.task.is_done() => {
+                let rule = if to_do { or_months_last(rule, from) } else { rule.clone() };
+                next_due(&rule, from).zip(count_down(&rule))
+            }
             _ => None,
         };
         let Some((next, rule)) = next else { return self.update_task(uid, |t| t.set_done(done, now)) };
@@ -688,14 +731,44 @@ impl Session {
 
 /// The day a repeating task is next due after `from` (a day), by its rule.
 fn next_due(rule: &str, from: i64) -> Option<i64> {
-    let e = CalEvent {
-        uid: "next".into(),
-        start: from,
-        end: from.saturating_add(86_400),
-        all_day: true,
-        rrule: Some(rule.to_string()),
-        ..Default::default()
-    };
-    let after = from.saturating_add(86_400);
-    ical::occurrences(&[e], after, after.saturating_add(NEXT_WITHIN)).into_iter().map(|o| o.start).find(|s| *s >= after)
+    first_due(rule, from, from.saturating_add(86_400))
+}
+
+/// The first day from `after` on that a rule from `start` has (both days).
+fn first_due(rule: &str, start: i64, after: i64) -> Option<i64> {
+    due_days(rule, start, after).into_iter().find(|s| *s >= after)
+}
+
+/// The days a rule from `start` has from `after` on, as far as they're looked for.
+fn due_days(rule: &str, start: i64, after: i64) -> Vec<i64> {
+    let e =
+        CalEvent { uid: "next".into(), start, end: start.saturating_add(86_400), all_day: true, rrule: Some(rule.to_string()), ..Default::default() };
+    ical::occurrences(&[e], after, after.saturating_add(NEXT_WITHIN)).into_iter().map(|o| o.start).collect()
+}
+
+/// To Do's "every month" from `day`: from a 29th to 31st, that day or a shorter month's last, as
+/// it's read from there (`rrule_of` in `net`). Said by itself, it skips the months without it.
+fn or_months_last(rule: &str, day: i64) -> String {
+    let (_, _, date) = mailcraft_model::dates::civil_from_days(day.div_euclid(86_400));
+    if date < 29 || rule.split(';').any(|part| part.starts_with("BY")) {
+        return rule.to_string();
+    }
+    let days = (28..=date).map(|d| d.to_string()).collect::<Vec<_>>().join(",");
+    rule.replacen("FREQ=MONTHLY", &format!("FREQ=MONTHLY;BYMONTHDAY={days};BYSETPOS=-1"), 1)
+}
+
+/// The repeat of a To Do task moved from a day to `day`, when it's another one there. "Every week"
+/// is To Do's "every Wednesday" for a task due on one, and "every month" from a 29th to 31st that
+/// day or a shorter month's last (`rrule_of` in `net`): kept, those took a task moved to another
+/// day on to the next Wednesday, or the month's end. It's settled here, where the move is: what's
+/// sent, and sent again after a failure, is then the task as it is.
+fn rule_moved(rule: &str, from: i64, day: i64) -> Option<String> {
+    let has = |start: &str| rule.split(';').any(|part| part.starts_with(start));
+    let plain = rule.split(';').filter(|part| !part.starts_with("BY")).collect::<Vec<_>>().join(";");
+    if plain == rule || first_due(rule, day, day) == Some(day) {
+        return None;
+    }
+    let months_end = has("BYMONTHDAY=28,29") && has("BYSETPOS=-1");
+    // Or for the task's own day alone: the same days without saying it.
+    (months_end || due_days(rule, from, from) == due_days(&plain, from, from)).then_some(plain)
 }

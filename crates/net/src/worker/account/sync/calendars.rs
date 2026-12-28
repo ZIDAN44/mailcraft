@@ -23,7 +23,7 @@ impl Worker {
         if matches!(self.conn, Some(Conn::Graph(_))) {
             let pim = self.pim_taken_in();
             let Some(Conn::Graph(c)) = &self.conn else { return };
-            let read = crate::graph_pim::sync(c, &pim, now());
+            let read = crate::graph_pim::sync(c, &pim, now(), system_zone());
             self.exchange_read(read, &pim);
             return;
         }
