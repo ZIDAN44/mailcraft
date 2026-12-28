@@ -57,7 +57,7 @@ sspi = { version = "0.24.0", default-features = false }
 # The messages sspi makes, for one it writes wrong (`exchange/kerberos/binding.rs`): the versions
 # it's on, not newer ones beside them.
 picky-asn1-der = "0.5"
-picky-krb = "0.13.3"
+picky-krb = "0.14.0"
 secrecy = "0.10"
 log = { workspace = true }
 thiserror = { workspace = true }
