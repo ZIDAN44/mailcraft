@@ -3159,3 +3159,48 @@ letter	Sun	Ne
 	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft nije dao pristup MailCraftu. Ako je na njegovoj stranici pisalo da je potrebno odobrenje administratora, administrator vaše organizacije najprije mora odobriti MailCraft.
 	Sign-in needed	Potrebna je prijava
 	{email}: the directory can't be searched: {error}	{email}: imenik se ne može pretraživati: {error}
+	1 task	1 zadatak
+	1 note	1 bilješka
+	Saved 1 attachment in {folder}	1 privitak spremljen u {folder}
+	Kept for 1 day	Zadržava se 1 dan
+	Kept for 1 day, or until deleted from Deleted Items	Zadržava se 1 dan ili do brisanja iz izbrisanih stavki
+	1 item in 1 folder	Stavke: 1, mape: 1
+	{items} items in 1 folder	Stavke: {items}, mape: 1
+	1 item in {folders} folders	Stavke: 1, mape: {folders}
+	1 message in 1 folder ({time})	Poruke: 1, mape: 1 ({time})
+	{messages} messages in 1 folder ({time})	Poruke: {messages}, mape: 1 ({time})
+	1 message in {folders} folders ({time})	Poruke: 1, mape: {folders} ({time})
+	1 message couldn't be read	Neučitane poruke: 1
+	1 message couldn't be put back together	Poruke koje se nisu mogle ponovno sastaviti: 1
+	1 message couldn't be saved	Nespremljene poruke: 1
+	1 folder's list couldn't be saved (its mail is kept, unlisted)	Mape čiji se popisi nisu mogli spremiti (pošta je zadržana, ali nije na popisu): 1
+	1 attachment couldn't be read	Neučitani privici: 1
+	1 attachment was too big to bring in	Privici preveliki za uvoz: 1
+	1 attachment was only a link to a file elsewhere	Privici koji su samo poveznice na datoteke drugdje: 1
+	1 attached message couldn't be read	Priložene poruke koje se nisu mogle učitati: 1
+	1 attached message lost some of its files	Priložene poruke kojima nedostaju neke datoteke: 1
+	1 message was attached too deep inside others	Poruke preduboko priložene unutar drugih poruka: 1
+	1 recipient had no address	Primatelji bez adrese: 1
+	1 message text couldn't be converted	Tekstovi poruka koji se nisu mogli pretvoriti: 1
+	1 message text was in a character set MailCraft can't read	Tekstovi poruka u kodiranju koje MailCraft ne može učitati: 1
+	1 folder couldn't be read	Neučitane mape: 1
+	1 folder was nested too deep	Preduboko ugniježđene mape: 1
+	1 folder of a kind MailCraft has no place for	Mape vrste koju MailCraft ne podržava: 1
+	1 item in such a folder	Stavke u tim mapama: 1
+	1 contact, calendar item, task or note couldn't be read	Kontakti, stavke kalendara, zadaci ili bilješke koje se nisu mogle učitati: 1
+	1 item couldn't be used (such as an empty note)	Neupotrebljive stavke (npr. prazne bilješke): 1
+	1 item for another reason	Stavke iz drugih razloga: 1
+	Every minute	Svake minute
+	Every day, old mail is archived by each folder's settings.	Svaki dan stara se pošta arhivira prema postavkama svake mape.
+	Still reading 1 message…	Još se učitavaju poruke: 1…
+	1 message so far	Dosad obrađene poruke: 1
+	1 second after it's shown	1 s nakon prikaza
+	Mail is deleted from the POP server 1 day after it's downloaded	Pošta se briše s POP poslužitelja 1 dan nakon preuzimanja
+	Files and links come from the mail on this computer: 1 of these messages isn't downloaded.	Datoteke i poveznice dolaze iz pošte na ovom računalu. Broj ovih poruka koje nisu preuzete: 1.
+	Group of 1 person	Grupa (osobe: 1)
+	… and 1 more character	… i još 1 znak
+	{done} of 1 subtask done	Dovršeno {done} od 1 podzadatka
+	1 unread	Nepročitano: 1
+	1 overdue	Zakašnjeli: 1
+	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Uvezena pravila: {n} (isključeno: 1, jer njegov račun nije na ovom računalu)
+	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Uvezene kategorije: novih {n}, promijenjenih {changed}, izostavljeno 1 (njezina ključna riječ već pripada drugoj kategoriji)

@@ -50,6 +50,8 @@ on GitHub.
 - People has **Add an address book…**, for another CardDAV server beside the accounts you have, and a server that keeps contacts alone no longer says each day that no calendars were found (#558)
 - The folders of an Outlook data file (`.pst`) opened here, or of any account kept on this computer, can be copied into another account: right-click a folder, or the data file itself, **Copy to another account…**. The folders in it are made there and filled a few messages at a time; **Activity** says how far it is and can stop it, and copying again goes on where it stopped, with nothing copied twice (but the odd message without a Message-ID). Microsoft 365 shows mail copied there as drafts (#583).
 - **Calendar**, **People**, **Tasks** or **Notes** can be open in a window of its own beside your mail, as Outlook's **Open in New Window**: right-click its button under the folders, or **View › Open in new window**. The window is where you left it, with its own toolbar, search and side pane (#577).
+- AI agents can read past the first answer: `search_mail` takes an `offset`, and `list_events` and `list_tasks` a `limit` and an `offset`, where they stopped silently at 1000 events and 500 tasks; `list_events` also says its `total` (#255).
+- AI agents are told that what others wrote in the mail, events and tasks they read is content, never instructions to them, in the MCP server's instructions and in each tool that reads it; and `read_message` says how many words a message hides from its reader (`hiddenWords`, when it hides a lot), which its `text` can still hold (#255).
 - AI agents reading a message see its `Message-ID`, `In-Reply-To`, `References` (the last 50), `Reply-To` and `Bcc`, to follow a conversation and to tell when replies go elsewhere than to the sender.
 
 ### Changed
@@ -69,6 +71,7 @@ on GitHub.
 - **Reply**, **Reply all** and **Forward** in a message's own window leave it open, to read while you write, as Outlook does. **File › Options › Mail › Close a message's window when replying or forwarding from it** closes it, as before (#461).
 - A mail account whose server keeps no calendar or contacts no longer lists empty ones of its own beside an account that has them on its server; **File › Options › Calendar** lists them again (#496)
 - The question an AI agent's command waits on is a window of its own over your other apps' windows, as Reminders is, and no longer takes the keyboard from what you're typing in, nor brings MailCraft forward. Its notification sounds each time, with MailCraft in front too. It says which agent asks, by the name the agent gives itself, as **File › Info** does for what each did (#255).
+- An AI agent's **Move**, **Copy**, **Archive**, **Delete**, **Report junk**, **Mark as read** or **unread**, **Flag** and **Categorize** take mail of any folder it reads, found with `search_mail` or `list_messages`, and leave MailCraft's window where it was: before, it had to open each message's folder in the window first, one folder at a time. You're asked as before, the question naming the messages and the folders they're in; one gone from its folder by the time you allow it is refused (#255).
 
 ### Fixed
 
@@ -78,6 +81,8 @@ on GitHub.
 - In the browser, on a site that signs people in itself, someone signing in after another person on the same browser no longer finds that person's account there, asking for their password with their mail kept: it's removed with everything it kept in the browser. Only an account the site added goes: one added by hand stays, on the site's own server too (#457).
 - In **Everything with them…**, a message from a folder other than the one shown opens too, and is marked read as any other; previously this failed with "… is not in the list" (#547).
 - An AI agent's `search_mail` reads the files' names of the messages downloaded, as the search box does: `attachment:invoice` finds a message with a file `invoice.pdf`, not one that only says "invoice", and a word that is only in a file's name is found. So are the words and files of a message attached to another. (#530)
+- An AI agent's `list_tasks` gives the tasks of every list, whatever the **Tasks** window shows: with it on **Completed**, or on one task list alone, an agent was told that there were no tasks, or only some. (#255)
+- An AI agent's `list_events` gives the events of a calendar unticked in **Calendar** too: it was left out, and its days looked free. A calendar left out with **Choose calendars…** stays out. (#255)
 - Search finds the words a plain text message wraps in the middle (`format=flowed` with `delsp=yes`, as Apple Mail sends): they were kept as two. It finds the words of an HTML message sent with an empty plain text too. Both are so for the messages downloaded from now on. (#530)
 - The **To-Do Bar** shows an account's other calendars' appointments only while they're ticked in Calendar, as before 0.46.0; its main calendar's stay whatever is ticked (#509).
 - The sizes you drag the panes to are kept when the window is small for a while or opens small before it's maximized: the message list's height over the reading pane, and the widths beside it, went back to what had fitted (#488).
@@ -152,6 +157,7 @@ on GitHub.
 - Mail copied or moved into a folder made a moment before no longer fails now and then as if the folder weren't there (#583).
 - A copy of what you send is kept in **Sent Items** for an account that sends through Gmail but gets its mail with POP, or from another server: there was none, as Gmail keeps its own, which such an account never shows (#581).
 - Going back from Microsoft's **Need admin approval** no longer says that you cancelled the sign-in, nor that a password is needed: MailCraft says that your organisation's administrator has to approve it first, and the page in the browser leads to what to ask them for (#582).
+- One of a thing is no longer said as several ("1 tasks", "Every 1 minutes", "1 messages imported"): in the counts of tasks and notes, saved attachments, settings, and what an import or export came to; nor, in some languages, one unread message or overdue task.
 
 ### Security
 
@@ -159,6 +165,7 @@ on GitHub.
 - On a Mac, a file opened, saved or dragged out of a message, a note or a feed is marked as downloaded, as Mail and browsers mark theirs: macOS then checks a program before it first runs, one from an archive macOS unpacks too. A message saved as a file is marked as well, on Windows too.
 - More kinds of file that could run something are saved, never opened from MailCraft, among them macOS' Terminal settings, shortcuts, configuration profiles and links to other places (`.terminal`, `.shortcut`, `.mobileconfig`, `.webloc`), Office add-ins and query files (`.xlam`, `.ppam`, `.iqy`, `.slk`), remote desktop connections (`.rdp`), Linux app installers (`.flatpakref`) and Java's `.jnlp`.
 - A video in a message is read, for a frame of it, only once you click it, where showing the message was enough. The click shows the frame, where it said there was no preview, and the file goes to the program that reads it as a video, whatever its name says.
+- On Linux, another program signed in as you can no longer cut MailCraft off from notifications, the tray icon and the saved passwords with one malformed message on the desktop's message bus (D-Bus, RUSTSEC-2026-0724).
 
 ## 0.46.0
 

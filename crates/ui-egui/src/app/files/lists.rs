@@ -47,12 +47,14 @@ impl MailApp {
         self.rules_imported(r);
     }
 
-    fn rules_imported(&mut self, r: CmdResult) {
+    pub(crate) fn rules_imported(&mut self, r: CmdResult) {
         match r {
             Ok(v) => {
                 let n = v.get("added").and_then(Value::as_u64).unwrap_or(0);
                 let off = v.get("turnedOff").and_then(Value::as_u64).unwrap_or(0);
-                let text = if off > 0 {
+                let text = if off == 1 {
+                    tf!("Rules imported: {n} (1 turned off, as its account isn't on this computer)", n = n)
+                } else if off > 0 {
                     tf!("Rules imported: {n} ({off} turned off, as their account isn't on this computer)", n = n, off = off)
                 } else {
                     tf!("Rules imported: {n}", n = n)
@@ -102,13 +104,19 @@ impl MailApp {
         self.categories_imported(r);
     }
 
-    fn categories_imported(&mut self, r: CmdResult) {
+    pub(crate) fn categories_imported(&mut self, r: CmdResult) {
         match r {
             Ok(v) => {
                 let n = v.get("added").and_then(Value::as_u64).unwrap_or(0);
                 let changed = v.get("changed").and_then(Value::as_u64).unwrap_or(0);
                 let skipped = v.get("skipped").and_then(Value::as_array).map_or(0, Vec::len);
-                let text = if skipped > 0 {
+                let text = if skipped == 1 {
+                    tf!(
+                        "Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)",
+                        n = n,
+                        changed = changed
+                    )
+                } else if skipped > 0 {
                     tf!(
                         "Categories imported: {n} new, {changed} changed, {skipped} left out (their keyword is another category's here)",
                         n = n,

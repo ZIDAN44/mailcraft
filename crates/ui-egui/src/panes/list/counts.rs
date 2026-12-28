@@ -10,7 +10,11 @@ use crate::i18n::number;
 /// "7 items · 3 unread" (no unread: "7 items").
 pub(crate) fn items(total: u32, unread: u32) -> String {
     let items = if total == 1 { tl!("1 item").to_string() } else { tf!("{n} items", n = number(total.into())) };
-    if unread == 0 { items } else { format!("{items} · {}", tf!("{n} unread", n = number(unread.into()))) }
+    match unread {
+        0 => items,
+        1 => format!("{items} · {}", tl!("1 unread")),
+        n => format!("{items} · {}", tf!("{n} unread", n = number(n.into()))),
+    }
 }
 
 /// A folder's unread mail as the folder pane counts it: none for Sent, Drafts, Deleted Items

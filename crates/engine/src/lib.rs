@@ -122,8 +122,8 @@ pub struct CommandSpec {
     /// The setting it changes, as the settings name it (`autoPictures`, or the field's own name,
     /// `auto_pictures`); `""` for none. Locked by the organisation (issue #245), it's refused.
     pub setting: &'static str,
-    /// It acts on the selected messages: `keys` (messages in the list shown) selects them first,
-    /// as clicks would (issue #255: an agent couldn't name the messages to delete).
+    /// It acts on the selected messages: `keys` (messages in the list shown; an AI agent's, any it
+    /// reads, for [`crate::agents::KEYS_ANYWHERE`]) selects them first, as clicks would (issue #255: an agent couldn't name the messages to delete).
     pub on_selection: bool,
     /// With no `account`, it acts on the account shown (`account_or_shown`): an agent's is asked
     /// about naming that account, and acts on it whatever is shown by the time it's allowed

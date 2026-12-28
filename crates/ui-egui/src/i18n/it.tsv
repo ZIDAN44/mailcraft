@@ -517,7 +517,7 @@
 	{from} {month_from} – {to} {month} {year}	{from} {month_from} – {to} {month} {year}
 	{from} – {to} {month} {year}	{from}–{to} {month} {year}
 	{month} {year}	{month} {year}
-	{n} more	altri {n}
+	{n} more	{n} in più
 	{weekday}, {day} {month} {year}	{weekday} {day} {month} {year}
 	Add to contacts	Aggiungi ai contatti
 	Invite	Invita
@@ -927,7 +927,7 @@
 	Run all	Esegui tutte
 	Find a rule	Trova una regola
 	No rule matches.	Nessuna regola corrisponde.
-	 and {n} more	 e altri {n}
+	 and {n} more	 e {n} in più
 	Add to contacts…	Aggiungi ai contatti…
 	Copy address	Copia indirizzo
 	Edit contact…	Modifica contatto…
@@ -999,7 +999,7 @@ month	May	maggio
 	The account list (no passwords), the window's settings and the log	L'elenco degli account (senza password), le impostazioni della finestra e il registro
 	The server found {n}	Il server ne ha trovati {n}
 	These are held in memory only, as their accounts are online only, and are lost if MailCraft closes now: {what}. Connect and send them first (Send / Receive), or close anyway.	Sono tenuti solo in memoria, perché i loro account sono solo online, e vanno persi se MailCraft si chiude ora: {what}. Connettiti e inviali prima (Invia/Ricevi), oppure chiudi comunque.
-	{n} more on the server	altri {n} sul server
+	{n} more on the server	{n} in più sul server
 	Changes not yet on the server: {n}	Modifiche non ancora sul server: {n}
 	Messages waiting to be sent: {n}	Messaggi in attesa di invio: {n}
 	{day} {month}	{day} {month}
@@ -1041,7 +1041,7 @@ month	May	maggio
 	Mail from these addresses and domains goes to Junk Email as it arrives.	La posta da questi indirizzi e domini va in Posta indesiderata all'arrivo.
 	Mail from these addresses and domains is never treated as junk, and its pictures load.	La posta da questi indirizzi e domini non è mai considerata indesiderata e le sue immagini vengono caricate.
 	name@example.com or @example.com	nome@example.com o @example.com
-	And {n} more	E altri {n}
+	And {n} more	E {n} in più
 	Clean up conversation	Pulisci conversazione
 	Clean up folder	Pulisci cartella
 	Messages quoted in full by a later reply go to Deleted Items	I messaggi citati per intero da una risposta successiva vanno in Posta eliminata
@@ -1395,8 +1395,8 @@ month	May	maggio
 	Another signature has that name.	Un'altra firma ha già questo nome.
 	Add to the list	Aggiungi all'elenco
 	All categories…	Tutte le categorie…
-	Categories imported: {n} new, {changed} changed	Categorie importate: {n} nuove, {changed} modificate
-	Categories imported: {n} new, {changed} changed, {skipped} left out (their keyword is another category's here)	Categorie importate: {n} nuove, {changed} modificate, {skipped} escluse (la loro parola chiave è di un'altra categoria qui)
+	Categories imported: {n} new, {changed} changed	Categorie importate. Nuove: {n}, modificate: {changed}
+	Categories imported: {n} new, {changed} changed, {skipped} left out (their keyword is another category's here)	Categorie importate. Nuove: {n}, modificate: {changed}, escluse: {skipped} (la loro parola chiave è di un'altra categoria qui)
 	Categories saved in {file}: {n}	Categorie salvate in {file}: {n}
 	Each category is kept with the mail on the server as a keyword, which other mail programs see too.	Ogni categoria è conservata con la posta sul server come parola chiave, visibile anche agli altri programmi di posta.
 	Edit category	Modifica categoria
@@ -1704,7 +1704,7 @@ month	May	maggio
 	Open a mail file	Apri un file di posta
 	See a saved message (.eml or Outlook's .msg) in a window of its own, without adding it to a folder. Its pictures from the web are loaded only if you ask, and nothing in it runs.	Visualizza un messaggio salvato (.eml o .msg di Outlook) in una finestra a sé, senza aggiungerlo a una cartella. Le immagini dal web vengono caricate solo se lo chiedi e nulla al suo interno viene eseguito.
 	Nothing is kept: closing it leaves no trace in your mail.	Non viene conservato nulla: una volta chiuso, non resta traccia nella posta.
-	and {n} more	e altri {n}
+	and {n} more	e {n} in più
 	Checking for new mail	Controllo della nuova posta
 	Automatically gets new mail as soon as the server says there's some, where a server can, and otherwise looks every two minutes. With a set time, an account looks only then. Mail you send goes at once, and Send / Receive looks right away.	Automaticamente riceve la nuova posta appena il server la segnala, se può farlo, altrimenti controlla ogni due minuti. Con un intervallo impostato, un account controlla solo allora. Ciò che invii parte subito e Invia/Ricevi controlla immediatamente.
 	Automatically	Automaticamente
@@ -1782,7 +1782,7 @@ count	occurrences	ripetizioni
 	Updating {folder}: {listed} of {total} listed	Aggiornamento di {folder}: {listed} di {total} elencati
 	Updating {folder}: {done} of {all} downloaded	Aggiornamento di {folder}: {done} di {all} scaricati
 	Waiting: {folders}	In attesa: {folders}
-	Waiting: {folders} and {n} more	In attesa: {folders} e altre {n}
+	Waiting: {folders} and {n} more	In attesa: {folders} e {n} in più
 	Checking for new mail…	Ricerca di nuova posta…
 	{account}: sending	{account}: invio
 	{account}: receiving	{account}: ricezione
@@ -2041,7 +2041,7 @@ count	occurrences	ripetizioni
 	Nothing yet	Ancora niente
 	Run without asking	Esegui senza chiedere
 	What AI agents did	Cosa hanno fatto gli agenti IA
-	{n} more waiting	Altri {n} in attesa
+	{n} more waiting	{n} in più in attesa
 	Looked, changed nothing	Consultato, nulla modificato
 	You didn't allow it	Non l'hai consentito
 	Didn't run: {why}	Non eseguito: {why}
@@ -2773,7 +2773,7 @@ count	occurrences	ripetizioni
 	Outlook's own copy of these rules is removed, with its rules that are turned off or run only on its computer	La copia di Outlook di queste regole viene rimossa, con le sue regole disattivate o eseguite solo sul suo computer
 	The order of the rules changes	L’ordine delle regole cambia
 	OpenPGP key for {addresses}	Chiave OpenPGP per {addresses}
-	And {count} more	E altri {count}
+	And {count} more	E {count} in più
 	Whole conversations, every message in each	Conversazioni intere, ogni messaggio di ciascuna
 	Actions: {actions}	Azioni: {actions}
 	Name: {name}	Nome: {name}
@@ -3145,3 +3145,48 @@ count	occurrences	ripetizioni
 	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft non ha dato l'accesso a MailCraft. Se la sua pagina diceva che serve l'approvazione dell'amministratore, l'amministratore dell'organizzazione deve prima approvare MailCraft.
 	Sign-in needed	Accesso necessario
 	{email}: the directory can't be searched: {error}	{email}: impossibile cercare nella directory: {error}
+	1 task	1 attività
+	1 note	1 nota
+	Saved 1 attachment in {folder}	1 allegato salvato in {folder}
+	Kept for 1 day	Conservata per 1 giorno
+	Kept for 1 day, or until deleted from Deleted Items	Conservata per 1 giorno, o finché non viene eliminata da Posta eliminata
+	1 item in 1 folder	1 elemento in 1 cartella
+	{items} items in 1 folder	{items} elementi in 1 cartella
+	1 item in {folders} folders	1 elemento in {folders} cartelle
+	1 message in 1 folder ({time})	1 messaggio in 1 cartella ({time})
+	{messages} messages in 1 folder ({time})	{messages} messaggi in 1 cartella ({time})
+	1 message in {folders} folders ({time})	1 messaggio in {folders} cartelle ({time})
+	1 message couldn't be read	Impossibile leggere 1 messaggio
+	1 message couldn't be put back together	Impossibile ricomporre 1 messaggio
+	1 message couldn't be saved	Impossibile salvare 1 messaggio
+	1 folder's list couldn't be saved (its mail is kept, unlisted)	Impossibile salvare l'elenco di 1 cartella (la sua posta è conservata, non elencata)
+	1 attachment couldn't be read	Impossibile leggere 1 allegato
+	1 attachment was too big to bring in	1 allegato era troppo grande per essere importato
+	1 attachment was only a link to a file elsewhere	1 allegato era solo un collegamento a un file altrove
+	1 attached message couldn't be read	Impossibile leggere 1 messaggio allegato
+	1 attached message lost some of its files	1 messaggio allegato ha perso alcuni dei suoi file
+	1 message was attached too deep inside others	1 messaggio era allegato troppo in profondità dentro altri
+	1 recipient had no address	1 destinatario non aveva un indirizzo
+	1 message text couldn't be converted	Impossibile convertire il testo di 1 messaggio
+	1 message text was in a character set MailCraft can't read	Il testo di 1 messaggio era in un set di caratteri che MailCraft non sa leggere
+	1 folder couldn't be read	Impossibile leggere 1 cartella
+	1 folder was nested too deep	1 cartella era annidata troppo in profondità
+	1 folder of a kind MailCraft has no place for	1 cartella di un tipo per cui MailCraft non ha posto
+	1 item in such a folder	1 elemento in una cartella di quel tipo
+	1 contact, calendar item, task or note couldn't be read	Impossibile leggere 1 contatto, elemento del calendario, attività o nota
+	1 item couldn't be used (such as an empty note)	Impossibile usare 1 elemento (come una nota vuota)
+	1 item for another reason	1 elemento per un altro motivo
+	Every minute	Ogni minuto
+	Every day, old mail is archived by each folder's settings.	Ogni giorno la posta vecchia viene archiviata secondo le impostazioni di ogni cartella.
+	Still reading 1 message…	Lettura di 1 messaggio in corso…
+	1 message so far	1 messaggio finora
+	1 second after it's shown	1 secondo dopo che viene mostrato
+	Mail is deleted from the POP server 1 day after it's downloaded	La posta viene eliminata dal server POP 1 giorno dopo essere stata scaricata
+	Files and links come from the mail on this computer: 1 of these messages isn't downloaded.	Allegati e collegamenti provengono dalla posta su questo computer: 1 di questi messaggi non è scaricato.
+	Group of 1 person	Gruppo di 1 persona
+	… and 1 more character	… e 1 altro carattere
+	{done} of 1 subtask done	{done} di 1 sottoattività completata
+	1 unread	1 da leggere
+	1 overdue	1 scaduta
+	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Regole importate: {n}; 1 disattivata, perché il suo account non è su questo computer
+	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Categorie importate. Nuove: {n}, modificate: {changed}, escluse: 1 (la sua parola chiave è di un'altra categoria qui)

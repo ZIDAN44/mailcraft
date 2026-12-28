@@ -3146,3 +3146,48 @@ count	occurrences	kez
 	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft, MailCraft'a erişim vermedi. Sayfasında yönetici onayı gerektiği yazıyorsa önce kuruluşunuzun yöneticisinin MailCraft'ı onaylaması gerekir.
 	Sign-in needed	Oturum açma gerekli
 	{email}: the directory can't be searched: {error}	{email}: dizinde arama yapılamıyor: {error}
+	1 task	1 görev
+	1 note	1 not
+	Saved 1 attachment in {folder}	1 ek {folder} klasörüne kaydedildi
+	Kept for 1 day	1 gün tutulur
+	Kept for 1 day, or until deleted from Deleted Items	1 gün ya da Silinmiş Öğeler'den silinene kadar tutulur
+	1 item in 1 folder	1 klasörde 1 öğe
+	{items} items in 1 folder	1 klasörde {items} öğe
+	1 item in {folders} folders	{folders} klasörde 1 öğe
+	1 message in 1 folder ({time})	1 klasörde 1 ileti ({time})
+	{messages} messages in 1 folder ({time})	1 klasörde {messages} ileti ({time})
+	1 message in {folders} folders ({time})	{folders} klasörde 1 ileti ({time})
+	1 message couldn't be read	1 ileti okunamadı
+	1 message couldn't be put back together	1 ileti yeniden birleştirilemedi
+	1 message couldn't be saved	1 ileti kaydedilemedi
+	1 folder's list couldn't be saved (its mail is kept, unlisted)	1 klasörün listesi kaydedilemedi (postaları listelenmeden tutuluyor)
+	1 attachment couldn't be read	1 ek okunamadı
+	1 attachment was too big to bring in	1 ek getirilemeyecek kadar büyüktü
+	1 attachment was only a link to a file elsewhere	1 ek yalnızca başka yerdeki bir dosyaya bağlantıydı
+	1 attached message couldn't be read	1 ekli ileti okunamadı
+	1 attached message lost some of its files	1 ekli ileti dosyalarının bir kısmını kaybetti
+	1 message was attached too deep inside others	1 ileti, başka iletilerin içine çok derin eklenmişti
+	1 recipient had no address	1 alıcının adresi yoktu
+	1 message text couldn't be converted	1 ileti metni dönüştürülemedi
+	1 message text was in a character set MailCraft can't read	1 ileti metni MailCraft'ın okuyamadığı bir karakter kümesindeydi
+	1 folder couldn't be read	1 klasör okunamadı
+	1 folder was nested too deep	1 klasör çok derin iç içeydi
+	1 folder of a kind MailCraft has no place for	MailCraft'ta yeri olmayan türden 1 klasör
+	1 item in such a folder	Böyle bir klasörde 1 öğe
+	1 contact, calendar item, task or note couldn't be read	1 kişi, takvim öğesi, görev veya not okunamadı
+	1 item couldn't be used (such as an empty note)	1 öğe kullanılamadı (boş bir not gibi)
+	1 item for another reason	Başka bir nedenle 1 öğe
+	Every minute	Her dakika
+	Every day, old mail is archived by each folder's settings.	Eski postalar her gün, her klasörün ayarlarına göre arşivlenir.
+	Still reading 1 message…	Hâlâ 1 ileti okunuyor…
+	1 message so far	Şu ana kadar 1 ileti
+	1 second after it's shown	Gösterildikten 1 saniye sonra
+	Mail is deleted from the POP server 1 day after it's downloaded	Postalar indirildikten 1 gün sonra POP sunucusundan silinir
+	Files and links come from the mail on this computer: 1 of these messages isn't downloaded.	Ekler ve bağlantılar bu bilgisayardaki postadan gelir: bu iletilerin 1 tanesi indirilmedi.
+	Group of 1 person	1 kişilik grup
+	… and 1 more character	… ve 1 karakter daha
+	{done} of 1 subtask done	1 alt görevden {done} tanesi tamamlandı
+	1 unread	1 okunmamış
+	1 overdue	1 gecikmiş
+	Rules imported: {n} (1 turned off, as its account isn't on this computer)	İçe aktarılan kural: {n} (1 tanesi kapalı, çünkü hesabı bu bilgisayarda değil)
+	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	İçe aktarılan kategoriler: {n} yeni, {changed} değişen, 1 dışarıda bırakılan (anahtar sözcüğü burada başka bir kategoriye ait)

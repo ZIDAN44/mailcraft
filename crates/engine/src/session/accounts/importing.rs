@@ -621,10 +621,13 @@ impl Session {
                             _ => false,
                         };
                         let then = if kept { "" } else { " Import the file again to keep it." };
-                        self.notice(format!("{name}: {messages} messages imported{more}, but the last of it could not be saved: {e}.{then}"), true);
+                        self.notice(
+                            format!("{name}: {} imported{more}, but the last of it could not be saved: {e}.{then}", messages_said(messages)),
+                            true,
+                        );
                     }
                     None => {
-                        self.notice(format!("{name}: {messages} messages imported{more}"), false);
+                        self.notice(format!("{name}: {} imported{more}", messages_said(messages)), false);
                         // The window shows what it came to.
                         self.importing.finished.retain(|a| a != account);
                         self.importing.finished.push(account.to_string());
@@ -656,7 +659,7 @@ impl Session {
             row.report = report.cloned();
         }
         self.import_waits(account);
-        self.notice(format!("{name}: importing stopped with {messages} messages imported; it can go on later"), false);
+        self.notice(format!("{name}: importing stopped with {} imported; it can go on later", messages_said(messages)), false);
     }
 
     /// The import stops where it got to, and waits to go on or to be kept as it is.
