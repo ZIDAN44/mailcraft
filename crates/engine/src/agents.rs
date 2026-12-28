@@ -616,7 +616,7 @@ impl Session {
         let (from, to) = (self.local_midnight(first), self.local_midnight(last.saturating_add(1)));
         let mine = self.my_addresses();
         let (limit, offset) = (count(args, "limit", EVENTS_MAX, EVENTS_MAX), count(args, "offset", 0, usize::MAX));
-        let seen: Vec<_> = self.agenda(from, to).into_iter().filter(|i| !i.task && self.agent_sees(&i.account)).collect();
+        let seen: Vec<_> = self.agenda_ticked_or_not(from, to).into_iter().filter(|i| !i.task && self.agent_sees(&i.account)).collect();
         let total = seen.len();
         let events: Vec<Value> = seen
             .into_iter()

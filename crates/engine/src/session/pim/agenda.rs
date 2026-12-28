@@ -193,8 +193,19 @@ impl Session {
     /// The occurrences overlapping `[from, to)`, by start, from every calendar that's shown.
     /// (Each with its calendar's colour: [`Session::calendar_color`].)
     pub fn agenda(&self, from: i64, to: i64) -> Vec<AgendaItem> {
-        let mut out = self.agenda_where(from, to, |account, cal| self.calendar_shown(account, &cal.id));
-        self.free_busy_items(from, to, &mut out);
+        self.agenda_of(from, to, |account, calendar| self.calendar_shown(account, calendar))
+    }
+
+    /// As [`Session::agenda`], for AI agents: from every calendar listed, ticked or not. One
+    /// unticked is out of sight in the window, and an agent would take its days to be free.
+    pub(crate) fn agenda_ticked_or_not(&self, from: i64, to: i64) -> Vec<AgendaItem> {
+        self.agenda_of(from, to, |account, calendar| self.calendar_listed(account, calendar))
+    }
+
+    /// The occurrences of the calendars `keep` takes (an account's id, a calendar's), by start.
+    fn agenda_of(&self, from: i64, to: i64, keep: impl Fn(&str, &str) -> bool) -> Vec<AgendaItem> {
+        let mut out = self.agenda_where(from, to, |account, cal| keep(account, &cal.id));
+        self.free_busy_items(from, to, keep, &mut out);
         // Those that tie (a meeting in two accounts) in one order too: the accounts come in none of
         // their own, and an agent reads the calendar a page at a time.
         let place = |i: &AgendaItem| (i.account.clone(), i.calendar.clone(), i.uid.clone(), i.occurrence);
