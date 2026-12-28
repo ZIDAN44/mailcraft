@@ -160,6 +160,7 @@ on GitHub.
 - On a Mac, a file opened, saved or dragged out of a message, a note or a feed is marked as downloaded, as Mail and browsers mark theirs: macOS then checks a program before it first runs, one from an archive macOS unpacks too. A message saved as a file is marked as well, on Windows too.
 - More kinds of file that could run something are saved, never opened from MailCraft, among them macOS' Terminal settings, shortcuts, configuration profiles and links to other places (`.terminal`, `.shortcut`, `.mobileconfig`, `.webloc`), Office add-ins and query files (`.xlam`, `.ppam`, `.iqy`, `.slk`), remote desktop connections (`.rdp`), Linux app installers (`.flatpakref`) and Java's `.jnlp`.
 - A video in a message is read, for a frame of it, only once you click it, where showing the message was enough. The click shows the frame, where it said there was no preview, and the file goes to the program that reads it as a video, whatever its name says.
+- On Linux, another program signed in as you can no longer cut MailCraft off from notifications, the tray icon and the saved passwords with one malformed message on the desktop's message bus (D-Bus, RUSTSEC-2026-0724).
 
 ## 0.46.0
 
