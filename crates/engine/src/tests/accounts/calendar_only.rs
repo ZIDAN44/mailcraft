@@ -311,6 +311,7 @@ fn apply_dav_preserves_dirty_flag_for_partial_move_receipt() {
     });
     // Partial-move receipt: destination href/etag updated, dirty still true.
     let partial = mailcraft_model::pim::DavSync {
+        calendars: Some(vec![mailcraft_model::pim::CalendarInfo { id: "calB".into(), name: "B".into(), ..Default::default() }]),
         pushed_events: vec![mailcraft_model::pim::StoredEvent {
             calendar: "calB".into(),
             href: "gcal:calB/srv1-moved".into(),
@@ -330,6 +331,7 @@ fn apply_dav_preserves_dirty_flag_for_partial_move_receipt() {
         ..Default::default()
     };
     s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(partial) });
+    assert_eq!(s.pim[&id].events.iter().filter(|e| e.event.uid == "mv1").count(), 1, "stale pull must not duplicate the event");
     let ev = s.pim[&id].events.iter().find(|e| e.event.uid == "mv1").unwrap();
     assert_eq!(ev.href, "gcal:calB/srv1-moved");
     assert_eq!(ev.etag, "\"v2\"");
