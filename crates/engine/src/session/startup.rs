@@ -35,6 +35,7 @@ impl Session {
             anchor: None,
             chosen: Vec::new(),
             stood_in: Vec::new(),
+            named_elsewhere: HashMap::new(),
             heading: None,
             folder_folds: None,
             reading: None,

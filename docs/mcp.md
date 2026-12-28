@@ -75,7 +75,7 @@ it, as the MailCraft beside it does: give its full path as the command.
 | `find_people` | `query` | People from the address books, and from the mail and meetings with them. |
 | `everything_with` | `email`, `query?` | Everything with one person: the conversations, the files and links in them, the meetings, the others on that mail. |
 | `list_commands` | `search?` | MailCraft's commands: id, label, where they are, their params, whether they can run now (and why not), whether agents run them without asking, and whether they take `keys`. |
-| `execute_command` | `command`, `params?` | Runs one of them in the window, once you allow it (with agents let ask to run commands). A command that acts on the selected messages (`mail.delete`, `mail.move`, `mail.flag`…) takes `"keys"`, the messages' keys in the list shown: it acts on those, and what you selected stays selected. One that asks a server (`rules.server`, `account.vacation`) answers with what the server says, a minute at most. |
+| `execute_command` | `command`, `params?` | Runs one of them in the window, once you allow it (with agents let ask to run commands). A command that acts on the selected messages (`mail.delete`, `mail.move`, `mail.flag`…) takes `"keys"`, the messages' keys: those in the list shown, or, for moving, copying, archiving, deleting, reporting junk, marking read or unread, flagging and categorizing, any message the agent reads (`search_mail`, `list_messages`), in any folder, acted on there without the window going to it. It acts on those, and what you selected stays selected. One that asks a server (`rules.server`, `account.vacation`) answers with what the server says, a minute at most. |
 | `inspect` | | What the window shows: the module, folder, search, selection, the message open or being written, a dialog, an event, task, contact or person's card open in its window, the commands waiting for you. |
 | `screenshot` | | A picture of the window (PNG). |
 
@@ -130,7 +130,7 @@ Snooze, Follow up) is about those, whatever is selected by the time you answer.
 
 A command on the selected messages acts on those selected when you were asked, which the question
 names, and with none selected it's refused; given `"keys"`, it acts on those and leaves yours
-selected; one on the message open (an invitation answered, an attachment opened too)
+selected; for the commands that take mail of any folder, it says which folder and account each message is in, those past the fifth by their folders; a delete of mail outside the list names messages in Deleted Items, which go for good, apart from others, and a copy of several accounts' mail, some of it outside the list, says whose folder it goes to (`account`), or it's refused; a message it can't name is refused rather than asked about, and one gone from its folder by the time you allow it (moved, deleted, its folder synced anew) is refused, never another acted on in its place; one on the message open (an invitation answered, an attachment opened too)
 acts on the one open when you were asked, and with none open it's refused; one on
 the folder shown (Mark all as read and Clean up among them), on that folder and its account,
 and with none shown it's refused; and one on the account shown,
