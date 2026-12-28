@@ -246,7 +246,28 @@ fn a_copy_of_two_accounts_mail_says_whose_folder_it_goes_to() {
     let mut both = json!({"keys": [k1.to_id(), k2.to_id()], "folder": "Archive"});
     assert!(s.agent_keys_ready("mail.copy", &both).unwrap_err().contains("`account`"));
     assert!(s.run_for_agent("mail.copy", &both).is_err() && held(&mut s, "Archive", &m1).is_none());
+    // One the run would take for none given is none here too.
+    both["account"] = json!(42);
+    assert!(s.agent_keys_ready("mail.copy", &both).unwrap_err().contains("`account`"));
+    assert!(s.run_for_agent("mail.copy", &both).is_err() && held(&mut s, "Archive", &m1).is_none());
     both["account"] = json!("sample");
     s.run_for_agent("mail.copy", &both).unwrap();
     assert!(held(&mut s, "Archive", &m1).is_some() && held(&mut s, "Archive", "theirs@x").is_some());
+}
+
+/// Read / Unread goes by the first message named, whether the list shows their folder or not: the
+/// user opening it before allowing turned it the other way.
+#[test]
+fn read_or_unread_goes_by_the_first_named_wherever_the_window_is() {
+    for shown in ["INBOX", SHORT] {
+        let (mut s, [k1, k2, _]) = setup(&format!("agents-anywhere-way-{}", shown.len()));
+        let (m1, m2) = (id_of(&mut s, &k1), id_of(&mut s, &k2));
+        s.run("folder.open", &json!({"account": "sample", "folder": SHORT})).unwrap();
+        let (top, low) = if s.list[0].key == k1 { (k1, k2) } else { (k2, k1) };
+        s.run_for_agent("mail.markRead", &json!({"keys": [top.to_id()]})).unwrap();
+        s.run_for_agent("mail.markUnread", &json!({"keys": [low.to_id()]})).unwrap();
+        s.run("folder.open", &json!({"account": "sample", "folder": shown})).unwrap();
+        s.run_for_agent("mail.toggleRead", &json!({"keys": [low.to_id(), top.to_id()]})).unwrap();
+        assert!(held(&mut s, SHORT, &m1).unwrap().flags.seen && held(&mut s, SHORT, &m2).unwrap().flags.seen, "{shown}");
+    }
 }

@@ -38,7 +38,11 @@ impl MailApp {
             let account = s.account(&k.account).filter(|_| anywhere)?;
             let folder = s.folder(&k.account, &k.folder)?;
             // As the folder pane has them: Deleted Items, whatever its server calls it.
-            let named = if folder.role == FolderRole::Other { crate::dialogs::folder_path_label(s, &k.folder) } else { crate::i18n::folder(folder) };
+            let named = if folder.role == FolderRole::Other {
+                crate::dialogs::path_label(&folder.path, folder.delimiter)
+            } else {
+                crate::i18n::folder(folder)
+            };
             let owner = crate::panes::feeds::heading(account).unwrap_or_else(|| account.shown_name().to_string());
             Some(tf!("Inside {folder} ({account})", folder = whole(&named), account = whole(&owner)))
         };
@@ -136,6 +140,12 @@ impl MailApp {
             }
             // The message it switches to.
             "compose.activate" => self.described_message(command, params),
+            // Which way it goes, as the run has it: by the first one named.
+            "mail.toggleRead" => {
+                let first = params.get("keys").and_then(|k| k.get(0)).and_then(Value::as_str).and_then(MessageKey::from_id);
+                let seen = first.and_then(|k| s.known_summary(&k).map(|m| m.flags.seen));
+                seen.map(|seen| tf!("Action: {action}", action = tl!(if seen { "Mark unread" } else { "Mark read" }))).into_iter().collect()
+            }
             // Its flag taken off, unless it's given one (the other way isn't how this one goes).
             "mail.flag" => followed_up(params),
             "todo.flag" if !followed_up(params).is_empty() => followed_up(params),

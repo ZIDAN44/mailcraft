@@ -544,3 +544,37 @@ fn a_delete_of_listed_mail_and_mail_elsewhere_doesnt_say_whole_conversations() {
         a.agent_withdraw(t);
     }
 }
+
+/// Read / Unread says which way it goes, and the message read meanwhile, it's asked about again.
+#[test]
+fn read_or_unread_says_which_way_it_goes() {
+    let (mut a, _) = asking("agents-elsewhere-way");
+    let (k, _) = elsewhere(&mut a);
+    let mark = |a: &mut MailApp, command: &str| a.session.run_for_agent(command, &json!({"keys": [k.to_id()]})).unwrap();
+    mark(&mut a, "mail.markUnread");
+    let params = json!({"command": "mail.toggleRead", "params": {"keys": [k.to_id()]}});
+    let AgentAnswer::Asking(ticket) = a.agent_request("engine.execute", &params) else { panic!("asked") };
+    assert!(asked(&a).iter().any(|l| l == "Action: Mark read"), "{:?}", asked(&a));
+    mark(&mut a, "mail.markRead");
+    a.agent_decide(ticket, true, false);
+    assert!(a.agent_decisions().is_empty());
+    assert!(a.ui.agents.asks[0].changed && asked(&a).iter().any(|l| l == "Action: Mark unread"), "{:?}", asked(&a));
+}
+
+/// Another account's folder of the same path may have another delimiter: each is named by its own.
+#[test]
+fn a_question_names_a_folder_by_its_own_accounts_delimiter() {
+    let (mut a, _) = asking("agents-elsewhere-delimiter");
+    let (k, _) = elsewhere(&mut a);
+    let mut first = a.session.accounts[0].clone();
+    first.config.id = "first".into();
+    for f in &mut first.folders {
+        f.account = "first".into();
+        f.delimiter = Some('.');
+    }
+    a.session.accounts.insert(0, first);
+    let AgentAnswer::Asking(_) = a.agent_request("engine.execute", &json!({"command": "mail.archive", "params": {"keys": [k.to_id()]}})) else {
+        panic!("asked")
+    };
+    assert!(asked(&a).iter().any(|l| l.contains("Inside Projects › Short film (")), "{:?}", asked(&a));
+}

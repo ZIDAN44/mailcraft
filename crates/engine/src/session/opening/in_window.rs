@@ -166,7 +166,7 @@ impl Session {
             return Err(CmdError::Params("`keys`: messages in Deleted Items, deleted for good, are named apart from others".into()));
         }
         if id == "mail.copy"
-            && params.get("account").is_none_or(Value::is_null)
+            && crate::p::str(params, "account").is_none()
             && !unlisted.is_empty()
             && keys.iter().any(|k| keys.first().is_some_and(|f| f.account != k.account))
         {
