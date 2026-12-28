@@ -191,6 +191,7 @@ fn pull_calendars(client: &GooglePimClient, pim: &Pim) -> Result<(Vec<CalendarIn
     let mut events = Vec::new();
     let mut synced = Vec::new();
     let unchanged = Vec::new();
+    let _ = pim;
 
     for (idx, item) in items.iter().enumerate() {
         let Some(cal_id) = item.get("id").and_then(Value::as_str).filter(|s| !s.is_empty()) else {
@@ -200,9 +201,10 @@ fn pull_calendars(client: &GooglePimClient, pim: &Pim) -> Result<(Vec<CalendarIn
         let access = item.get("accessRole").and_then(Value::as_str).unwrap_or("reader");
         let read_only = !matches!(access, "owner" | "writer");
         let server_color = item.get("backgroundColor").and_then(Value::as_str).and_then(mailcraft_model::pim::server_color);
-        let prev_token = pim.calendars.iter().find(|c| c.id == cal_id).map(|c| c.ctag.as_str()).unwrap_or("");
 
-        let (cal_events, next_token) = pull_events_for_calendar(client, cal_id, prev_token)?;
+        // Always fetch the full event list for each calendar so MailCraft's
+        // `synced_calendars` full-collection replacement never wipes unchanged events.
+        let (cal_events, next_token) = pull_events_for_calendar(client, cal_id)?;
         calendars.push(CalendarInfo {
             id: cal_id.to_string(),
             name,
@@ -220,25 +222,18 @@ fn pull_calendars(client: &GooglePimClient, pim: &Pim) -> Result<(Vec<CalendarIn
     Ok((calendars, events, synced, unchanged))
 }
 
-fn pull_events_for_calendar(client: &GooglePimClient, cal_id: &str, sync_token: &str) -> Result<(Vec<StoredEvent>, Option<String>)> {
+fn pull_events_for_calendar(client: &GooglePimClient, cal_id: &str) -> Result<(Vec<StoredEvent>, Option<String>)> {
     let mut all = Vec::new();
     let mut page_token: Option<String> = None;
     let mut new_sync_token: Option<String> = None;
 
     for _ in 0..MAX_PAGES {
-        let mut url = format!("{}/calendars/{}/events?singleEvents=false", client.calendar_base, pct(cal_id));
+        let mut url = format!("{}/calendars/{}/events?singleEvents=false&maxResults=2500", client.calendar_base, pct(cal_id));
         if let Some(pt) = &page_token {
             url.push_str("&pageToken=");
             url.push_str(&pct(pt));
-        } else if !sync_token.is_empty() {
-            url.push_str("&syncToken=");
-            url.push_str(&pct(sync_token));
         }
         let resp = client.send("GET", &url, None)?;
-        if resp.status == 410 && !sync_token.is_empty() {
-            // Sync token expired: restart with a full sync.
-            return pull_events_for_calendar(client, cal_id, "");
-        }
         if !resp.ok() {
             return Err(NetError::No(format!("Google Calendar events HTTP {}", resp.status)));
         }
@@ -289,31 +284,23 @@ fn push_event(client: &GooglePimClient, stored: &StoredEvent) -> Result<StoredEv
 }
 
 fn pull_contacts(client: &GooglePimClient, pim: &Pim) -> Result<(BookInfo, Vec<StoredCard>, bool)> {
-    let prev_token = pim.books.iter().find(|b| b.id == GOOGLE_CONTACTS_BOOK).map(|b| b.ctag.as_str()).unwrap_or("");
+    let _ = pim;
     let mut cards = Vec::new();
     let mut page_token: Option<String> = None;
     let mut new_sync_token: Option<String> = None;
 
     for _ in 0..MAX_PAGES {
+        // Always fetch the full contact list so MailCraft's `synced_books`
+        // full-collection replacement never wipes unchanged contacts.
         let mut url = format!(
-            "{}/people/me/connections?personFields=names,emailAddresses,phoneNumbers,organizations,biographies,metadata&pageSize=100",
+            "{}/people/me/connections?personFields=names,emailAddresses,phoneNumbers,organizations,biographies,metadata&pageSize=1000",
             client.people_base
         );
         if let Some(pt) = &page_token {
             url.push_str("&pageToken=");
             url.push_str(&pct(pt));
-        } else if !prev_token.is_empty() {
-            url.push_str("&syncToken=");
-            url.push_str(&pct(prev_token));
         }
         let resp = client.send("GET", &url, None)?;
-        if resp.status == 410 && !prev_token.is_empty() {
-            let mut reset = pim.clone();
-            if let Some(b) = reset.books.iter_mut().find(|b| b.id == GOOGLE_CONTACTS_BOOK) {
-                b.ctag.clear();
-            }
-            return pull_contacts(client, &reset);
-        }
         if !resp.ok() {
             return Err(NetError::No(format!("Google People connections HTTP {}", resp.status)));
         }
