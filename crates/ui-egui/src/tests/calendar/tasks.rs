@@ -503,7 +503,7 @@ fn tasks_under_headings_with_subtasks_further_in() {
             assert!(sub.left() > task.left() + 15.0, "{lang}: further in: {sub:?} {task:?}");
         }
         if lang == "en" {
-            assert!(texts.iter().any(|d| d.text.contains("0 of 1 subtasks done")), "{texts:?}");
+            assert!(texts.iter().any(|d| d.text.contains("0 of 1 subtask done")), "{texts:?}");
             // Folded with a click, and back with another.
             click_named(&ctx, &mut a, "Overdue (1)");
             frame(&ctx, &mut a, vec![]);

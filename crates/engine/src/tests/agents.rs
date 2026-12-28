@@ -5,18 +5,18 @@
 
 use super::*;
 
+mod anywhere;
 mod beside;
 mod changed;
 mod free;
 mod given;
 mod later;
-mod names;
 mod occurrences;
 mod params;
 mod paths;
 mod place;
+mod reading;
 mod rows;
-mod several;
 
 /// What the window shows, and whether each Inbox message is read: what reading must not change.
 fn shown(s: &mut Session) -> (Option<(String, SearchScope)>, Vec<String>, Vec<mailcraft_model::MessageKey>, Option<String>, Vec<bool>) {

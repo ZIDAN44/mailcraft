@@ -85,6 +85,7 @@ pub(super) fn reading(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Actio
                 let said = |shown: bool, secs: u32| match (shown, secs) {
                     (false, _) => tl!("When I choose another message").to_string(),
                     (true, 0) => tl!("As soon as it's shown").to_string(),
+                    (true, 1) => tl!("1 second after it's shown").to_string(),
                     (true, n) => tf!("{n} seconds after it's shown", n = n),
                 };
                 let mut choices: Vec<(bool, u32)> = vec![(true, 0), (true, 5), (true, 15), (false, secs)];
@@ -433,7 +434,11 @@ pub(super) fn checking(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Acti
         for (i, c) in checked.iter().enumerate() {
             setting_by(s, "account.checkEvery", ui, t, i == 0, &c.email, None, |ui| {
                 let now = c.check_every.unwrap_or(0);
-                let word = |m: u32| if m == 0 { tl!("Automatically").to_string() } else { tf!("Every {n} minutes", n = m) };
+                let word = |m: u32| match m {
+                    0 => tl!("Automatically").to_string(),
+                    1 => tl!("Every minute").to_string(),
+                    m => tf!("Every {n} minutes", n = m),
+                };
                 // Only when asked (issue #104): Send / Receive on the account.
                 let shown = if c.check_by_hand { tl!("Only when I ask").to_string() } else { word(now) };
                 let r = egui::ComboBox::from_id_salt(("check-every", c.id.as_str()))

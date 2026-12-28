@@ -226,13 +226,15 @@ impl MailTools {
 
 impl Tools for MailTools {
     fn instructions(&self) -> String {
-        "MailCraft is the user's mail, calendar, tasks and people. Read with list_accounts, list_messages, search_mail, \
+        format!(
+            "MailCraft is the user's mail, calendar, tasks and people. Read with list_accounts, list_messages, search_mail, \
          read_message, read_messages, list_events, list_tasks, find_people and everything_with: they change nothing (a message read isn't \
-         marked read). With MailCraft open and AI agents let in (File › Options › AI agents), list_commands lists what it \
+         marked read). {} With MailCraft open and AI agents let in (File › Options › AI agents), list_commands lists what it \
          can do, and execute_command runs one where the user lets agents ask to run commands: MailCraft asks the user in \
          its window first, so a command may wait for their answer, and Deny is an answer to respect. inspect says what its \
-         window shows, screenshot shows it. Accounts the user keeps from agents are left out of everything."
-            .into()
+         window shows, screenshot shows it. Accounts the user keeps from agents are left out of everything.",
+            mailcraft_engine::agents::OTHERS_WORDS
+        )
     }
 
     fn list(&mut self) -> Vec<Value> {
@@ -242,10 +244,12 @@ impl Tools for MailTools {
                    "annotations": {"title": title, "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}})
         };
         let none = json!({"type": "object", "properties": {}, "additionalProperties": false});
+        // What they answer holds others' words too: the message open, its subject, its picture.
+        let others = |desc: &str| format!("{desc} {}", mailcraft_engine::agents::OTHERS_WORDS);
         tools.push(json!({
             "name": "execute_command",
             "title": "Run a MailCraft command",
-            "description": "Run one of MailCraft's commands (list_commands has them, each with its params) in its open window: sending, replying, moving, flagging, answering an invitation, making an event or a task… The user is asked in MailCraft's window first, unless they always allow that command: the call waits for their answer.",
+            "description": others("Run one of MailCraft's commands (list_commands has them, each with its params) in its open window: sending, replying, moving, flagging, answering an invitation, making an event or a task… The user is asked in MailCraft's window first, unless they always allow that command: the call waits for their answer."),
             "inputSchema": {"type": "object", "properties": {
                 "command": {"type": "string", "description": "The command's id (`mail.flag`, `event.create`…)."},
                 "params": {"type": "object", "description": "Its params, as list_commands describes them."}
@@ -261,10 +265,10 @@ impl Tools for MailTools {
         tools.push(read(
             "inspect",
             "What MailCraft shows",
-            "What MailCraft's window shows now: Mail, Calendar, People, Tasks or Notes, the folder, the search, what's selected and open, the message being written, a dialog, and the commands waiting for the user.",
+            &others("What MailCraft's window shows now: Mail, Calendar, People, Tasks or Notes, the folder, the search, what's selected and open, the message being written, a dialog, and the commands waiting for the user."),
             none.clone(),
         ));
-        tools.push(read("screenshot", "Picture of MailCraft", "A picture of MailCraft's window as it is now (PNG).", none));
+        tools.push(read("screenshot", "Picture of MailCraft", &others("A picture of MailCraft's window as it is now (PNG)."), none));
         tools
     }
 

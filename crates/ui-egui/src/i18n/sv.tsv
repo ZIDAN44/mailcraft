@@ -1391,8 +1391,8 @@ month	May	maj
 	Another signature has that name.	En annan signatur har det namnet.
 	Add to the list	Lägg till i listan
 	All categories…	Alla kategorier…
-	Categories imported: {n} new, {changed} changed	Kategorier importerade: {n} nya, {changed} ändrade
-	Categories imported: {n} new, {changed} changed, {skipped} left out (their keyword is another category's here)	Kategorier importerade: {n} nya, {changed} ändrade, {skipped} utelämnade (deras nyckelord används av en annan kategori här)
+	Categories imported: {n} new, {changed} changed	Kategorier importerade. Nya: {n}, ändrade: {changed}
+	Categories imported: {n} new, {changed} changed, {skipped} left out (their keyword is another category's here)	Kategorier importerade. Nya: {n}, ändrade: {changed}, utelämnade: {skipped} (deras nyckelord används av en annan kategori här)
 	Categories saved in {file}: {n}	Kategorier sparade i {file}: {n}
 	Each category is kept with the mail on the server as a keyword, which other mail programs see too.	Varje kategori sparas tillsammans med e-posten på servern som ett nyckelord, som även andra e-postprogram ser.
 	Edit category	Redigera kategori
@@ -3141,3 +3141,48 @@ count	occurrences	tillfällen
 	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft gav inte MailCraft åtkomst. Om det stod på sidan att en administratörs godkännande behövs måste organisationens administratör först godkänna MailCraft.
 	Sign-in needed	Inloggning krävs
 	{email}: the directory can't be searched: {error}	{email}: det går inte att söka i katalogen: {error}
+	1 task	1 uppgift
+	1 note	1 anteckning
+	Saved 1 attachment in {folder}	Sparade 1 bilaga i {folder}
+	Kept for 1 day	Behålls i 1 dag
+	Kept for 1 day, or until deleted from Deleted Items	Behålls i 1 dag, eller tills den tas bort från Borttaget
+	1 item in 1 folder	1 objekt i 1 mapp
+	{items} items in 1 folder	{items} objekt i 1 mapp
+	1 item in {folders} folders	1 objekt i {folders} mappar
+	1 message in 1 folder ({time})	1 meddelande i 1 mapp ({time})
+	{messages} messages in 1 folder ({time})	{messages} meddelanden i 1 mapp ({time})
+	1 message in {folders} folders ({time})	1 meddelande i {folders} mappar ({time})
+	1 message couldn't be read	1 meddelande kunde inte läsas
+	1 message couldn't be put back together	1 meddelande kunde inte sättas ihop igen
+	1 message couldn't be saved	1 meddelande kunde inte sparas
+	1 folder's list couldn't be saved (its mail is kept, unlisted)	Listan för 1 mapp kunde inte sparas (dess e-post finns kvar, men visas inte i listan)
+	1 attachment couldn't be read	1 bilaga kunde inte läsas
+	1 attachment was too big to bring in	1 bilaga var för stor för att tas med
+	1 attachment was only a link to a file elsewhere	1 bilaga var bara en länk till en fil på annan plats
+	1 attached message couldn't be read	1 bifogat meddelande kunde inte läsas
+	1 attached message lost some of its files	1 bifogat meddelande förlorade vissa av sina filer
+	1 message was attached too deep inside others	1 meddelande låg bifogat för djupt inuti andra
+	1 recipient had no address	1 mottagare saknade adress
+	1 message text couldn't be converted	1 meddelandetext kunde inte konverteras
+	1 message text was in a character set MailCraft can't read	1 meddelandetext använde en teckenuppsättning som MailCraft inte kan läsa
+	1 folder couldn't be read	1 mapp kunde inte läsas
+	1 folder was nested too deep	1 mapp låg för djupt i mappstrukturen
+	1 folder of a kind MailCraft has no place for	1 mapp av en typ som MailCraft inte har stöd för
+	1 item in such a folder	1 objekt i en sådan mapp
+	1 contact, calendar item, task or note couldn't be read	1 kontakt, kalenderobjekt, uppgift eller anteckning kunde inte läsas
+	1 item couldn't be used (such as an empty note)	1 objekt kunde inte användas (till exempel en tom anteckning)
+	1 item for another reason	1 objekt av ett annat skäl
+	Every minute	Varje minut
+	Every day, old mail is archived by each folder's settings.	Varje dag arkiveras gammal e-post enligt varje mapps inställningar.
+	Still reading 1 message…	Läser fortfarande 1 meddelande…
+	1 message so far	1 meddelande hittills
+	1 second after it's shown	1 sekund efter att det visas
+	Mail is deleted from the POP server 1 day after it's downloaded	E-post tas bort från POP-servern 1 dag efter att den har hämtats
+	Files and links come from the mail on this computer: 1 of these messages isn't downloaded.	Filer och länkar hämtas från e-posten på den här datorn: 1 av dessa meddelanden har inte laddats ned.
+	Group of 1 person	Grupp med 1 person
+	… and 1 more character	… och 1 tecken till
+	{done} of 1 subtask done	{done} av 1 deluppgift klar
+	1 unread	Olästa: 1
+	1 overdue	Förfallna: 1
+	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Importerade regler: {n} (1 stängdes av eftersom kontot inte finns på den här datorn)
+	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Kategorier importerade. Nya: {n}, ändrade: {changed}, utelämnade: 1 (dess nyckelord används av en annan kategori här)

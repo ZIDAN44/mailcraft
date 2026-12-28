@@ -230,6 +230,20 @@ fn outlook_data_files_open_as_accounts_on_this_computer() {
         error: None,
     });
     assert!(s.notices.last().is_some_and(|n| n.text.contains("0 messages exported (9 the data file already had; 4 calendar items, contacts, notes or tasks changed since the last export replaced their earlier copies)")));
+    // One of each isn't said as several.
+    s.apply(Event::Exported {
+        account: id.clone(),
+        messages: 1,
+        skipped: 1,
+        already: 0,
+        occurrences: 1,
+        replaced: 1,
+        folders_skipped: 0,
+        done: true,
+        error: None,
+    });
+    let one = "1 message exported (1 not on this computer was left out; 1 occurrence of a series whose rule Outlook can't keep went in as a single item; 1 calendar item, contact, note or task changed since the last export replaced its earlier copy)";
+    assert!(s.notices.last().is_some_and(|n| n.text.ends_with(one)), "{:?}", s.notices.last());
     // Folders whose list couldn't be read: their mail isn't in it, said as a problem.
     s.apply(Event::Exported {
         account: id.clone(),

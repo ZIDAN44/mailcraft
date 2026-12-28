@@ -1396,8 +1396,8 @@ month	May	mai
 	Another signature has that name.	Une autre signature porte ce nom.
 	Add to the list	Ajouter à la liste
 	All categories…	Toutes les catégories…
-	Categories imported: {n} new, {changed} changed	Catégories importées : {n} nouvelles, {changed} modifiées
-	Categories imported: {n} new, {changed} changed, {skipped} left out (their keyword is another category's here)	Catégories importées : {n} nouvelles, {changed} modifiées, {skipped} laissées de côté (leur mot-clé est celui d’une autre catégorie ici)
+	Categories imported: {n} new, {changed} changed	Catégories importées. Nouvelles : {n}, modifiées : {changed}
+	Categories imported: {n} new, {changed} changed, {skipped} left out (their keyword is another category's here)	Catégories importées. Nouvelles : {n}, modifiées : {changed}, laissées de côté : {skipped} (leur mot-clé est celui d’une autre catégorie ici)
 	Categories saved in {file}: {n}	Catégories enregistrées dans {file} : {n}
 	Each category is kept with the mail on the server as a keyword, which other mail programs see too.	Chaque catégorie est conservée avec le courrier sur le serveur sous forme de mot-clé, que les autres logiciels de messagerie voient aussi.
 	Edit category	Modifier la catégorie
@@ -1783,7 +1783,7 @@ count	occurrences	occurrences
 	Updating {folder}: {listed} of {total} listed	Actualisation : dossier {folder}, {listed} sur {total} listés
 	Updating {folder}: {done} of {all} downloaded	Actualisation : dossier {folder}, {done} sur {all} téléchargés
 	Waiting: {folders}	En attente : {folders}
-	Waiting: {folders} and {n} more	En attente : {folders} et {n} autres
+	Waiting: {folders} and {n} more	En attente : {folders} et {n} de plus
 	Checking for new mail…	Recherche de nouveaux messages…
 	{account}: sending	{account} : envoi
 	{account}: receiving	{account} : réception
@@ -2042,7 +2042,7 @@ count	occurrences	occurrences
 	Nothing yet	Rien pour l’instant
 	Run without asking	Exécuter sans demander
 	What AI agents did	Ce qu’ont fait les agents IA
-	{n} more waiting	{n} autres en attente
+	{n} more waiting	{n} de plus en attente
 	Looked, changed nothing	Consulté, rien de modifié
 	You didn't allow it	Vous ne l'avez pas autorisé
 	Didn't run: {why}	Non exécuté : {why}
@@ -3146,3 +3146,48 @@ count	occurrences	occurrences
 	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft n'a pas donné accès à MailCraft. Si sa page indiquait qu'une approbation de l'administrateur est nécessaire, l'administrateur de votre organisation doit d'abord approuver MailCraft.
 	Sign-in needed	Connexion requise
 	{email}: the directory can't be searched: {error}	{email} : impossible de rechercher dans l'annuaire : {error}
+	1 task	1 tâche
+	1 note	1 note
+	Saved 1 attachment in {folder}	1 pièce jointe enregistrée dans {folder}
+	Kept for 1 day	Conservée 1 jour
+	Kept for 1 day, or until deleted from Deleted Items	Conservée 1 jour, ou jusqu'à sa suppression des Éléments supprimés
+	1 item in 1 folder	1 élément dans 1 dossier
+	{items} items in 1 folder	{items} éléments dans 1 dossier
+	1 item in {folders} folders	1 élément dans {folders} dossiers
+	1 message in 1 folder ({time})	1 message dans 1 dossier ({time})
+	{messages} messages in 1 folder ({time})	{messages} messages dans 1 dossier ({time})
+	1 message in {folders} folders ({time})	1 message dans {folders} dossiers ({time})
+	1 message couldn't be read	Impossible de lire 1 message
+	1 message couldn't be put back together	Impossible de reconstituer 1 message
+	1 message couldn't be saved	Impossible d’enregistrer 1 message
+	1 folder's list couldn't be saved (its mail is kept, unlisted)	Liste de dossier non enregistrée : 1 (son courrier est conservé, hors liste)
+	1 attachment couldn't be read	Impossible de lire 1 pièce jointe
+	1 attachment was too big to bring in	1 pièce jointe était trop volumineuse pour être importée
+	1 attachment was only a link to a file elsewhere	1 pièce jointe n’était qu’un lien vers un fichier situé ailleurs
+	1 attached message couldn't be read	Impossible de lire 1 message joint
+	1 attached message lost some of its files	1 message joint a perdu une partie de ses fichiers
+	1 message was attached too deep inside others	1 message était joint trop profondément dans d’autres
+	1 recipient had no address	1 destinataire n’avait pas d’adresse
+	1 message text couldn't be converted	Texte de message non converti : 1
+	1 message text was in a character set MailCraft can't read	Message au texte dans un jeu de caractères illisible pour MailCraft : 1
+	1 folder couldn't be read	Impossible de lire 1 dossier
+	1 folder was nested too deep	1 dossier était imbriqué trop profondément
+	1 folder of a kind MailCraft has no place for	1 dossier d’un type qui n’a pas sa place dans MailCraft
+	1 item in such a folder	1 élément dans un dossier de ce type
+	1 contact, calendar item, task or note couldn't be read	Impossible de lire 1 contact, élément de calendrier, tâche ou note
+	1 item couldn't be used (such as an empty note)	1 élément était inutilisable (une note vide, par exemple)
+	1 item for another reason	1 élément pour une autre raison
+	Every minute	Toutes les minutes
+	Every day, old mail is archived by each folder's settings.	Tous les jours, les anciens messages sont archivés selon les paramètres de chaque dossier.
+	Still reading 1 message…	Encore 1 message à lire…
+	1 message so far	1 message pour l'instant
+	1 second after it's shown	1 seconde après son affichage
+	Mail is deleted from the POP server 1 day after it's downloaded	Les messages sont supprimés du serveur POP 1 jour après leur téléchargement
+	Files and links come from the mail on this computer: 1 of these messages isn't downloaded.	Les pièces jointes et les liens viennent du courrier présent sur cet ordinateur : 1 de ces messages n'est pas téléchargé.
+	Group of 1 person	Groupe : 1 personne
+	… and 1 more character	… et 1 caractère de plus
+	{done} of 1 subtask done	{done} sous-tâche terminée sur 1
+	1 unread	1 non lu
+	1 overdue	1 en retard
+	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Règles importées : {n} ; 1 désactivée, car son compte n'est pas sur cet ordinateur
+	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Catégories importées. Nouvelles : {n}, modifiées : {changed}, laissées de côté : 1 (son mot-clé est celui d’une autre catégorie ici)

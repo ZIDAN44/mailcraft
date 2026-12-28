@@ -1391,8 +1391,8 @@ month	May	maj
 	Another signature has that name.	En anden signatur har det navn.
 	Add to the list	Føj til listen
 	All categories…	Alle kategorier…
-	Categories imported: {n} new, {changed} changed	Kategorier importeret: {n} nye, {changed} ændret
-	Categories imported: {n} new, {changed} changed, {skipped} left out (their keyword is another category's here)	Kategorier importeret: {n} nye, {changed} ændret, {skipped} udeladt (deres nøgleord tilhører en anden kategori her)
+	Categories imported: {n} new, {changed} changed	Kategorier importeret. Nye: {n}, ændret: {changed}
+	Categories imported: {n} new, {changed} changed, {skipped} left out (their keyword is another category's here)	Kategorier importeret. Nye: {n}, ændret: {changed}, udeladt: {skipped} (deres nøgleord tilhører en anden kategori her)
 	Categories saved in {file}: {n}	Kategorier gemt i {file}: {n}
 	Each category is kept with the mail on the server as a keyword, which other mail programs see too.	Hver kategori gemmes sammen med mailen på serveren som et nøgleord, som andre mailprogrammer også ser.
 	Edit category	Redigér kategori
@@ -3141,3 +3141,48 @@ count	occurrences	forekomster
 	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft gav ikke MailCraft adgang. Hvis siden sagde, at en administrators godkendelse er nødvendig, skal din organisations administrator først godkende MailCraft.
 	Sign-in needed	Du skal logge på
 	{email}: the directory can't be searched: {error}	{email}: Der kan ikke søges i adressekartoteket: {error}
+	1 task	1 opgave
+	1 note	1 note
+	Saved 1 attachment in {folder}	1 vedhæftet fil er gemt i {folder}
+	Kept for 1 day	Beholdes i 1 dag
+	Kept for 1 day, or until deleted from Deleted Items	Beholdes i 1 dag, eller til den slettes fra Slettet post
+	1 item in 1 folder	1 element i 1 mappe
+	{items} items in 1 folder	{items} elementer i 1 mappe
+	1 item in {folders} folders	1 element i {folders} mapper
+	1 message in 1 folder ({time})	1 meddelelse i 1 mappe ({time})
+	{messages} messages in 1 folder ({time})	{messages} meddelelser i 1 mappe ({time})
+	1 message in {folders} folders ({time})	1 meddelelse i {folders} mapper ({time})
+	1 message couldn't be read	1 meddelelse kunne ikke læses
+	1 message couldn't be put back together	1 meddelelse kunne ikke samles igen
+	1 message couldn't be saved	1 meddelelse kunne ikke gemmes
+	1 folder's list couldn't be saved (its mail is kept, unlisted)	1 mappes liste kunne ikke gemmes (dens mail er beholdt, men ikke på en liste)
+	1 attachment couldn't be read	1 vedhæftet fil kunne ikke læses
+	1 attachment was too big to bring in	1 vedhæftet fil var for stor til at komme med
+	1 attachment was only a link to a file elsewhere	1 vedhæftet fil var kun et link til en fil et andet sted
+	1 attached message couldn't be read	1 vedhæftet meddelelse kunne ikke læses
+	1 attached message lost some of its files	1 vedhæftet meddelelse mistede nogle af sine filer
+	1 message was attached too deep inside others	1 meddelelse var vedhæftet for dybt inde i andre
+	1 recipient had no address	1 modtager havde ingen adresse
+	1 message text couldn't be converted	1 meddelelsestekst kunne ikke konverteres
+	1 message text was in a character set MailCraft can't read	1 meddelelsestekst brugte et tegnsæt, MailCraft ikke kan læse
+	1 folder couldn't be read	1 mappe kunne ikke læses
+	1 folder was nested too deep	1 mappe lå for dybt inde i andre
+	1 folder of a kind MailCraft has no place for	1 mappe af en slags, som MailCraft ikke understøtter
+	1 item in such a folder	1 element i en sådan mappe
+	1 contact, calendar item, task or note couldn't be read	1 kontakt, kalenderelement, opgave eller note kunne ikke læses
+	1 item couldn't be used (such as an empty note)	1 element kunne ikke bruges (f.eks. en tom note)
+	1 item for another reason	1 element af en anden årsag
+	Every minute	Hvert minut
+	Every day, old mail is archived by each folder's settings.	Hver dag arkiveres gammel mail efter hver mappes indstillinger.
+	Still reading 1 message…	Læser stadig 1 meddelelse…
+	1 message so far	1 meddelelse indtil nu
+	1 second after it's shown	1 sekund efter, at den vises
+	Mail is deleted from the POP server 1 day after it's downloaded	Mail slettes fra POP-serveren 1 dag efter, at den er hentet
+	Files and links come from the mail on this computer: 1 of these messages isn't downloaded.	Filer og links kommer fra mailen på denne computer: 1 af disse meddelelser er ikke hentet.
+	Group of 1 person	Gruppe på 1 person
+	… and 1 more character	… og 1 tegn mere
+	{done} of 1 subtask done	{done} af 1 delopgave færdig
+	1 unread	1 ulæst
+	1 overdue	Forfaldne: 1
+	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Regler importeret: {n} (1 slået fra, da dens konto ikke er på denne computer)
+	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Kategorier importeret. Nye: {n}, ændret: {changed}, udeladt: 1 (dens nøgleord tilhører en anden kategori her)

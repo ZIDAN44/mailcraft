@@ -137,7 +137,11 @@ pub(super) fn draw(ui: &mut Ui, f: &mut PersonForm, s: &Session, t: &Tokens, act
     if f.all.not_downloaded > 0 {
         ui.add_space(4.0);
         let n = f.all.not_downloaded;
-        let note = tf!("Files and links come from the mail on this computer: {n} of these messages aren't downloaded.", n = n);
+        let note = if n == 1 {
+            tl!("Files and links come from the mail on this computer: 1 of these messages isn't downloaded.").to_string()
+        } else {
+            tf!("Files and links come from the mail on this computer: {n} of these messages aren't downloaded.", n = n)
+        };
         ui.label(RichText::new(note).color(t.dim).small());
     }
     if f.all.cut_short {

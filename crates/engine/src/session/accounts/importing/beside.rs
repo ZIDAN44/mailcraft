@@ -238,7 +238,8 @@ impl Session {
                     self.save_imports();
                 }
                 self.load_imported_pim(account);
-                self.notice(format!("{name}: {messages} new messages read in"), false);
+                let new = if messages == 1 { "1 new message".to_string() } else { format!("{messages} new messages") };
+                self.notice(format!("{name}: {new} read in"), false);
             }
         }
     }

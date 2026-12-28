@@ -43,6 +43,15 @@ pub struct ListedTask<'a> {
     pub at: usize,
 }
 
+impl<'a> ListedTask<'a> {
+    /// What puts those that tie (a task in two accounts) in one order too: the accounts come in none
+    /// of their own, and an agent reads the tasks a page at a time. Borrowed (the uid was copied for
+    /// every task, every frame).
+    fn last(&self) -> (&'a str, &'a str, &'a str) {
+        (self.task.uid.as_str(), self.account, self.list)
+    }
+}
+
 /// How tasks are listed (Outlook's Arrange by for tasks). Done ones go last whichever it is.
 /// Those but A to Z and Last changed put them under headings, as Outlook's do (issue #325):
 /// [`Session::task_lines`].
@@ -191,16 +200,29 @@ impl Session {
         // No due day sorts after every due day.
         let due = |r: &ListedTask<'_>| r.task.due.unwrap_or(i64::MAX);
         let rank = |r: &ListedTask<'_>| std::cmp::Reverse(r.task.priority);
-        // The uid borrowed (it was copied for every task, every frame).
         match self.prefs.tasks_order {
             // Under their headings, by due day ([`Session::task_lines`]).
             TasksOrder::Due | TasksOrder::Categories | TasksOrder::Status | TasksOrder::List => {
-                out.sort_by_cached_key(|r| (r.task.is_done(), due(r), rank(r), title(r), r.task.uid.as_str()))
+                out.sort_by_cached_key(|r| (r.task.is_done(), due(r), rank(r), title(r), r.last()))
             }
-            TasksOrder::Priority => out.sort_by_cached_key(|r| (r.task.is_done(), rank(r), due(r), title(r), r.task.uid.as_str())),
-            TasksOrder::Title => out.sort_by_cached_key(|r| (r.task.is_done(), title(r), r.task.uid.as_str())),
-            TasksOrder::Modified => out.sort_by_key(|r| (r.task.is_done(), std::cmp::Reverse(r.task.modified), r.task.uid.as_str())),
+            TasksOrder::Priority => out.sort_by_cached_key(|r| (r.task.is_done(), rank(r), due(r), title(r), r.last())),
+            TasksOrder::Title => out.sort_by_cached_key(|r| (r.task.is_done(), title(r), r.last())),
+            TasksOrder::Modified => out.sort_by_key(|r| (r.task.is_done(), std::cmp::Reverse(r.task.modified), r.last())),
         }
+        out
+    }
+
+    /// Every task matching a search, for AI agents: whatever the window shows (its view, the task
+    /// list shown alone), which an agent would take for all there are. In one order however the
+    /// window arranges them ([`ListedTask::last`]), so they can be read a part at a time:
+    /// done ones last, by due day.
+    pub(crate) fn tasks_in_any_view(&self, query: &str) -> Vec<ListedTask<'_>> {
+        let mut out = self.tasks_where(query, |_| true);
+        out.sort_by_cached_key(|r| {
+            let due = r.task.due.unwrap_or(i64::MAX);
+            let title = r.task.title.trim().to_lowercase();
+            (r.task.is_done(), due, std::cmp::Reverse(r.task.priority), title, r.last())
+        });
         out
     }
 
@@ -247,22 +269,26 @@ impl Session {
     /// The tasks a search finds, of the view shown (done ones left out when the list hides
     /// them), in no order; of the task list shown alone, when one is.
     fn tasks_matching(&self, query: &str) -> Vec<ListedTask<'_>> {
-        let words: Vec<String> = fold_all(query).split(' ').filter(|w| !w.is_empty()).map(str::to_string).collect();
         let view = self.prefs.tasks_view;
         let hide_done = self.prefs.tasks_hide_done && view == TasksView::All;
         let today = mailcraft_model::dates::today(&self.clock);
         let only = self.shown_task_list();
+        self.tasks_where(query, |t| only.is_none_or(|l| t.list == l) && !(hide_done && t.task.is_done()) && view.shows(&t.task, today))
+    }
+
+    /// The tasks a search finds, of those `keep` takes, in no order.
+    fn tasks_where(&self, query: &str, keep: impl Fn(&StoredTask) -> bool) -> Vec<ListedTask<'_>> {
+        let words: Vec<String> = fold_all(query).split(' ').filter(|w| !w.is_empty()).map(str::to_string).collect();
         self.pim
             .iter()
             .filter(|(a, _)| self.reaches(a))
             .flat_map(|(a, p)| {
-                p.tasks
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, t)| only.is_none_or(|l| t.list == l))
-                    .filter(move |(_, t)| !(hide_done && t.task.is_done()) && view.shows(&t.task, today))
-                    .filter(|(_, t)| task_matches(&t.task, &words))
-                    .map(|(at, t)| ListedTask { account: a, list: &t.list, task: &t.task, at })
+                p.tasks.iter().enumerate().filter(|(_, t)| keep(t) && task_matches(&t.task, &words)).map(|(at, t)| ListedTask {
+                    account: a,
+                    list: &t.list,
+                    task: &t.task,
+                    at,
+                })
             })
             .collect()
     }

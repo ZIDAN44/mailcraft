@@ -217,7 +217,8 @@ impl Session {
     /// Stop copying a folder: what's there stays.
     pub fn stop_copying_folder(&mut self) -> CmdResult {
         let c = self.folder_copy.take().ok_or_else(|| CmdError::Disabled("no folder is being copied".into()))?;
-        self.notice(format!("Stopped copying {}: {} of {} messages were copied. Copy it again to go on.", c.name, c.done, c.total), false);
+        let were = if c.total == 1 { "message was" } else { "messages were" };
+        self.notice(format!("Stopped copying {}: {} of {} {were} copied. Copy it again to go on.", c.name, c.done, c.total), false);
         Ok(serde_json::json!({ "copied": c.done, "messages": c.total }))
     }
 
@@ -361,8 +362,8 @@ impl Session {
     }
 
     fn folder_copy_stopped(&mut self, c: &FolderCopy, why: &str) {
-        let text =
-            format!("Copying {} stopped at {} of {} messages: {}. Copy it again to go on.", c.name, c.done, c.total, why.trim_end_matches('.'));
+        let (why, messages) = (why.trim_end_matches('.'), if c.total == 1 { "message" } else { "messages" });
+        let text = format!("Copying {} stopped at {} of {} {messages}: {why}. Copy it again to go on.", c.name, c.done, c.total);
         self.notice(text, true);
     }
 

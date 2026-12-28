@@ -1391,8 +1391,8 @@ month	May	מאי
 	Another signature has that name.	לחתימה אחרת יש כבר את השם הזה.
 	Add to the list	הוספה לרשימה
 	All categories…	כל הקטגוריות…
-	Categories imported: {n} new, {changed} changed	קטגוריות יובאו: {n} חדשות, {changed} שונו
-	Categories imported: {n} new, {changed} changed, {skipped} left out (their keyword is another category's here)	קטגוריות יובאו: {n} חדשות, {changed} שונו, {skipped} הושמטו (מילת המפתח שלהן שייכת כאן לקטגוריה אחרת)
+	Categories imported: {n} new, {changed} changed	קטגוריות יובאו. חדשות: {n}, שונו: {changed}
+	Categories imported: {n} new, {changed} changed, {skipped} left out (their keyword is another category's here)	קטגוריות יובאו. חדשות: {n}, שונו: {changed}, הושמטו: {skipped} (מילת המפתח שלהן שייכת כאן לקטגוריה אחרת)
 	Categories saved in {file}: {n}	הקטגוריות נשמרו ב־{file}: {n}
 	Each category is kept with the mail on the server as a keyword, which other mail programs see too.	כל קטגוריה נשמרת עם הדואר בשרת כמילת מפתח, שגם תוכנות דואר אחרות רואות.
 	Edit category	עריכת קטגוריה
@@ -3141,3 +3141,48 @@ count	occurrences	פעמים
 	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft לא נתנה ל-MailCraft גישה. אם נכתב בדף שלה שנדרש אישור של מנהל מערכת, מנהל המערכת של הארגון צריך לאשר תחילה את MailCraft.
 	Sign-in needed	נדרשת כניסה
 	{email}: the directory can't be searched: {error}	{email}: אי אפשר לחפש בספרייה: {error}
+	1 task	משימה אחת
+	1 note	פתק אחד
+	Saved 1 attachment in {folder}	נשמר קובץ מצורף אחד ב-{folder}
+	Kept for 1 day	נשמר למשך יום אחד
+	Kept for 1 day, or until deleted from Deleted Items	נשמר למשך יום אחד, או עד שנמחק מ'פריטים שנמחקו'
+	1 item in 1 folder	פריט אחד בתיקייה אחת
+	{items} items in 1 folder	{items} פריטים בתיקייה אחת
+	1 item in {folders} folders	פריט אחד ב־{folders} תיקיות
+	1 message in 1 folder ({time})	הודעה אחת בתיקייה אחת ({time})
+	{messages} messages in 1 folder ({time})	{messages} הודעות בתיקייה אחת ({time})
+	1 message in {folders} folders ({time})	הודעה אחת ב־{folders} תיקיות ({time})
+	1 message couldn't be read	לא ניתן היה לקרוא הודעה אחת
+	1 message couldn't be put back together	לא ניתן היה להרכיב מחדש הודעה אחת
+	1 message couldn't be saved	לא ניתן היה לשמור הודעה אחת
+	1 folder's list couldn't be saved (its mail is kept, unlisted)	לא ניתן היה לשמור את הרשימה של תיקייה אחת (הדואר שלה נשמר, בלי רשימה)
+	1 attachment couldn't be read	לא ניתן היה לקרוא קובץ מצורף אחד
+	1 attachment was too big to bring in	קובץ מצורף אחד היה גדול מכדי לייבא אותו
+	1 attachment was only a link to a file elsewhere	קובץ מצורף אחד היה רק קישור לקובץ במקום אחר
+	1 attached message couldn't be read	לא ניתן היה לקרוא הודעה מצורפת אחת
+	1 attached message lost some of its files	הודעה מצורפת אחת איבדה חלק מהקבצים שלה
+	1 message was attached too deep inside others	הודעה אחת הייתה מצורפת עמוק מדי בתוך הודעות אחרות
+	1 recipient had no address	לנמען אחד לא הייתה כתובת
+	1 message text couldn't be converted	לא ניתן היה להמיר את הטקסט של הודעה אחת
+	1 message text was in a character set MailCraft can't read	הטקסט של הודעה אחת היה בקידוד ש־MailCraft לא יודע לקרוא
+	1 folder couldn't be read	לא ניתן היה לקרוא תיקייה אחת
+	1 folder was nested too deep	תיקייה אחת הייתה מקוננת עמוק מדי
+	1 folder of a kind MailCraft has no place for	תיקייה אחת מסוג שאין לו מקום ב־MailCraft
+	1 item in such a folder	פריט אחד בתיקייה כזאת
+	1 contact, calendar item, task or note couldn't be read	לא ניתן היה לקרוא איש קשר, פריט לוח שנה, משימה או פתק אחד
+	1 item couldn't be used (such as an empty note)	לא ניתן היה להשתמש בפריט אחד (כמו פתק ריק)
+	1 item for another reason	פריט אחד מסיבה אחרת
+	Every minute	כל דקה
+	Every day, old mail is archived by each folder's settings.	כל יום, דואר ישן עובר לארכיון לפי ההגדרות של כל תיקייה.
+	Still reading 1 message…	עדיין קוראים הודעה אחת…
+	1 message so far	הודעה אחת עד כה
+	1 second after it's shown	שנייה אחת אחרי שהיא מוצגת
+	Mail is deleted from the POP server 1 day after it's downloaded	הדואר נמחק משרת ה-POP יום אחד לאחר שהוא מורד
+	Files and links come from the mail on this computer: 1 of these messages isn't downloaded.	הקבצים המצורפים והקישורים לקוחים מהדואר שבמחשב הזה: אחת מההודעות האלה לא הורדה.
+	Group of 1 person	קבוצה של אדם אחד
+	… and 1 more character	… ועוד תו אחד
+	{done} of 1 subtask done	{done} מתוך תת־משימה אחת הושלמה
+	1 unread	הודעה אחת שלא נקראה
+	1 overdue	1 באיחור
+	Rules imported: {n} (1 turned off, as its account isn't on this computer)	יובאו כללים: {n}; אחד כבוי, כי החשבון שלו אינו במחשב הזה
+	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	קטגוריות יובאו. חדשות: {n}, שונו: {changed}, הושמטו: 1 (מילת המפתח שלה שייכת כאן לקטגוריה אחרת)

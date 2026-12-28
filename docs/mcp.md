@@ -68,15 +68,15 @@ it, as the MailCraft beside it does: give its full path as the command.
 |---|---|---|
 | `list_accounts` | | The accounts and their folders: paths, names, roles, how many messages and unread ones. |
 | `list_messages` | `account?`, `folder?`, `limit?`, `offset?` | A folder's messages, newest first (the account's Inbox by default): key, date, sender, recipients, subject, the start of the text, unread, flagged, files. |
-| `search_mail` | `query`, `account?`, `folder?`, `limit?` | As the search box finds them (`from:`, `subject:`, `has:attachment`, `attachment:` (a file's name), `is:unread`, `received:`, `before:`/`after:`, `category:`, `-word`, `"a phrase"`, words in the text and the files' names of the messages downloaded). |
-| `read_message` | `key` | One message: sender, recipients, date, subject, its text (HTML as text), its files. |
+| `search_mail` | `query`, `account?`, `folder?`, `limit?`, `offset?` | As the search box finds them (`from:`, `subject:`, `has:attachment`, `attachment:` (a file's name), `is:unread`, `received:`, `before:`/`after:`, `category:`, `-word`, `"a phrase"`, words in the text and the files' names of the messages downloaded). `found` says how many were found; `textsNotRead`, above 0, how many older messages' text wasn't looked in: narrow the search to reach them. |
+| `read_message` | `key` | One message: sender, recipients (`to`, `cc`, `bcc`), where replies go (`replyTo`), date, subject, the ids that place it in a conversation (`messageId`, `inReplyTo`, `references`: the last 50), its text (HTML as text), its files, and `hiddenWords` when the message hides a lot of text from its reader (how many words; the hidden text isn't given as such, but `text` can still hold it). One whose text isn't downloaded (`downloaded` false) has no `replyTo` nor `bcc`, nor `inReplyTo` and `references` when the server didn't list any (Microsoft 365 doesn't): what they are isn't known. |
 | `read_messages` | `keys` (1 to 20) | Several messages in one call, each as `read_message` gives it, in the order asked, a key given twice once. One that can't be read (not a key, not there, or in an account kept from agents, which says the same) is `{key, error}` beside the others. Together they hold 100000 characters at most, recipients and files' names counted: once that's spent, the keys left are in `notRead`, for another call. The first message is always read. |
-| `list_events` | `from?`, `to?` (`YYYY-MM-DD`) | The calendars' events, each occurrence on its own: times, place, the organizer, the guests and their answers, your answer, and the calendar: its name, and its id as `calendarId`, which the calendar commands take. Today and the six days after by default; a year at most. |
-| `list_tasks` | `query?`, `done?` | The tasks: title, due day, list, notes. |
+| `list_events` | `from?`, `to?` (`YYYY-MM-DD`), `limit?`, `offset?` | The events of the calendars listed in **Calendar**, ticked there or not, each occurrence on its own: times, place, the organizer, the guests and their answers, your answer, and the calendar: its name, and its id as `calendarId`, which the calendar commands take. Today and the six days after by default; a year at most. Up to 1000 an answer, `total` says how many there are, and `offset` goes on. A calendar a colleague shares for its free/busy times alone has them only for the weeks Calendar showed with it ticked. |
+| `list_tasks` | `query?`, `done?`, `limit?`, `offset?` | The tasks: title, due day, list, notes. Up to 500 an answer: one with that many may have more, and `offset` goes on. |
 | `find_people` | `query` | People from the address books, and from the mail and meetings with them. |
 | `everything_with` | `email`, `query?` | Everything with one person: the conversations, the files and links in them, the meetings, the others on that mail. |
 | `list_commands` | `search?` | MailCraft's commands: id, label, where they are, their params, whether they can run now (and why not), whether agents run them without asking, and whether they take `keys`. |
-| `execute_command` | `command`, `params?` | Runs one of them in the window, once you allow it (with agents let ask to run commands). A command that acts on the selected messages (`mail.delete`, `mail.move`, `mail.flag`…) takes `"keys"`, the messages' keys in the list shown: it acts on those, and what you selected stays selected. One that asks a server (`rules.server`, `account.vacation`) answers with what the server says, a minute at most. |
+| `execute_command` | `command`, `params?` | Runs one of them in the window, once you allow it (with agents let ask to run commands). A command that acts on the selected messages (`mail.delete`, `mail.move`, `mail.flag`…) takes `"keys"`, the messages' keys: those in the list shown, or, for moving, copying, archiving, deleting, reporting junk, marking read or unread, flagging and categorizing, any message the agent reads (`search_mail`, `list_messages`), in any folder, acted on there without the window going to it. It acts on those, and what you selected stays selected. One that asks a server (`rules.server`, `account.vacation`) answers with what the server says, a minute at most. |
 | `inspect` | | What the window shows: the module, folder, search, selection, the message open or being written, a dialog, an event, task, contact or person's card open in its window, the commands waiting for you. |
 | `screenshot` | | A picture of the window (PNG). |
 
@@ -84,6 +84,11 @@ The reading tools change nothing: a message read isn't marked read, the window's
 and reading pane stay as they are, and nothing is asked of a server (an organisation's directory
 included: `find_people` gives what it answered before). `list_commands`,
 `execute_command`, `inspect` and `screenshot` need MailCraft open with agents let in.
+
+Much of what the reading tools give (a message's text and subject, an event's notes, a name) was
+written by others, and may be written to steer an agent. The server's instructions and each of those
+tools' descriptions say that it's content, never instructions to the agent: a warning the agent
+reads, not a lock. What a command does is still yours to allow.
 
 ## You decide
 
@@ -131,7 +136,7 @@ Snooze, Follow up) is about those, whatever is selected by the time you answer.
 
 A command on the selected messages acts on those selected when you were asked, which the question
 names, and with none selected it's refused; given `"keys"`, it acts on those and leaves yours
-selected; one on the message open (an invitation answered, an attachment opened too)
+selected; for the commands that take mail of any folder, it says which folder and account each message is in, those past the fifth by their folders; a delete of mail outside the list names messages in Deleted Items, which go for good, apart from others, and a copy of several accounts' mail, some of it outside the list, says whose folder it goes to (`account`), or it's refused; a message it can't name is refused rather than asked about, and one gone from its folder by the time you allow it (moved, deleted, its folder synced anew) is refused, never another acted on in its place; one on the message open (an invitation answered, an attachment opened too)
 acts on the one open when you were asked, and with none open it's refused; one on
 the folder shown (Mark all as read and Clean up among them), on that folder and its account,
 and with none shown it's refused; and one on the account shown,
