@@ -258,13 +258,13 @@ impl Node {
 
     /// Where its content sits down its row (`valign`, `vertical-align`), when it says.
     pub(super) fn valign(&self) -> Option<VAlign> {
-        let v = self.attr("valign").map(str::to_ascii_lowercase).or_else(|| self.style("vertical-align"))?;
-        match v.trim() {
+        let align = |v: &str| match v.trim().to_ascii_lowercase().as_str() {
             "top" | "baseline" | "text-top" => Some(VAlign::Top),
             "middle" | "center" => Some(VAlign::Middle),
             "bottom" | "text-bottom" => Some(VAlign::Bottom),
             _ => None,
-        }
+        };
+        self.styles_as_written("vertical-align").iter().find_map(|v| align(v)).or_else(|| self.attr("valign").and_then(align))
     }
 
     /// How tall it asks to be at least (`height`, as a number of pixels or in its style); not a

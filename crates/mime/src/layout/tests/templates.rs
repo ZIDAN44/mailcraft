@@ -176,6 +176,19 @@ fn heading_cells_and_rows_read_as_a_browser_reads_them() {
     assert_eq!(t.rows[1][0].align, Align::Right);
 }
 
+#[test]
+fn css_vertical_alignment_takes_precedence_over_valign() {
+    let b = html_layout(&inline_css(
+        r#"<style>.caption { vertical-align: bottom }</style>
+        <table width="600"><tr valign="middle" style="vertical-align:top">
+        <td valign="top" class="caption">Caption</td>
+        <td valign="bottom" style="vertical-align:bogus">Legacy</td>
+        <td>Follows the row</td></tr></table>"#,
+    ));
+    let [Block::Table(t)] = b.as_slice() else { panic!("{b:?}") };
+    assert_eq!(t.rows[0].iter().map(|c| c.valign).collect::<Vec<_>>(), [VAlign::Bottom, VAlign::Bottom, VAlign::Top]);
+}
+
 /// Outlook's copy of a picture placed behind a box (a hero's) isn't drawn again above it; a
 /// tracking pixel there still counts.
 #[test]
