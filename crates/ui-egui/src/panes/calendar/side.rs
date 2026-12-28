@@ -269,16 +269,34 @@ fn calendar_row(s: &Session, t: &Tokens, ui: &mut Ui, rows: &Rows<'_>, c: &Calen
                 format!("{tip}\n{how}")
             }
         };
-        ui.add(egui::Label::new(RichText::new(name).color(t.text)).selectable(false)).on_hover_text(tip);
-        if web.is_some_and(|w| w.error.is_some()) || matches!(free_busy, Some(FreeBusyState::Failed(_))) {
-            ui.add(egui::Label::new(RichText::new(tl!("couldn't be read")).color(t.danger).small()).selectable(false));
+        let status = if web.is_some_and(|w| w.error.is_some()) || matches!(free_busy, Some(FreeBusyState::Failed(_))) {
+            Some((tl!("couldn't be read"), t.danger, None))
         } else if free_busy.is_some() {
-            ui.add(egui::Label::new(RichText::new(tl!("free/busy")).color(t.faint).small()).selectable(false));
+            Some((tl!("free/busy"), t.faint, None))
         } else if c.read_only {
-            ui.add(egui::Label::new(RichText::new(tl!("read-only")).color(t.faint).small()).selectable(false));
+            Some((tl!("read-only"), t.faint, None))
         } else if default.as_deref() == Some(c.id.as_str()) && choices > 1 {
-            ui.add(egui::Label::new(RichText::new(tl!("default")).color(t.faint).small()).selectable(false))
-                .on_hover_text(tl!("New events and invitations go to this calendar"));
+            Some((tl!("default"), t.faint, Some(tl!("New events and invitations go to this calendar"))))
+        } else {
+            None
+        };
+        // Long names must fit the room left by the status, or the pane grows in every module.
+        let gap = ui.spacing().item_spacing.x;
+        let room = ui.available_width();
+        let status = status.map(|(text, ink, tip)| {
+            let font = egui::TextStyle::Small.resolve(ui.style());
+            (crate::widgets::one_line(ui, text, font, ink, room - gap - 1.0), tip)
+        });
+        let name_room = status.as_ref().map_or(room, |(label, _)| room - label.size().x - gap);
+        ui.scope(|ui| {
+            ui.set_max_width(name_room.max(1.0));
+            ui.add(egui::Label::new(RichText::new(name).color(t.text)).selectable(false).truncate()).on_hover_text(tip);
+        });
+        if let Some((label, tip)) = status {
+            let response = ui.add(egui::Label::new(label).selectable(false));
+            if let Some(tip) = tip {
+                response.on_hover_text(tip);
+            }
         }
     });
     // Right-click: its colour, as Outlook's Color (issue #337); then what else can be done with it.
