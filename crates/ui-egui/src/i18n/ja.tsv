@@ -3145,3 +3145,45 @@ count	occurrences	回
 	1 task	1 件のタスク
 	1 note	1 件のメモ
 	Saved 1 attachment in {folder}	1 個の添付ファイルを {folder} に保存しました
+	Kept for 1 day	1 日間保存
+	Kept for 1 day, or until deleted from Deleted Items	1 日間、または [削除済みアイテム] から削除するまで保存
+	1 item in 1 folder	1 個のフォルダーに 1 個のアイテム
+	{items} items in 1 folder	1 個のフォルダーに {items} 個のアイテム
+	1 item in {folders} folders	{folders} 個のフォルダーに 1 個のアイテム
+	1 message in 1 folder ({time})	1 個のフォルダーに 1 件のメッセージ ({time})
+	{messages} messages in 1 folder ({time})	1 個のフォルダーに {messages} 件のメッセージ ({time})
+	1 message in {folders} folders ({time})	{folders} 個のフォルダーに 1 件のメッセージ ({time})
+	1 message couldn't be read	メッセージ 1 件を読み込めませんでした
+	1 message couldn't be put back together	メッセージ 1 件を組み立て直せませんでした
+	1 message couldn't be saved	メッセージ 1 件を保存できませんでした
+	1 folder's list couldn't be saved (its mail is kept, unlisted)	フォルダー 1 個の一覧を保存できませんでした (メールは一覧なしで残っています)
+	1 attachment couldn't be read	添付ファイル 1 個を読み込めませんでした
+	1 attachment was too big to bring in	添付ファイル 1 個は大きすぎて取り込めませんでした
+	1 attachment was only a link to a file elsewhere	添付ファイル 1 個は別の場所のファイルへのリンクだけでした
+	1 attached message couldn't be read	添付されたメッセージ 1 件を読み込めませんでした
+	1 attached message lost some of its files	添付されたメッセージ 1 件で一部のファイルが失われました
+	1 message was attached too deep inside others	メッセージ 1 件は他のメッセージの奥深くに添付されていました
+	1 recipient had no address	宛先 1 件にアドレスがありませんでした
+	1 message text couldn't be converted	メッセージ 1 件の本文を変換できませんでした
+	1 message text was in a character set MailCraft can't read	メッセージ 1 件の本文は MailCraft が読めない文字セットでした
+	1 folder couldn't be read	フォルダー 1 個を読み込めませんでした
+	1 folder was nested too deep	フォルダー 1 個は階層が深すぎました
+	1 folder of a kind MailCraft has no place for	MailCraft に置き場所のない種類のフォルダー 1 個
+	1 item in such a folder	それらのフォルダー内のアイテム 1 件
+	1 contact, calendar item, task or note couldn't be read	連絡先、予定、タスク、メモ 1 件を読み込めませんでした
+	1 item couldn't be used (such as an empty note)	1 件のアイテムは使えませんでした (空のメモなど)
+	1 item for another reason	その他の理由によるアイテム 1 件
+	Every minute	1 分ごと
+	Every day, old mail is archived by each folder's settings.	毎日、各フォルダーの設定に従って古いメールをアーカイブします。
+	Still reading 1 message…	まだ 1 件のメッセージを読み込んでいます…
+	1 message so far	これまでに 1 件
+	1 second after it's shown	表示から 1 秒後
+	Mail is deleted from the POP server 1 day after it's downloaded	メールはダウンロードの 1 日後に POP サーバーから削除されます
+	Files and links come from the mail on this computer: 1 of these messages isn't downloaded.	添付ファイルとリンクはこのコンピューター上のメールから取得しています: このうち 1 件のメッセージはダウンロードされていません。
+	Group of 1 person	1 人のグループ
+	… and 1 more character	… ほか 1 文字
+	{done} of 1 subtask done	サブタスク 1 件中 {done} 件完了
+	1 unread	未読 1 件
+	1 overdue	期限切れ 1 件
+	Rules imported: {n} (1 turned off, as its account isn't on this computer)	{n} 件のルールをインポートしました。1 件はアカウントがこのコンピューターにないためオフです
+	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	分類をインポートしました: 新規 {n}、変更 {changed}、除外 1 (キーワードがここで別の分類のものです)

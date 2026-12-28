@@ -3149,3 +3149,45 @@ count	occurrences	előfordulás
 	1 task	1 feladat
 	1 note	1 jegyzet
 	Saved 1 attachment in {folder}	1 melléklet mentve ide: {folder}
+	Kept for 1 day	Megőrzés 1 napig
+	Kept for 1 day, or until deleted from Deleted Items	Megőrzés 1 napig vagy a Törölt elemekből való törlésig
+	1 item in 1 folder	1 elem 1 mappában
+	{items} items in 1 folder	{items} elem 1 mappában
+	1 item in {folders} folders	1 elem {folders} mappában
+	1 message in 1 folder ({time})	1 üzenet 1 mappában ({time})
+	{messages} messages in 1 folder ({time})	{messages} üzenet 1 mappában ({time})
+	1 message in {folders} folders ({time})	1 üzenet {folders} mappában ({time})
+	1 message couldn't be read	1 üzenetet nem sikerült beolvasni
+	1 message couldn't be put back together	1 üzenetet nem sikerült újra összeállítani
+	1 message couldn't be saved	1 üzenetet nem sikerült menteni
+	1 folder's list couldn't be saved (its mail is kept, unlisted)	1 mappa listáját nem sikerült menteni (a levelei megmaradtak, de nem szerepelnek a listában)
+	1 attachment couldn't be read	1 mellékletet nem sikerült beolvasni
+	1 attachment was too big to bring in	1 melléklet túl nagy volt az importáláshoz
+	1 attachment was only a link to a file elsewhere	1 melléklet csak máshol tárolt fájlra mutató hivatkozás volt
+	1 attached message couldn't be read	1 csatolt üzenetet nem sikerült beolvasni
+	1 attached message lost some of its files	1 csatolt üzenetből néhány fájl elveszett
+	1 message was attached too deep inside others	1 üzenet túl mélyen volt más üzenetekbe ágyazva
+	1 recipient had no address	1 címzetthez nem tartozott cím
+	1 message text couldn't be converted	1 üzenet szövegét nem sikerült átalakítani
+	1 message text was in a character set MailCraft can't read	1 üzenet szövege a MailCraft által nem támogatott karakterkészletet használ
+	1 folder couldn't be read	1 mappát nem sikerült beolvasni
+	1 folder was nested too deep	1 mappa túl mélyen volt beágyazva
+	1 folder of a kind MailCraft has no place for	1 mappa típusa nem támogatott a MailCraftban
+	1 item in such a folder	1 elem ilyen mappában
+	1 contact, calendar item, task or note couldn't be read	1 névjegyet, naptárelemet, feladatot vagy jegyzetet nem sikerült beolvasni
+	1 item couldn't be used (such as an empty note)	1 elem nem volt használható (például üres jegyzet)
+	1 item for another reason	1 elem egyéb okból maradt ki
+	Every minute	Percenként
+	Every day, old mail is archived by each folder's settings.	A régi e-mailek archiválása naponta történik, az egyes mappák beállításai szerint.
+	Still reading 1 message…	Még 1 üzenet beolvasása folyamatban…
+	1 message so far	Eddig 1 üzenet
+	1 second after it's shown	1 másodperccel a megjelenése után
+	Mail is deleted from the POP server 1 day after it's downloaded	A levelek a letöltés után 1 nappal törlődnek a POP-kiszolgálóról
+	Files and links come from the mail on this computer: 1 of these messages isn't downloaded.	A mellékletek és hivatkozások a számítógépen lévő levelekből származnak: 1 üzenet nincs letöltve.
+	Group of 1 person	1 fős csoport
+	… and 1 more character	… és még 1 karakter
+	{done} of 1 subtask done	1 részfeladatból {done} kész
+	1 unread	1 olvasatlan
+	1 overdue	1 lejárt
+	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Importált szabályok: {n} (1 kikapcsolva, mert a hozzá tartozó fiók nincs ezen a számítógépen)
+	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Kategóriák importálva: {n} új, {changed} módosított, 1 kihagyva (a kulcsszava itt már másik kategóriához tartozik)

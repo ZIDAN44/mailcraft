@@ -856,6 +856,6 @@ fn shown_params(params: &Value) -> String {
     }
     let mut shown: String = all.chars().take(PARAMS_SHOWN).collect();
     shown.push('\n');
-    shown.push_str(&tf!("… and {n} more characters", n = total - PARAMS_SHOWN));
+    shown.push_str(&shown::more_characters(total - PARAMS_SHOWN));
     shown
 }

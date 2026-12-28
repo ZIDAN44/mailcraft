@@ -1394,8 +1394,8 @@ month	May	mai
 	Another signature has that name.	O altă semnătură are deja acest nume.
 	Add to the list	Adaugă în listă
 	All categories…	Toate categoriile…
-	Categories imported: {n} new, {changed} changed	Categorii importate: {n} noi, {changed} modificate
-	Categories imported: {n} new, {changed} changed, {skipped} left out (their keyword is another category's here)	Categorii importate: {n} noi, {changed} modificate, {skipped} omise (cuvântul lor cheie aparține aici altei categorii)
+	Categories imported: {n} new, {changed} changed	Categorii importate. Noi: {n}, modificate: {changed}
+	Categories imported: {n} new, {changed} changed, {skipped} left out (their keyword is another category's here)	Categorii importate. Noi: {n}, modificate: {changed}, omise: {skipped} (cuvântul lor cheie aparține aici altei categorii)
 	Categories saved in {file}: {n}	Categorii salvate în {file}: {n}
 	Each category is kept with the mail on the server as a keyword, which other mail programs see too.	Fiecare categorie este păstrată împreună cu mailul pe server ca cuvânt cheie, pe care îl văd și alte programe de mail.
 	Edit category	Modifică categoria
@@ -3148,3 +3148,45 @@ count	occurrences	apariții
 	1 task	1 sarcină
 	1 note	1 notă
 	Saved 1 attachment in {folder}	1 atașament salvat în {folder}
+	Kept for 1 day	Zile de păstrare: 1
+	Kept for 1 day, or until deleted from Deleted Items	Zile de păstrare: 1 sau până la ștergerea din Elemente șterse
+	1 item in 1 folder	Elemente: 1, foldere: 1
+	{items} items in 1 folder	Elemente: {items}, foldere: 1
+	1 item in {folders} folders	Elemente: 1, foldere: {folders}
+	1 message in 1 folder ({time})	Mesaje: 1, foldere: 1 ({time})
+	{messages} messages in 1 folder ({time})	Mesaje: {messages}, foldere: 1 ({time})
+	1 message in {folders} folders ({time})	Mesaje: 1, foldere: {folders} ({time})
+	1 message couldn't be read	Mesaje care nu au putut fi citite: 1
+	1 message couldn't be put back together	Mesaje care nu au putut fi recompuse: 1
+	1 message couldn't be saved	Mesaje care nu au putut fi salvate: 1
+	1 folder's list couldn't be saved (its mail is kept, unlisted)	Foldere ale căror liste nu au putut fi salvate (mailurile lor sunt păstrate, dar nelistate): 1
+	1 attachment couldn't be read	Atașamente care nu au putut fi citite: 1
+	1 attachment was too big to bring in	Atașamente prea mari pentru a fi importate: 1
+	1 attachment was only a link to a file elsewhere	Atașamente care erau doar linkuri către fișiere din altă parte: 1
+	1 attached message couldn't be read	Mesaje atașate care nu au putut fi citite: 1
+	1 attached message lost some of its files	Mesaje atașate care și-au pierdut unele fișiere: 1
+	1 message was attached too deep inside others	Mesaje atașate prea adânc în interiorul altora: 1
+	1 recipient had no address	Destinatari fără adresă: 1
+	1 message text couldn't be converted	Mesaje al căror text nu a putut fi convertit: 1
+	1 message text was in a character set MailCraft can't read	Mesaje al căror text era într-un set de caractere pe care MailCraft nu îl poate citi: 1
+	1 folder couldn't be read	Foldere care nu au putut fi citite: 1
+	1 folder was nested too deep	Foldere imbricate prea adânc: 1
+	1 folder of a kind MailCraft has no place for	Foldere de un tip pentru care MailCraft nu are loc: 1
+	1 item in such a folder	Elemente în acele foldere: 1
+	1 contact, calendar item, task or note couldn't be read	Contacte, elemente de calendar, sarcini sau note care nu au putut fi citite: 1
+	1 item couldn't be used (such as an empty note)	Elemente care nu au putut fi folosite (cum ar fi o notă goală): 1
+	1 item for another reason	Elemente din alte motive: 1
+	Every minute	În fiecare minut
+	Every day, old mail is archived by each folder's settings.	În fiecare zi, mailurile vechi sunt arhivate conform setărilor fiecărui folder.
+	Still reading 1 message…	Se mai citesc mesaje: 1…
+	1 message so far	Mesaje până acum: 1
+	1 second after it's shown	1 s după ce este afișat
+	Mail is deleted from the POP server 1 day after it's downloaded	E-mailurile sunt șterse de pe serverul POP la o zi după descărcare
+	Files and links come from the mail on this computer: 1 of these messages isn't downloaded.	Fișierele și linkurile provin din mailurile de pe acest computer; mesaje de aici care nu sunt descărcate: 1.
+	Group of 1 person	Persoane în grup: 1
+	… and 1 more character	… și încă un caracter
+	{done} of 1 subtask done	Subsarcini finalizate: {done} din 1
+	1 unread	Necitite: 1
+	1 overdue	Întârziate: 1
+	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Reguli importate: {n}; 1 dezactivată, deoarece contul ei nu este pe acest computer
+	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Categorii importate. Noi: {n}, modificate: {changed}, omise: 1 (cuvântul ei cheie aparține aici altei categorii)

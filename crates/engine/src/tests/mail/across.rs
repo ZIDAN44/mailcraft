@@ -563,6 +563,11 @@ fn a_data_files_folders_are_copied_into_an_account() {
     s.run("folder.copyTo", &json!({"account": file, "folder": "INBOX", "to": server})).unwrap();
     s.run("folder.stopCopy", &json!({})).unwrap();
     assert!(s.copying_folder().is_none() && s.run("folder.stopCopy", &json!({})).is_err());
+    // A folder of one message isn't said to have "1 messages".
+    fill(&mut s, &file, "Empty", 1);
+    s.run("folder.copyTo", &json!({"account": file, "folder": "Empty", "to": server})).unwrap();
+    s.run("folder.stopCopy", &json!({})).unwrap();
+    assert!(s.notices.last().is_some_and(|n| n.text.contains("0 of 1 message was copied")), "{:?}", s.notices.last());
 }
 
 /// Into an account on this computer too, and again, nothing twice.

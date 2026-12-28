@@ -256,6 +256,8 @@ impl PopKeep {
     fn summary(&self) -> String {
         match (self.keep, self.for_days, self.until_deleted) {
             (false, _, _) => tl!("None: mail is removed from the server once downloaded").to_string(),
+            (true, true, false) if self.days() == 1 => tl!("Kept for 1 day").to_string(),
+            (true, true, true) if self.days() == 1 => tl!("Kept for 1 day, or until deleted from Deleted Items").to_string(),
             (true, true, false) => tf!("Kept for {n} days", n = self.days()),
             (true, true, true) => tf!("Kept for {n} days, or until deleted from Deleted Items", n = self.days()),
             (true, false, true) => tl!("Kept until deleted from Deleted Items").to_string(),

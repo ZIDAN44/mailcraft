@@ -119,11 +119,13 @@ pub fn params_kept(params: &Value) -> String {
             Value::String(s) => {
                 let long = s.contains('\n') || s.chars().nth(VALUE_KEPT).is_some();
                 if long || (WRITTEN.contains(&name) && !s.is_empty()) {
-                    format!("({} characters)", s.chars().count()).into()
+                    let n = s.chars().count();
+                    if n == 1 { "(1 character)".into() } else { format!("({n} characters)").into() }
                 } else {
                     address_kept(s).map_or_else(|| value.clone(), Value::from)
                 }
             }
+            Value::Array(items) if name == "data" && items.len() == 1 => "(1 byte)".into(),
             Value::Array(items) if name == "data" => format!("({} bytes)", items.len()).into(),
             Value::Array(items) => items.iter().map(|v| kept(name, v)).collect(),
             Value::Object(fields) => fields.iter().map(|(name, v)| (name.clone(), kept(name, v))).collect(),
@@ -269,6 +271,7 @@ mod tests {
             assert_eq!(of(serde_json::json!({"url": given})), serde_json::json!({"url": want}));
         }
         assert_eq!(of(serde_json::json!({"name": "a.txt", "data": [115, 101]})), serde_json::json!({"name": "a.txt", "data": "(2 bytes)"}));
+        assert_eq!(of(serde_json::json!({"data": [115], "body": "s"})), serde_json::json!({"data": "(1 byte)", "body": "(1 character)"}));
         assert_eq!(of(serde_json::json!({"data": "c2U="})), serde_json::json!({"data": "(4 characters)"}));
     }
 

@@ -125,3 +125,60 @@ fn one_is_not_said_as_several() {
         assert!(a.session.notices.iter().any(|n| n.text == notice), "{notice}: {:?}", a.session.notices);
     }
 }
+
+/// Nor in what's rarer: settings set to 1 (the time to look for mail, to mark as read, between
+/// AutoArchives, a POP server's copies), and what an import left out.
+#[test]
+fn settings_and_reports_of_one_are_not_said_as_several() {
+    let (mut a, dir) = app("settings-of-one");
+    let ctx = egui::Context::default();
+    a.act(crate::Action::Submit("account.add", json!({"email": "zoe@example.org", "password": "pw", "imapHost": "mail.example.org"})));
+    let id = a.session.accounts.iter().find(|x| x.config.email == "zoe@example.org").map(|x| x.config.id.clone()).unwrap();
+    a.run("account.checkEvery", json!({"account": id, "minutes": 1}));
+    a.run("view.readingOptions", json!({"when": "shown", "after": 1}));
+    a.session.prefs.auto_archive.every_days = 1;
+    a.ui.data_folder = Some((dir.join("MailCraft Files"), true));
+    let mut page = |section| {
+        a.act(crate::Action::Backstage(crate::backstage::Page::Options));
+        options_part(&mut a, section);
+        let tall = egui::vec2(1280.0, 4000.0);
+        drawn_text(&ctx, &mut a, tall);
+        drawn_strings(&ctx, &mut a, tall)
+    };
+    let mail = page(crate::backstage::Section::Mail);
+    for said in ["Every minute", "1 second after it's shown"] {
+        assert!(mail.iter().any(|t| t == said), "{said}: {mail:?}");
+    }
+    let files = page(crate::backstage::Section::DataFiles);
+    assert!(files.iter().any(|t| t == "Every day, old mail is archived by each folder's settings"), "{files:?}");
+
+    // A POP server's copies, in the account's own form.
+    let config = a.session.account(&id).map(|x| x.config.clone()).unwrap();
+    for (with_trash, said) in [(false, "Kept for 1 day"), (true, "Kept for 1 day, or until deleted from Deleted Items")] {
+        let kept = mailcraft_engine::model::AccountConfig {
+            pop: Some(config.imap.clone()),
+            pop_keep_days: Some(1),
+            pop_delete_with_trash: with_trash,
+            ..config.clone()
+        };
+        a.ui.backstage = None;
+        a.ui.dialog = Some(crate::dialogs::Dialog::edit_account(&kept));
+        let form = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 2000.0));
+        assert!(form.iter().any(|t| t == said), "{said}: {form:?}");
+    }
+
+    // A rules file's one rule for an account that isn't here, and a categories file's one left out.
+    a.rules_imported(Ok(json!({"added": 3, "turnedOff": 1})));
+    a.categories_imported(Ok(json!({"added": 2, "changed": 0, "skipped": ["Work"]})));
+    for said in [
+        "Rules imported: 3 (1 turned off, as its account isn't on this computer)",
+        "Categories imported: 2 new, 0 changed, 1 left out (its keyword is another category's here)",
+    ] {
+        assert!(a.session.notices.iter().any(|n| n.text == said), "{said}: {:?}", a.session.notices);
+    }
+
+    use mailcraft_engine::model::job::SkipReason;
+    assert_eq!(crate::dialogs::skip_line(SkipReason::MessageUnreadable, 1), "1 message couldn't be read");
+    assert_eq!(crate::dialogs::skip_line(SkipReason::MessageUnreadable, 2), "2 messages couldn't be read");
+    assert_eq!(crate::dialogs::skip_line(SkipReason::ItemInFolderLeftOut, 1), "1 item in such a folder");
+}

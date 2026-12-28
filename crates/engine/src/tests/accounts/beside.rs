@@ -117,6 +117,8 @@ fn an_opened_file_keeps_its_copy_beside_it_and_goes_on_with_it() {
     let read = read["account"].as_str().unwrap().to_string();
     assert!(s.take_jobs().iter().any(|j| matches!(j, Job::RereadDataFile { account, .. } if *account == read)));
     assert_eq!(s.account(&read).unwrap().folders.len(), 1, "its mail is there while it reads");
+    s.apply(Event::Imported { account: read, messages: 1, skipped: 0, done: true, error: None, report: None });
+    assert!(s.notices.last().is_some_and(|n| n.text.ends_with(": 1 new message read in")), "{:?}", s.notices.last());
     drop(s);
 }
 

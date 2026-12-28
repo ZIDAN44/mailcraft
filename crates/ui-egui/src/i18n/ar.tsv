@@ -3153,3 +3153,45 @@ count	occurrences	مرات
 	1 task	مهمة واحدة
 	1 note	ملاحظة واحدة
 	Saved 1 attachment in {folder}	حُفظ مرفق واحد في {folder}
+	Kept for 1 day	تُحفظ ليوم واحد
+	Kept for 1 day, or until deleted from Deleted Items	تُحفظ ليوم واحد، أو حتى حذفها من «العناصر المحذوفة»
+	1 item in 1 folder	عنصر واحد في مجلد واحد
+	{items} items in 1 folder	{items} عنصرًا في مجلد واحد
+	1 item in {folders} folders	عنصر واحد في {folders} مجلدًا
+	1 message in 1 folder ({time})	رسالة واحدة في مجلد واحد ({time})
+	{messages} messages in 1 folder ({time})	{messages} رسالة في مجلد واحد ({time})
+	1 message in {folders} folders ({time})	رسالة واحدة في {folders} مجلدًا ({time})
+	1 message couldn't be read	تعذّرت قراءة رسالة واحدة
+	1 message couldn't be put back together	تعذّرت إعادة تجميع رسالة واحدة
+	1 message couldn't be saved	تعذّر حفظ رسالة واحدة
+	1 folder's list couldn't be saved (its mail is kept, unlisted)	تعذّر حفظ قائمة مجلد واحد (بريده محفوظ دون أن يُدرج)
+	1 attachment couldn't be read	تعذّرت قراءة مرفق واحد
+	1 attachment was too big to bring in	كان مرفق واحد أكبر من أن يُستورد
+	1 attachment was only a link to a file elsewhere	كان مرفق واحد مجرد رابط لملف في مكان آخر
+	1 attached message couldn't be read	تعذّرت قراءة رسالة مرفقة واحدة
+	1 attached message lost some of its files	فقدت رسالة مرفقة واحدة بعض ملفاتها
+	1 message was attached too deep inside others	كانت رسالة واحدة مرفقة داخل رسائل أخرى بعمق كبير
+	1 recipient had no address	مستلم واحد بلا عنوان
+	1 message text couldn't be converted	تعذّر تحويل نص رسالة واحدة
+	1 message text was in a character set MailCraft can't read	كان نص رسالة واحدة بمجموعة أحرف لا يستطيع MailCraft قراءتها
+	1 folder couldn't be read	تعذّرت قراءة مجلد واحد
+	1 folder was nested too deep	كان مجلد واحد متداخلًا بعمق كبير
+	1 folder of a kind MailCraft has no place for	مجلد واحد من نوع ليس له مكان في MailCraft
+	1 item in such a folder	عنصر واحد في مجلد من هذا النوع
+	1 contact, calendar item, task or note couldn't be read	تعذّرت قراءة جهة اتصال أو عنصر تقويم أو مهمة أو ملاحظة واحدة
+	1 item couldn't be used (such as an empty note)	تعذّر استخدام عنصر واحد (مثل ملاحظة فارغة)
+	1 item for another reason	عنصر واحد لسبب آخر
+	Every minute	كل دقيقة
+	Every day, old mail is archived by each folder's settings.	كل يوم، يُؤرشف البريد القديم حسب إعدادات كل مجلد.
+	Still reading 1 message…	لا تزال قراءة رسالة واحدة جارية…
+	1 message so far	رسالة واحدة حتى الآن
+	1 second after it's shown	بعد ثانية واحدة من عرضها
+	Mail is deleted from the POP server 1 day after it's downloaded	يُحذف البريد من خادم POP بعد يوم واحد من تنزيله
+	Files and links come from the mail on this computer: 1 of these messages isn't downloaded.	تأتي المرفقات والروابط من البريد الموجود على هذا الكمبيوتر: رسالة واحدة من هذه الرسائل لم يتم تنزيلها.
+	Group of 1 person	مجموعة من شخص واحد
+	… and 1 more character	… وحرف واحد آخر
+	{done} of 1 subtask done	أُنجزت {done} من مهمة فرعية واحدة
+	1 unread	غير المقروءة: 1
+	1 overdue	متأخرة: 1
+	Rules imported: {n} (1 turned off, as its account isn't on this computer)	تم استيراد القواعد: {n}؛ عُطّلت منها قاعدة واحدة لأن حسابها غير موجود على هذا الكمبيوتر
+	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	استُوردت الفئات: {n} جديدة، {changed} معدّلة، وتُركت فئة واحدة (كلمتها المفتاحية لفئة أخرى هنا)

@@ -12,6 +12,11 @@ pub(crate) fn call(s: &mut Session, id: &str, params: &Value) -> Result<Value, S
     s.run(id, params).map_err(|e| e.to_string())
 }
 
+/// "1 message", "12 messages": `what` is one of them.
+fn counted(n: &Value, what: &str) -> String {
+    format!("{n} {what}{}", if n.as_u64() == Some(1) { "" } else { "s" })
+}
+
 /// `add`: an account, its servers given or looked up.
 pub(crate) fn add(s: &mut Session, args: &Args) -> Result<(), String> {
     let email = args.opt("--email").ok_or("--email is required")?;
@@ -75,7 +80,7 @@ pub(crate) fn sync(s: &mut Session, store: &Store, args: &Args, test: bool) -> R
     drive(s, &mut pool, timeout, |e| match e {
         Event::Folders { folders, .. } if test && !folders_seen => {
             folders_seen = true;
-            outln!("signed in; {} folders:", folders.len());
+            outln!("signed in; {}:", counted(&json!(folders.len()), "folder"));
             for f in folders {
                 outln!("  {:<10} {}", f.role.code(), mailcraft_engine::model::utf7::decode(&f.path));
             }
@@ -106,7 +111,7 @@ pub(crate) fn list(s: &mut Session, args: &Args) -> Result<(), String> {
     }
     let limit = args.number("--limit", 30)?;
     let r = call(s, "list.messages", &json!({"limit": limit}))?;
-    outln!("{} ({} messages)", r["view"].as_str().unwrap_or(""), r["total"]);
+    outln!("{} ({})", r["view"].as_str().unwrap_or(""), counted(&r["total"], "message"));
     for m in r["messages"].as_array().into_iter().flatten() {
         let mark = if m["unread"].as_bool() == Some(true) { "●" } else { " " };
         let flag = if m["flagged"].as_bool() == Some(true) {
@@ -160,7 +165,13 @@ pub(crate) fn read(s: &mut Session, store: &Store, args: &Args) -> Result<(), St
     outln!("Date:    {}", full_time(r["date"].as_i64().unwrap_or(0), &s.clock));
     outln!("Subject: {}", r["subject"].as_str().unwrap_or(""));
     for a in r["attachments"].as_array().into_iter().flatten() {
-        outln!("Attached: [{}] {} ({}, {} bytes)", a["index"], a["name"].as_str().unwrap_or(""), a["mime"].as_str().unwrap_or(""), a["size"]);
+        outln!(
+            "Attached: [{}] {} ({}, {})",
+            a["index"],
+            a["name"].as_str().unwrap_or(""),
+            a["mime"].as_str().unwrap_or(""),
+            counted(&a["size"], "byte")
+        );
     }
     outln!("\n{}", r["text"].as_str().unwrap_or(""));
     Ok(())
@@ -199,7 +210,7 @@ pub(crate) fn source(s: &mut Session, store: &Store, args: &Args) -> Result<(), 
 pub(crate) fn search(s: &mut Session, args: &Args) -> Result<(), String> {
     let q = args.positional(1).ok_or("search QUERY")?;
     let r = call(s, "search.run", &json!({"query": q}))?;
-    outln!("{} results", r["results"]);
+    outln!("{}", counted(&r["results"], "result"));
     let r = call(s, "list.messages", &json!({"limit": 50}))?;
     for m in r["messages"].as_array().into_iter().flatten() {
         outln!(

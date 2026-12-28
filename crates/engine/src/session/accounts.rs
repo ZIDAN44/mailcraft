@@ -308,21 +308,26 @@ impl Session {
                     more.push(format!("the mail of {which} couldn't be read, so it isn't in the file"));
                 }
                 if skipped > 0 {
-                    more.push(format!("{skipped} not on this computer were left out"));
+                    let were = if skipped == 1 { "was" } else { "were" };
+                    more.push(format!("{skipped} not on this computer {were} left out"));
                 }
                 if already > 0 {
                     more.push(format!("{already} the data file already had"));
                 }
-                if occurrences > 0 {
+                if occurrences == 1 {
+                    more.push("1 occurrence of a series whose rule Outlook can't keep went in as a single item".to_string());
+                } else if occurrences > 0 {
                     more.push(format!("{occurrences} occurrences of series whose rule Outlook can't keep went in one by one"));
                 }
-                if replaced > 0 {
+                if replaced == 1 {
+                    more.push("1 calendar item, contact, note or task changed since the last export replaced its earlier copy".to_string());
+                } else if replaced > 0 {
                     more.push(format!(
                         "{replaced} calendar items, contacts, notes or tasks changed since the last export replaced their earlier copies"
                     ));
                 }
                 let more = if more.is_empty() { String::new() } else { format!(" ({})", more.join("; ")) };
-                self.notice(format!("{name}: {messages} messages exported{more}"), folders > 0);
+                self.notice(format!("{name}: {} exported{more}", messages_said(messages)), folders > 0);
             }
         }
     }
@@ -886,6 +891,11 @@ impl Session {
         self.transfers_asked(&ids);
         ids.len() + usize::from(feeds > 0)
     }
+}
+
+/// "1 message", "250 messages".
+fn messages_said(n: usize) -> String {
+    if n == 1 { "1 message".to_string() } else { format!("{n} messages") }
 }
 
 /// A calendar or contacts address as typed: empty, or https (`posteo.de:8443` reads as

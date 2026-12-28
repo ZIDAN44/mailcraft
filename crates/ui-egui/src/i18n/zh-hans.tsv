@@ -3154,3 +3154,45 @@ count	occurrences	次
 	1 task	1 个任务
 	1 note	1 条便笺
 	Saved 1 attachment in {folder}	已将 1 个附件保存到 {folder}
+	Kept for 1 day	保留 1 天
+	Kept for 1 day, or until deleted from Deleted Items	保留 1 天，或直到从“已删除邮件”中删除
+	1 item in 1 folder	1 个文件夹中的 1 个项目
+	{items} items in 1 folder	1 个文件夹中的 {items} 个项目
+	1 item in {folders} folders	{folders} 个文件夹中的 1 个项目
+	1 message in 1 folder ({time})	1 个文件夹中的 1 封邮件 ({time})
+	{messages} messages in 1 folder ({time})	1 个文件夹中的 {messages} 封邮件 ({time})
+	1 message in {folders} folders ({time})	{folders} 个文件夹中的 1 封邮件 ({time})
+	1 message couldn't be read	1 封邮件无法读取
+	1 message couldn't be put back together	1 封邮件无法重新组合
+	1 message couldn't be saved	1 封邮件无法保存
+	1 folder's list couldn't be saved (its mail is kept, unlisted)	1 个文件夹的列表无法保存 (其邮件已保留，但未列出)
+	1 attachment couldn't be read	1 个附件无法读取
+	1 attachment was too big to bring in	1 个附件太大，无法导入
+	1 attachment was only a link to a file elsewhere	1 个附件只是指向别处文件的链接
+	1 attached message couldn't be read	1 封附带的邮件无法读取
+	1 attached message lost some of its files	1 封附带的邮件丢失了部分文件
+	1 message was attached too deep inside others	1 封邮件在其他邮件中附带得太深
+	1 recipient had no address	1 个收件人没有地址
+	1 message text couldn't be converted	1 封邮件的正文无法转换
+	1 message text was in a character set MailCraft can't read	1 封邮件的正文使用了 MailCraft 无法读取的字符集
+	1 folder couldn't be read	1 个文件夹无法读取
+	1 folder was nested too deep	1 个文件夹嵌套过深
+	1 folder of a kind MailCraft has no place for	1 个 MailCraft 无处安放的文件夹
+	1 item in such a folder	这些文件夹中的 1 个项目
+	1 contact, calendar item, task or note couldn't be read	1 个联系人、日历项目、任务或便笺无法读取
+	1 item couldn't be used (such as an empty note)	1 个项目无法使用 (例如空白便笺)
+	1 item for another reason	1 个项目，因其他原因
+	Every minute	每分钟
+	Every day, old mail is archived by each folder's settings.	每天按各文件夹的设置存档旧邮件。
+	Still reading 1 message…	仍在读取 1 封邮件…
+	1 message so far	目前已处理 1 封
+	1 second after it's shown	显示 1 秒后
+	Mail is deleted from the POP server 1 day after it's downloaded	邮件在下载 1 天后从 POP 服务器删除
+	Files and links come from the mail on this computer: 1 of these messages isn't downloaded.	附件和链接来自这台电脑上的邮件：其中 1 封邮件尚未下载。
+	Group of 1 person	1 人的组
+	… and 1 more character	……还有 1 个字符
+	{done} of 1 subtask done	已完成 {done}/1 个子任务
+	1 unread	1 封未读
+	1 overdue	1 个已逾期
+	Rules imported: {n} (1 turned off, as its account isn't on this computer)	已导入 {n} 条规则；1 条因其帐户不在此计算机上而关闭
+	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	已导入类别：新增 {n} 个，更改 {changed} 个，略过 1 个（其关键字在此处属于另一个类别）

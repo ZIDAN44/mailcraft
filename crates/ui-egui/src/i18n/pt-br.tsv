@@ -1396,8 +1396,8 @@ month	May	maio
 	Another signature has that name.	Outra assinatura já tem esse nome.
 	Add to the list	Adicionar à lista
 	All categories…	Todas as categorias…
-	Categories imported: {n} new, {changed} changed	Categorias importadas: {n} novas, {changed} alteradas
-	Categories imported: {n} new, {changed} changed, {skipped} left out (their keyword is another category's here)	Categorias importadas: {n} novas, {changed} alteradas, {skipped} deixadas de fora (a palavra-chave delas é de outra categoria aqui)
+	Categories imported: {n} new, {changed} changed	Categorias importadas. Novas: {n}, alteradas: {changed}
+	Categories imported: {n} new, {changed} changed, {skipped} left out (their keyword is another category's here)	Categorias importadas. Novas: {n}, alteradas: {changed}, deixadas de fora: {skipped} (a palavra-chave delas é de outra categoria aqui)
 	Categories saved in {file}: {n}	Categorias salvas em {file}: {n}
 	Each category is kept with the mail on the server as a keyword, which other mail programs see too.	Cada categoria fica com o e-mail no servidor como uma palavra-chave, que outros programas de e-mail também veem.
 	Edit category	Editar categoria
@@ -3149,3 +3149,45 @@ count	occurrences	ocorrências
 	1 task	1 tarefa
 	1 note	1 anotação
 	Saved 1 attachment in {folder}	1 anexo salvo em {folder}
+	Kept for 1 day	Mantida por 1 dia
+	Kept for 1 day, or until deleted from Deleted Items	Mantida por 1 dia, ou até ser excluída de Itens Excluídos
+	1 item in 1 folder	1 item em 1 pasta
+	{items} items in 1 folder	{items} itens em 1 pasta
+	1 item in {folders} folders	1 item em {folders} pastas
+	1 message in 1 folder ({time})	1 mensagem em 1 pasta ({time})
+	{messages} messages in 1 folder ({time})	{messages} mensagens em 1 pasta ({time})
+	1 message in {folders} folders ({time})	1 mensagem em {folders} pastas ({time})
+	1 message couldn't be read	Não foi possível ler 1 mensagem
+	1 message couldn't be put back together	Não foi possível reconstruir 1 mensagem
+	1 message couldn't be saved	Não foi possível salvar 1 mensagem
+	1 folder's list couldn't be saved (its mail is kept, unlisted)	Não foi possível salvar a lista de 1 pasta (as mensagens dela são mantidas, sem lista)
+	1 attachment couldn't be read	Não foi possível ler 1 anexo
+	1 attachment was too big to bring in	1 anexo era grande demais para importar
+	1 attachment was only a link to a file elsewhere	1 anexo era apenas um link para um arquivo em outro lugar
+	1 attached message couldn't be read	Não foi possível ler 1 mensagem anexada
+	1 attached message lost some of its files	1 mensagem anexada perdeu alguns de seus arquivos
+	1 message was attached too deep inside others	1 mensagem estava anexada fundo demais dentro de outras
+	1 recipient had no address	1 destinatário não tinha endereço
+	1 message text couldn't be converted	Não foi possível converter o texto de 1 mensagem
+	1 message text was in a character set MailCraft can't read	O texto de 1 mensagem estava em um conjunto de caracteres que o MailCraft não lê
+	1 folder couldn't be read	Não foi possível ler 1 pasta
+	1 folder was nested too deep	1 pasta estava aninhada fundo demais
+	1 folder of a kind MailCraft has no place for	1 pasta de um tipo que não tem lugar no MailCraft
+	1 item in such a folder	1 item em uma pasta desse tipo
+	1 contact, calendar item, task or note couldn't be read	Não foi possível ler 1 contato, item de calendário, tarefa ou nota
+	1 item couldn't be used (such as an empty note)	Não foi possível usar 1 item (como uma nota vazia)
+	1 item for another reason	1 item por outro motivo
+	Every minute	A cada minuto
+	Every day, old mail is archived by each folder's settings.	Todos os dias, os e-mails antigos são arquivados conforme as configurações de cada pasta.
+	Still reading 1 message…	Ainda lendo 1 mensagem…
+	1 message so far	1 mensagem até agora
+	1 second after it's shown	1 segundo depois de exibida
+	Mail is deleted from the POP server 1 day after it's downloaded	Os e-mails são excluídos do servidor POP 1 dia depois de baixados
+	Files and links come from the mail on this computer: 1 of these messages isn't downloaded.	Anexos e links vêm do email neste computador: 1 destas mensagens não foi baixada.
+	Group of 1 person	Grupo de 1 pessoa
+	… and 1 more character	… e mais 1 caractere
+	{done} of 1 subtask done	{done} de 1 subtarefa concluída
+	1 unread	1 não lido
+	1 overdue	1 atrasada
+	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Regras importadas: {n}; 1 desativada, pois a conta dela não está neste computador
+	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Categorias importadas. Novas: {n}, alteradas: {changed}, deixadas de fora: 1 (a palavra-chave dela é de outra categoria aqui)

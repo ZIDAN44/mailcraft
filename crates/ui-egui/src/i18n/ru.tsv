@@ -3162,3 +3162,45 @@ count	occurrences	повторений
 	1 task	1 задача
 	1 note	1 заметка
 	Saved 1 attachment in {folder}	1 вложение сохранено в {folder}
+	Kept for 1 day	Хранится 1 дн.
+	Kept for 1 day, or until deleted from Deleted Items	Хранится 1 дн. или до удаления из папки «Удаленные»
+	1 item in 1 folder	Элементов: 1, папок: 1
+	{items} items in 1 folder	Элементов: {items}, папок: 1
+	1 item in {folders} folders	Элементов: 1, папок: {folders}
+	1 message in 1 folder ({time})	Сообщений: 1, папок: 1 ({time})
+	{messages} messages in 1 folder ({time})	Сообщений: {messages}, папок: 1 ({time})
+	1 message in {folders} folders ({time})	Сообщений: 1, папок: {folders} ({time})
+	1 message couldn't be read	Не удалось прочитать сообщения: 1
+	1 message couldn't be put back together	Не удалось собрать сообщения заново: 1
+	1 message couldn't be saved	Не удалось сохранить сообщения: 1
+	1 folder's list couldn't be saved (its mail is kept, unlisted)	Не удалось сохранить списки папок: 1 (их почта сохранена, но не показана в списке)
+	1 attachment couldn't be read	Не удалось прочитать вложения: 1
+	1 attachment was too big to bring in	Слишком большие вложения: 1
+	1 attachment was only a link to a file elsewhere	Вложения, которые были лишь ссылками на файлы в другом месте: 1
+	1 attached message couldn't be read	Не удалось прочитать вложенные сообщения: 1
+	1 attached message lost some of its files	Вложенные сообщения, потерявшие часть файлов: 1
+	1 message was attached too deep inside others	Сообщения, вложенные слишком глубоко в другие: 1
+	1 recipient had no address	Получатели без адреса: 1
+	1 message text couldn't be converted	Не удалось преобразовать текст сообщений: 1
+	1 message text was in a character set MailCraft can't read	Текст сообщений в кодировке, которую MailCraft не читает: 1
+	1 folder couldn't be read	Не удалось прочитать папки: 1
+	1 folder was nested too deep	Слишком глубоко вложенные папки: 1
+	1 folder of a kind MailCraft has no place for	Папки того вида, которому нет места в MailCraft: 1
+	1 item in such a folder	Элементы в этих папках: 1
+	1 contact, calendar item, task or note couldn't be read	Не удалось прочитать контакты, элементы календаря, задачи или заметки: 1
+	1 item couldn't be used (such as an empty note)	Непригодные элементы (например, пустая заметка): 1
+	1 item for another reason	Элементы по другим причинам: 1
+	Every minute	Каждую минуту
+	Every day, old mail is archived by each folder's settings.	Каждый день старая почта архивируется по параметрам каждой папки.
+	Still reading 1 message…	Ещё читается сообщений: 1…
+	1 message so far	Пока сообщений: 1
+	1 second after it's shown	Через 1 с после показа
+	Mail is deleted from the POP server 1 day after it's downloaded	Почта удаляется с сервера POP через 1 дн. после загрузки
+	Files and links come from the mail on this computer: 1 of these messages isn't downloaded.	Вложения и ссылки взяты из почты на этом компьютере: не загружено сообщений: 1.
+	Group of 1 person	Группа: 1 чел.
+	… and 1 more character	… и ещё 1 символ
+	{done} of 1 subtask done	Выполнено подзадач: {done} из 1
+	1 unread	Непрочитанных: 1
+	1 overdue	Просрочено: 1
+	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Импортировано правил: {n}; выключено: 1, так как его учётной записи нет на этом компьютере
+	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Категории импортированы: новых {n}, изменено {changed}, пропущено 1 (её ключевое слово здесь у другой категории)

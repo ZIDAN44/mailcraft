@@ -348,7 +348,8 @@ impl Read {
     pub(super) fn say(&self, out: &mut DavSync, folder: &str) {
         if self.refused > 0 {
             log::warn!("{folder}: {} items not read: {}", self.refused, self.why);
-            out.errors.push(format!("{folder}: {} items couldn't be read ({})", self.refused, self.why));
+            let items = if self.refused == 1 { "1 item".to_string() } else { format!("{} items", self.refused) };
+            out.errors.push(format!("{folder}: {items} couldn't be read ({})", self.why));
         }
     }
 }

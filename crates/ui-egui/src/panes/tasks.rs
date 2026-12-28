@@ -59,7 +59,8 @@ pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
         let count = if n == 1 { tl!("1 task").to_string() } else { tf!("{n} tasks", n = n) };
         ui.label(RichText::new(count).color(t.faint).small());
         if late > 0 {
-            ui.label(RichText::new(tf!("{n} overdue", n = late)).color(t.danger).small());
+            let late = if late == 1 { tl!("1 overdue").to_string() } else { tf!("{n} overdue", n = late) };
+            ui.label(RichText::new(late).color(t.danger).small());
         }
         task_lists(s, ui, acts);
     });
@@ -312,7 +313,11 @@ fn row(
     }
     // How many of its subtasks are done (issue #325).
     if let Some((done, total)) = sub.1 {
-        under.push(tf!("{done} of {total} subtasks done", done = done, total = total));
+        under.push(if total == 1 {
+            tf!("{done} of 1 subtask done", done = done)
+        } else {
+            tf!("{done} of {total} subtasks done", done = done, total = total)
+        });
     }
     // Its categories go first, each a dot in its colour by its name (they were words alone).
     let dots: Vec<(egui::Color32, String)> =

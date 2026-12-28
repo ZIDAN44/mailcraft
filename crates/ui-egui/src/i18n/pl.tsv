@@ -3162,3 +3162,45 @@ count	occurrences	wystąpieniach
 	1 task	1 zadanie
 	1 note	1 notatka
 	Saved 1 attachment in {folder}	Zapisano 1 załącznik w folderze {folder}
+	Kept for 1 day	Dni przechowywania: 1
+	Kept for 1 day, or until deleted from Deleted Items	Dni przechowywania: 1 lub do usunięcia z Kosza
+	1 item in 1 folder	Elementy: 1, foldery: 1
+	{items} items in 1 folder	Elementy: {items}, foldery: 1
+	1 item in {folders} folders	Elementy: 1, foldery: {folders}
+	1 message in 1 folder ({time})	Wiadomości: 1, foldery: 1 ({time})
+	{messages} messages in 1 folder ({time})	Wiadomości: {messages}, foldery: 1 ({time})
+	1 message in {folders} folders ({time})	Wiadomości: 1, foldery: {folders} ({time})
+	1 message couldn't be read	Nie udało się odczytać wiadomości: 1
+	1 message couldn't be put back together	Nie udało się ponownie złożyć wiadomości: 1
+	1 message couldn't be saved	Nie udało się zapisać wiadomości: 1
+	1 folder's list couldn't be saved (its mail is kept, unlisted)	Nie udało się zapisać list folderów: 1 (ich poczta jest zachowana, ale poza listą)
+	1 attachment couldn't be read	Nie udało się odczytać załączników: 1
+	1 attachment was too big to bring in	Załączniki zbyt duże, by je przenieść: 1
+	1 attachment was only a link to a file elsewhere	Załączniki będące tylko łączami do plików w innym miejscu: 1
+	1 attached message couldn't be read	Nie udało się odczytać załączonych wiadomości: 1
+	1 attached message lost some of its files	Załączone wiadomości, które utraciły część plików: 1
+	1 message was attached too deep inside others	Wiadomości załączone zbyt głęboko w innych: 1
+	1 recipient had no address	Adresaci bez adresu: 1
+	1 message text couldn't be converted	Nie udało się przekonwertować tekstu wiadomości: 1
+	1 message text was in a character set MailCraft can't read	Teksty wiadomości w zestawie znaków, którego MailCraft nie odczytuje: 1
+	1 folder couldn't be read	Nie udało się odczytać folderów: 1
+	1 folder was nested too deep	Foldery zagnieżdżone zbyt głęboko: 1
+	1 folder of a kind MailCraft has no place for	Foldery rodzaju, dla którego MailCraft nie ma miejsca: 1
+	1 item in such a folder	Elementy w tych folderach: 1
+	1 contact, calendar item, task or note couldn't be read	Nie udało się odczytać kontaktów, elementów kalendarza, zadań lub notatek: 1
+	1 item couldn't be used (such as an empty note)	Elementy, których nie można użyć (np. pusta notatka): 1
+	1 item for another reason	Elementy pominięte z innych powodów: 1
+	Every minute	Co minutę
+	Every day, old mail is archived by each folder's settings.	Stara poczta jest archiwizowana codziennie według ustawień każdego folderu.
+	Still reading 1 message…	Trwa odczytywanie wiadomości: 1…
+	1 message so far	Do tej pory wiadomości: 1
+	1 second after it's shown	1 s po wyświetleniu
+	Mail is deleted from the POP server 1 day after it's downloaded	Poczta jest usuwana z serwera POP 1 dzień po pobraniu
+	Files and links come from the mail on this computer: 1 of these messages isn't downloaded.	Załączniki i linki pochodzą z poczty na tym komputerze: wiadomości niepobrane: 1.
+	Group of 1 person	Grupa: 1 osoba
+	… and 1 more character	… i jeszcze 1 znak
+	{done} of 1 subtask done	Ukończono {done} z 1 podzadania
+	1 unread	Nieprzeczytane: 1
+	1 overdue	Zaległe: 1
+	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Zaimportowane reguły: {n} (wyłączone: 1, ponieważ jej konta nie ma na tym komputerze)
+	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Zaimportowano kategorie: nowe: {n}, zmienione: {changed}, pominięte: 1 (jej słowo kluczowe należy tu do innej kategorii)

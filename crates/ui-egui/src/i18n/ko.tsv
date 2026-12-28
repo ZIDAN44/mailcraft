@@ -3148,3 +3148,45 @@ count	occurrences	회
 	1 task	작업 1개
 	1 note	메모 1개
 	Saved 1 attachment in {folder}	첨부 파일 1개를 {folder}에 저장했습니다
+	Kept for 1 day	1일 동안 보관
+	Kept for 1 day, or until deleted from Deleted Items	1일 동안 또는 지운 편지함에서 삭제할 때까지 보관
+	1 item in 1 folder	폴더 1개에 항목 1개
+	{items} items in 1 folder	폴더 1개에 항목 {items}개
+	1 item in {folders} folders	폴더 {folders}개에 항목 1개
+	1 message in 1 folder ({time})	폴더 1개에 메시지 1개({time})
+	{messages} messages in 1 folder ({time})	폴더 1개에 메시지 {messages}개({time})
+	1 message in {folders} folders ({time})	폴더 {folders}개에 메시지 1개({time})
+	1 message couldn't be read	메시지 1개를 읽을 수 없습니다
+	1 message couldn't be put back together	메시지 1개를 다시 조립할 수 없습니다
+	1 message couldn't be saved	메시지 1개를 저장할 수 없습니다
+	1 folder's list couldn't be saved (its mail is kept, unlisted)	폴더 1개의 목록을 저장할 수 없습니다(메일은 목록 없이 남아 있습니다)
+	1 attachment couldn't be read	첨부 파일 1개를 읽을 수 없습니다
+	1 attachment was too big to bring in	첨부 파일 1개는 너무 커서 가져올 수 없었습니다
+	1 attachment was only a link to a file elsewhere	첨부 파일 1개는 다른 곳에 있는 파일의 링크일 뿐이었습니다
+	1 attached message couldn't be read	첨부된 메시지 1개를 읽을 수 없습니다
+	1 attached message lost some of its files	첨부된 메시지 1개에서 일부 파일이 빠졌습니다
+	1 message was attached too deep inside others	메시지 1개가 다른 메시지 안에 너무 깊게 첨부되어 있었습니다
+	1 recipient had no address	받는 사람 1명에게 주소가 없었습니다
+	1 message text couldn't be converted	메시지 1개의 본문을 변환할 수 없습니다
+	1 message text was in a character set MailCraft can't read	메시지 1개의 본문은 MailCraft가 읽을 수 없는 문자 집합이었습니다
+	1 folder couldn't be read	폴더 1개를 읽을 수 없습니다
+	1 folder was nested too deep	폴더 1개가 너무 깊게 중첩되어 있었습니다
+	1 folder of a kind MailCraft has no place for	MailCraft에 둘 곳이 없는 종류의 폴더 1개
+	1 item in such a folder	해당 폴더의 항목 1개
+	1 contact, calendar item, task or note couldn't be read	연락처, 일정, 작업 또는 메모 1개를 읽을 수 없습니다
+	1 item couldn't be used (such as an empty note)	항목 1개는 사용할 수 없었습니다(빈 메모 등)
+	1 item for another reason	기타 이유로 항목 1개
+	Every minute	1분마다
+	Every day, old mail is archived by each folder's settings.	매일 각 폴더의 설정에 따라 오래된 메일을 보관합니다.
+	Still reading 1 message…	아직 메시지 1개를 읽는 중…
+	1 message so far	지금까지 1개
+	1 second after it's shown	표시되고 1초 후
+	Mail is deleted from the POP server 1 day after it's downloaded	메일을 다운로드하고 1일 후 POP 서버에서 삭제됩니다
+	Files and links come from the mail on this computer: 1 of these messages isn't downloaded.	첨부 파일과 링크는 이 컴퓨터에 있는 메일에서 가져옵니다: 이 중 1개 메시지는 다운로드되지 않았습니다.
+	Group of 1 person	1명의 그룹
+	… and 1 more character	… 그리고 1자 더
+	{done} of 1 subtask done	하위 작업 1개 중 {done}개 완료
+	1 unread	읽지 않음 1개
+	1 overdue	기한 지남 1개
+	Rules imported: {n} (1 turned off, as its account isn't on this computer)	규칙 {n}개를 가져왔습니다. 계정이 이 컴퓨터에 없어 1개는 꺼져 있습니다
+	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	범주를 가져왔습니다: 새 범주 {n}개, 변경 {changed}개, 제외 1개 (키워드가 여기서 다른 범주의 것입니다)
