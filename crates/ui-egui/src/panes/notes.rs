@@ -32,6 +32,11 @@ pub(crate) fn paper(color: u8, dark: bool) -> Color32 {
 
 const INK: Color32 = Color32::from_rgb(0x1F, 0x23, 0x28);
 
+/// "1 note", "3 notes".
+fn how_many(n: usize) -> String {
+    if n == 1 { tl!("1 note").to_string() } else { tf!("{n} notes", n = n) }
+}
+
 /// The side pane: how many notes there are, as Tasks' says how many tasks; the modules' buttons
 /// at its foot, where every module has them (issue #387: Notes had the minimized pane's strip
 /// alone, and the buttons moved to the left going there). Minimized, the count is over the notes
@@ -40,7 +45,7 @@ pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, _acts: &mut Vec<Action>) 
     let t = st.tokens;
     let n = shown::notes(s, &mut st.shown, &st.notes_query).len();
     ui.with_layout(crate::bidi::column(), |ui| {
-        ui.label(RichText::new(tf!("{n} notes", n = n)).color(t.faint).small());
+        ui.label(RichText::new(how_many(n)).color(t.faint).small());
     });
 }
 
@@ -68,7 +73,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     // How many there are (searched from the box at the top): the side pane says it; minimized, in
     // the margin over them at their end (the left in Arabic and Hebrew).
     if s.prefs.folder_pane_minimized {
-        let count = ui.painter().layout_no_wrap(tf!("{n} notes", n = notes.len()), theme::regular(crate::sizes::CAPTION), t.faint);
+        let count = ui.painter().layout_no_wrap(how_many(notes.len()), theme::regular(crate::sizes::CAPTION), t.faint);
         let m = crate::bidi::Mirror::new(ui.max_rect());
         let x = m.start(ui.max_rect().right() - 18.0 - count.size().x, count.size().x);
         ui.painter().galley(egui::pos2(x, ui.max_rect().top() + 2.0), count, t.faint);
@@ -245,7 +250,11 @@ fn files(ui: &mut Ui, n: &mailcraft_engine::NoteRef<'_>, inner: egui::Rect, id: 
     // Placed as for left to right, mirrored over the note in Arabic and Hebrew.
     let m = crate::bidi::Mirror::new(inner);
     let chip = egui::Rect::from_min_size(egui::pos2(inner.right() - 52.0, inner.bottom() - 16.0), vec2(40.0, 16.0));
-    let resp = ui.interact(m.rect(chip), id.with("files"), Sense::click()).on_hover_text(tf!("{n} attachments", n = files.len()));
+    let resp = ui.interact(m.rect(chip), id.with("files"), Sense::click()).on_hover_text(if files.len() == 1 {
+        tl!("1 attachment").to_string()
+    } else {
+        tf!("{n} attachments", n = files.len())
+    });
     let ink = if resp.hovered() { INK } else { INK.gamma_multiply(0.7) };
     let icon = egui::Rect::from_min_size(chip.min + vec2(4.0, 1.0), vec2(14.0, 14.0));
     icons::paint(ui.painter(), m.rect(icon), Icon::Attach, ink);

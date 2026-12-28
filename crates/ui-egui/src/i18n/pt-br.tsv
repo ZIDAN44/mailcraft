@@ -3146,3 +3146,6 @@ count	occurrences	ocorrências
 	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	A Microsoft não deu acesso ao MailCraft. Se a página dizia que é necessária a aprovação do administrador, o administrador da sua organização precisa aprovar o MailCraft primeiro.
 	Sign-in needed	É necessário entrar
 	{email}: the directory can't be searched: {error}	{email}: não é possível pesquisar no diretório: {error}
+	1 task	1 tarefa
+	1 note	1 anotação
+	Saved 1 attachment in {folder}	1 anexo salvo em {folder}

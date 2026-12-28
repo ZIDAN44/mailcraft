@@ -1,5 +1,5 @@
 //! UI tests: how much a list holds, said under its name, and a folder's, said on hover (issue
-//! #441: the status bar said it before 0.43).
+//! #441: the status bar said it before 0.43); and one of a thing, said as one.
 
 use mailcraft_engine::model::FolderRole;
 
@@ -67,4 +67,61 @@ fn a_folder_says_how_much_it_holds_on_hover() {
         seen |= texts(&ctx, &mut a, vec![]).iter().any(|d| d.text == said);
     }
     assert!(seen, "{said} on hover");
+}
+
+/// Services whose folder picker hands over one folder.
+struct PicksFolder(std::path::PathBuf);
+
+impl crate::Services for PicksFolder {
+    stub_services!();
+    fn pick_folder(&mut self) -> Option<std::path::PathBuf> {
+        Some(self.0.clone())
+    }
+}
+
+/// One of a thing isn't said as several ("1 tasks"): the Tasks pane's count, the Notes pane's
+/// (over the notes with the folder pane minimized), a note's files on hover, and the notice that
+/// a message's attachments are saved.
+#[test]
+fn one_is_not_said_as_several() {
+    for n in [1, 2] {
+        let of = |what: &str| if n == 1 { format!("1 {what}") } else { format!("{n} {what}s") };
+        let (mut a, dir) = app(&format!("counts-of-{n}"));
+        a.session.prefs.animations = false;
+        for p in a.session.pim.values_mut() {
+            p.tasks.truncate(n);
+            p.notes.truncate(n);
+            for (i, note) in p.notes.iter_mut().enumerate() {
+                let files = if i == 0 { n } else { 0 };
+                note.note.files = (0..files).map(|f| format!("ATTACH;ENCODING=BASE64;VALUE=BINARY;X-FILENAME=\"{f}.txt\":SGk=")).collect();
+            }
+        }
+        let ctx = egui::Context::default();
+        let said = |a: &mut MailApp, what: &str| {
+            texts(&ctx, a, vec![]);
+            let drawn = texts(&ctx, a, vec![]);
+            assert!(drawn.iter().any(|d| d.text == of(what)), "{}: {drawn:?}", of(what));
+            drawn
+        };
+        a.run("view.tasks", json!({}));
+        said(&mut a, "task");
+        a.run("view.notes", json!({}));
+        said(&mut a, "note");
+        a.run("view.folderPane", json!({"minimized": true}));
+        let drawn = said(&mut a, "note");
+
+        let Some(files) = drawn.iter().find(|d| d.text == n.to_string()).map(|d| d.rect.center()) else { panic!("the note's files: {drawn:?}") };
+        texts(&ctx, &mut a, vec![Event::PointerMoved(files)]);
+        assert!((0..80).any(|_| texts(&ctx, &mut a, vec![]).iter().any(|d| d.text == of("attachment"))), "on hover, {n}");
+
+        let names = (0..n).map(|f| (format!("{f}.txt"), "text/plain", b"Hi".to_vec())).collect();
+        let message = with_files(&mut a, 9950, names);
+        a.run("list.open", json!({"key": message.to_id()}));
+        let to = dir.join("saved");
+        std::fs::create_dir_all(&to).unwrap();
+        a.services = Box::new(PicksFolder(to.clone()));
+        a.act(crate::Action::SaveAll);
+        let notice = format!("Saved {} in {}", of("attachment"), to.display());
+        assert!(a.session.notices.iter().any(|n| n.text == notice), "{notice}: {:?}", a.session.notices);
+    }
 }

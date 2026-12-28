@@ -3160,3 +3160,6 @@ count	occurrences	opakovaní
 	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft nedal MailCraftu prístup. Ak bolo na stránke uvedené, že je potrebné schválenie správcom, správca vašej organizácie musí MailCraft najprv schváliť.
 	Sign-in needed	Vyžaduje sa prihlásenie
 	{email}: the directory can't be searched: {error}	{email}: v adresári sa nedá vyhľadávať: {error}
+	1 task	1 úloha
+	1 note	1 poznámka
+	Saved 1 attachment in {folder}	Uložená 1 príloha do priečinka {folder}

@@ -3145,3 +3145,6 @@ count	occurrences	apariții
 	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft nu a dat acces aplicației MailCraft. Dacă pagina spunea că este necesară aprobarea administratorului, administratorul organizației trebuie să aprobe mai întâi MailCraft.
 	Sign-in needed	Este necesară autentificarea
 	{email}: the directory can't be searched: {error}	{email}: nu se poate căuta în director: {error}
+	1 task	1 sarcină
+	1 note	1 notă
+	Saved 1 attachment in {folder}	1 atașament salvat în {folder}

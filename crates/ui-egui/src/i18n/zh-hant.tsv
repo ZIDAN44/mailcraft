@@ -3154,3 +3154,6 @@ count	occurrences	次
 	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft 未授予 MailCraft 存取權。如果其頁面顯示需要系統管理員核准，則須先由貴組織的系統管理員核准 MailCraft。
 	Sign-in needed	需要登入
 	{email}: the directory can't be searched: {error}	{email}：無法搜尋目錄：{error}
+	1 task	1 個任務
+	1 note	1 則便箋
+	Saved 1 attachment in {folder}	已將 1 個附件儲存到 {folder}

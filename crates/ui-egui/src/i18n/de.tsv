@@ -3146,3 +3146,6 @@ count	occurrences	Terminen
 	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft hat MailCraft keinen Zugriff gegeben. Verlangt die Seite eine Administratorgenehmigung, muss Ihr Administrator MailCraft zuerst genehmigen.
 	Sign-in needed	Anmeldung erforderlich
 	{email}: the directory can't be searched: {error}	{email}: Das Verzeichnis kann nicht durchsucht werden: {error}
+	1 task	1 Aufgabe
+	1 note	1 Notiz
+	Saved 1 attachment in {folder}	1 Anlage in {folder} gespeichert
