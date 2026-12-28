@@ -31,6 +31,8 @@ pub const TEXT_MAX: usize = 100_000;
 const EVENTS_MAX: usize = 1000;
 /// The most tasks one answer lists.
 const TASKS_MAX: usize = 500;
+/// The most message ids of a conversation one message's answer lists (its last: the nearest).
+const REFERENCES_MAX: usize = 50;
 /// The longest a span of days asked for the calendar may be.
 const DAYS_MAX: i64 = 366;
 
@@ -68,6 +70,11 @@ macro_rules! others {
 
 /// [`others`] as the server's instructions say it.
 pub const OTHERS_WORDS: &str = others!();
+
+/// The last [`REFERENCES_MAX`] of a message's references.
+fn nearest(references: &[String]) -> &[String] {
+    references.get(references.len().saturating_sub(REFERENCES_MAX)..).unwrap_or_default()
+}
 
 /// A tool: its name, title, what it does, and its arguments (a JSON schema).
 pub struct AgentTool {
@@ -140,7 +147,7 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
         name: "read_message",
         title: "Read a message",
         description: concat!(
-            "One message by its key (from list_messages or search_mail): its sender, recipients, date, subject, text (HTML mail as text) and the files attached. It isn't marked read. A message whose text isn't downloaded yet says so. A message that hides a lot of text from its reader (HTML made invisible) has `hiddenWords`, how many words, which `text` can still hold. ",
+            "One message by its key (from list_messages or search_mail): its sender, recipients (`to`, `cc`, `bcc`), where replies go (`replyTo`, when the sender says so), date, subject, the ids that place it in a conversation (`messageId`, `inReplyTo`, `references`: the last 50), text (HTML mail as text) and the files attached. It isn't marked read. A message whose text isn't downloaded yet says so (`downloaded` false), and has no `replyTo` nor `bcc`, nor `inReplyTo` and `references` when the server didn't list any: what they are isn't known. A message that hides a lot of text from its reader (HTML made invisible) has `hiddenWords`, how many words, which `text` can still hold. ",
             others!()
         ),
         schema: || object(json!({"key": {"type": "string", "description": "The message's key."}}), &["key"]),
@@ -615,6 +622,13 @@ impl Session {
             let s = summary.ok_or_else(|| format!("no message `{id}`"))?;
             let mut v = self.agent_summary(&s);
             v["downloaded"] = json!(false);
+            v["messageId"] = json!(s.message_id);
+            // Microsoft 365's list of a folder doesn't have these two: left out, as an answer
+            // there would read as the start of a conversation.
+            if !s.in_reply_to.is_empty() || !s.references.is_empty() {
+                v["inReplyTo"] = json!(s.in_reply_to);
+                v["references"] = json!(nearest(&s.references));
+            }
             return Ok(v);
         };
         let m = mailcraft_mime::parse(&raw).ok_or("the message couldn't be read")?;
@@ -628,9 +642,14 @@ impl Session {
             "from": m.from.to_string(),
             "to": mailcraft_model::addr::format_list(&m.to),
             "cc": mailcraft_model::addr::format_list(&m.cc),
+            "bcc": mailcraft_model::addr::format_list(&m.bcc),
+            "replyTo": mailcraft_model::addr::format_list(&m.reply_to),
             "date": m.date,
             "when": mailcraft_model::dates::full_time(m.date, &self.clock),
             "subject": m.subject,
+            "messageId": m.message_id,
+            "inReplyTo": m.in_reply_to,
+            "references": nearest(&m.references),
             "text": body,
             "attachments": m.attachments.iter().map(|a| json!({"index": a.index, "name": a.name, "mime": a.mime, "size": a.size})).collect::<Vec<_>>(),
             "unread": summary.is_some_and(|s| !s.flags.seen),
