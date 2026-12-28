@@ -84,9 +84,13 @@ pub(crate) fn found(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<A
             ui.add_space(12.0);
             // Where to look, as the mail search box's menu: every calendar shown, or one.
             let all = calendars(s);
-            let shown = match &st.cal_search.scope {
-                Some((a, c)) => all.iter().find(|(x, y, _)| x == a && y == c).map_or_else(|| tl!("All calendars").to_string(), |x| x.2.clone()),
-                None => tl!("All calendars").to_string(),
+            let picked = st.cal_search.scope.as_ref().and_then(|(a, c)| all.iter().find(|(x, y, _)| x == a && y == c));
+            let shown = match picked {
+                Some((_, _, name)) => name.clone(),
+                None => {
+                    st.cal_search.scope = None;
+                    tl!("All calendars").to_string()
+                }
             };
             let r = egui::ComboBox::from_id_salt("calendar-search-scope")
                 .selected_text(shown)
