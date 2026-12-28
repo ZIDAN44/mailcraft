@@ -147,7 +147,7 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
         name: "read_message",
         title: "Read a message",
         description: concat!(
-            "One message by its key (from list_messages or search_mail): its sender, recipients (`to`, `cc`, `bcc`), where replies go (`replyTo`, when the sender says so), date, subject, the ids that place it in a conversation (`messageId`, `inReplyTo`, `references`: the last 50), text (HTML mail as text) and the files attached. It isn't marked read. A message whose text isn't downloaded yet says so (`downloaded` false), and has no `replyTo` nor `bcc`: what they are isn't known. A message that hides a lot of text from its reader (HTML made invisible) has `hiddenWords`, how many words, which `text` can still hold. ",
+            "One message by its key (from list_messages or search_mail): its sender, recipients (`to`, `cc`, `bcc`), where replies go (`replyTo`, when the sender says so), date, subject, the ids that place it in a conversation (`messageId`, `inReplyTo`, `references`: the last 50), text (HTML mail as text) and the files attached. It isn't marked read. A message whose text isn't downloaded yet says so (`downloaded` false), and has no `replyTo` nor `bcc`, nor `inReplyTo` and `references` when the server didn't list any: what they are isn't known. A message that hides a lot of text from its reader (HTML made invisible) has `hiddenWords`, how many words, which `text` can still hold. ",
             others!()
         ),
         schema: || object(json!({"key": {"type": "string", "description": "The message's key."}}), &["key"]),
@@ -623,8 +623,12 @@ impl Session {
             let mut v = self.agent_summary(&s);
             v["downloaded"] = json!(false);
             v["messageId"] = json!(s.message_id);
-            v["inReplyTo"] = json!(s.in_reply_to);
-            v["references"] = json!(nearest(&s.references));
+            // Microsoft 365's list of a folder doesn't have these two: left out, as an answer
+            // there would read as the start of a conversation.
+            if !s.in_reply_to.is_empty() || !s.references.is_empty() {
+                v["inReplyTo"] = json!(s.in_reply_to);
+                v["references"] = json!(nearest(&s.references));
+            }
             return Ok(v);
         };
         let m = mailcraft_mime::parse(&raw).ok_or("the message couldn't be read")?;

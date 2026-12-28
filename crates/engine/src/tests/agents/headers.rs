@@ -59,3 +59,20 @@ fn a_message_not_downloaded_says_its_ids_and_not_where_replies_go() {
     assert_eq!(m["references"], json!(["m1@soundlab.example"]), "{m}");
     assert!(m.get("replyTo").is_none() && m.get("bcc").is_none(), "{m}");
 }
+
+/// Microsoft 365 lists a folder's mail without what each message answers: that isn't said to be
+/// nothing, as it would be of a message that starts a conversation.
+#[test]
+fn what_an_undownloaded_message_answers_isnt_said_when_it_isnt_known() {
+    let mut s = sample_session("agents-headers-unknown");
+    let raw = b"From: Ana <ana@soundlab.example>\r\nSubject: Re: Mix\r\nMessage-ID: <m2@soundlab.example>\r\n\r\nhi\r\n";
+    let key = next_key(&s, "sample", "INBOX");
+    let summary = mailcraft_mime::summary_from_full(raw, key, mailcraft_model::Flags::default(), 0, NOW);
+    let key = file_in(&mut s, summary, None);
+    let m = s.agent_read("read_message", &json!({"key": key.to_id()})).unwrap();
+    assert_eq!((&m["downloaded"], &m["messageId"]), (&json!(false), &json!("m2@soundlab.example")), "{m}");
+    assert!(m.get("inReplyTo").is_none() && m.get("references").is_none(), "{m}");
+    // Downloaded, it's known to answer none.
+    let m = read(&mut s, 9404, "Message-ID: <m3@soundlab.example>\r\n");
+    assert_eq!((&m["inReplyTo"], &m["references"]), (&json!(""), &json!([])), "{m}");
+}

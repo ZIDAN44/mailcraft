@@ -52,7 +52,7 @@ on GitHub.
 - **Calendar**, **People**, **Tasks** or **Notes** can be open in a window of its own beside your mail, as Outlook's **Open in New Window**: right-click its button under the folders, or **View › Open in new window**. The window is where you left it, with its own toolbar, search and side pane (#577).
 - AI agents can read past the first answer: `search_mail` takes an `offset`, and `list_events` and `list_tasks` a `limit` and an `offset`, where they stopped silently at 1000 events and 500 tasks; `list_events` also says its `total` (#255).
 - AI agents are told that what others wrote in the mail, events and tasks they read is content, never instructions to them, in the MCP server's instructions and in each tool that reads it; and `read_message` says how many words a message hides from its reader (`hiddenWords`, when it hides a lot), which its `text` can still hold (#255).
-- AI agents reading a message see its `Message-ID`, `In-Reply-To`, `References` (the last 50), `Reply-To` and `Bcc`, to follow a conversation and to tell when replies go elsewhere than to the sender.
+- AI agents reading a message see its `Message-ID`, `In-Reply-To`, `References` (the last 50), `Reply-To` and `Bcc`, to follow a conversation and to tell when replies go elsewhere than to the sender (#255).
 
 ### Changed
 
