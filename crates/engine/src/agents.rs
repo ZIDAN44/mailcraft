@@ -27,6 +27,10 @@ pub use place::AgentsTurn;
 pub const MESSAGES_MAX: usize = 200;
 /// The most characters of a message's text one answer holds.
 pub const TEXT_MAX: usize = 100_000;
+/// The most events one answer lists.
+const EVENTS_MAX: usize = 1000;
+/// The most tasks one answer lists.
+const TASKS_MAX: usize = 500;
 /// The longest a span of days asked for the calendar may be.
 const DAYS_MAX: i64 = 366;
 
@@ -104,7 +108,8 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
                     "query": {"type": "string", "description": "What to search for, as typed in MailCraft's search box."},
                     "account": {"type": "string", "description": "Only this account (its id)."},
                     "folder": {"type": "string", "description": "Only this folder (its path; with account)."},
-                    "limit": {"type": "integer", "description": "How many, at most (default 50, 200 at most)."}
+                    "limit": {"type": "integer", "description": "How many, at most (default 50, 200 at most)."},
+                    "offset": {"type": "integer", "description": "How many of the newest to skip (default 0). `found` says how many were found. With `textsNotRead` above 0, that many older messages' text wasn't looked in, and no `offset` reaches them: narrow the search (before:, `account`, `folder`)."}
                 }),
                 &["query"],
             )
@@ -119,12 +124,14 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
     AgentTool {
         name: "list_events",
         title: "Calendar",
-        description: "The events in the user's calendars from one day to another (each occurrence of a series on its own): title, start and end, place, whether it's all day, the user's answer to a meeting, its organizer and guests, and its calendar (its name, and its id as `calendarId`). Default: today and the six days after.",
+        description: "The events in the user's calendars from one day to another (each occurrence of a series on its own): title, start and end, place, whether it's all day, the user's answer to a meeting, its organizer and guests, and its calendar (its name, and its id as `calendarId`). Default: today and the six days after. `total` says how many there are; `limit` and `offset` page through them.",
         schema: || {
             object(
                 json!({
                     "from": {"type": "string", "description": "The first day, YYYY-MM-DD (default: today)."},
-                    "to": {"type": "string", "description": "The last day, YYYY-MM-DD (default: six days after the first; a year at most)."}
+                    "to": {"type": "string", "description": "The last day, YYYY-MM-DD (default: six days after the first; a year at most)."},
+                    "limit": {"type": "integer", "description": "How many, at most (default and most 1000)."},
+                    "offset": {"type": "integer", "description": "How many to skip (default 0)."}
                 }),
                 &[],
             )
@@ -133,12 +140,14 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
     AgentTool {
         name: "list_tasks",
         title: "Tasks",
-        description: "The user's tasks: title, due day, whether done, its list, and its notes. A search narrows them.",
+        description: "The user's tasks: title, due day, whether done, its list, and its notes. A search narrows them. Up to 500 an answer: one with 500, or as many as `limit`, may have more: ask again with `offset`.",
         schema: || {
             object(
                 json!({
                     "query": {"type": "string", "description": "Words its title or notes have (default: every task)."},
-                    "done": {"type": "boolean", "description": "Done ones too (default false)."}
+                    "done": {"type": "boolean", "description": "Done ones too (default false)."},
+                    "limit": {"type": "integer", "description": "How many, at most (default and most 500)."},
+                    "offset": {"type": "integer", "description": "How many to skip (default 0)."}
                 }),
                 &[],
             )
@@ -606,11 +615,13 @@ impl Session {
         }
         let (from, to) = (self.local_midnight(first), self.local_midnight(last.saturating_add(1)));
         let mine = self.my_addresses();
-        let events: Vec<Value> = self
-            .agenda(from, to)
+        let (limit, offset) = (count(args, "limit", EVENTS_MAX, EVENTS_MAX), count(args, "offset", 0, usize::MAX));
+        let seen: Vec<_> = self.agenda(from, to).into_iter().filter(|i| !i.task && self.agent_sees(&i.account)).collect();
+        let total = seen.len();
+        let events: Vec<Value> = seen
             .into_iter()
-            .filter(|i| !i.task && self.agent_sees(&i.account))
-            .take(1000)
+            .skip(offset)
+            .take(limit)
             .map(|i| {
                 let stored = self.pim.get(&i.account).and_then(|p| {
                     p.events
@@ -647,7 +658,7 @@ impl Session {
                 v
             })
             .collect();
-        Ok(json!({"from": from, "to": to, "events": events}))
+        Ok(json!({"from": from, "to": to, "total": total, "events": events}))
     }
 
     fn agent_tasks(&self, args: &Value) -> Value {
@@ -656,7 +667,8 @@ impl Session {
             .tasks(text(args, "query").unwrap_or(""))
             .into_iter()
             .filter(|t| (done || !t.task.is_done()) && self.agent_sees(t.account))
-            .take(500)
+            .skip(count(args, "offset", 0, usize::MAX))
+            .take(count(args, "limit", TASKS_MAX, TASKS_MAX))
             .map(|t| {
                 json!({
                     "uid": t.task.uid,
@@ -692,8 +704,8 @@ impl Session {
             }
         };
         let found = self.agent_search_in(query, &folders);
-        let limit = count(args, "limit", 50, MESSAGES_MAX);
-        let messages: Vec<Value> = found.hits.iter().take(limit).map(|m| self.agent_summary(m)).collect();
+        let (limit, offset) = (count(args, "limit", 50, MESSAGES_MAX), count(args, "offset", 0, usize::MAX));
+        let messages: Vec<Value> = found.hits.iter().skip(offset).take(limit).map(|m| self.agent_summary(m)).collect();
         Ok(json!({
             "query": query,
             "found": found.hits.len(),
