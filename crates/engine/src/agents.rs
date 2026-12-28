@@ -664,7 +664,7 @@ impl Session {
     fn agent_tasks(&self, args: &Value) -> Value {
         let done = args.get("done").and_then(Value::as_bool).unwrap_or(false);
         let tasks: Vec<Value> = self
-            .tasks(text(args, "query").unwrap_or(""))
+            .tasks_in_any_view(text(args, "query").unwrap_or(""))
             .into_iter()
             .filter(|t| (done || !t.task.is_done()) && self.agent_sees(t.account))
             .skip(count(args, "offset", 0, usize::MAX))

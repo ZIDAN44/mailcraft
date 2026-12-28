@@ -212,6 +212,20 @@ impl Session {
         out
     }
 
+    /// Every task matching a search, for AI agents: whatever the window shows (its view, the task
+    /// list shown alone), which an agent would take for all there are. In one order however the
+    /// window arranges them ([`ListedTask::last`]), so they can be read a part at a time:
+    /// done ones last, by due day.
+    pub(crate) fn tasks_in_any_view(&self, query: &str) -> Vec<ListedTask<'_>> {
+        let mut out = self.tasks_where(query, |_| true);
+        out.sort_by_cached_key(|r| {
+            let due = r.task.due.unwrap_or(i64::MAX);
+            let title = r.task.title.trim().to_lowercase();
+            (r.task.is_done(), due, std::cmp::Reverse(r.task.priority), title, r.last())
+        });
+        out
+    }
+
     /// How many tasks [`Session::tasks`] lists, and how many of them are overdue `today`: the
     /// side pane's counts, each frame, without putting them in order.
     pub fn task_counts(&self, query: &str, today: i64) -> (usize, usize) {
@@ -255,22 +269,26 @@ impl Session {
     /// The tasks a search finds, of the view shown (done ones left out when the list hides
     /// them), in no order; of the task list shown alone, when one is.
     fn tasks_matching(&self, query: &str) -> Vec<ListedTask<'_>> {
-        let words: Vec<String> = fold_all(query).split(' ').filter(|w| !w.is_empty()).map(str::to_string).collect();
         let view = self.prefs.tasks_view;
         let hide_done = self.prefs.tasks_hide_done && view == TasksView::All;
         let today = mailcraft_model::dates::today(&self.clock);
         let only = self.shown_task_list();
+        self.tasks_where(query, |t| only.is_none_or(|l| t.list == l) && !(hide_done && t.task.is_done()) && view.shows(&t.task, today))
+    }
+
+    /// The tasks a search finds, of those `keep` takes, in no order.
+    fn tasks_where(&self, query: &str, keep: impl Fn(&StoredTask) -> bool) -> Vec<ListedTask<'_>> {
+        let words: Vec<String> = fold_all(query).split(' ').filter(|w| !w.is_empty()).map(str::to_string).collect();
         self.pim
             .iter()
             .filter(|(a, _)| self.reaches(a))
             .flat_map(|(a, p)| {
-                p.tasks
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, t)| only.is_none_or(|l| t.list == l))
-                    .filter(move |(_, t)| !(hide_done && t.task.is_done()) && view.shows(&t.task, today))
-                    .filter(|(_, t)| task_matches(&t.task, &words))
-                    .map(|(at, t)| ListedTask { account: a, list: &t.list, task: &t.task, at })
+                p.tasks.iter().enumerate().filter(|(_, t)| keep(t) && task_matches(&t.task, &words)).map(|(at, t)| ListedTask {
+                    account: a,
+                    list: &t.list,
+                    task: &t.task,
+                    at,
+                })
             })
             .collect()
     }
