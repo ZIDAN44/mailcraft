@@ -104,6 +104,13 @@ impl Data {
 
     /// `Email/set`: keywords and mailboxes patched on or off, emails destroyed.
     pub(super) fn email_set(&mut self, name: &str, args: &Value) -> (String, Value) {
+        if let Some(max_set) = self.max_set {
+            let updated = args["update"].as_object().map_or(0, Map::len);
+            let destroyed = args["destroy"].as_array().map_or(0, Vec::len);
+            if updated + destroyed > max_set {
+                return ("error".into(), json!({"type": "requestTooLarge"}));
+            }
+        }
         let mut not_updated = Map::new();
         for (id, patch) in args.get("update").and_then(Value::as_object).cloned().unwrap_or_default() {
             let Some(e) = self.emails.iter_mut().find(|e| e.id == id) else {

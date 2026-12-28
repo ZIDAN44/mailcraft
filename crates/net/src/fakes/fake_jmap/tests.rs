@@ -40,6 +40,36 @@ fn a_jmap_folder_keeps_more_than_one_get() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn whole_folder_jmap_changes_respect_the_set_limit() {
+    let mut d = Data { max_set: Some(2), ..Default::default() };
+    let inbox = d.mailbox("Inbox", None, Some("inbox"));
+    let trash = d.mailbox("Trash", None, Some("trash"));
+    let kept = d.deliver(&inbox, &mail("Keep me", "kept"), &[], "2024-01-01T00:00:00Z");
+    for i in 0..5 {
+        d.deliver(&trash, &mail("Old mail", &format!("old{i}")), &[], "2024-01-01T00:00:00Z");
+    }
+    let server = serve(d);
+    let c = crate::jmap::Client::connect(&server.base, USER, PASSWORD, false).unwrap();
+    let mut st = crate::jmap::State::default();
+    crate::jmap::list_folders(&c, &mut st, "a1").unwrap();
+    server.data.lock().unwrap().calls.clear();
+    let calls = ["Email/query", "Email/set", "Email/set", "Email/set", "Email/query"];
+    crate::jmap::apply_remote(&c, &st, &Op::MarkFolderRead { path: "Trash".into() }).unwrap();
+    {
+        let mut d = server.data.lock().unwrap();
+        assert_eq!(d.emails.iter().filter(|e| e.mailboxes.contains(&trash) && e.keywords.contains("$seen")).count(), 5);
+        assert!(!d.email(&kept).unwrap().keywords.contains("$seen"));
+        assert_eq!(d.calls, calls);
+        d.calls.clear();
+    }
+    crate::jmap::apply_remote(&c, &st, &Op::EmptyFolder { path: "Trash".into() }).unwrap();
+    let d = server.data.lock().unwrap();
+    assert_eq!(d.emails.len(), 1);
+    assert!(d.email(&kept).is_some());
+    assert_eq!(d.calls, calls);
+}
+
 /// Issue #580: past the server's `maxObjectsInGet` (100 here) it refuses to give every folder at
 /// once, and the account couldn't sync. They're asked a page at a time, a folder and those in it
 /// on different pages, and one deleted meanwhile leaves none out.
