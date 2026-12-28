@@ -229,42 +229,46 @@ SO
 ## 7 EditAccount
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
-Account settings
 Favorites | Inbox | Re: Storyboard review on Thursday
-Inbox | 2 | 7 items · 2 unread | Email address
-Sam Okafor | <sam@studio.example>
+Account settings
+Inbox | 2 | 7 items · 2 unread
+Email address | Sam Okafor | <sam@studio.example>
 SO | Wed Oct 14 11:48
-All | Unread | Flagged | Has files | riley@studio.example | To: | Zoe Park | ; | Riley Moreno
-Your name
+All | Unread | Flagged | Has files | To: | Zoe Park | ; | Riley Moreno
+riley@studio.example
 Today
-riley@studio.example (sample) | Riley Moreno
-Works for me. I'll book the small screening room from 2 pm and set up the projector. /  / Sam
+Your name
+riley@studio.example (sample)
+Riley Moreno | Works for me. I'll book the small screening room from 2 pm and set up the projector. /  / Sam
 SO
-Inbox | 2 | User name
+Inbox | 2
+User name
 riley@studio.example
 Zoe Park
 ZP
-Storyboard review on Thursday | Mail server
+Storyboard review on Thursday
+Mail server
 IMAP and SMTP
 Junk Email | 1
-PS | Incoming mail (IMAP)
+PS
+Incoming mail (IMAP)
 imap.example.com | 0 | SSL/TLS
 Yesterday
 Sign in with | Automatic
 Ana Lima
-AL | Root folder path (optional)
-Search Folders | Sound mix, version 3
+AL
+Search Folders | Sound mix, version 3 | Root folder path (optional)
 Left empty: found by itself
-Last week | Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.
-CG | Outgoing mail (SMTP)
+Last week
+Only if your folders show inside the Inbox: the folder your server keeps them in, such as INBOX.
+CG
+Outgoing mail (SMTP)
 smtp.example.com | 0 | SSL/TLS
-Sign in with | Automatic
-JW
+JW | Sign in with | Automatic
 The outgoing server has its own user name and password
-Online only: keep none of this account's mail on this computer
-Two weeks ago
-Certificates
-SO | Save | Cancel
+Two weeks ago | Online only: keep none of this account's mail on this computer
+Save | Cancel
+SO
 
 ## 8 Vacation
 Home | Send / Receive | View
