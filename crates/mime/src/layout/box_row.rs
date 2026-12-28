@@ -44,7 +44,7 @@ impl Node {
         }
         // Boxes that start at the left whatever lines up the words around them: in centred words
         // they'd be centred, as a table is there, so they keep the whole room.
-        let at_left = (shrinks || around == Align::Left).then_some(Align::Left);
+        let at_left = (shrinks || matches!(around, Align::Left | Align::Justify)).then_some(Align::Left);
         if display.ends_with("flex") {
             if kids.iter().any(|k| k.flexes()) {
                 return None;
@@ -69,7 +69,7 @@ impl Node {
             return Some(Fitted { align: at_left?, gaps: Vec::new() });
         }
         let align = match self.lines_up(around) {
-            Align::Left => at_left?,
+            Align::Left | Align::Justify => at_left?,
             other => other,
         };
         Some(Fitted { align, gaps: self.spaces_between(&kids, size) })

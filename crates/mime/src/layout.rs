@@ -87,6 +87,7 @@ pub enum Align {
     Left,
     Center,
     Right,
+    Justify,
 }
 
 /// A line around a box.
@@ -625,6 +626,15 @@ pub fn html_layout(html: &str) -> Vec<Block> {
 
 /// [`html_layout`], up to `max` characters of `html` (as [`crate::html::html_to_rich_within`]).
 pub(crate) fn html_layout_within(html: &str, max: usize) -> Vec<Block> {
+    layout_within(html, max, true)
+}
+
+/// The tables to keep from a paste. A justified paragraph stays editable text.
+pub(crate) fn pasted_layout(html: &str) -> Vec<Block> {
+    layout_within(html, crate::HTML_MAX, false)
+}
+
+fn layout_within(html: &str, max: usize, justified_blocks: bool) -> Vec<Block> {
     // Nested deeper than any mail is: no layout, its words read flat (the layout's time grows
     // with each table nested, as the text converter's does).
     if crate::html::too_deep(crate::capped(html, max)) {
@@ -635,6 +645,7 @@ pub(crate) fn html_layout_within(html: &str, max: usize) -> Vec<Block> {
     let lower = html.to_ascii_lowercase();
     if !(lower.contains("<table")
         || lower.contains("center")
+        || (justified_blocks && lower.contains("justify"))
         || lower.contains("flex")
         || lower.contains("grid")
         || lower.contains("inline-block")
@@ -661,14 +672,16 @@ pub(crate) fn html_layout_within(html: &str, max: usize) -> Vec<Block> {
             bold: false,
             italic: false,
             lines_up: Align::Left,
+            justified_blocks,
             face: None,
             faces: Default::default(),
         };
         let body = find(&root, "body", 0).unwrap_or(&root);
         let out = if body.tag == "body" && strays(&root, body, 0) {
             // Words outside the body as well (#389): everything, in the order it comes.
-            blocks(&opened(&root.kids, 0), &mut ctx, 0)
-        } else if body.tag == "body" && matches!(body.width(), Some(Width::Px(_))) {
+            blocks(&opened(&root.kids, 0, justified_blocks), &mut ctx, 0)
+        } else if body.tag == "body" && (matches!(body.width(), Some(Width::Px(_))) || (justified_blocks && body.own_align() == Some(Align::Justify)))
+        {
             blocks(&[Kid::El(column(body))], &mut ctx, 0)
         } else {
             blocks(&body.kids, &mut ctx, 0)
@@ -676,7 +689,7 @@ pub(crate) fn html_layout_within(html: &str, max: usize) -> Vec<Block> {
         if ctx.cells > MAX_CELLS { (Vec::new(), false) } else { (out, cells_side_by_side(&root, 0)) }
     });
     match built {
-        Ok((b, _)) if has_columns(&b) => b,
+        Ok((b, _)) if has_columns(&b, justified_blocks) => b,
         Ok((b, true)) if !b.is_empty() && drawn_in_lines(html, max) => b,
         _ => Vec::new(),
     }
@@ -744,12 +757,16 @@ fn strays(n: &Node, body: &Node, depth: usize) -> bool {
 /// `kids` with the `<html>` and `<body>` elements among them opened: what they hold in their
 /// place, everything in the order it comes, as a browser reads it into one body. A body of a set
 /// width stays a column of that width.
-fn opened(kids: &[Kid], depth: usize) -> Vec<Kid> {
+fn opened(kids: &[Kid], depth: usize, justified_blocks: bool) -> Vec<Kid> {
     let mut out = Vec::new();
     for k in kids {
         match k {
-            Kid::El(e) if e.tag == "html" && depth < 8 => out.extend(opened(&e.kids, depth + 1)),
-            Kid::El(e) if e.tag == "body" && matches!(e.width(), Some(Width::Px(_))) => out.push(Kid::El(column(e))),
+            Kid::El(e) if e.tag == "html" && depth < 8 => out.extend(opened(&e.kids, depth + 1, justified_blocks)),
+            Kid::El(e)
+                if e.tag == "body" && (matches!(e.width(), Some(Width::Px(_))) || (justified_blocks && e.own_align() == Some(Align::Justify))) =>
+            {
+                out.push(Kid::El(column(e)));
+            }
             Kid::El(e) if e.tag == "body" => out.extend(e.kids.iter().map(copy)),
             k => out.push(copy(k)),
         }
@@ -757,7 +774,7 @@ fn opened(kids: &[Kid], depth: usize) -> Vec<Kid> {
     out
 }
 
-/// A body of a set width as a column of that width, as a box would be.
+/// A body that sets its width or justifies its text, laid out as a box.
 fn column(body: &Node) -> Node {
     Node { tag: "div".into(), attrs: body.attrs.clone(), kids: body.kids.iter().map(copy).collect(), styles: Default::default() }
 }

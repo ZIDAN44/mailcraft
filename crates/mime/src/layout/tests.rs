@@ -349,6 +349,31 @@ fn what_a_flowing_message_centres_is_centred() {
     assert!(lines.iter().flatten().any(|s| s.text == "Report" && s.heading == 2 && s.color == Some([0x1F, 0x38, 0x64])), "{lines:?}");
 }
 
+#[test]
+fn justified_newsletter_text_keeps_its_alignment() {
+    for (html, expected) in [
+        (r#"<p style="text-align:justify">Paragraph</p>"#, 1),
+        (r#"<div align="justify"><p>In a box</p></div>"#, 1),
+        (r#"<body style="text-align:justify"><p>In the body</p></body>"#, 1),
+        (r#"<table style="text-align:justify"><tr><td>From the table</td></tr></table>"#, 1),
+        (r#"<table width="240"><tr><td style="text-align:justify"><div style="width:160px">In a fixed box</div></td></tr></table>"#, 2),
+        (r#"<style>.copy {text-align:justify}</style><table width="240"><tr><td align="left" class="copy">In a cell</td></tr></table>"#, 1),
+    ] {
+        let blocks = html_layout(&inline_css(html));
+        let markup = to_html(&blocks, &mut |_| "Text".into());
+        assert_eq!(markup.matches(r#"align="justify""#).count(), expected, "{html}: {markup}");
+    }
+}
+
+#[test]
+fn justified_paragraphs_keep_the_spaces_between_them() {
+    let blocks = html_layout(
+        r#"<p>Before</p><p style="text-align:justify">First</p>
+        <p style="text-align:justify">Second</p><p>After</p>"#,
+    );
+    assert_eq!(text_blocks(&blocks).into_iter().flat_map(|(lines, _)| lines).filter(|line| line.is_empty()).count(), 3);
+}
+
 /// A business card (issue #11): the photo's column as wide as the photo, the details beside it.
 #[test]
 fn a_photo_column_is_as_wide_as_its_photo() {

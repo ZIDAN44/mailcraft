@@ -247,13 +247,14 @@ impl Node {
 
     /// How what's in it lines up, when it says (`align`, `text-align`).
     pub(super) fn own_align(&self) -> Option<Align> {
-        let v = self.attr("align").map(str::to_ascii_lowercase).or_else(|| self.style("text-align"))?;
-        match v.trim() {
+        let align = |v: &str| match v.trim().to_ascii_lowercase().as_str() {
             "center" | "middle" => Some(Align::Center),
             "right" | "end" => Some(Align::Right),
             "left" | "start" => Some(Align::Left),
+            "justify" => Some(Align::Justify),
             _ => None,
-        }
+        };
+        self.styles_as_written("text-align").iter().find_map(|v| align(v)).or_else(|| self.attr("align").and_then(align))
     }
 
     /// Where its content sits down its row (`valign`, `vertical-align`), when it says.
@@ -470,7 +471,7 @@ impl Node {
         });
         let (Some(Kid::El(only)), None) = (shown.next(), shown.next()) else { return None };
         let (b, inner) = only.only_button(depth + 1)?;
-        let own = if self.tag == "center" { Align::Center } else { self.align() };
+        let own = if self.tag == "center" { Align::Center } else { self.own_align().filter(|a| *a != Align::Justify).unwrap_or_default() };
         Some((b, if inner == Align::Left { own } else { inner }))
     }
 
@@ -548,7 +549,7 @@ impl Node {
         if margin.contains("auto") || self.style("margin-left").is_some_and(|m| m == "auto") {
             return Some(Align::Center);
         }
-        self.own_align()
+        self.boxes_align().or_else(|| self.own_align().filter(|a| *a != Align::Justify))
     }
 
     /// Where the boxes in it sit across it, when its `align` attribute says (`<td

@@ -56,7 +56,7 @@ pub fn text_blocks(blocks: &[Block]) -> Vec<(&RichText, Align)> {
 pub fn cell_text(lines: &RichText, align: Align) -> (String, Styles) {
     let (t, mut st) = rich::from_rich(lines);
     let a = match align {
-        Align::Left => rich::Align::Left,
+        Align::Left | Align::Justify => rich::Align::Left,
         Align::Center => rich::Align::Center,
         Align::Right => rich::Align::Right,
     };

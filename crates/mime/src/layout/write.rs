@@ -27,6 +27,7 @@ fn align(a: Align) -> &'static str {
         Align::Left => "",
         Align::Center => " align=\"center\"",
         Align::Right => " align=\"right\"",
+        Align::Justify => " align=\"justify\"",
     }
 }
 

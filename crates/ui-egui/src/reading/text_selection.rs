@@ -579,16 +579,19 @@ pub(crate) fn run(st: &mut UiState, ui: &mut Ui, text: impl Into<egui::WidgetTex
     response
 }
 
-/// A run that may read right to left: wrapped at the width there is, a right-to-left paragraph
-/// against the right edge, where it starts (as [`crate::bidi::add_label`]).
-pub(crate) fn rtl_run(st: &mut UiState, ui: &mut Ui, mut job: LayoutJob) -> Response {
+/// A paragraph wrapped at the width there is, optionally justified, with right-to-left text
+/// against the right edge where it starts (as [`crate::bidi::add_label`]).
+pub(crate) fn paragraph_run(st: &mut UiState, ui: &mut Ui, mut job: LayoutJob) -> Response {
     job.wrap.max_width = ui.available_width();
-    let r = if crate::bidi::has_rtl(&job.text) && crate::bidi::paragraph_rtl(&job.text) {
-        ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| run(st, ui, job, None)).inner
+    let rtl = crate::bidi::has_rtl(&job.text);
+    let at = if rtl && crate::bidi::paragraph_rtl(&job.text) { egui::Align::Max } else { egui::Align::Min };
+    let r = if job.justify || at == egui::Align::Max {
+        let layout = egui::Layout::top_down(at).with_cross_justify(job.justify);
+        ui.with_layout(layout, |ui| run(st, ui, job, None)).inner
     } else {
         run(st, ui, job, None)
     };
-    if let Some(last) = st.text_selection.cur.as_mut().and_then(|(_, d)| d.runs.last_mut()).filter(|l| l.response.id == r.id) {
+    if rtl && let Some(last) = st.text_selection.cur.as_mut().and_then(|(_, d)| d.runs.last_mut()).filter(|l| l.response.id == r.id) {
         last.own_menu = true;
     }
     r

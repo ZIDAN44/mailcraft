@@ -210,7 +210,7 @@ pub(super) fn rich_body(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Messag
         // Thousands of lines: laid out by what's in view.
         long_text::rich(&mut body, st, ui, ui.scope_id().with(("long-text", key.to_id())), width, theme::surface_rgb(&t));
     } else if p.layout.is_empty() {
-        body.lines(st, ui, &p.rich, width, theme::surface_rgb(&t), Align::Min);
+        body.lines(st, ui, &p.rich, width, theme::surface_rgb(&t), mime::layout::Align::Left);
     } else {
         body.blocks(st, ui, &p.layout, width, theme::surface_rgb(&t), mime::layout::Align::Left, 0);
     }
@@ -302,7 +302,14 @@ pub(super) const BLANK: f32 = 14.0;
 
 impl Body<'_> {
     /// Formatted lines `width` wide, on a background of `page` (for the text's contrast).
-    pub(super) fn lines(&mut self, st: &mut UiState, ui: &mut Ui, lines: &[Vec<mime::Span>], width: f32, page: [u8; 3], align: Align) {
+    pub(super) fn lines(&mut self, st: &mut UiState, ui: &mut Ui, lines: &[Vec<mime::Span>], width: f32, page: [u8; 3], align: mime::layout::Align) {
+        use mime::layout::Align as A;
+        let justify = align == A::Justify;
+        let align = match align {
+            A::Left | A::Justify => Align::Min,
+            A::Center => Align::Center,
+            A::Right => Align::Max,
+        };
         let t = st.tokens;
         let opened_file = self.s.opened_file_name(self.key).is_some();
         for line in lines {
@@ -317,9 +324,11 @@ impl Body<'_> {
             let says_where = opened_file && line.iter().any(|sp| sp.link.is_some());
             let linked = if says_where { None } else { written::linked(line) };
             let line = linked.as_deref().unwrap_or(line);
-            // A line with right-to-left text is laid out whole, egui putting it in order.
-            if line.iter().any(|sp| crate::bidi::has_rtl(&sp.text)) && line.iter().all(|sp| sp.image.is_none()) {
-                let mut job = egui::text::LayoutJob::default();
+            // egui lays out the whole line to order right-to-left text or justify its wraps.
+            // shortcut: justification is for text-only lines, extend inline layout for pictures if needed.
+            let rtl = line.iter().any(|sp| crate::bidi::has_rtl(&sp.text));
+            if (rtl || justify) && line.iter().all(|sp| sp.image.is_none()) {
+                let mut job = egui::text::LayoutJob { justify, ..Default::default() };
                 let mut links = Vec::new();
                 for sp in line {
                     let (fg, bg) = span_colors(sp, page, &t);
@@ -329,7 +338,7 @@ impl Body<'_> {
                         background: bg.unwrap_or(Color32::TRANSPARENT),
                         italics: sp.italic,
                         strikethrough: if sp.strike { egui::Stroke::new(1.0, fg) } else { egui::Stroke::NONE },
-                        underline: if sp.link.is_some() { egui::Stroke::new(1.0, fg) } else { egui::Stroke::NONE },
+                        underline: if rtl && sp.link.is_some() { egui::Stroke::new(1.0, fg) } else { egui::Stroke::NONE },
                         valign: if sp.rise == mime::Rise::Sup { Align::TOP } else { Align::BOTTOM },
                         ..Default::default()
                     };
@@ -342,11 +351,13 @@ impl Body<'_> {
                 let r = ui
                     .scope(|ui| {
                         ui.set_max_width(width);
-                        text_selection::rtl_run(st, ui, job)
+                        text_selection::paragraph_run(st, ui, job)
                     })
                     .inner;
-                let written: String = line.iter().map(|sp| sp.text.as_str()).collect();
-                rtl_copy_menu(&r, Some(&written), &self.p.text);
+                if rtl {
+                    let written: String = line.iter().map(|sp| sp.text.as_str()).collect();
+                    rtl_copy_menu(&r, Some(&written), &self.p.text);
+                }
                 let ranges: Vec<_> = links.iter().map(|(at, _)| at.clone()).collect();
                 for (r, (_, link)) in text_selection::links(st, ui, &r, &ranges, t.accent).into_iter().zip(links) {
                     if let Some(r) = r {
@@ -455,11 +466,6 @@ impl Body<'_> {
         depth: usize,
     ) {
         use mime::layout::{Align as A, Block};
-        let main_align = |a: A| match a {
-            A::Left => Align::Min,
-            A::Center => Align::Center,
-            A::Right => Align::Max,
-        };
         // Blocks stacked straight one on another, as a browser stacks them: what parts them is
         // their own room (padding, spacing, a paragraph's lines), not the pane's (issue #41).
         let gap = std::mem::replace(&mut ui.spacing_mut().item_spacing.y, 0.0);
@@ -469,7 +475,7 @@ impl Body<'_> {
                     // A text box where it's changed: not in a pass that only measures.
                     let edited = !ui.is_sizing_pass() && self.cells.as_deref_mut().is_some_and(|c| c.edit(ui, lines, page, self.acts));
                     if !edited {
-                        self.lines(st, ui, lines, width, page, main_align(align));
+                        self.lines(st, ui, lines, width, page, align);
                     }
                 }
                 Block::Table(table) if depth < MAX_NESTED => {
@@ -511,7 +517,7 @@ impl Body<'_> {
                         + match at {
                             A::Center => (inside - tw) / 2.0,
                             A::Right => inside - tw,
-                            A::Left => 0.0,
+                            A::Left | A::Justify => 0.0,
                         }
                         .max(0.0);
                     let tbg = theme::box_color(table.background, page, &st.tokens);

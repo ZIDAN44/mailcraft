@@ -268,7 +268,7 @@ pub(super) fn rich(body: &mut Body, st: &mut UiState, ui: &mut Ui, id: egui::Id,
     parts(ui, &mut v, pins, guess, |ui, i, lay| match (parts_of.get(i), lay) {
         (Some(Unit::Lines(lines)), true) => {
             text_selection::part(st, i);
-            body.lines(st, ui, lines, width, page, Align::Min);
+            body.lines(st, ui, lines, width, page, mime::layout::Align::Left);
         }
         (Some(Unit::Table(b)), true) => {
             text_selection::part(st, i);

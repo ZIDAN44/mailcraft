@@ -22,6 +22,8 @@ pub(super) struct Ctx {
     pub(super) italic: bool,
     /// How words here line up, as the boxes around set it (`text-align`).
     pub(super) lines_up: Align,
+    /// A justified text block is kept as a box when reading.
+    pub(super) justified_blocks: bool,
     /// The typefaces of text here, as the boxes around write them (a cell's `font-family`).
     pub(super) face: Option<String>,
     /// The typefaces the text's marks are of, as they came ([`crate::html::typeface_mark`]).
@@ -51,7 +53,7 @@ impl Ctx {
     }
 
     /// The box around a table's cell `c`: its share of the table's room, less its own.
-    fn around_cell(&self, n: &Node, c: &Node, alone: bool) -> Around {
+    fn around_cell(&self, n: &Node, c: &Node, alone: bool, align: Align) -> Around {
         let table = match n.width() {
             Some(Width::Px(w)) => Some(self.around.room.map_or(w, |r| r.min(w))),
             Some(Width::Percent(p)) => self.around.room.map(|r| r.saturating_mul(u32::from(p)) / 100),
@@ -67,7 +69,7 @@ impl Ctx {
         Around {
             room: cell.map(|w| w.saturating_sub(less)),
             colour: c.background().or(n.background()),
-            align: c.own_align().unwrap_or(self.around.align),
+            align,
             boxes: c.boxes_align().unwrap_or_default(),
         }
     }
@@ -105,7 +107,8 @@ impl Ctx {
         let no_room = c.padding().map_or(n.cell_padding() == 0, |p| p == [0; 4]);
         let colours = [n.background(), tr.background(), c.background()];
         let same_colour = colours.iter().flatten().all(|b| Some(*b) == self.around.colour);
-        let in_line = c.own_align().is_none_or(|a| a == self.around.align);
+        let table_justify = n.own_align().filter(|a| *a == Align::Justify);
+        let in_line = c.own_align().or(tr.own_align()).or(table_justify).is_none_or(|a| a == self.around.align);
         let full = self.adds_nothing(None, n.width()) && (c.width().is_none() || self.adds_nothing(None, c.width()));
         (quiet && no_room && same_colour && in_line && full).then_some(c)
     }
@@ -228,7 +231,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
         }
         pending.clear();
     };
-    for k in kids {
+    for (i, k) in kids.iter().enumerate() {
         match k {
             Kid::El(n) if n.hidden() => {}
             // A link around boxes (issue #225: an Apple Mail rich link card, a table with a
@@ -277,6 +280,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                 let left = n.rows_left();
                 let spans = |c: &Node, left: usize| super::row_spans::rows_spanned(c.attr("rowspan"), left);
                 let spanning = n.rows().iter().zip(&left).any(|((_, row), left)| row.iter().any(|c| spans(c, *left) > 1));
+                let table_justify = n.own_align().filter(|a| *a == Align::Justify);
                 let mut rows: Vec<Vec<Cell>> = colored(ctx, n, |ctx| {
                     n.rows()
                         .into_iter()
@@ -285,12 +289,18 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                             // A row's colour (`<tr bgcolor>`, a striped row's class) is its cells', as
                             // is where their content sits and how tall it is at least.
                             let row_bg = tr.background();
+                            let row_align = tr.own_align().or(table_justify);
                             let (row_valign, row_height) = (tr.valign(), tr.min_height());
                             let alone = row.len() == 1;
                             row.into_iter()
                                 .map(|c| {
                                     ctx.cells += 1;
-                                    let around = ctx.around_cell(n, c, alone);
+                                    let align = c.own_align().or(row_align).unwrap_or(match c.tag.as_str() {
+                                        "th" => Align::Center,
+                                        _ if ctx.around.align == Align::Justify => Align::Justify,
+                                        _ => Align::Left,
+                                    });
+                                    let around = ctx.around_cell(n, c, alone, align);
                                     let mut content = if ctx.cells > MAX_CELLS {
                                         Vec::new()
                                     } else {
@@ -305,8 +315,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                         blocks: content,
                                         background: c.background().or(row_bg),
                                         borders: c.cell_lines(tr, n),
-                                        // Its own, its row's, and a heading cell's middle.
-                                        align: c.own_align().or(tr.own_align()).unwrap_or(if c.tag == "th" { Align::Center } else { Align::Left }),
+                                        align,
                                         span: c.attr("colspan").and_then(|s| s.trim().parse::<u16>().ok()).unwrap_or(1).clamp(1, 50),
                                         rows: spans(c, *left),
                                         background_image: c.background_image(),
@@ -551,6 +560,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                     && ctx.unwrapped < MAX_UNWRAPPED
                     && n.lines().iter().all(Option::is_none)
                     && ctx.adds_nothing(n.background(), n.width())
+                    && n.own_align().is_none_or(|a| (a == Align::Justify) == (ctx.around.align == Align::Justify))
                     && n.background_image().is_none()
                     && n.radius().is_none()
                     && n.padding().is_none_or(|p| p == [0; 4]) =>
@@ -592,7 +602,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                     out.push(Block::Table(Table {
                         rows: vec![vec![Cell {
                             blocks: inner,
-                            align: n.align(),
+                            align: if around.align == Align::Justify { Align::Justify } else { n.align() },
                             background: n.background(),
                             span: 1,
                             padding: n.padding(),
@@ -611,10 +621,20 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                 }
             }
             // A box that draws something around what it holds (a card, a note, a round dot behind
-            // a white check mark, issue #47): one cell that carries it. Only a box of a set width
-            // kept its colour, and what was white on it couldn't be seen.
-            Kid::El(n) if depth < MAX_DEPTH && n.draws_a_box(ctx.around.colour) && (n.has_text(0) || n.has_picture(0)) => {
+            // a white check mark, issue #47), or gives its paragraph a justified alignment (#607).
+            Kid::El(n)
+                if depth < MAX_DEPTH
+                    && (n.draws_a_box(ctx.around.colour)
+                        || (ctx.justified_blocks
+                            && matches!(n.tag.as_str(), "p" | "div" | "section" | "article")
+                            && n.own_align().is_some_and(|a| a == Align::Justify || ctx.around.align == Align::Justify)))
+                    && (n.has_text(0) || n.has_picture(0)) =>
+            {
+                let after_paragraph = n.tag == "p" && pending.trim_end().ends_with("</p>");
                 flush(&mut pending, &mut out, ctx);
+                if after_paragraph {
+                    out.push(Block::Text(vec![Vec::new()]));
+                }
                 ctx.cells += 1;
                 let room = n.padding().unwrap_or_default();
                 let beside = n.side_margins();
@@ -643,6 +663,18 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                 };
                 let fit = n.width().is_none() && n.style("display").is_some_and(|d| d == "inline-block");
                 out.push(Block::Table(Table { rows: vec![vec![cell]], width: n.width(), align: n.table_align(), fit, beside, ..Default::default() }));
+                if n.tag == "p"
+                    && kids
+                        .iter()
+                        .skip(i + 1)
+                        .find(|k| match k {
+                            Kid::Text(text) => !text.trim().is_empty(),
+                            Kid::El(el) => !el.hidden(),
+                        })
+                        .is_some_and(|k| matches!(k, Kid::El(el) if el.tag == "p"))
+                {
+                    out.push(Block::Text(vec![Vec::new()]));
+                }
             }
             // A wrapper around tables (`<div>`, `<center>`): its parts in turn.
             Kid::El(n) if depth < MAX_DEPTH && n.has_table(0) => {
@@ -750,19 +782,24 @@ fn seen_as_a_box(c: [u8; 3]) -> bool {
 /// column), or a box of colour has round corners (a button), or centres what it holds (a logo, a
 /// title): a layout worth keeping (otherwise the text flows, the width of the window, from its
 /// start).
-pub(super) fn has_columns(b: &[Block]) -> bool {
+pub(super) fn has_columns(b: &[Block], justified_blocks: bool) -> bool {
     b.iter().any(|b| match b {
         Block::Text(_) => false,
         Block::Table(t) => {
             matches!(t.width, Some(Width::Px(_)))
-                || t.rows.iter().flatten().any(|c| c.align == Align::Center && !c.blocks.is_empty())
+                || t.rows.iter().flatten().any(|c| {
+                    (c.align == Align::Center || (justified_blocks && c.align == Align::Justify)) && !c.blocks.is_empty()
+                })
                 || t.background_image.is_some()
                 || t.rows.iter().any(|r| r.len() > 1 && r.iter().any(|c| !c.blocks.is_empty()))
                 || (t.radius.is_some() && t.background.is_some())
                 // A box of colour (a notice's bar): flowing, its colour was behind its words alone.
                 || t.rows.iter().flatten().any(|c| c.background.or(t.background).is_some_and(seen_as_a_box) && !c.blocks.is_empty())
                 || t.rows.iter().flatten().any(|c| {
-                    c.background_image.is_some() || !c.overlays.is_empty() || (c.radius.is_some() && c.background.is_some()) || has_columns(&c.blocks)
+                    c.background_image.is_some()
+                        || !c.overlays.is_empty()
+                        || (c.radius.is_some() && c.background.is_some())
+                        || has_columns(&c.blocks, justified_blocks)
                 })
         }
     })
