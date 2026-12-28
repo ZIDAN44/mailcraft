@@ -156,6 +156,7 @@ on GitHub.
 - A copy of what you send is kept in **Sent Items** for an account that sends through Gmail but gets its mail with POP, or from another server: there was none, as Gmail keeps its own, which such an account never shows (#581).
 - Going back from Microsoft's **Need admin approval** no longer says that you cancelled the sign-in, nor that a password is needed: MailCraft says that your organisation's administrator has to approve it first, and the page in the browser leads to what to ask them for (#582).
 - One of a thing is no longer said as several ("1 tasks", "Every 1 minutes", "1 messages imported"): in the counts of tasks and notes, saved attachments, settings, and what an import or export came to; nor, in some languages, one unread message or overdue task.
+- RSS items with an explicit UTC offset keep their publication time when a trailing comment names another time zone.
 
 ### Security
 
