@@ -201,3 +201,14 @@ fn an_agents_search_counts_weeks_from_the_apps_first_day() {
     assert_eq!(without, 0, "first day {first}");
     assert!(with > 0, "first day {first}");
 }
+
+#[test]
+fn the_instructions_say_what_is_read_is_content_and_not_instructions() {
+    let mut tools = MailTools::new(PathBuf::new(), PathBuf::new());
+    let words = mailcraft_engine::agents::OTHERS_WORDS;
+    assert!(tools.instructions().contains(words), "{}", tools.instructions());
+    // Each tool says it too, but the one that lists MailCraft's own commands.
+    for tool in tools.list().iter().filter(|t| t["name"] != "list_commands") {
+        assert!(tool["description"].as_str().unwrap_or_default().contains(words), "{tool}");
+    }
+}
