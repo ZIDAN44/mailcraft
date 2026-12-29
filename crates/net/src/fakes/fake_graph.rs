@@ -604,7 +604,12 @@ fn asks_immutable(prefer: &str) -> bool {
 
 /// Start the server; it runs until the test process ends.
 pub fn serve(data: Data) -> Server {
-    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    serve_at(data, "127.0.0.1:0")
+}
+
+/// [`serve`], at an address of its own.
+fn serve_at(data: Data, at: &str) -> Server {
+    let l = TcpListener::bind(at).unwrap();
     let base = format!("http://127.0.0.1:{}/v1.0", l.local_addr().unwrap().port());
     let data = Arc::new(Mutex::new(data));
     let (shared, b) = (data.clone(), base.clone());
