@@ -115,7 +115,13 @@ impl Sheet {
             match tok {
                 Tok::Space | Tok::Mark => i += 1,
                 Tok::At(name) => {
-                    let Some(end) = css.find(i + 1, |t| matches!(t, Tok::Semi | Tok::Open('{'))) else { return };
+                    let end = css.find(i + 1, |t| matches!(t, Tok::Semi | Tok::Open('{')));
+                    // A sheet in the message itself. (One elsewhere is never asked for, here or in the
+                    // window.)
+                    if name == "import" && css.part(i + 1, end.unwrap_or(css.to)).in_data() {
+                        self.leave_rest();
+                    }
+                    let Some(end) = end else { return };
                     if css.get(end) != Some(&Tok::Semi) {
                         self.at_rule(name, css.part(i + 1, end), css.inside(end), sure && css.closed(end), nested);
                     }

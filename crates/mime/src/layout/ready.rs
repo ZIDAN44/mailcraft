@@ -84,6 +84,10 @@ const HIDERS: &[&str] = &[
     "<iframe",
     "<noembed",
     "<noframes",
+    "<svg",
+    "<math",
+    "<link",
+    "<template",
 ];
 
 /// Whether `lower`, a message's HTML in lower case, has a title among its text, where browsers
@@ -133,9 +137,9 @@ fn read_seen(html: &str, outlook: Option<&OutlookCopy>, hide: bool) -> Option<Se
         if styles || titled {
             root = settled::settled(root);
         }
+        let mut sheets = Vec::new();
+        let others = settled::sheets(&root, &mut sheets, false, 0);
         if styles {
-            let mut sheets = Vec::new();
-            settled::sheets(&root, &mut sheets, 0);
             let sheet = sheet.insert(crate::css::Sheet::parse_all(&sheets, crate::html::hidden::could_hide));
             each_name(&root, &mut names, 0);
             apply_css(&mut root, sheet, &mut Family::default(), 0);
@@ -148,7 +152,7 @@ fn read_seen(html: &str, outlook: Option<&OutlookCopy>, hide: bool) -> Option<Se
         }
         let left = crate::html::hidden::without_hidden(&out, hide && !own);
         // (Outlook's copy has elements of its own among the others.)
-        let unsure = crossed || left.unsure || sheet.is_some_and(|s| s.unsure(&names, tree.tidy && !copy, left.words > 0));
+        let unsure = crossed || others || left.unsure || sheet.is_some_and(|s| s.unsure(&names, tree.tidy && !copy, left.words > 0));
         Some(Seen { text: left.html, hidden: left.words, sure: !unsure })
     });
     done.ok().flatten()

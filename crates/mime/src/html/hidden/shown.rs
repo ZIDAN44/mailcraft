@@ -4,6 +4,31 @@
 
 use super::browsers::*;
 
+/// Style sheets that aren't read where they are.
+#[test]
+fn a_sheet_in_an_address_or_a_drawing_is_told_of() {
+    for head in [
+        "<style>@import 'data:text/css,.x{display:none}';</style>",
+        "<style>@import url(data:text/css,.x{display:none});</style>",
+        "<style>@import url('data:text/css,.x{display:none}')</style>",
+        "<link rel=stylesheet href='data:text/css,.x{display:none}'>",
+        "<svg><style><![CDATA[.x{display:none}]]></style></svg>",
+        "<div><template shadowrootmode=open><p>a</p></template></div>",
+    ] {
+        assert_eq!(agent(&page(head)), Unsure, "{head}");
+    }
+    for head in [
+        // Not asked for, by the window either.
+        "<style>@import url(https://fonts.example/css);</style>",
+        "<link rel=stylesheet href='https://fonts.example/css'>",
+        "<link rel=icon href='data:image/png;base64,AA'>",
+        "<svg><style>.y{fill:red}</style></svg>",
+        "<template><p>a</p></template>",
+    ] {
+        assert_eq!(agent(&page(head)), Seen, "{head}");
+    }
+}
+
 /// `@media` by a width that isn't the same on every desktop; and places however they're written.
 #[test]
 fn rules_for_some_windows_and_places_are_told() {

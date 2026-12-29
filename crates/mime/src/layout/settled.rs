@@ -279,24 +279,35 @@ fn rows_in_bodies(n: &mut Node, depth: usize) {
 }
 
 /// The style sheets in the page under `n`, each with whether it's for the screen: not those a
-/// `<template>` holds.
-pub(super) fn sheets(n: &Node, found: &mut Vec<(String, crate::css::Is)>, depth: usize) {
+/// `<template>` holds. Whether there are others that aren't read: in a link's own address, or
+/// written as a drawing's are (`<![CDATA[`, `&lt;`).
+pub(super) fn sheets(n: &Node, found: &mut Vec<(String, crate::css::Is)>, in_drawing: bool, depth: usize) -> bool {
     if depth > MAX_OPEN + 2 || n.tag == "template" {
-        return;
+        // (In a box whose own tree it's to be, it's shown in place of what the box holds.)
+        return n.attr("shadowrootmode").is_some();
+    }
+    if n.tag == "link" {
+        let sheet = n.attr("rel").is_some_and(|r| r.split_ascii_whitespace().any(|r| r.eq_ignore_ascii_case("stylesheet")));
+        let data = |h: &str| h.trim_start().get(..5).is_some_and(|h| h.eq_ignore_ascii_case("data:"));
+        return sheet && n.attr("href").is_some_and(data);
     }
     if n.tag == "style" {
         let text: String = n.kids.iter().filter_map(|k| if let Kid::Text(t) = k { Some(t.as_str()) } else { None }).collect();
         // One of another kind is none to browsers, and one to the window.
         let css = n.attr("type").is_none_or(|t| t.is_empty() || t.eq_ignore_ascii_case("text/css"));
         let is = crate::css::for_screen(n.attr("media").unwrap_or(""));
+        let written = in_drawing && text.contains(['<', '&']);
         found.push((text, if css { is } else { is.min(crate::css::Is::Unsure) }));
-        return;
+        return written;
     }
+    let in_drawing = in_drawing || matches!(n.tag.as_str(), "svg" | "math");
+    let mut others = false;
     for k in &n.kids {
         if let Kid::El(e) = k {
-            sheets(e, found, depth + 1);
+            others |= sheets(e, found, in_drawing, depth + 1);
         }
     }
+    others
 }
 
 /// The place of each element right in `n`, in order.

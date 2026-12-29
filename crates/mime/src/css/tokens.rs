@@ -310,6 +310,20 @@ impl<'t> Part<'t> {
         self.token(i).map(|t| &t.tok)
     }
 
+    /// Whether an address in it is one of `data:`, which has in itself what it's of.
+    pub(super) fn in_data(&self) -> bool {
+        let is = |text: &str| text.trim_start().get(..5).is_some_and(|t| t.eq_ignore_ascii_case("data:"));
+        (self.from..self.to).any(|i| match self.get(i) {
+            Some(Tok::Str(s)) => is(s),
+            // (Its text isn't read, nor its escapes.)
+            Some(Tok::Url) => {
+                let text = self.part(i, i + 1).text();
+                text.contains('\\') || text.split_once('(').is_some_and(|(_, t)| is(t))
+            }
+            _ => false,
+        })
+    }
+
     pub(super) fn is_empty(&self) -> bool {
         self.from >= self.to
     }
