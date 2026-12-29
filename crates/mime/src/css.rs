@@ -10,6 +10,7 @@
 //! size, rule count and selector length are capped.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use mailcraft_model::work::scanned;
 
@@ -23,6 +24,8 @@ const MAX_CSS: usize = 256 * 1024;
 const MAX_RULES: usize = 2_000;
 /// Parts of one selector, at most (`a b c …`).
 const MAX_PARTS: usize = 8;
+/// The most declarations one rule has: an element gets those of every rule for it, one by one.
+const MAX_DECLS: usize = 300;
 
 /// One part of a selector: a tag, an id and classes, all of which must match (none: any element).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -43,7 +46,7 @@ struct Rule {
     /// (ids, classes, tags), as CSS weighs them.
     specificity: (u16, u16, u16),
     order: usize,
-    decls: Vec<Decl>,
+    decls: Arc<[Decl]>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -327,10 +330,18 @@ impl Sheet {
                 self.leave_block(head, body);
                 continue;
             }
-            let decls = if self.all.is_some() { seen::declarations(body) } else { declarations(body) };
+            let mut decls = if self.all.is_some() { seen::declarations(body) } else { declarations(body) };
             if decls.is_empty() {
                 continue;
             }
+            // The last are the ones that win.
+            if decls.len() > MAX_DECLS {
+                decls.drain(..decls.len().saturating_sub(MAX_DECLS));
+                self.leave_rest();
+            }
+            // One block for all its selectors: a copy for each made gigabytes of a
+            // 250 KB style sheet.
+            let decls: Arc<[Decl]> = decls.into();
             let hides = self.all.is_some_and(|hides| hides(&decls));
             for sel in head.split(',') {
                 let parts = if self.all.is_some() { self.selector_all(sel) } else { selector(sel, |_| None) };
@@ -564,6 +575,11 @@ mod tests {
         let many = ".c{color:red}".repeat(10_000);
         assert_eq!(Sheet::parse(&many).rules.len(), MAX_RULES);
         assert!(selector(&"a ".repeat(20), |_| None).is_none(), "too long a selector");
+        // A long block for many selectors is there once, cut to its last declarations.
+        let sheet = Sheet::parse(&format!("{}a{{{}z:last}}", "b,".repeat(1_000), "x:y;".repeat(50_000)));
+        assert!(sheet.rules.len() == 1_001 && sheet.rules.iter().all(|r| Arc::ptr_eq(&r.decls, &sheet.rules[0].decls)));
+        let given = sheet.matching(&[el("a", &[])]);
+        assert_eq!((given.len(), given.last().map(|d| d.value.as_str())), (MAX_DECLS, Some("last")));
         assert_eq!(declarations("color: red !important; x"), vec![Decl { prop: "color".into(), value: "red".into(), important: true }]);
     }
 }
