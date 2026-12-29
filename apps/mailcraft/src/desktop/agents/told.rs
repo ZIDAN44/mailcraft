@@ -51,7 +51,7 @@ impl Window {
     /// The command waiting, once there's one, and its agent told that it's still running.
     fn asked(&mut self) -> u64 {
         self.until("asked", |w| !w.channel.asking.is_empty());
-        std::thread::sleep(COMMAND_HELD + Duration::from_millis(300));
+        std::thread::sleep(HELD + Duration::from_millis(300));
         self.channel.asking[0].ticket
     }
 
@@ -133,6 +133,21 @@ fn a_command_that_ran_isnt_said_to_be_unanswered() {
     w.asked();
     w.channel.withdraw_stale(&mut w.app, Instant::now() + ASK_WAIT);
     assert!(!w.app.agents_waiting() && agent.join().unwrap().0.unwrap_err().message().contains("nothing ran"));
+}
+
+/// Whatever is asked of a window that doesn't get to it can be taken back within a second or so:
+/// a picture of the window, what's on it and its commands were held for up to four minutes.
+#[test]
+fn whatever_is_asked_can_be_taken_back() {
+    let w = Window::new("held");
+    let l = w.channel.listening.as_ref().unwrap();
+    for method in ["ui.screenshot", "ui.inspect", "engine.commands", "agents.read"] {
+        let mut agent = Agent::new(super::app(), &format!("127.0.0.1:{}", l.serving.port()), Some(&l.token));
+        agent.set_waits(Patience { pending: Duration::ZERO, ..Patience::default() });
+        let began = Instant::now();
+        assert!(matches!(agent.call(Request::new(method, json!({}))), Err(CallError::StillRunning(_))), "{method}");
+        assert!(agent.cancel(json!({})).is_ok() && began.elapsed() < Duration::from_secs(20), "{method}");
+    }
 }
 
 /// Taken back while the user is asked, a command won't run, and that's what the agent is told;

@@ -232,7 +232,7 @@ What `mailcraft-cli mcp` sends the window, for another client: the Craft apps' c
 (`craft-control`), JSON lines on the port in `agent-connection.json`: each request
 `{"id": 1, "method": "…", "params": {…}}`, the first on a connection with `"token"` beside them,
 the token from the file it names. Each gets one reply, `{"ok": true, "result": …}` or
-`{"ok": false, "error": "…"}`. A command or a reading not answered within a second is told
+`{"ok": false, "error": "…"}`. What isn't answered within a second is told
 `{"ok": false, "running": true, …}`: ask `control.pending` on the same connection for its answer
 every so often (`{"done": false}` until `{"done": true, "reply": …}`), or take it back with
 `control.cancel`, which refuses once a command runs. Until then nothing else is run on that

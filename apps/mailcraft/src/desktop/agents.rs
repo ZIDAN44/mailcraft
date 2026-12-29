@@ -39,16 +39,13 @@ const MAX_LINE: usize = 4 << 20;
 const SHOTS_MAX: usize = 4;
 /// How long a command waits for the user's answer: then it's refused, nothing run.
 const ASK_WAIT: Duration = Duration::from_secs(600);
-/// How long the channel waits for a command's answer, or for mail being read, before it says
-/// it's still running: the agent's side asks after it from then on, and the channel, reading the
-/// connection again, sees it end or take it back. (Waited for with the connection unread, the user
-/// was asked for ten minutes for an agent that had gone.)
-const COMMAND_HELD: Duration = Duration::from_secs(1);
-/// As much for what the window answers at its next frame. Less than the agent's side reads for at the most
-/// ([`craft_control::client::READ_TIMEOUT`]): it means to read a command's for an hour, but on
-/// Windows the limit it set as it connected stays, and past it an agent is told that MailCraft
-/// stopped answering.
-const READ_HELD: Duration = Duration::from_secs(240);
+/// How long the channel waits for an answer before it says that it's still running, whatever is
+/// asked: the agent's side asks after it from then on, and the channel, reading the connection
+/// again, sees it end or take it back. (Waited for with the connection unread, the user was asked
+/// for ten minutes for an agent that had gone, and a picture couldn't be taken back.) Less than
+/// the agent's side reads for at the most ([`craft_control::client::READ_TIMEOUT`]), past which
+/// it's told that MailCraft stopped answering.
+const HELD: Duration = Duration::from_secs(1);
 
 /// What tells of the last answers given out as MailCraft closed ([`last_answers_out`]).
 static LAST_OUT: Mutex<Option<Receiver<()>>> = Mutex::new(None);
@@ -93,7 +90,7 @@ impl Protocol for Mail {
         let command = params.get("command").and_then(Value::as_str).unwrap_or_default();
         let what = if method == "engine.execute" { format!("`{method}` ({command})") } else { format!("`{method}`") };
         let effect = if method == "engine.execute" { Effect::Changes } else { Effect::ReadsOnly };
-        Summary { what, effect, command: None, steps: None, long: matches!(method, "engine.execute" | "agents.read") }
+        Summary { what, effect, command: None, steps: None, long: true }
     }
     fn document(&self) -> &'static str {
         "mailbox"
@@ -368,7 +365,7 @@ fn listen(dir: &Path, ctx: &egui::Context) -> Result<Listening, String> {
     let token_file = dir.join(TOKEN_FILE);
     app().write_token_file(&token_file, &token).map_err(|e| e.to_string())?;
     let ctx = ctx.clone();
-    let waits = Waits { short: READ_HELD, long: COMMAND_HELD, ..Waits::default() };
+    let waits = Waits { short: HELD, long: HELD, ..Waits::default() };
     let serving = Serving::start(listener, token.clone(), waits, move || mailcraft_ui_egui::wake(&ctx)).map_err(|e| e.to_string())?;
     let version = format!("MailCraft {}", env!("CARGO_PKG_VERSION"));
     if let Err(e) = write_connection(dir, &Connection::new(port, token_file.clone(), version)) {
@@ -534,9 +531,7 @@ mod tests {
     /// command is running before its side stops reading.
     #[test]
     fn a_reply_is_held_for_less_than_the_agents_side_reads() {
-        for held in [COMMAND_HELD, READ_HELD] {
-            assert!(held + Duration::from_secs(30) < craft_control::client::READ_TIMEOUT, "{held:?}");
-        }
+        assert!(HELD + Duration::from_secs(30) < craft_control::client::READ_TIMEOUT);
     }
 
     /// An agent that's gone while the user is asked about its command (closed, or its program
