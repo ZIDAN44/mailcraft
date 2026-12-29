@@ -3186,3 +3186,22 @@ count	occurrences	פעמים
 	1 overdue	1 באיחור
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	יובאו כללים: {n}; אחד כבוי, כי החשבון שלו אינו במחשב הזה
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	קטגוריות יובאו. חדשות: {n}, שונו: {changed}, הושמטו: 1 (מילת המפתח שלה שייכת כאן לקטגוריה אחרת)
+	Nextcloud / CalDAV & CardDAV	Nextcloud / CalDAV ו-CardDAV
+	Google (Calendar & Contacts only)	Google (יומן ואנשי קשר בלבד)
+	For a CalDAV and CardDAV server such as Nextcloud, Baïkal, SOGo or Radicale. Your password is kept in this computer's keychain and sent only to that server.	עבור שרת CalDAV ו-CardDAV כגון Nextcloud, Baïkal, SOGo או Radicale. הסיסמה נשמרת במחזיק המפתחות של מחשב זה ונשלחת רק לשרת זה.
+	Mail (IMAP/SMTP)	דואר (IMAP/SMTP)
+	Calendar & tasks	יומן ומשימות
+	IMAP server	שרת IMAP
+	SMTP server	שרת SMTP
+	Connect Google Calendar and Google Contacts only. MailCraft will not request Gmail permissions or create a Gmail inbox.	חבר את יומן Google ואנשי הקשר של Google בלבד. MailCraft לא יבקש הרשאות Gmail ולא ייצור תיבת Gmail.
+	you@gmail.com	you@gmail.com
+	Shown on your calendar	מוצג ביומן שלך
+	Google Client ID (optional)	מזהה לקוח Google (אופציונלי)
+	Leave empty to use built-in client ID	השאר ריק כדי להשתמש במזהה הלקוח המובנה
+	No Google Client ID is set in this build. Enter your Google Cloud Desktop OAuth Client ID above (with Calendar and People APIs enabled) to open the browser sign-in.	לא הוגדר מזהה לקוח Google בגרסה זו. הזן למעלה את מזהה לקוח ה-OAuth לשולחן העבודה של Google Cloud (עם Calendar ו-People APIs מופעלים) כדי לפתוח התחברות בדפדפן.
+	The mail server has its own user name and password	לשרת הדואר יש שם משתמש וסיסמה משלו
+	Mail user name	שם משתמש לדואר
+	Mail password	סיסמה לדואר
+	Mail (Gmail)	דואר (Gmail)
+	Connect your Google account for Mail, Calendar and Contacts through OAuth 2.0 in your browser. No password is stored.	חבר את חשבון Google שלך לדואר, יומן ואנשי קשר דרך OAuth 2.0 בדפדפן. לא נשמרת סיסמה.
+	Advanced	מתקדם

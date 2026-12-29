@@ -3199,3 +3199,22 @@ count	occurrences	次
 	1 overdue	1 個已逾期
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	已匯入 {n} 條規則；1 條因其帳戶不在此電腦上而關閉
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	已匯入類別：新增 {n} 個，變更 {changed} 個，略過 1 個（其關鍵字在此處屬於另一個類別）
+	Nextcloud / CalDAV & CardDAV	Nextcloud / CalDAV 與 CardDAV
+	Google (Calendar & Contacts only)	Google（僅限行事曆與聯絡人）
+	For a CalDAV and CardDAV server such as Nextcloud, Baïkal, SOGo or Radicale. Your password is kept in this computer's keychain and sent only to that server.	適用於 Nextcloud、Baïkal、SOGo 或 Radicale 等 CalDAV 與 CardDAV 伺服器。您的密碼會儲存在此電腦的鑰匙圈中，且僅傳送至該伺服器。
+	Mail (IMAP/SMTP)	郵件 (IMAP/SMTP)
+	Calendar & tasks	行事曆與工作
+	IMAP server	IMAP 伺服器
+	SMTP server	SMTP 伺服器
+	Connect Google Calendar and Google Contacts only. MailCraft will not request Gmail permissions or create a Gmail inbox.	僅連線 Google 行事曆與 Google 聯絡人。MailCraft 不會要求 Gmail 權限，也不會建立 Gmail 收件匣。
+	you@gmail.com	you@gmail.com
+	Shown on your calendar	顯示於您的行事曆上
+	Google Client ID (optional)	Google 用戶端 ID（選填）
+	Leave empty to use built-in client ID	留空以使用內建用戶端 ID
+	No Google Client ID is set in this build. Enter your Google Cloud Desktop OAuth Client ID above (with Calendar and People APIs enabled) to open the browser sign-in.	此版本未設定 Google 用戶端 ID。請在上方輸入您的 Google Cloud 桌面 OAuth 用戶端 ID（已啟用 Calendar 與 People API），以開啟瀏覽器登入。
+	The mail server has its own user name and password	郵件伺服器使用獨立的使用者名稱與密碼
+	Mail user name	郵件使用者名稱
+	Mail password	郵件密碼
+	Mail (Gmail)	郵件 (Gmail)
+	Connect your Google account for Mail, Calendar and Contacts through OAuth 2.0 in your browser. No password is stored.	透過瀏覽器中的 OAuth 2.0 連線您的 Google 帳戶以使用郵件、行事曆與聯絡人。不會儲存密碼。
+	Advanced	進階

@@ -3204,3 +3204,22 @@ letter	Sun	Ne
 	1 overdue	Zakašnjeli: 1
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Uvezena pravila: {n} (isključeno: 1, jer njegov račun nije na ovom računalu)
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Uvezene kategorije: novih {n}, promijenjenih {changed}, izostavljeno 1 (njezina ključna riječ već pripada drugoj kategoriji)
+	Nextcloud / CalDAV & CardDAV	Nextcloud / CalDAV i CardDAV
+	Google (Calendar & Contacts only)	Google (samo Kalendar i Kontakti)
+	For a CalDAV and CardDAV server such as Nextcloud, Baïkal, SOGo or Radicale. Your password is kept in this computer's keychain and sent only to that server.	Za CalDAV i CardDAV poslužitelj kao što su Nextcloud, Baïkal, SOGo ili Radicale. Lozinka se čuva u privjesku ovog računala i šalje samo tom poslužitelju.
+	Mail (IMAP/SMTP)	Pošta (IMAP/SMTP)
+	Calendar & tasks	Kalendar i zadaci
+	IMAP server	IMAP poslužitelj
+	SMTP server	SMTP poslužitelj
+	Connect Google Calendar and Google Contacts only. MailCraft will not request Gmail permissions or create a Gmail inbox.	Povežite samo Google Kalendar i Google Kontakte. MailCraft neće tražiti dozvole za Gmail niti stvarati Gmail sandučić.
+	you@gmail.com	vi@gmail.com
+	Shown on your calendar	Prikazano u vašem kalendaru
+	Google Client ID (optional)	Google Client ID (neobavezno)
+	Leave empty to use built-in client ID	Ostavite prazno za ugrađeni client ID
+	No Google Client ID is set in this build. Enter your Google Cloud Desktop OAuth Client ID above (with Calendar and People APIs enabled) to open the browser sign-in.	U ovoj verziji nije postavljen Google Client ID. Unesite gore svoj Google Cloud Desktop OAuth Client ID (s omogućenim Calendar i People API-jima) kako biste otvorili prijavu u pregledniku.
+	The mail server has its own user name and password	Poslužitelj pošte ima vlastito korisničko ime i lozinku
+	Mail user name	Korisničko ime za poštu
+	Mail password	Lozinka za poštu
+	Mail (Gmail)	Pošta (Gmail)
+	Connect your Google account for Mail, Calendar and Contacts through OAuth 2.0 in your browser. No password is stored.	Povežite svoj Google račun za poštu, kalendar i kontakte putem OAuth 2.0 u pregledniku. Lozinka se ne sprema.
+	Advanced	Napredno

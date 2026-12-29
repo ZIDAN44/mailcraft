@@ -3191,3 +3191,22 @@ count	occurrences	repeticiones
 	1 overdue	1 vencida
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Reglas importadas: {n}; 1 desactivada, porque su cuenta no está en este equipo
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Categorías importadas. Nuevas: {n}, cambiadas: {changed}, omitidas: 1 (su palabra clave es de otra categoría aquí)
+	Nextcloud / CalDAV & CardDAV	Nextcloud / CalDAV y CardDAV
+	Google (Calendar & Contacts only)	Google (solo Calendario y Contactos)
+	For a CalDAV and CardDAV server such as Nextcloud, Baïkal, SOGo or Radicale. Your password is kept in this computer's keychain and sent only to that server.	Para un servidor CalDAV y CardDAV como Nextcloud, Baïkal, SOGo o Radicale. Su contraseña se guarda en el llavero de este equipo y solo se envía a ese servidor.
+	Mail (IMAP/SMTP)	Correo (IMAP/SMTP)
+	Calendar & tasks	Calendario y tareas
+	IMAP server	Servidor IMAP
+	SMTP server	Servidor SMTP
+	Connect Google Calendar and Google Contacts only. MailCraft will not request Gmail permissions or create a Gmail inbox.	Conecta solo Google Calendar y Google Contacts. MailCraft no solicitará permisos de Gmail ni creará una bandeja de Gmail.
+	you@gmail.com	tu@gmail.com
+	Shown on your calendar	Se muestra en tu calendario
+	Google Client ID (optional)	ID de cliente de Google (opcional)
+	Leave empty to use built-in client ID	Déjalo vacío para usar el ID de cliente integrado
+	No Google Client ID is set in this build. Enter your Google Cloud Desktop OAuth Client ID above (with Calendar and People APIs enabled) to open the browser sign-in.	No hay ningún ID de cliente de Google configurado en esta compilación. Introduce arriba tu ID de cliente OAuth de escritorio de Google Cloud (con las API Calendar y People habilitadas) para abrir el inicio de sesión en el navegador.
+	The mail server has its own user name and password	El servidor de correo tiene su propio nombre de usuario y contraseña
+	Mail user name	Usuario del correo
+	Mail password	Contraseña del correo
+	Mail (Gmail)	Correo (Gmail)
+	Connect your Google account for Mail, Calendar and Contacts through OAuth 2.0 in your browser. No password is stored.	Conecta tu cuenta de Google para Correo, Calendario y Contactos mediante OAuth 2.0 en el navegador. No se guarda ninguna contraseña.
+	Advanced	Avanzado

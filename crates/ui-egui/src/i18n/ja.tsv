@@ -3187,3 +3187,22 @@ count	occurrences	回
 	1 overdue	期限切れ 1 件
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	{n} 件のルールをインポートしました。1 件はアカウントがこのコンピューターにないためオフです
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	分類をインポートしました: 新規 {n}、変更 {changed}、除外 1 (キーワードがここで別の分類のものです)
+	Nextcloud / CalDAV & CardDAV	Nextcloud / CalDAV と CardDAV
+	Google (Calendar & Contacts only)	Google（カレンダーと連絡先のみ）
+	For a CalDAV and CardDAV server such as Nextcloud, Baïkal, SOGo or Radicale. Your password is kept in this computer's keychain and sent only to that server.	Nextcloud、Baïkal、SOGo、Radicale などの CalDAV/CardDAV サーバー用です。パスワードはこのコンピューターのキーチェーンに保存され、そのサーバーにのみ送信されます。
+	Mail (IMAP/SMTP)	メール (IMAP/SMTP)
+	Calendar & tasks	カレンダーとタスク
+	IMAP server	IMAP サーバー
+	SMTP server	SMTP サーバー
+	Connect Google Calendar and Google Contacts only. MailCraft will not request Gmail permissions or create a Gmail inbox.	Google カレンダーと Google コンタクトのみ接続します。MailCraft は Gmail の権限を要求せず、Gmail の受信トレイも作成しません。
+	you@gmail.com	you@gmail.com
+	Shown on your calendar	カレンダーに表示される名前
+	Google Client ID (optional)	Google クライアント ID（任意）
+	Leave empty to use built-in client ID	空欄のままにすると内蔵クライアント ID を使用します
+	No Google Client ID is set in this build. Enter your Google Cloud Desktop OAuth Client ID above (with Calendar and People APIs enabled) to open the browser sign-in.	このビルドには Google クライアント ID が設定されていません。ブラウザーでサインインするには、上で Google Cloud のデスクトップ OAuth クライアント ID（Calendar と People API を有効化済み）を入力してください。
+	The mail server has its own user name and password	メールサーバーに別のユーザー名とパスワードを使用する
+	Mail user name	メールのユーザー名
+	Mail password	メールのパスワード
+	Mail (Gmail)	メール (Gmail)
+	Connect your Google account for Mail, Calendar and Contacts through OAuth 2.0 in your browser. No password is stored.	ブラウザーの OAuth 2.0 を使用して、メール・カレンダー・連絡先用に Google アカウントを接続します。パスワードは保存されません。
+	Advanced	詳細設定

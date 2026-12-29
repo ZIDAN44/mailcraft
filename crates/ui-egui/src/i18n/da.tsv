@@ -3186,3 +3186,22 @@ count	occurrences	forekomster
 	1 overdue	Forfaldne: 1
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Regler importeret: {n} (1 slået fra, da dens konto ikke er på denne computer)
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Kategorier importeret. Nye: {n}, ændret: {changed}, udeladt: 1 (dens nøgleord tilhører en anden kategori her)
+	Nextcloud / CalDAV & CardDAV	Nextcloud / CalDAV og CardDAV
+	Google (Calendar & Contacts only)	Google (kun Kalender og Kontakter)
+	For a CalDAV and CardDAV server such as Nextcloud, Baïkal, SOGo or Radicale. Your password is kept in this computer's keychain and sent only to that server.	Til en CalDAV- og CardDAV-server som Nextcloud, Baïkal, SOGo eller Radicale. Din adgangskode gemmes i denne computers nøglering og sendes kun til den server.
+	Mail (IMAP/SMTP)	Mail (IMAP/SMTP)
+	Calendar & tasks	Kalender og opgaver
+	IMAP server	IMAP-server
+	SMTP server	SMTP-server
+	Connect Google Calendar and Google Contacts only. MailCraft will not request Gmail permissions or create a Gmail inbox.	Forbind kun Google Kalender og Google Kontakter. MailCraft anmoder ikke om Gmail-tilladelser og opretter ingen Gmail-indbakke.
+	you@gmail.com	dig@gmail.com
+	Shown on your calendar	Vises i din kalender
+	Google Client ID (optional)	Google Client ID (valgfri)
+	Leave empty to use built-in client ID	Lad være tom for at bruge indbygget client ID
+	No Google Client ID is set in this build. Enter your Google Cloud Desktop OAuth Client ID above (with Calendar and People APIs enabled) to open the browser sign-in.	Intet Google Client ID er angivet i dette build. Indtast dit Google Cloud Desktop OAuth Client ID ovenfor (med Calendar og People APIs aktiveret) for at åbne login i browseren.
+	The mail server has its own user name and password	Mailserveren har sit eget brugernavn og adgangskode
+	Mail user name	Mail-brugernavn
+	Mail password	Mail-adgangskode
+	Mail (Gmail)	Mail (Gmail)
+	Connect your Google account for Mail, Calendar and Contacts through OAuth 2.0 in your browser. No password is stored.	Forbind din Google-konto til Mail, Kalender og Kontakter via OAuth 2.0 i din browser. Ingen adgangskode gemmes.
+	Advanced	Avanceret
