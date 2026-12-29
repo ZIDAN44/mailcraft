@@ -305,6 +305,8 @@ fn style_of<'a>(tag: &'a str, known: &mut Styles<'a>) -> (Rc<[crate::css::Decl]>
 #[cfg(test)]
 mod browsers;
 #[cfg(test)]
+mod cells;
+#[cfg(test)]
 mod seen;
 #[cfg(test)]
 mod shown;

@@ -2,9 +2,11 @@
 //! element's own style and from what it's in.
 
 mod moves;
+mod narrow;
 mod small;
 
 use moves::Moves;
+use narrow::{Columns, Part};
 
 use super::clipped::Room;
 use super::reach::Away;
@@ -113,6 +115,10 @@ pub(super) struct Look {
     pub(super) keeps_lines: bool,
     /// How high its lines are: so many times its text's size, or so many pixels (inherited).
     line: Result<f32, f32>,
+    /// It leaves what's cut off in it no room: it's no wider than nothing ([`narrow`]).
+    narrow: Seen,
+    /// The columns of the table it's in.
+    columns: Columns,
     /// The room in it, when what's past it isn't shown.
     pub(super) room: Option<Room>,
     /// The room in the box it's in, of those: what's placed past it isn't shown.
@@ -152,6 +158,8 @@ impl Default for Look {
             on_one_line: false,
             keeps_lines: false,
             line: Ok(LINE),
+            narrow: Seen::Shown,
+            columns: Columns::Grow,
             room: None,
             within: None,
             above: 0.0,
@@ -336,7 +344,7 @@ impl Look {
             Some("inherit") => (self.kind, Seen::Shown),
             Some("contents") => (Kind::Contents, Seen::Shown),
             Some("inline-block" | "inline-flex") => (Kind::InlineBlock, Seen::Shown),
-            Some("table" | "inline-table") => (Kind::Table, Seen::Shown),
+            Some("table" | "inline-table" | "table-row" | "table-cell" | "table-caption") => (Kind::Table, Seen::Shown),
             Some("block" | "flex") => (Kind::Block, Seen::Shown),
             _ => (usual(name), Seen::Unsure),
         };
@@ -350,7 +358,7 @@ impl Look {
         me.kind = match kind {
             Kind::Inline if me.beside || self.flexes => Kind::Block,
             // A cell on its own there is no part of a table.
-            Kind::Table if self.flexes && name != "table" && display != Some("table") => Kind::Block,
+            Kind::Table if (self.flexes || me.beside) && name != "table" && display != Some("table") => Kind::Block,
             kind => kind,
         };
         if me.kind == Kind::Table && me.stretches {
@@ -382,6 +390,13 @@ impl Look {
             return me;
         }
         me.measured(tag, name, &own);
+        let part = match me.kind {
+            // (One laid out as a row over the table's columns: [`crate::layout`].)
+            Kind::Table if name == "td" && has(tag, "caption") => Part::Caption,
+            Kind::Table => Part::of(name, display),
+            _ => Part::No,
+        };
+        let narrow = if me.kind == Kind::Inline { Seen::Shown } else { me.narrows(tag, name, &own, part) };
         if decls.is_empty() {
             return me;
         }
@@ -422,10 +437,10 @@ impl Look {
         me.anchored |= placed;
         me.off = me.off.max(off);
         me.placed(&own, placed, position == Some("fixed"));
-        if matches!(me.kind, Kind::Block | Kind::InlineBlock) {
+        if me.kind != Kind::Inline && part != Part::Rows {
             // (A cell stays one on a page that doesn't say it follows the standard, and grows.)
-            let most = if usual(name) == Kind::Table { Seen::Doubted } else { Seen::Hidden };
-            me.moved = me.moved.max(own.no_room(me.size).min(most));
+            let most = if usual(name) == Kind::Table || part != Part::No { Seen::Doubted } else { Seen::Hidden };
+            me.moved = me.moved.max(own.no_room(me.size, part, narrow, me.line()).min(most));
         }
         me
     }

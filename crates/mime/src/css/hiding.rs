@@ -23,6 +23,7 @@ const EVERY: &[&str] = &[
     "width",
     "min-width",
     "max-width",
+    "table-layout",
     "padding-top",
     "padding-right",
     "padding-bottom",
@@ -163,6 +164,7 @@ fn valued(prop: &str, value: Part<'_>) -> Option<String> {
             }
             if fitted || is(&fits).or_else(|| is(&[none])).is_some() { Some("auto".into()) } else { from(0.0) }
         }
+        "table-layout" => is(&["auto", "fixed"]),
         "position" => is(&["static", "relative", "absolute", "fixed", "sticky", "-webkit-sticky"]),
         "float" => is(&["none", "left", "right", "inline-start", "inline-end"]),
         "mso-hide" => word,
@@ -204,8 +206,8 @@ fn wrapped(value: Part<'_>) -> &'static str {
 }
 
 /// How an element is laid out, in the few ways told apart: `none`, `contents`, `inline`,
-/// `inline-block`, `table` and `inline-table` (they grow to what's in them), `block`, and `flex` and `inline-flex`
-/// (each thing in it is a box, a grid's too).
+/// `inline-block`, `table` and `inline-table`, `table-cell`, `table-caption` and `table-row` (any other
+/// part of one), `block`, and `flex` and `inline-flex` (each thing in it is a box, a grid's too).
 fn display(value: Part<'_>) -> Option<String> {
     let words: Vec<String> = value.words().iter().map(|i| value.part(*i, i + 1).word()).collect::<Option<_>>()?;
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
@@ -217,8 +219,10 @@ fn display(value: Part<'_>) -> Option<String> {
         ["inline-flex" | "inline-grid" | "-webkit-inline-box" | "-webkit-inline-flex"] => "inline-flex",
         ["flex" | "grid" | "-webkit-box" | "-webkit-flex"] => "flex",
         ["inline-table"] => "inline-table",
-        ["table" | "table-row" | "table-cell" | "table-row-group" | "table-header-group" | "table-footer-group"]
-        | ["table-column" | "table-column-group" | "table-caption"] => "table",
+        ["table"] => "table",
+        ["table-cell"] => "table-cell",
+        ["table-caption"] => "table-caption",
+        ["table-row" | "table-row-group" | "table-header-group" | "table-footer-group" | "table-column" | "table-column-group"] => "table-row",
         ["block" | "flow-root" | "flow" | "list-item"] => "block",
         [_, _, ..] if words.len() <= 3 => {
             let known = ["block", "inline", "flow", "flow-root", "table", "flex", "grid", "ruby", "math", "list-item"];

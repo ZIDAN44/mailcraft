@@ -37,8 +37,9 @@ impl Own<'_> {
         if least.1 >= SMALL { small.min(Seen::Unsure) } else { small }
     }
 
-    /// Whether its size leaves its text no room, its overflow hidden.
-    pub(super) fn no_room(&self, size: Range) -> Seen {
+    /// Whether its size leaves its text no room, its overflow hidden: it's `part` of a table, and so
+    /// `narrow`, and its lines are `line` high.
+    pub(super) fn no_room(&self, size: Range, part: Part, narrow: Seen, line: f32) -> Seen {
         let clips = |axis: &str| match self.get(axis) {
             None | Some("visible" | "initial" | "unset" | "revert") => None,
             Some("hidden" | "clip") => Some(Seen::Hidden),
@@ -55,18 +56,21 @@ impl Own<'_> {
             of(one) + of(other) >= SMALL
         };
         let mut high = self.small("height", size);
-        // (A number alone is that many times its text's size.)
-        let line = |v: &str| if let Length::Px(times) = number_of(v) { times * size.1 } else { range(v, size, size).1 };
-        if high == Seen::Shown && y == Seen::Hidden && self.set("line-height").is_some_and(|v| line(v) < SMALL) {
-            high = Seen::Unsure;
-        }
+        let flat = y == Seen::Hidden && line < SMALL;
+        // A table and its cells are as high as their lines at least, and as the cells beside them.
+        let grows = matches!(part, Part::Table | Part::Cell);
+        high = match high {
+            Seen::Shown if flat && self.set("line-height").is_some() => Seen::Unsure,
+            _ if grows && !flat => Seen::Shown,
+            high => high,
+        };
         // (Scrolled to in a box lower than half a line, it's still not read.)
         let least = |prop: &str| self.set(prop).filter(|v| !v.ends_with('%')).map(|v| range(v, size, WHOLE).1 >= (size.1 / 2.0).max(LOW));
         let low = [least("height"), least("max-height")].contains(&Some(false)) && least("min-height") != Some(true);
-        if y == Seen::Unsure && low {
+        if y == Seen::Unsure && low && !grows {
             high = high.max(Seen::Unsure);
         }
-        let mut wide = self.small("width", size);
+        let mut wide = narrow;
         // Its padding is room too.
         if padded("top", "bottom") {
             high = high.min(Seen::Doubted);

@@ -52,6 +52,10 @@ fn caption(table: &mut Node) -> bool {
         c.attrs.retain(|(k, _)| k != "style");
         c.attrs.push(("style".into(), style));
     }
+    // (What it cuts off is told by its own size: it doesn't grow to it, as a cell does.)
+    if c.attr("style").is_some_and(|s| s.to_ascii_lowercase().contains("overflow")) {
+        c.attrs.push(("caption".into(), String::new()));
+    }
     c.styles = Default::default();
     let row = Kid::El(Node { tag: "tr".into(), kids: vec![Kid::El(c)], ..Default::default() });
     let at = if below { table.kids.len() } else { at };
