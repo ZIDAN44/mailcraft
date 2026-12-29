@@ -5,6 +5,7 @@ use super::*;
 
 mod across;
 mod arriving;
+mod aside;
 mod echo;
 mod folder_copies;
 mod folder_order;
@@ -16,6 +17,7 @@ mod rows;
 mod sent_aside;
 pub(crate) use across::{Asked, Transfer};
 pub(crate) use arriving::Arriving;
+pub(crate) use aside::FolderAside;
 pub(crate) use echo::{Echo, Echoes};
 pub(crate) use folder_copies::FolderCopy;
 pub use folder_copies::FolderCopying;

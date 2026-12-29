@@ -78,9 +78,9 @@ impl PersonForm {
     }
 
     /// Search within it (an empty search shows it all).
-    pub fn search(&mut self, query: &str) {
+    pub fn search(&mut self, s: &Session, query: &str) {
         query.clone_into(&mut self.query);
-        self.shown = self.all.refined(query);
+        self.shown = self.all.refined(query, &s.person_query(query));
     }
 }
 
@@ -100,7 +100,7 @@ pub(super) fn draw(ui: &mut Ui, f: &mut PersonForm, s: &Session, t: &Tokens, act
     );
     if r.changed() {
         let q = f.query.clone();
-        f.search(&q);
+        f.search(s, &q);
     }
     ui.add_space(6.0);
     let labels: Vec<String> = TABS.iter().map(|tab| label(*tab, &f.shown)).collect();

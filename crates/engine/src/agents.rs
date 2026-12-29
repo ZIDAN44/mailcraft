@@ -20,9 +20,11 @@ mod place;
 mod reading;
 pub mod record;
 mod sealed;
+mod working;
 pub use crate::session::KEYS_ANYWHERE;
 pub use params::agents_params;
 pub use place::AgentsTurn;
+pub use working::{AgentReading, AgentWork, AgentWorked, GoOn};
 
 /// The most messages one answer lists.
 pub const MESSAGES_MAX: usize = 200;
@@ -114,7 +116,7 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
         name: "search_mail",
         title: "Search mail",
         description: concat!(
-            "Messages in every account's folders that match a search, newest first, as MailCraft's search box finds them: words anywhere (in the text and the files' names of the messages downloaded), attachment: a file's name, from:, to:, subject:, has:attachment, is:unread, is:flagged, received:2026-11, before:/after: a date, category:, -word to leave out, \"a phrase\". Reading them changes nothing, and the search box keeps what it had. ",
+            "Messages in every account's folders that match a search, newest first, as MailCraft's search box finds them: words anywhere (in the text and the files' names of the messages downloaded), attachment: a file's name, from:, to:, subject:, has:attachment, is:unread, is:flagged, received:2026-11, before:/after: a date, category:, -word to leave out, \"a phrase\". `found` says how many were found. A long search stops after some 20 seconds: `textsNotRead`, above 0, is how many older messages' text it didn't come to, and the same search asked again goes on from there (from the start with MailCraft closed: narrow it then). `notDownloaded` is how many were searched by their sender, subject and first words alone, their text not being on this computer; `notSearched` lists the accounts and folders that couldn't be read, and `notUnderstood` the parts of the query left out. Reading them changes nothing, and the search box keeps what it had. ",
             others!()
         ),
         schema: || {
@@ -124,7 +126,7 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
                     "account": {"type": "string", "description": "Only this account (its id)."},
                     "folder": {"type": "string", "description": "Only this folder (its path; with account)."},
                     "limit": {"type": "integer", "description": "How many, at most (default 50, 200 at most)."},
-                    "offset": {"type": "integer", "description": "How many of the newest to skip (default 0). `found` says how many were found. With `textsNotRead` above 0, that many older messages' text wasn't looked in, and no `offset` reaches them: narrow the search (before:, `account`, `folder`)."}
+                    "offset": {"type": "integer", "description": "How many of the newest to skip (default 0). `found` says how many were found: the next page is `offset` further on, and isn't searched for again."}
                 }),
                 &["query"],
             )
@@ -143,7 +145,7 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
         name: "read_messages",
         title: "Read several messages",
         description: concat!(
-            "Up to 20 messages by their keys (from list_messages or search_mail) in one call, each as read_message gives it, in the order asked and a key given twice once. One that can't be read comes as its key and an error, and the others are read all the same. Together they hold 100000 characters at most, but for the first, read whatever it holds: the keys left, once that's spent, are listed in notRead, for another call. None is marked read. ",
+            "Up to 20 messages by their keys (from list_messages or search_mail) in one call, each as read_message gives it, in the order asked and a key given twice once. One that can't be read comes as its key and an error, and the others are read all the same. Together they hold 100000 characters at most, but for the first, read whatever it holds, and take some 20 seconds at most: the keys left, once either is spent, are listed in notRead, for another call. None is marked read. ",
             others!()
         ),
         schema: || {
@@ -212,14 +214,14 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
         name: "everything_with",
         title: "Everything with one person",
         description: concat!(
-            "Everything here with one person, by their address: the conversations the user and they had (each with its messages' keys), the files and links in them, the meetings they organize or are invited to, and the others on that mail. A search narrows it. ",
+            "Everything here with one person, by their address: the conversations the user and they had (each with its messages' keys), the files and links in them, the meetings they organize or are invited to, and the others on that mail. A search narrows it: the conversations as search_mail's does (but `is:awaiting`), the files by `attachment:` or its words, the rest by its words. What it leaves out is said: `leftOut` (how many more of each list there are), `messagesLeftOut` (in a conversation), `olderLeftOut` (there is older mail than it goes over), `textsNotRead` and `notDownloaded` (messages whose files and links aren't known) `notSearched` (accounts that couldn't be read) and `notUnderstood` (parts of the search). ",
             others!()
         ),
         schema: || {
             object(
                 json!({
                     "email": {"type": "string", "description": "Their address."},
-                    "query": {"type": "string", "description": "A search narrowing every part, as search_mail's."}
+                    "query": {"type": "string", "description": "A search narrowing it, as search_mail's."}
                 }),
                 &["email"],
             )

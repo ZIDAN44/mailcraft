@@ -15,7 +15,7 @@
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use craft_control::Effect;
 use craft_control::agents::find_window;
@@ -33,6 +33,9 @@ const INFO: Info = Info { name: "mailcraft", title: "MailCraft", version: env!("
 /// How long a command waits for the user's answer in the window: a minute past the ten minutes
 /// the window waits for it, so the window's own answer (refused, unanswered) comes back.
 const ANSWER_WAIT: Duration = Duration::from_secs(660);
+/// How long one reading goes on here: then it ends with what it has, and says what it left. An
+/// agent waits a minute or so for an answer.
+const READ_FOR: Duration = Duration::from_secs(20);
 /// The largest settings file read.
 const SETTINGS_MAX: u64 = 64 << 20;
 /// How long the data folder is waited for when it looks open elsewhere, and how often it's tried.
@@ -160,7 +163,8 @@ impl MailTools {
         if !s.prefs.agents || locked_off {
             return Err(NOT_LET_IN.into());
         }
-        let read = s.agent_read(tool, args);
+        let began = Instant::now();
+        let read = s.agent_read_while(tool, args, &|| began.elapsed() < READ_FOR);
         note(&store, s.clock.now, &self.agent.borrow(), tool, args, &read);
         // The session and the store close here: the files are MailCraft's again.
         drop((s, store));

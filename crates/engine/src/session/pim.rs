@@ -417,12 +417,17 @@ impl Session {
     /// [`Session::people`] lists them). The reading pane asks it of each name above a message
     /// on every frame: searching the address book for each took milliseconds.
     pub fn contact_by_address(&self, email: &str) -> Option<&Card> {
+        self.contact_in(email, &|_| true)
+    }
+
+    /// [`Session::contact_by_address`] in the address books of the accounts `keep` says alone.
+    pub(crate) fn contact_in(&self, email: &str, keep: &dyn Fn(&str) -> bool) -> Option<&Card> {
         let email = email.trim();
         if email.is_empty() {
             return None;
         }
         let has = |c: &&Card| c.emails.iter().any(|e| e.value.eq_ignore_ascii_case(email));
-        let mut found = self.pim.values().flat_map(|p| p.cards.iter().map(|c| &c.card)).filter(has);
+        let mut found = self.pim.iter().filter(|(a, _)| keep(a)).flat_map(|(_, p)| p.cards.iter().map(|c| &c.card)).filter(has);
         let first = found.next()?;
         Some(found.fold(first, |best, c| if c.display().to_lowercase() < best.display().to_lowercase() { c } else { best }))
     }

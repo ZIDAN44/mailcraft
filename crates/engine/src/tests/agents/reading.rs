@@ -2,6 +2,7 @@
 
 use super::*;
 
+mod aside;
 mod calendars;
 mod headers;
 mod names;
