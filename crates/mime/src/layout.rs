@@ -503,11 +503,29 @@ fn apply_css(n: &mut Node, sheet: &crate::css::Sheet, chain: &mut Vec<crate::css
                 for d in matched.iter().filter(|d| !d.important) {
                     set(&d.prop, &d.value, &mut style);
                 }
-                for d in crate::css::declarations(kid.attr("style").unwrap_or("")) {
+                let inline = crate::css::declarations(kid.attr("style").unwrap_or(""));
+                for d in &inline {
                     set(&d.prop, &d.value, &mut style);
                 }
                 for d in matched.iter().filter(|d| d.important) {
                     set(&d.prop, &d.value, &mut style);
+                }
+                let vertical = |important| {
+                    inline.iter().rev().chain(matched.iter().rev().copied()).filter(move |d| d.prop == "vertical-align" && d.important == important)
+                };
+                let mut vertical = vertical(true).chain(vertical(false));
+                if let Some(first) = vertical.next() {
+                    // Keep the CSS winner and a fallback the layout reads, capped at two values per element.
+                    let fallback = if node::vertical_alignment(&first.value).is_none() {
+                        vertical.find(|d| node::vertical_alignment(&d.value).is_some())
+                    } else {
+                        None
+                    };
+                    style.retain(|(k, _)| k != "vertical-align");
+                    for d in fallback.into_iter().chain([first]) {
+                        let value = if d.important { format!("{} !important", d.value) } else { d.value.clone() };
+                        style.push((d.prop.clone(), value));
+                    }
                 }
                 let written = style.iter().map(|(k, v)| format!("{k}: {v}")).collect::<Vec<_>>().join("; ");
                 match kid.attrs.iter_mut().find(|(k, _)| k == "style") {

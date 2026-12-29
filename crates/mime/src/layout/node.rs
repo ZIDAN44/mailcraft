@@ -52,6 +52,15 @@ fn line_width(v: &str) -> Option<u32> {
     }
 }
 
+pub(super) fn vertical_alignment(v: &str) -> Option<VAlign> {
+    match v.trim().to_ascii_lowercase().as_str() {
+        "top" | "baseline" | "text-top" => Some(VAlign::Top),
+        "middle" | "center" => Some(VAlign::Middle),
+        "bottom" | "text-bottom" => Some(VAlign::Bottom),
+        _ => None,
+    }
+}
+
 impl Node {
     pub(super) fn attr(&self, name: &str) -> Option<&str> {
         self.attrs.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
@@ -101,12 +110,8 @@ impl Node {
                 .split(';')
                 .filter_map(|d| {
                     let (k, v) = d.split_once(':')?;
-                    let v = v.trim();
-                    let (value, important) = match v.to_ascii_lowercase().find("!important") {
-                        Some(at) => (v.get(..at).unwrap_or(v).trim().to_string(), true),
-                        None => (v.to_string(), false),
-                    };
-                    Some(StyleDecl { prop: k.trim().to_ascii_lowercase(), value, important })
+                    let (value, important) = crate::css::split_priority(v);
+                    Some(StyleDecl { prop: k.trim().to_ascii_lowercase(), value: value.to_string(), important })
                 })
                 .collect()
         })
@@ -258,13 +263,10 @@ impl Node {
 
     /// Where its content sits down its row (`valign`, `vertical-align`), when it says.
     pub(super) fn valign(&self) -> Option<VAlign> {
-        let align = |v: &str| match v.trim().to_ascii_lowercase().as_str() {
-            "top" | "baseline" | "text-top" => Some(VAlign::Top),
-            "middle" | "center" => Some(VAlign::Middle),
-            "bottom" | "text-bottom" => Some(VAlign::Bottom),
-            _ => None,
-        };
-        self.styles_as_written("vertical-align").iter().find_map(|v| align(v)).or_else(|| self.attr("valign").and_then(align))
+        self.styles_as_written("vertical-align")
+            .iter()
+            .find_map(|v| vertical_alignment(v))
+            .or_else(|| self.attr("valign").and_then(vertical_alignment))
     }
 
     /// How tall it asks to be at least (`height`, as a number of pixels or in its style); not a

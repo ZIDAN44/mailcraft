@@ -81,6 +81,15 @@ fn without_comments(text: &str) -> String {
     out
 }
 
+/// A value and whether it ends with `!important` (a space after the `!` is allowed).
+pub(crate) fn split_priority(value: &str) -> (&str, bool) {
+    let value = value.trim();
+    match value.rsplit_once('!') {
+        Some((value, suffix)) if suffix.trim().eq_ignore_ascii_case("important") => (value.trim_end(), true),
+        _ => (value, false),
+    }
+}
+
 /// A declaration block's declarations (`color: red; font-size: 12px !important`).
 pub(crate) fn declarations(block: &str) -> Vec<Decl> {
     block
@@ -91,14 +100,8 @@ pub(crate) fn declarations(block: &str) -> Vec<Decl> {
             if prop.is_empty() || !prop.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
                 return None;
             }
-            let v = v.trim();
+            let (value, important) = split_priority(v);
             let lower = v.to_ascii_lowercase();
-            // `!important`, a space after the `!` or not (`! important`, as CSS reads it too).
-            let bang = lower.rfind('!').filter(|i| lower.get(i + 1..).is_some_and(|r| r.trim() == "important"));
-            let (value, important) = match bang {
-                Some(i) => (v.get(..i).unwrap_or(v).trim(), true),
-                None => (v, false),
-            };
             // Nothing that could close the attribute it goes into, or run.
             if value.is_empty() || value.contains(['"', '<', '>', '{', '}']) || lower.contains("expression(") || lower.contains("javascript:") {
                 return None;
