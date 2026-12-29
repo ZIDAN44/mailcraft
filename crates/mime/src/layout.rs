@@ -470,7 +470,7 @@ fn without_others_sheets(n: &mut Node, in_template: bool, depth: usize) {
     if depth > MAX_OPEN {
         return;
     }
-    let others = |e: &Node| in_template || e.attr("media").is_some_and(|m| crate::css::for_screen(m) != crate::css::Is::Yes);
+    let others = |e: &Node| in_template || e.attr("media").is_some_and(|m| crate::css::for_window(m) != crate::css::Is::Yes);
     n.kids.retain(|k| !matches!(k, Kid::El(e) if e.tag == "style" && others(e)));
     for k in &mut n.kids {
         if let Kid::El(e) = k {

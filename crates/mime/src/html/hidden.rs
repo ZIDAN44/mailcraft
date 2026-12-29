@@ -253,6 +253,8 @@ mod browsers;
 #[cfg(test)]
 mod seen;
 #[cfg(test)]
+mod shown;
+#[cfg(test)]
 mod slow;
 #[cfg(test)]
 mod tests {

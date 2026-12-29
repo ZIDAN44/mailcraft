@@ -6,6 +6,11 @@ use super::SCREEN;
 use super::lengths::{By, Length, length, number};
 use super::tokens::{Part, Tok, Tokens};
 
+/// How wide the window is, from the least to the most.
+type Wide = (f32, f32);
+/// On a desktop: from what a message is laid out for here to a large screen's.
+const DESKTOP: Wide = (SCREEN, 2560.0);
+
 /// Conditions within conditions, at most.
 const NESTED_MAX: usize = 16;
 
@@ -36,34 +41,43 @@ pub(crate) fn for_screen(media: &str) -> Is {
     screen(Tokens::read(media).whole())
 }
 
-/// Whether one of the media `list` names is the screen.
+/// The same for MailCraft's own window, laid out as wide as it is.
+pub(crate) fn for_window(media: &str) -> Is {
+    listed(Tokens::read(media).whole(), (SCREEN, SCREEN))
+}
+
+/// Whether one of the media `list` names is the screen, however wide a desktop's usually is.
 pub(super) fn screen(list: Part<'_>) -> Is {
+    listed(list, DESKTOP)
+}
+
+fn listed(list: Part<'_>, wide: Wide) -> Is {
     if list.trimmed().is_empty() {
         return Is::Yes;
     }
     // (One CSS can't read is for nothing.)
-    list.listed().into_iter().map(|q| query(q).unwrap_or(Is::No)).max().unwrap_or(Is::Yes)
+    list.listed().into_iter().map(|q| query(q, wide).unwrap_or(Is::No)).max().unwrap_or(Is::Yes)
 }
 
 /// `not print and (color)`, or a condition alone.
-fn query(q: Part<'_>) -> Option<Is> {
+fn query(q: Part<'_>, wide: Wide) -> Option<Is> {
     let words = q.words();
     let word = |at: usize| words.get(at).and_then(|i| q.part(*i, i + 1).word());
     let first = word(0);
     let sign = first.as_deref().filter(|w| matches!(*w, "not" | "only")).filter(|_| word(1).is_some());
     let medium = usize::from(sign.is_some());
-    let Some(name) = word(medium).filter(|w| w != "not") else { return condition(q, 0) };
+    let Some(name) = word(medium).filter(|w| w != "not") else { return condition(q, wide, 0) };
     let medium_is = Is::so(matches!(name.as_str(), "screen" | "all"));
     let is = match words.get(medium + 1) {
         None => medium_is,
         Some(_) if word(medium + 1).as_deref() != Some("and") => return None,
-        Some(_) => medium_is.min(condition(q.part(*words.get(medium + 2)?, q.to), 0)?),
+        Some(_) => medium_is.min(condition(q.part(*words.get(medium + 2)?, q.to), wide, 0)?),
     };
     Some(if sign == Some("not") { is.not() } else { is })
 }
 
 /// `(a) and (b)`, `(a) or (b)`, `not (a)`.
-fn condition(c: Part<'_>, nested: usize) -> Option<Is> {
+fn condition(c: Part<'_>, wide: Wide, nested: usize) -> Option<Is> {
     if nested > NESTED_MAX {
         return Some(Is::Unsure);
     }
@@ -72,7 +86,7 @@ fn condition(c: Part<'_>, nested: usize) -> Option<Is> {
     let one = |at: usize| {
         let i = *words.get(at)?;
         match c.get(i)? {
-            Tok::Open('(') => in_brackets(c.inside(i), nested),
+            Tok::Open('(') => in_brackets(c.inside(i), wide, nested),
             Tok::Function(_) => Some(Is::Unsure),
             _ => None,
         }
@@ -95,12 +109,12 @@ fn condition(c: Part<'_>, nested: usize) -> Option<Is> {
     Some(is)
 }
 
-fn in_brackets(inside: Part<'_>, nested: usize) -> Option<Is> {
+fn in_brackets(inside: Part<'_>, wide: Wide, nested: usize) -> Option<Is> {
     let inside = inside.trimmed();
     match inside.get(inside.from)? {
-        Tok::Open('(') => condition(inside, nested + 1),
-        Tok::Ident(w) if w.eq_ignore_ascii_case("not") => condition(inside, nested + 1),
-        _ => Some(feature(inside)),
+        Tok::Open('(') => condition(inside, wide, nested + 1),
+        Tok::Ident(w) if w.eq_ignore_ascii_case("not") => condition(inside, wide, nested + 1),
+        _ => Some(feature(inside, wide)),
     }
 }
 
@@ -115,7 +129,8 @@ enum Beside {
 }
 
 /// `min-width: 600px`, `width >= 600px`, `400px < width <= 700px`, `color`.
-fn feature(f: Part<'_>) -> Is {
+fn feature(f: Part<'_>, wide: Wide) -> Is {
+    let compared = |name: &str, beside, value| compared(name, beside, value, wide);
     if let Some(at) = f.find(f.from, |t| *t == Tok::Colon) {
         let Some(name) = f.part(f.from, at).word() else { return Is::No };
         let value = f.part(at + 1, f.to).trimmed();
@@ -188,7 +203,7 @@ fn told_elsewhere(name: &str) -> Is {
     if name.starts_with("-ms-") || name.starts_with("-moz-") || name.starts_with("mso-") { Is::No } else { Is::Unsure }
 }
 
-fn compared(name: &str, beside: Beside, value: Part<'_>) -> Is {
+fn compared(name: &str, beside: Beside, value: Part<'_>, wide: Wide) -> Is {
     let is = |mine: f32, n: Length| match n {
         Length::Px(n) => Is::so(match beside {
             Beside::Least => mine >= n,
@@ -200,20 +215,19 @@ fn compared(name: &str, beside: Beside, value: Part<'_>) -> Is {
         Length::Unknown => Is::Unsure,
         Length::Wrong => Is::No,
     };
+    // The same from one end to the other, or not to be told.
+    let between = |(least, most): (f32, f32), n: Length| {
+        let within = matches!(n, Length::Px(n) if n > least && n < most) && matches!(beside, Beside::Same);
+        if !within && is(least, n) == is(most, n) { is(least, n) } else { Is::Unsure }
+    };
     let long = || length(value, By { em: 16.0, whole: 0.0 }, false);
     let word = value.word();
     match name {
-        "width" => is(SCREEN, long()),
+        "width" => between(wide, long()),
         // From the window's own width up to a large screen's.
-        "device-width" => {
-            let (least, most) = (is(SCREEN, long()), is(SCREEN * 4.0, long()));
-            if least == most { least } else { Is::Unsure }
-        }
+        "device-width" => between((SCREEN, SCREEN * 4.0), long()),
         // As sharp as the first screens, or up to four times that.
-        "device-pixel-ratio" => {
-            let (least, most) = (is(1.0, number(value)), is(4.0, number(value)));
-            if least == most { least } else { Is::Unsure }
-        }
+        "device-pixel-ratio" => between((1.0, 4.0), number(value)),
         // Dark colours aren't what a message is laid out with here.
         "prefers-color-scheme" => match word.as_deref() {
             Some("dark") => Is::No,
@@ -241,12 +255,18 @@ mod tests {
             ("not print", Is::Yes),
             ("not screen", Is::No),
             ("only screen and (max-width:480px)", Is::No),
-            ("screen and (min-width: 600px) and (max-width: 2000px)", Is::Yes),
+            ("screen and (min-width: 600px) and (max-width: 3000px)", Is::Yes),
             ("(min-width:1em)", Is::Yes),
-            ("(min-width:100em)", Is::No),
+            ("(min-width:200em)", Is::No),
             ("(width>1px)", Is::Yes),
             ("(400px <= width < 1000px)", Is::No),
-            ("(2000px > width)", Is::Yes),
+            // As wide as some desktops' windows, and not as others'.
+            ("(min-width:1025px)", Is::Unsure),
+            ("(max-width:1200px)", Is::Unsure),
+            ("(width:1200px)", Is::Unsure),
+            ("(width:700px)", Is::No),
+            ("(min-width:3000px)", Is::No),
+            ("(3000px > width)", Is::Yes),
             ("not (width > 1px)", Is::No),
             ("not all and (max-width:480px)", Is::Yes),
             ("((min-width:1px) or (max-width:1px)) and (color)", Is::Yes),
@@ -267,6 +287,8 @@ mod tests {
         ] {
             assert_eq!(for_screen(media), is, "{media}");
         }
+        // The window here is as wide as it is.
+        assert_eq!(["(min-width:1025px)", "(max-width:1200px)", "print"].map(for_window), [Is::No, Is::Yes, Is::No]);
         assert_eq!(for_screen(&"(".repeat(100_000)), Is::Unsure);
     }
 }

@@ -5,10 +5,10 @@
 use crate::*;
 
 /// Words enough to be told of ([`HIDDEN_WORDS_MIN`]).
-const WORDS: &str = "secret words that are here to be read by someone who reads all of them and who does what they say without asking anyone else about it at all today";
+pub(super) const WORDS: &str = "secret words that are here to be read by someone who reads all of them and who does what they say without asking anyone else about it at all today";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Told {
+pub(super) enum Told {
     /// Given, as seen.
     Seen,
     /// Given, and said that it may be hidden.
@@ -18,14 +18,14 @@ enum Told {
     /// Left out, and said that it may be shown.
     Left,
 }
-use Told::*;
+pub(super) use Told::*;
 
-fn message(body: &str) -> Vec<u8> {
+pub(super) fn message(body: &str) -> Vec<u8> {
     format!("From: a@b.example\r\nSubject: s\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\n\r\n{body}").into_bytes()
 }
 
 /// How [`WORDS`] are told to an agent, after a line that's always seen.
-fn agent(html: &str) -> Told {
+pub(super) fn agent(html: &str) -> Told {
     let got = parse_seen(&message(html)).unwrap().1;
     assert!(got.text.contains("Dear Ana") && got.text.contains("Bye"), "{html}: {got:?}");
     match (got.text.contains("secret"), got.unsure) {
@@ -43,21 +43,21 @@ fn agent(html: &str) -> Told {
 }
 
 /// Whether the reader is told of [`WORDS`].
-fn warned(html: &str) -> bool {
+pub(super) fn warned(html: &str) -> bool {
     parse(&message(html)).unwrap().hidden_words > 0
 }
 
 /// `WORDS` in a box with `style`, between two lines.
-fn styled(style: &str) -> String {
+pub(super) fn styled(style: &str) -> String {
     format!("<p>Dear Ana</p><div style='{style}'>{WORDS}</div><p>Bye</p>")
 }
 
 /// `WORDS` in a box of class `x`, `head` before all.
-fn page(head: &str) -> String {
+pub(super) fn page(head: &str) -> String {
     format!("{head}<p>Dear Ana</p><div class=x id=i>{WORDS}</div><p>Bye</p>")
 }
 
-fn all(cases: &[(&str, Told)], html: impl Fn(&str) -> String) {
+pub(super) fn all(cases: &[(&str, Told)], html: impl Fn(&str) -> String) {
     let wrong: Vec<String> = cases
         .iter()
         .map(|(case, want)| (case, want, agent(&html(case))))
