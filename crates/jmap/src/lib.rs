@@ -297,11 +297,11 @@ pub async fn apply_remote<H: Http>(c: &Client<H>, st: &State, op: &Op) -> Result
     };
     match op {
         Op::SetFlag { keys, flag, on } => match flag_keyword(*flag) {
-            Some(k) => c.set_emails(patch_all(keys, &format!("keywords/{k}"), *on), Vec::new()).await,
+            Some(k) => c.update_emails(patch_all(keys, &format!("keywords/{k}"), *on)).await,
             None => Ok(()),
         },
         Op::SetKeyword { keys, keyword, on } if mailcraft_model::is_keyword(keyword) => {
-            c.set_emails(patch_all(keys, &format!("keywords/{}", keyword.to_ascii_lowercase()), *on), Vec::new()).await
+            c.update_emails(patch_all(keys, &format!("keywords/{}", keyword.to_ascii_lowercase()), *on)).await
         }
         // JMAP keeps no follow-up days (MailCraft keeps them).
         Op::SetKeyword { .. } | Op::SetFollowUp { .. } | Op::SetReminder { .. } => Ok(()),
@@ -319,9 +319,9 @@ pub async fn apply_remote<H: Http>(c: &Client<H>, st: &State, op: &Op) -> Result
                 p.insert(format!("mailboxIds/{to_box}"), Value::Bool(true));
                 update.insert(id, Value::Object(p));
             }
-            c.set_emails(update, Vec::new()).await
+            c.update_emails(update).await
         }
-        Op::Expunge { keys } => c.set_emails(Map::new(), ids(keys).into_iter().map(|(id, _)| id).collect()).await,
+        Op::Expunge { keys } => c.destroy_emails(&ids(keys).into_iter().map(|(id, _)| id).collect::<Vec<_>>()).await,
         // Made with its source and the numbering kept: [`set_subject`].
         Op::SetSubject { .. } => Err(Error::Bad("a subject is changed with its source (set_subject)".into())),
         Op::CreateFolder { path } => {
@@ -381,7 +381,7 @@ pub async fn send<H: Http>(c: &Client<H>, st: &State, sent: Option<&str>, raw: &
         Ok(()) => Ok(()),
         Err(e) => {
             // Not sent: don't leave a copy that looks sent.
-            let _ = c.set_emails(Map::new(), vec![id]).await;
+            let _ = c.destroy_email(id).await;
             Err(e)
         }
     }

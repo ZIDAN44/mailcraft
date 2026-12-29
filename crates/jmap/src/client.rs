@@ -431,7 +431,7 @@ impl<H: Http> Client<H> {
         let alone = |e: &Value| e.get("mailboxIds").and_then(Value::as_object).is_some_and(|m| m.len() == 1);
         if found.first() != Some(mine) && there.iter().any(|e| text(e, "id") == mine.1 && alone(e)) {
             // Refused, it's there still.
-            let _ = self.set_emails(Map::new(), vec![mine.1.clone()]).await;
+            let _ = self.destroy_email(mine.1.clone()).await;
             return Ok(self.newest_of(mailbox, message_id).await.is_ok_and(|(_, there)| !there.is_empty()));
         }
         Ok(true)
@@ -496,14 +496,44 @@ impl<H: Http> Client<H> {
         Ok(out)
     }
 
-    /// Update and destroy messages (`Email/set`).
-    pub(super) async fn set_emails(&self, update: Map<String, Value>, destroy: Vec<String>) -> Result<()> {
-        if update.is_empty() && destroy.is_empty() {
-            return Ok(());
+    /// Patch messages (`Email/set`) within the server's limit.
+    pub(super) async fn update_emails(&self, update: Map<String, Value>) -> Result<()> {
+        let mut update = update.into_iter().peekable();
+        let mut refused = Ok(());
+        while update.peek().is_some() {
+            let batch: Map<String, Value> = update.by_ref().take(self.max_set).collect();
+            let r = self.mail(vec![("Email/set", json!({"accountId": self.account, "update": batch}))]).await?;
+            if refused.is_ok() {
+                refused = set_error(r.first(), "notUpdated");
+            }
         }
-        let r = self.mail(vec![("Email/set", json!({"accountId": self.account, "update": update, "destroy": destroy}))]).await?;
-        set_error(r.first(), "notUpdated")?;
+        refused
+    }
+
+    /// Remove one message during replacement, reporting any refusal.
+    pub(super) async fn destroy_email(&self, id: String) -> Result<()> {
+        let r = self.destroy_batch(&[id]).await?;
         set_error(r.first(), "notDestroyed")
+    }
+
+    /// Remove messages in batches, including when a lost reply leaves part of a deletion done.
+    pub(super) async fn destroy_emails(&self, ids: &[String]) -> Result<()> {
+        let mut refused = Ok(());
+        for batch in ids.chunks(self.max_set) {
+            let mut r = self.destroy_batch(batch).await?;
+            if refused.is_ok() {
+                // A message already gone counts as removed when replaying a delete.
+                if let Some(errors) = r.first_mut().and_then(|v| v.get_mut("notDestroyed")).and_then(Value::as_object_mut) {
+                    errors.retain(|_, e| e.get("type").and_then(Value::as_str) != Some("notFound"));
+                }
+                refused = set_error(r.first(), "notDestroyed");
+            }
+        }
+        refused
+    }
+
+    async fn destroy_batch(&self, ids: &[String]) -> Result<Vec<Value>> {
+        self.mail(vec![("Email/set", json!({"accountId": self.account, "destroy": ids}))]).await
     }
 
     pub(super) async fn set_mailboxes(&self, args: Value) -> Result<Value> {
@@ -644,13 +674,11 @@ impl<H: Http> Client<H> {
             let r = self
                 .mail(vec![("Email/query", json!({"accountId": self.account, "filter": {"inMailbox": mailbox}, "limit": self.max_get.min(500)}))])
                 .await?;
-            let ids: Vec<&str> = list(r.first(), "ids").iter().filter_map(Value::as_str).collect();
+            let ids: Vec<String> = list(r.first(), "ids").iter().filter_map(|v| v.as_str().map(str::to_string)).collect();
             if ids.is_empty() {
                 return Ok(());
             }
-            for chunk in ids.chunks(self.max_set) {
-                self.set_emails(Map::new(), chunk.iter().map(ToString::to_string).collect()).await?;
-            }
+            self.destroy_emails(&ids).await?;
         }
         Err(Error::No("the folder didn't empty".into()))
     }
@@ -664,10 +692,8 @@ impl<H: Http> Client<H> {
             if ids.is_empty() {
                 return Ok(());
             }
-            for chunk in ids.chunks(self.max_set) {
-                let update = chunk.iter().map(|id| (id.to_string(), json!({"keywords/$seen": true}))).collect();
-                self.set_emails(update, Vec::new()).await?;
-            }
+            let update = ids.into_iter().map(|id| (id.to_string(), json!({"keywords/$seen": true}))).collect();
+            self.update_emails(update).await?;
         }
         Err(Error::No("the folder's mail didn't all get marked read".into()))
     }

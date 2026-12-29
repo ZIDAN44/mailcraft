@@ -127,16 +127,19 @@ impl Data {
                 }
             }
         }
-        let (refused, destroy): (Vec<String>, Vec<String>) = args
-            .get("destroy")
-            .and_then(Value::as_array)
-            .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect::<Vec<String>>())
-            .unwrap_or_default()
-            .into_iter()
-            .partition(|id| self.keep.contains(id));
+        let mut destroy = Vec::new();
+        let mut not_destroyed = Map::new();
+        for id in args["destroy"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+            if self.keep.iter().any(|kept| kept == id) {
+                not_destroyed.insert(id.into(), json!({"type": "forbidden"}));
+            } else if self.email(id).is_none() {
+                not_destroyed.insert(id.into(), json!({"type": "notFound"}));
+            } else {
+                destroy.push(id);
+            }
+        }
         let both = !destroy.is_empty() && std::mem::take(&mut self.both_go);
-        self.emails.retain(|e| !destroy.contains(&e.id) && !both);
-        let not_destroyed: Map<String, Value> = refused.into_iter().map(|id| (id, json!({"type": "forbidden"}))).collect();
+        self.emails.retain(|e| !destroy.contains(&e.id.as_str()) && !both);
         (name.into(), json!({"accountId": ACCOUNT, "notUpdated": not_updated, "destroyed": destroy, "notDestroyed": not_destroyed}))
     }
 

@@ -70,6 +70,51 @@ fn whole_folder_jmap_changes_respect_the_set_limit() {
     assert_eq!(d.calls, calls);
 }
 
+#[test]
+fn selected_jmap_changes_respect_the_set_limit_and_replay_deletes() {
+    let mut d = Data { max_set: Some(2), ..Default::default() };
+    let inbox = d.mailbox("Inbox", None, Some("inbox"));
+    let trash = d.mailbox("Trash", None, Some("trash"));
+    let kept = d.deliver(&inbox, &mail("Keep me", "kept"), &[], "2024-01-01T00:00:00Z");
+    let ids: Vec<_> = (0..5).map(|i| d.deliver(&inbox, &mail("Selected", &format!("selected{i}")), &[], "2024-01-01T00:00:00Z")).collect();
+    let server = serve(d);
+    let c = crate::jmap::Client::connect(&server.base, USER, PASSWORD, false).unwrap();
+    let mut st = crate::jmap::State::default();
+    crate::jmap::list_folders(&c, &mut st, "a1").unwrap();
+    let keys = ids
+        .iter()
+        .map(|id| mailcraft_model::MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: crate::jmap::VALIDITY, uid: st.number(id) })
+        .collect::<Vec<_>>();
+    for op in [
+        Op::SetFlag { keys: keys.clone(), flag: Flag::Seen, on: true },
+        Op::SetKeyword { keys: keys.clone(), keyword: "reviewed".into(), on: true },
+        Op::Move { keys: keys.clone(), to: "Trash".into() },
+    ] {
+        crate::jmap::apply_remote(&c, &st, &op).unwrap();
+    }
+    {
+        let mut d = server.data.lock().unwrap();
+        for id in &ids {
+            let e = d.email(id).unwrap();
+            assert!(e.keywords.contains("$seen") && e.keywords.contains("reviewed"));
+            assert!(e.mailboxes.contains(&trash) && !e.mailboxes.contains(&inbox));
+        }
+        d.keep.push(ids[3].clone());
+    }
+    let op = Op::Expunge { keys };
+    assert!(matches!(crate::jmap::apply_remote(&c, &st, &op), Err(crate::NetError::No(why)) if why == "forbidden"));
+    {
+        let d = server.data.lock().unwrap();
+        assert!(d.email(&ids[0]).is_none() && d.email(&ids[4]).is_none() && d.email(&ids[3]).is_some());
+    }
+    assert!(matches!(crate::jmap::apply_remote(&c, &st, &op), Err(crate::NetError::No(why)) if why == "forbidden"));
+    server.data.lock().unwrap().keep.clear();
+    crate::jmap::apply_remote(&c, &st, &op).unwrap();
+    let d = server.data.lock().unwrap();
+    assert_eq!(d.emails.len(), 1);
+    assert!(d.email(&kept).is_some());
+}
+
 /// Issue #580: past the server's `maxObjectsInGet` (100 here) it refuses to give every folder at
 /// once, and the account couldn't sync. They're asked a page at a time, a folder and those in it
 /// on different pages, and one deleted meanwhile leaves none out.
