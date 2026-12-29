@@ -92,14 +92,22 @@ fn iso(s: &str) -> Option<i64> {
 fn words(s: &str) -> Option<i64> {
     // The day of the week goes unread, before it's taken for a month (`Mar,` is a Tuesday in French).
     let s = s.split_once(',').filter(|(d, _)| d.chars().all(char::is_alphabetic)).map_or(s, |(_, rest)| rest);
-    let (mut day, mut month, mut year, mut seconds, mut offset) = (None, None, None, 0, None);
+    let (mut day, mut month, mut year, mut seconds) = (None, None, None, 0);
+    let signs = ['+', '-', '\u{2212}'];
+    let (mut numeric_offset, mut named_offset) = (None, None);
+    let mut read_zone = |text: &str| {
+        let offset = if text.starts_with(signs) { &mut numeric_offset } else { &mut named_offset };
+        if offset.is_none() {
+            *offset = zone(text);
+        }
+    };
     for w in s.split(|c: char| c.is_whitespace() || matches!(c, ',' | '(' | ')')).filter(|w| !w.is_empty()) {
-        if w.contains(':') && !w.starts_with(['+', '-']) {
+        if w.contains(':') && !w.starts_with(signs) {
             // A zone may follow with no space: `04:00:00+0100`.
-            let (time, tz) = w.split_at(w.find(['+', '-', 'Z']).unwrap_or(w.len()));
+            let (time, tz) = w.split_at(w.find(['+', '-', '\u{2212}', 'Z']).unwrap_or(w.len()));
             seconds = clock(time)?;
             if !tz.is_empty() {
-                offset = zone(tz).or(offset);
+                read_zone(tz);
             }
         } else if let Some(n) = number(w) {
             match (day, year) {
@@ -117,8 +125,7 @@ fn words(s: &str) -> Option<i64> {
                 "PM" if seconds < 12 * 3600 => seconds += 12 * 3600,
                 "AM" if seconds >= 12 * 3600 => seconds -= 12 * 3600,
                 "AM" | "PM" => {}
-                _ if offset.is_none() => offset = zone(w),
-                _ => {}
+                _ => read_zone(w),
             }
         } else if let Some((d, rest)) = w.split_once('-') {
             // `10-Jun-2003`.
@@ -128,7 +135,7 @@ fn words(s: &str) -> Option<i64> {
             year = number(y).map(|n| if y.len() == 2 { if n < 50 { 2000 + n } else { 1900 + n } } else { n });
         }
     }
-    moment(year?, month?, day?, seconds, offset.unwrap_or(0))
+    moment(year?, month?, day?, seconds, numeric_offset.or(named_offset).unwrap_or(0))
 }
 
 #[cfg(test)]
@@ -143,6 +150,9 @@ mod tests {
             ("Tue, 10 Jun 2003 04:00:00 +0000 (EST)", 1_055_217_600),
             ("Tue, 10 Jun 2003 04:00:00+0000 (EST)", 1_055_217_600),
             ("Tue, 10 Jun 2003 04:00:00 GMT (EST)", 1_055_217_600),
+            ("Tue, 10 Jun 2003 04:00:00 (GMT) -0800", 1_055_246_400),
+            ("Tue, 10 Jun 2003 04:00:00 (EST) +00:00", 1_055_217_600),
+            ("Tue, 10 Jun 2003 04:00:00+0000 (-0800)", 1_055_217_600),
             ("Tue, 10 June 2003 04:00:00 EST", 1_055_235_600),
             ("10 Jun 03 04:00 Z", 1_055_217_600),
             ("Tuesday, 10 Jun 2003 4:00:00 AM GMT", 1_055_217_600),
