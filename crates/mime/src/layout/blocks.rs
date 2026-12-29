@@ -203,6 +203,10 @@ fn parted(n: &Node, pending: &str) -> bool {
 }
 
 pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
+    // More cells than are laid out: none of it is used ([`super::html_layout_within`]).
+    if ctx.cells > MAX_CELLS {
+        return Vec::new();
+    }
     mailcraft_model::work::steps(kids.len());
     // Boxes side by side (`inline-block`, floated) straight in a cell or the body, with no box
     // around them: columns as they are in any box (issue #47: a newsletter's three
@@ -300,12 +304,11 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                             row.into_iter()
                                 .map(|c| {
                                     ctx.cells += 1;
+                                    if ctx.cells > MAX_CELLS {
+                                        return Cell::default();
+                                    }
                                     let around = ctx.around_cell(n, c, alone);
-                                    let mut content = if ctx.cells > MAX_CELLS {
-                                        Vec::new()
-                                    } else {
-                                        colored(ctx, c, |ctx| ctx.within(around, |ctx| blocks(&c.kids, ctx, depth + 1)))
-                                    };
+                                    let mut content = colored(ctx, c, |ctx| ctx.within(around, |ctx| blocks(&c.kids, ctx, depth + 1)));
                                     // A heading cell's words: bold unless it says otherwise.
                                     if c.tag == "th" && c.style("font-weight").is_none_or(|w| w != "normal" && w != "400") {
                                         each_span(&mut content, &mut |s| s.bold = true);

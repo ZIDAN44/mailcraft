@@ -101,7 +101,8 @@ impl Node {
                 .filter_map(|d| {
                     let (k, v) = d.split_once(':')?;
                     let v = v.trim();
-                    let (value, important) = match v.to_ascii_lowercase().find("!important") {
+                    let marked = if v.contains('!') { v.to_ascii_lowercase().find("!important") } else { None };
+                    let (value, important) = match marked {
                         Some(at) => (v.get(..at).unwrap_or(v).trim().to_string(), true),
                         None => (v.to_string(), false),
                     };
