@@ -34,6 +34,14 @@ fn a_message_made_to_be_slow_is_read_soon() {
         assert!(followed || unsure, "{what}");
         assert!(texts.iter().all(|t| t.contains("Dear Ana") && t.contains("Kind regards")), "{what}");
     };
+    // Parts asked of elements with no class cost as much as any other.
+    check("chains", rules(1_900, |i| format!("a{i}>b b>b b>b b>b b{{opacity:0}}")) + &runs(60, 250), false);
+    check("any element", rules(2_000, |i| format!(".q{i} *{{opacity:0}}")) + &runs(40, 250), false);
+    // Each with a style of its own, which its rules' are put into.
+    let own = (0..8_000).map(|i| format!("<b style=left:{i}px>x</b>")).collect::<String>();
+    check("own styles", rules(2_000, |_| "*{all:unset}".into()) + &own, false);
+    // Three declarations of each rule's own, all of them written into every element.
+    check("written", rules(2_000, |i| format!("b{{x{i}:1;y{i}:2;z{i}:3}}")) + &"<b>x</b>".repeat(20_000), true);
     let classes = (0..20_000).map(|i| format!("c{i} ")).collect::<String>();
     check("classes", rules(1_900, |i| format!(".q{i} b{{color:red}}")) + &format!("<div class='{classes}'>{}</div>", "<b>x</b>".repeat(4_000)), true);
     // Left open, one in another; and with ends of what was never opened.

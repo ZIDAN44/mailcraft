@@ -4,14 +4,40 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use super::{Decl, El, MAX_DECLS, Rule, Sheet};
+use super::{Decl, El, MAX_DECLS, Rule, Sheet, work};
 
 /// The styles kept at most, and the rules one was made of.
 const KNOWN_MAX: usize = 512;
 const RULES_MAX: usize = 4_096;
 
-/// Styles made so far, by the rules they're made of and the element's own.
-pub(super) type Known = HashMap<(Vec<usize>, String), Arc<str>>;
+/// What was made so far.
+#[derive(Debug, Default)]
+pub(super) struct Known {
+    /// Styles, by the rules they're made of and the element's own.
+    styles: HashMap<(Arc<[usize]>, String), Arc<str>>,
+    /// What rules make together, by those rules: put together once for all the elements that
+    /// have them, whatever their own styles are (each with one of its own, two thousand rules
+    /// were put together again for each of eight thousand elements: 12 seconds).
+    rules: HashMap<Arc<[usize]>, Arc<Together>>,
+}
+
+/// What rules set together: of each property the last, what's marked `!important` apart.
+#[derive(Debug, Default)]
+struct Together {
+    plain: Vec<Decl>,
+    important: Vec<Decl>,
+}
+
+impl Together {
+    fn of(rules: &[&Rule]) -> Together {
+        let of = |important: bool| {
+            let mut style = Style::default();
+            style.set(rules.iter().flat_map(|r| r.decls.iter()).filter(move |d| d.important == important));
+            style.set.into_iter().map(|(p, v)| Decl { prop: p.to_string(), value: v.to_string(), important }).collect()
+        };
+        Together { plain: of(false), important: of(true) }
+    }
+}
 
 /// What decides whether an element is seen: kept of a block with more declarations than are read
 /// ([`MAX_DECLS`]), wherever in it they are.
@@ -113,12 +139,33 @@ impl Sheet {
         if matched.is_empty() {
             return None;
         }
-        let key = (matched.iter().map(|r| r.order).collect::<Vec<_>>(), own.to_string());
-        if let Some(had) = self.known.borrow().get(&key) {
-            return Some(had.clone());
+        let those: Arc<[usize]> = matched.iter().map(|r| r.order).collect();
+        let key = (those.clone(), own.to_string());
+        if let Some(had) = self.known.borrow().styles.get(&key) {
+            // (What's written is read again, each time it's written.)
+            return self.work.take(work::written(had)).then(|| had.clone());
         }
-        let rules = needed(&matched);
-        let of = |important: bool| rules.iter().flat_map(|r| r.decls.iter()).filter(move |d| d.important == important);
+        let had = self.known.borrow().rules.get(&those).cloned();
+        let together = match had {
+            Some(had) => had,
+            None => {
+                let rules = needed(&matched);
+                if !self.work.take(rules.iter().map(|r| r.decls.len()).fold(0, usize::saturating_add).saturating_mul(work::DECLARATION)) {
+                    return None;
+                }
+                let made = Arc::new(Together::of(&rules));
+                let known = &mut self.known.borrow_mut().rules;
+                if known.len() < KNOWN_MAX && those.len() < RULES_MAX {
+                    known.insert(those, made.clone());
+                }
+                made
+            }
+        };
+        let of = |important: bool| if important { together.important.iter() } else { together.plain.iter() };
+        let set = together.plain.len().saturating_add(together.important.len());
+        if !self.work.take(own.len().saturating_add(set.saturating_mul(work::DECLARATION))) {
+            return None;
+        }
         let own = if self.reads_all() { super::hiding_declarations(own) } else { super::declarations(own) };
         let mut style = Style::default();
         style.set(of(false));
@@ -132,7 +179,10 @@ impl Sheet {
             style.set(of(true));
         }
         let written: Arc<str> = style.set.iter().map(|(k, v)| format!("{k}: {v}")).collect::<Vec<_>>().join("; ").into();
-        let mut known = self.known.borrow_mut();
+        if !self.work.take(work::written(&written)) {
+            return None;
+        }
+        let known = &mut self.known.borrow_mut().styles;
         if known.len() < KNOWN_MAX && key.0.len() < RULES_MAX && key.1.len() < RULES_MAX {
             known.insert(key, written.clone());
         }

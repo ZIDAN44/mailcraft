@@ -22,6 +22,7 @@ mod merged;
 mod seen;
 mod selectors;
 mod tokens;
+mod work;
 pub(crate) use asks::Place;
 pub(crate) use hiding::{declarations as hiding_declarations, length_of, number_of};
 pub(crate) use lengths::{By, Length};
@@ -74,6 +75,8 @@ struct Rule {
     decls: Arc<[Decl]>,
     /// Whether it counts at all can't be told ([`Sheet::parse_all`]).
     doubted: bool,
+    /// What its declarations could do, told once for all it's for ([`Sheet::parse_all`]).
+    does: seen::Does,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -116,8 +119,8 @@ pub(crate) struct Sheet {
     /// The parts of its rules that could hide something, without their conditions.
     hiding: Vec<Compound>,
     shows_over: bool,
-    /// Elements looked at for that ([`Sheet::fits`]).
-    steps: std::cell::Cell<usize>,
+    /// The work done with its rules so far ([`work::Work`]).
+    work: work::Work,
     /// The rules not read that could hide something, or show it.
     unread: Vec<seen::Unread>,
     /// Whether a rule that may count or not is for something, and could hide it, or show it.
@@ -125,7 +128,7 @@ pub(crate) struct Sheet {
     /// Something moves (`@keyframes`) in a way that hides words or shows them; and is moved so.
     moving: bool,
     moved: std::cell::Cell<bool>,
-    /// The styles written so far ([`Sheet::written`]).
+    /// The styles written so far, and what rules make together ([`Sheet::written`]).
     known: std::cell::RefCell<merged::Known>,
 }
 
@@ -248,9 +251,9 @@ impl Compound {
             && e.met & self.conditions == self.conditions
     }
 
-    /// How much there is to look at past its tag, for an element with many classes.
+    /// How much there is to look at to tell: itself, and more for an element with many classes.
     fn cost(&self, e: &El) -> usize {
-        self.classes.len().saturating_mul(e.classes.len()) / 8
+        1 + self.classes.len().saturating_mul(e.classes.len()) / 8
     }
 }
 
@@ -387,7 +390,7 @@ impl Sheet {
             (None, None, None) => self.any.push(i),
         }
         let specificity = self.weight(&parts);
-        self.rules.push(Rule { parts, specificity, order: i, decls, doubted });
+        self.rules.push(Rule { parts, specificity, order: i, decls, doubted, does: seen::Does::default() });
     }
 
     pub(crate) fn is_empty(&self) -> bool {
@@ -410,7 +413,7 @@ impl Sheet {
     /// first, so a later one wins. `before`: the elements before each of `chain` in its parent,
     /// for a sheet that asks for them ([`Sheet::asks_place`]).
     fn matched(&self, chain: &[El], before: &[Vec<El>]) -> Vec<&Rule> {
-        let Some(me) = chain.last() else { return Vec::new() };
+        let Some(me) = chain.last().filter(|_| !self.work.over()) else { return Vec::new() };
         let mut found: Vec<usize> = self.any.clone();
         found.extend(self.by_tag.get(&me.tag.to_ascii_lowercase()).into_iter().flatten());
         if let Some(id) = &me.id {
@@ -418,6 +421,9 @@ impl Sheet {
         }
         for c in &me.classes {
             found.extend(self.by_class.get(&c.to_ascii_lowercase()).into_iter().flatten());
+        }
+        if !self.work.take(found.len()) {
+            return Vec::new();
         }
         found.sort_unstable();
         found.dedup();
@@ -435,7 +441,7 @@ impl Sheet {
     fn applies(&self, rule: &Rule, chain: &[El], before: &[Vec<El>]) -> bool {
         match rule.parts.iter().any(|p| matches!(p.joined, Joined::Next | Joined::After)) {
             true => self.fits(&rule.parts, chain, before, chain.len().saturating_sub(1), None),
-            false => rule.applies(chain, |p, e| (!self.reads_all() || self.step(p.cost(e))) && p.matches(e)),
+            false => rule.applies(chain, |p, e| self.work.take(p.cost(e)) && p.matches(e)),
         }
     }
 }

@@ -6,11 +6,8 @@
 use super::selectors::Condition;
 use super::{Compound, El, Joined, Sheet};
 
-/// Selectors within selectors, at most (`:not(:is(â€¦))`).
+/// Selectors within selectors, at most (`:not(:is(…))`).
 pub(super) const NESTED_MAX: usize = 4;
-/// What's looked at for a sheet's sibling combinators and selectors within selectors, at most: each
-/// can ask of all the elements before one, and of each of those for all its classes.
-pub(super) const STEPS_MAX: usize = 10_000_000;
 
 /// (ids, classes, tags), as CSS weighs them.
 pub(super) type Weight = (u16, u16, u16);
@@ -26,7 +23,7 @@ pub(super) enum Kind {
         last: bool,
         of_type: bool,
     },
-    /// `:nth-child(an+b of â€¦)`.
+    /// `:nth-child(an+b of …)`.
     NthOf {
         a: i32,
         b: i32,
@@ -36,7 +33,7 @@ pub(super) enum Kind {
     Empty,
     /// The page's outermost element.
     Root,
-    /// `:is(â€¦)`, `:where(â€¦)`; `:not(â€¦)` when it's to be none of them.
+    /// `:is(…)`, `:where(…)`; `:not(…)` when it's to be none of them.
     Any {
         of: Vec<Vec<Compound>>,
         not: bool,
@@ -73,7 +70,7 @@ impl Test {
     }
 }
 
-/// Whether `at` is `aÂ·n + b` for some `n` from nought.
+/// Whether `at` is `a·n + b` for some `n` from nought.
 fn is_nth(at: usize, a: i32, b: i32) -> bool {
     let Ok(at) = i64::try_from(at) else { return false };
     let past = at - i64::from(b);
@@ -99,6 +96,9 @@ impl Sheet {
     /// each element: a rule asks it of all those around every element it could be for.
     pub(crate) fn meets<'a>(&self, chain: &mut [El], before: &[Vec<El>], place: Place, attr: impl Fn(&str) -> Option<&'a str>) {
         // (No more than its bits: [`Sheet::asks`].)
+        if !self.work.take(self.conditions.len()) {
+            return;
+        }
         for (n, test) in self.conditions.iter().enumerate().take(64) {
             let Some(me) = chain.last() else { return };
             let at = |last: bool, of_type: bool| match (last, of_type) {
@@ -129,13 +129,6 @@ impl Sheet {
         }
     }
 
-    /// `steps` more taken, if the sheet hasn't taken too many.
-    pub(super) fn step(&self, steps: usize) -> bool {
-        let taken = self.steps.get();
-        self.steps.set(taken.saturating_add(steps));
-        taken < STEPS_MAX
-    }
-
     /// The conditions `part` asks an element to meet.
     pub(super) fn asked(&self, part: &Compound) -> impl Iterator<Item = &Test> {
         let of = part.conditions;
@@ -144,11 +137,11 @@ impl Sheet {
 
     /// Whether `parts` are for the element at `level` of `chain`, or for its sibling there
     /// (`before[level]`): each part before the last found where the one after it says, whichever
-    /// of the elements it could be. (Every way is tried, up to [`STEPS_MAX`] elements for the
-    /// sheet; past it, it's for none, and that's told: [`Sheet::unsure`].)
+    /// of the elements it could be. (Every way is tried, as far as the sheet's [`super::work`]
+    /// goes; past it, it's for none, and that's told: [`Sheet::unsure`].)
     pub(super) fn fits(&self, parts: &[Compound], chain: &[El], before: &[Vec<El>], level: usize, sibling: Option<usize>) -> bool {
         let Some((last, outer)) = parts.split_last() else { return true };
-        if self.steps.get() >= STEPS_MAX {
+        if self.work.over() {
             return false;
         }
         let beside = before.get(level).map(Vec::as_slice).unwrap_or_default();
@@ -156,7 +149,7 @@ impl Sheet {
             Some(i) => beside.get(i),
             None => chain.get(level),
         };
-        if !me.is_some_and(|e| self.step(1 + last.cost(e)) && last.matches(e)) {
+        if !me.is_some_and(|e| self.work.take(last.cost(e)) && last.matches(e)) {
             return false;
         }
         if outer.is_empty() {

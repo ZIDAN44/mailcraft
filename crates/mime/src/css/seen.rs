@@ -9,7 +9,6 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use super::asks::STEPS_MAX;
 use super::hiding::{Block, block};
 use super::media::{Is, screen};
 use super::selectors::Not;
@@ -27,6 +26,16 @@ pub(super) struct Unread {
     needs: Vec<String>,
     /// It could hide something, not only show it.
     hides: bool,
+}
+
+/// What a rule's declarations could do.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Does {
+    /// Hide something, or show it.
+    hides: bool,
+    shows: bool,
+    /// Move it (`animation`).
+    moves: bool,
 }
 
 /// The most rules not read that are kept.
@@ -194,7 +203,11 @@ impl Sheet {
             self.set_to_hide.extend(decls.iter().map(|d| d.prop.clone()));
             self.hiding.extend(parts.iter().map(|p| Compound { conditions: 0, ..p.clone() }));
         }
+        let does = Does { hides, shows: could_show(&decls), moves: decls.iter().any(|d| d.prop == "animation") };
         self.add(parts, decls, doubted);
+        if let Some(rule) = self.rules.last_mut() {
+            rule.does = does;
+        }
     }
 
     /// Of the rules for an element, those that count; the others are noted.
@@ -203,11 +216,11 @@ impl Sheet {
             rules.retain(|r| {
                 if r.doubted {
                     let (hides, shows) = self.doubts.get();
-                    self.doubts.set((hides || self.hides(&r.decls), shows || could_show(&r.decls)));
+                    self.doubts.set((hides || r.does.hides, shows || r.does.shows));
                 }
                 !r.doubted
             });
-            if self.moving && rules.iter().any(|r| r.decls.iter().any(|d| d.prop == "animation")) {
+            if self.moving && rules.iter().any(|r| r.does.moves) {
                 self.moved.set(true);
             }
         }
@@ -241,7 +254,7 @@ impl Sheet {
     /// Whether a rule could hide `e`, or something for being in it or after it: told by its tag,
     /// classes and id alone.
     pub(crate) fn may_hide_in(&self, e: &El) -> bool {
-        !self.step(self.hiding.len()) || self.hiding.iter().any(|p| p.matches(e))
+        self.hiding.iter().any(|p| !self.work.take(p.cost(e)) || p.matches(e))
     }
 
     /// Whether a rule that wasn't read could hide something of a message with these `names`: its
@@ -252,7 +265,7 @@ impl Sheet {
     pub(crate) fn unsure(&self, names: &HashSet<String>, tidy: bool, hidden: bool) -> bool {
         let by_nesting = self.shows_over || !self.set_by_nesting.is_disjoint(&self.set_to_hide);
         let (hides, shows) = self.doubts.get();
-        self.steps.get() >= STEPS_MAX
+        self.work.over()
             || (by_nesting && !tidy)
             || hides
             || (shows && hidden)
