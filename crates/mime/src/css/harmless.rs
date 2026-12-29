@@ -11,6 +11,8 @@ const CLOSER: f32 = -2.0;
 const RAISED: f32 = 100.0;
 /// So many times as wide as high, a box has no room for a line.
 const FLAT: f32 = 20.0;
+/// Nor has a row, or a column, of so few pixels.
+const NARROW: f32 = 5.0;
 
 /// `name` as it is without a browser's own prefix.
 fn unprefixed(name: &str) -> &str {
@@ -57,6 +59,7 @@ pub(super) fn may_hide(name: &str, value: Part<'_>) -> bool {
         "container" | "container-type" => {
             (value.from..value.to).any(|i| matches!(value.get(i), Some(Tok::Ident(w)) if w.eq_ignore_ascii_case("size")))
         }
+        "grid" | "grid-template" | "grid-template-rows" | "grid-template-columns" | "grid-auto-rows" | "grid-auto-columns" => no_track(value),
         "mix-blend-mode" => !is(&["normal"]),
         "contain" => (value.from..value.to).any(|i| matches!(value.get(i), Some(Tok::Ident(w)) if !harmless_contained(w))),
         "text-wrap" | "text-wrap-mode" => {
@@ -71,6 +74,23 @@ pub(super) fn may_hide(name: &str, value: Part<'_>) -> bool {
 /// The numbers in `value`.
 fn numbers(value: Part<'_>) -> Vec<f32> {
     (value.from..value.to).filter_map(|i| if let Some(Tok::Num(n, _)) = value.get(i) { Some(*n) } else { None }).collect()
+}
+
+/// Whether a grid has a row or a column with no room for what's in it (`0`, `0fr`): not one that
+/// is at least that (`minmax(0, 1fr)`).
+fn no_track(value: Part<'_>) -> bool {
+    // In `minmax(` and `repeat(`, before their comma: the least it is, and how many there are.
+    let mut before = false;
+    (value.from..value.to).any(|i| {
+        match value.get(i) {
+            Some(Tok::Function(f)) if matches!(f.as_str(), "minmax" | "repeat") => before = true,
+            Some(Tok::Function(f)) if f != "fit-content" => return true,
+            Some(Tok::Num(n, unit)) if !before => return *n < if unit.eq_ignore_ascii_case("px") { NARROW } else { 0.1 },
+            Some(Tok::Comma) => before = false,
+            _ => {}
+        }
+        false
+    })
 }
 
 /// What browsers don't know, and read past: custom properties, the names of a program's own
@@ -130,7 +150,12 @@ fn harmless(name: &str) -> bool {
         "text-box",
         "list-style",
         "column",
-        "grid",
+        "grid-area",
+        "grid-auto-flow",
+        "grid-column",
+        "grid-gap",
+        "grid-row",
+        "grid-template-areas",
         "justify-",
         "align-",
         "place-",

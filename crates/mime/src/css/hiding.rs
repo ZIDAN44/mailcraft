@@ -28,6 +28,8 @@ const EVERY: &[&str] = &[
     "padding-bottom",
     "padding-left",
     "margin-top",
+    "margin-right",
+    "margin-bottom",
     "margin-left",
     "position",
     "top",
@@ -69,9 +71,13 @@ fn sets(name: &str) -> &'static [&'static str] {
         "padding-block-end" => &["padding-bottom"],
         "padding-inline-start" | "-webkit-padding-start" | "-moz-padding-start" => &["padding-left"],
         "padding-inline-end" | "-webkit-padding-end" | "-moz-padding-end" => &["padding-right"],
-        "margin" => &["margin-top", "margin-left"],
-        "margin-block" | "margin-block-start" => &["margin-top"],
-        "margin-inline" | "margin-inline-start" => &["margin-left"],
+        "margin" => &["margin-top", "margin-right", "margin-bottom", "margin-left"],
+        "margin-block" => &["margin-top", "margin-bottom"],
+        "margin-block-start" | "-webkit-margin-before" => &["margin-top"],
+        "margin-block-end" | "-webkit-margin-after" => &["margin-bottom"],
+        "margin-inline" => &["margin-left", "margin-right"],
+        "margin-inline-start" | "-webkit-margin-start" | "-moz-margin-start" => &["margin-left"],
+        "margin-inline-end" | "-webkit-margin-end" | "-moz-margin-end" => &["margin-right"],
         "inset" => &["top", "right", "bottom", "left"],
         "inset-block" => &["top", "bottom"],
         "inset-inline" => &["left", "right"],
@@ -132,7 +138,9 @@ fn valued(prop: &str, value: Part<'_>) -> Option<String> {
         "font-size" => is(&["xx-small", "x-small", "small", "medium", "large", "x-large", "xx-large", "xxx-large", "smaller", "larger", "math"])
             .or_else(|| from(0.0)),
         "text-indent" => from(f32::MIN),
-        "top" | "right" | "bottom" | "left" | "margin-top" | "margin-left" => is(&["auto"]).or_else(|| from(f32::MIN)),
+        "top" | "right" | "bottom" | "left" | "margin-top" | "margin-right" | "margin-bottom" | "margin-left" => {
+            is(&["auto"]).or_else(|| from(f32::MIN))
+        }
         "padding-top" | "padding-right" | "padding-bottom" | "padding-left" => from(0.0),
         "overflow-x" | "overflow-y" => is(&["visible", "hidden", "clip", "scroll", "auto", "overlay"]),
         "height" | "width" | "min-height" | "min-width" | "max-height" | "max-width" => {
@@ -356,12 +364,8 @@ fn told(name: &str, value: Part<'_>) -> Option<Vec<(&'static str, String)>> {
     let each: Vec<Part<'_>> = match (name, those.len()) {
         ("all", _) => return None,
         ("font", _) => return font(value).map(|v| those.iter().copied().zip(v).collect()),
-        ("flex", _) | (_, 1) if !matches!(name, "margin-block" | "margin-inline") => vec![value],
-        ("padding", _) | ("inset", _) => sides(value)?.to_vec(),
-        ("margin", _) => {
-            let [top, _, _, left] = sides(value)?;
-            vec![top, left]
-        }
+        ("flex", _) | (_, 1) => vec![value],
+        ("padding" | "margin" | "inset", _) => sides(value)?.to_vec(),
         // One for both, or one each.
         _ => {
             let words = value.words();

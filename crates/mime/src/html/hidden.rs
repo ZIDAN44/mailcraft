@@ -145,6 +145,7 @@ fn scan<'a>(html: &'a str, mso_hide_hides: bool, mut each: impl FnMut(Piece<'a>)
             {
                 line.first_long += reach::long(text, &look);
             }
+            let pulled = reach.pulled_off();
             let of = |o: &Open| {
                 let line = o.lines.and_then(|l| open.get(l)).filter(|l| !l.first_over);
                 let reached = !o.not_text && !o.look.absent && reach.reaches(text, &o.look);
@@ -152,6 +153,9 @@ fn scan<'a>(html: &'a str, mso_hide_hides: bool, mut each: impl FnMut(Piece<'a>)
                 look.text().max(line.map_or(Seen::Shown, Open::first_line))
             };
             let mut seen = open.last().map_or(Seen::Shown, of);
+            if pulled {
+                seen = seen.max(Seen::Unsure);
+            }
             if open.last().is_some_and(|o| !o.not_text && !o.look.absent && boxes.cuts(text, &o.look)) {
                 seen = seen.max(Seen::Unsure);
             }
@@ -182,6 +186,7 @@ fn scan<'a>(html: &'a str, mso_hide_hides: bool, mut each: impl FnMut(Piece<'a>)
                 if let Some(o) = open.get(at).filter(|o| o.boxed) {
                     boxes.line_ends();
                     reach.line_ends(o.look.line());
+                    reach.pulls(o.look.moves.after.1);
                 }
                 open.truncate(at);
             }
@@ -202,6 +207,9 @@ fn scan<'a>(html: &'a str, mso_hide_hides: bool, mut each: impl FnMut(Piece<'a>)
         if let Some(line) = holder.and_then(|o| o.lines).and_then(|l| open.get(l)).filter(|l| !l.first_over && !flexed) {
             look.moved_with(&decls, line.first_line());
         }
+        if reach.above(&look) {
+            look.raised();
+        }
         let seen = if name == "img" && look::dot(tag, &decls) { Seen::Hidden } else { look.seen() };
         each(Piece::Tag { tag, seen });
         let around = holder.and_then(|o| o.lines);
@@ -218,7 +226,7 @@ fn scan<'a>(html: &'a str, mso_hide_hides: bool, mut each: impl FnMut(Piece<'a>)
         let holds = !(crate::html::void(&name) || tag.trim_end().ends_with('/') || open.len() >= DEPTH_MAX);
         if name == "br" {
             boxes.breaks(look.line());
-            reach.line_ends(look.line());
+            reach.breaks(look.line());
         }
         if !look.absent {
             reach.starts(holds.then_some(open.len()), &look, own_line);

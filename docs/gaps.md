@@ -227,7 +227,9 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   A Microsoft 365 message not downloaded yet doesn't say which message it answers (`inReplyTo`,
   `references`).
   Words a message hides from its reader are left out of what agents read, but not those it only
-  makes hard to see, in the colour of what's behind them or with something else over them.
+  makes hard to see, in the colour of what's behind them or with something else over them, nor
+  those put out of sight by many things at once, each of which hides nothing alone (moved to the
+  left a little by each of the boxes they're in).
 - **Workaround:** Open MailCraft for an agent to run commands; open a folder to download its
   mail, and show a colleague's weeks in **Calendar**.
 - **Cause:** Only the open window asks you about a command, so nothing runs while it's closed; and

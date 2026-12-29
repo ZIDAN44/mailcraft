@@ -246,6 +246,64 @@ fn what_reaches_back_onto_the_page_isnt_left_out() {
     }
 }
 
+/// Found in review: moved out of sight by less than what's surely off the page, words were given
+/// as seen. What mail moves a little for its looks is seen all the same.
+#[test]
+fn what_is_moved_a_little_out_of_sight_is_told_of() {
+    let after = |before: &str, css: &str| format!("<p>Dear Ana</p>{before}<div style='{css}'>{WORDS}</div><p>Bye</p>");
+    let picture = "<img height=300 src=x>";
+    for (html, told) in [
+        (after("", "position:absolute;top:-450px"), Unsure),
+        (after(picture, "position:absolute;top:-60px"), Unsure),
+        (after("", "position:relative;top:-60px"), Unsure),
+        (after("", "position:absolute;left:-450px;width:400px"), Unsure),
+        (after("", "position:relative;right:450px"), Unsure),
+        (after("", "position:relative;bottom:60px"), Unsure),
+        (after("", "margin-top:-400px"), Unsure),
+        (after("", "margin:-60px 0 0"), Unsure),
+        (after("", "margin-left:-450px"), Unsure),
+        (after("", "text-indent:-450px"), Unsure),
+        (after("", "height:2px;overflow:auto"), Unsure),
+        (after("", "max-height:6px;overflow:scroll"), Unsure),
+        (after("", "height:2px;min-height:0;overflow:auto"), Unsure),
+        (after("", "display:grid;grid-template-rows:0;overflow:hidden"), Unsure),
+        (after("", "display:grid;grid-template-rows:0fr"), Unsure),
+        (after("", "display:grid;grid:minmax(0, 0) / 1fr"), Unsure),
+        (after("", "float:right;margin-right:-9999px"), Unsure),
+        (after("", "float:right;margin:0 -450px 0 0"), Unsure),
+        // With what's before it, in the line or under it.
+        (after("<div style=margin-top:-400px></div>", ""), Unsure),
+        (after("<div style=margin-bottom:-400px></div>", ""), Unsure),
+        (after("<hr style='margin:0 0 -400px'>", ""), Unsure),
+        (after("<b style=margin-left:-450px></b>", "display:inline"), Unsure),
+        (format!("<p>Dear Ana</p><div style=height:600px><p style=margin-top:-400px>{WORDS}</p></div><p>Bye</p>"), Unsure),
+        (
+            format!("{}{}", "<table><tr><td>".repeat(12), after("", "margin-top:-60px"))
+                .replace("<p>Dear Ana</p>", "")
+                .replace("<p>Bye</p>", "Dear Ana. Bye"),
+            Unsure,
+        ),
+        // As mail has them.
+        (after("", "margin:0 inherit;margin-right:inherit"), Seen),
+        (after("<div style='margin-bottom:-9999px;padding-bottom:9999px'>a</div>", ""), Seen),
+        (after(&"<p style=margin-top:-12px>a</p>".repeat(40), ""), Seen),
+        (after("<b style=margin-left:-450px></b>", ""), Seen),
+        (after(picture, "margin-top:-60px"), Seen),
+        (after(picture, "position:relative;top:-60px"), Seen),
+        (after("", "margin:-8px -8px 0 -20px"), Seen),
+        (after("", "margin-left:-5.4pt"), Seen),
+        (after("", "margin-left:144pt;text-indent:-144pt"), Seen),
+        (after("", "margin-right:-15px"), Seen),
+        (after("", "position:absolute;top:10px;right:-10px"), Seen),
+        (after("", "position:absolute;bottom:200px"), Seen),
+        (after("", "height:20px;overflow:auto"), Seen),
+        (after("", "height:2px;min-height:40px;overflow:auto"), Seen),
+        (after("", "display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));grid-auto-rows:20px"), Seen),
+    ] {
+        assert_eq!(agent(&html), told, "{html}");
+    }
+}
+
 /// Found in review: ordinary properties, each of which said that some words may be hidden.
 #[test]
 fn what_mail_is_laid_out_with_hides_nothing() {

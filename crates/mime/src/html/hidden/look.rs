@@ -1,16 +1,24 @@
 //! How what's in an element looks: whether its reader sees it, as far as can be told from the
 //! element's own style and from what it's in.
 
+mod moves;
+
+use moves::Moves;
+
 use super::clipped::Room;
 use super::reach::Away;
 use crate::css::{By, Decl, FAINT, Length, length_of, number_of, pick};
 
 /// Text moved this far left or up, in pixels, is off the page.
 const OFF_PAGE: f32 = 500.0;
+/// Moved this far, some of it may be.
+const SIDE: f32 = 100.0;
 /// Moved this far the other way, it's likely to be.
 const FAR_RIGHT: f32 = 1024.0;
 /// Text smaller than this can't be seen, nor in a box with less room.
 const SMALL: f32 = 2.0;
+/// No line is seen in a box lower than this, though it scrolls.
+const LOW: f32 = 5.0;
 /// Text smaller than this can hardly be.
 const TINY: f32 = 5.0;
 /// How high a line is when nothing says, of its text's size.
@@ -68,6 +76,8 @@ pub(super) struct Look {
     tiny: bool,
     /// How far its first line starts from its edge (inherited).
     indent: Range,
+    /// It starts further to the left than there's room for beside it.
+    outdented: bool,
     /// In a box with no room, or in a line that's off the page: something in it can be placed
     /// elsewhere.
     moved: Seen,
@@ -77,6 +87,8 @@ pub(super) struct Look {
     anchored: bool,
     /// How far, when that's its own doing.
     pub(super) away: Option<Away>,
+    /// How far, when that may still be on it, and what goes with it.
+    pub(super) moves: Moves,
     /// It's off to the left in a box of no width of its own: a table in it with a column of
     /// `100%` makes it as wide as there's room for, and its other columns are on the page.
     stretches: bool,
@@ -121,10 +133,12 @@ impl Default for Look {
             size: (16.0, 16.0),
             tiny: false,
             indent: (0.0, 0.0),
+            outdented: false,
             moved: Seen::Shown,
             off: Seen::Shown,
             anchored: false,
             away: None,
+            moves: Moves::default(),
             stretches: false,
             folded: Seen::Shown,
             folded_outside: Seen::Shown,
@@ -180,7 +194,7 @@ fn range(value: &str, size: Range, whole: Range) -> Range {
 fn off_page(by: Range) -> Seen {
     match by {
         (_, most) if most <= -OFF_PAGE => Seen::Hidden,
-        (least, most) if least <= -OFF_PAGE || most >= FAR_RIGHT => Seen::Unsure,
+        (least, most) if least <= -SIDE || most >= FAR_RIGHT => Seen::Unsure,
         _ => Seen::Shown,
     }
 }
@@ -282,6 +296,12 @@ impl<'d> Own<'d> {
         if high == Seen::Shown && y == Seen::Hidden && self.set("line-height").is_some_and(|v| line(v) < SMALL) {
             high = Seen::Unsure;
         }
+        // (Scrolled to in a box lower than half a line, it's still not read.)
+        let least = |prop: &str| self.set(prop).filter(|v| !v.ends_with('%')).map(|v| range(v, size, WHOLE).1 >= (size.1 / 2.0).max(LOW));
+        let low = [least("height"), least("max-height")].contains(&Some(false)) && least("min-height") != Some(true);
+        if y == Seen::Unsure && low {
+            high = high.max(Seen::Unsure);
+        }
         let mut wide = self.small("width", size);
         // Its padding is room too.
         if padded("top", "bottom") {
@@ -324,27 +344,51 @@ impl<'d> Own<'d> {
         Away { left: far("left"), up: far("top"), from_there: false, grows }
     }
 
+    /// Whether it's placed by a side of what it's in, not by where it would be.
+    fn beside(&self) -> bool {
+        matches!(self.get("position"), Some("absolute" | "fixed" | "var()" | "inherit"))
+    }
+
     /// Whether its own place puts it off the page: `left: -9999px`.
     fn off_page(&self, placed: bool, size: Range) -> Seen {
         let by = |prop: &str| self.set(prop).map_or((0.0, 0.0), |v| range(v, size, WHOLE));
         // (A page goes down as far as what's on it.)
-        let up = |prop: &str| off_page((by(prop).0, by(prop).1.min(0.0)));
+        // (And up from where it is on it, a little may be nothing: [`Look::up`].)
+        let up = |prop: &str| match off_page((by(prop).0, by(prop).1.min(0.0))) {
+            Seen::Unsure if by(prop).0 > -OFF_PAGE => Seen::Shown,
+            seen => seen,
+        };
         let pushed = off_page((0.0, by("padding-left").1));
-        let margins = off_page(by("margin-left")).max(up("margin-top")).max(pushed).min(Seen::Unsure);
+        // To the right, out of a box that's on that side, or as far as anything goes.
+        // (One that's inherited is no further than what it's in is.)
+        let right = if self.get("margin-right") == Some("inherit") { 0.0 } else { by("margin-right").0 };
+        let sided = placed || matches!(self.get("float"), Some("right" | "inline-end" | "var()"));
+        let right = if right <= if sided { -SIDE } else { -FAR_RIGHT } { Seen::Unsure } else { Seen::Shown };
+        let margins = off_page(by("margin-left")).max(up("margin-top")).max(pushed).max(right).min(Seen::Unsure);
         if !placed {
             return margins;
         }
         let back = |prop: &str| {
             let (least, most) = by(prop);
-            off_page((-most, -least)).min(Seen::Unsure)
+            match (-most, -least) {
+                // (From where it would be: to the left.)
+                (least, _) if prop == "right" && !self.beside() && least <= -SIDE => Seen::Unsure,
+                // (So far from its other side, it's still on the page.)
+                (least, most) if prop == "bottom" && least > -OFF_PAGE && most < FAR_RIGHT => Seen::Shown,
+                (least, most) if least > -OFF_PAGE && most < SIDE => Seen::Shown,
+                _ => Seen::Unsure,
+            }
         };
-        off_page(by("left")).max(up("top")).max(back("right")).max(back("bottom")).max(margins)
+        let off = off_page(by("left")).max(up("top")).max(back("right")).max(back("bottom")).max(margins);
+        // (One takes it back from the other.)
+        if right == Seen::Shown { off } else { off.min(Seen::Unsure) }
     }
 
     /// Whether it could be back on the page, in something off it.
     fn comes_back(&self, size: Range) -> bool {
         let far = |prop: &str| self.set(prop).is_some_and(|v| range(v, size, WHOLE).1 >= OFF_PAGE);
-        self.get("transform") == Some("set") || ["left", "top", "margin-left", "margin-top"].into_iter().any(far)
+        let right = self.set("margin-right").is_some_and(|v| range(v, size, WHOLE).0 <= -SIDE);
+        right || self.get("transform") == Some("set") || ["left", "top", "margin-left", "margin-top"].into_iter().any(far)
     }
 }
 
@@ -352,7 +396,8 @@ impl Look {
     /// How what's in an element looks, `self` being how what's around it does: its opening `tag`,
     /// its `name` and its own style's `decls` (`mso_hide`: hidden from Outlook counts).
     pub(super) fn within(&self, tag: &str, name: &str, decls: &[Decl], mso_hide: bool) -> Look {
-        let mut me = Look { beside: false, away: None, room: None, above: 0.0, inside: 0.0, high: 0.0, ..*self };
+        let mut me = Look { room: None, above: 0.0, inside: 0.0, high: 0.0, ..*self };
+        (me.beside, me.away, me.moves) = (false, None, Moves::default());
         let own = Own(decls);
         let hidden = has(tag, "hidden");
         // `hidden` is a `display: none` any other takes the place of.
@@ -375,7 +420,7 @@ impl Look {
             me.gone = Seen::Hidden;
         }
         let position = own.get("position");
-        me.beside = matches!(position, Some("absolute" | "fixed" | "var()" | "inherit")) || own.set("float").is_some_and(|f| f != "none");
+        me.beside = own.beside() || own.set("float").is_some_and(|f| f != "none");
         me.kind = match kind {
             Kind::Inline if me.beside || self.flexes => Kind::Block,
             // A cell on its own there is no part of a table.
@@ -437,8 +482,9 @@ impl Look {
         }
         let placed = !matches!(position, None | Some("static" | "sticky" | "-webkit-sticky" | "initial" | "unset" | "revert"));
         // Placed by itself, it isn't cut off with what it's in, nor moved with it for sure.
-        if matches!(position, Some("absolute" | "fixed" | "var()" | "inherit")) || own.comes_back(me.size) {
+        if own.beside() || own.comes_back(me.size) {
             (me.moved, me.off) = (me.moved.min(Seen::Doubted), me.off.min(Seen::Doubted));
+            me.indent.1 = me.indent.1.max(0.0);
         }
         let off = own.off_page(placed, me.size);
         if off == Seen::Hidden {
@@ -446,6 +492,7 @@ impl Look {
             let from_there = me.anchored || !me.beside;
             me.away = Some(Away { from_there, ..own.away(me.size, me.stretches) });
         }
+        me.moves = own.moves(boxed, placed, &me, self.flexes);
         me.anchored |= placed;
         me.off = me.off.max(off);
         me.placed(&own, placed, position == Some("fixed"));
@@ -597,11 +644,18 @@ impl Look {
             }
         }
         match own.get("text-indent") {
-            Some("initial") => self.indent = (0.0, 0.0),
+            Some("initial") => (self.indent, self.outdented) = ((0.0, 0.0), false),
             // These start with none, whatever is around them.
-            None | Some("revert") if matches!(name, "table" | "button" | "textarea" | "select" | "input") => self.indent = (0.0, 0.0),
+            None | Some("revert") if matches!(name, "table" | "button" | "textarea" | "select" | "input") => {
+                (self.indent, self.outdented) = ((0.0, 0.0), false);
+            }
             None | Some("inherit" | "unset" | "revert") => {}
-            Some(v) => self.indent = range(v, self.size, WHOLE),
+            Some(v) => {
+                self.indent = range(v, self.size, WHOLE);
+                // (Word's hang by as much as the lines after them are moved in.)
+                let beside = |side: &str| own.set(side).map_or(0.0, |v| range(v, self.size, WHOLE).0.max(0.0));
+                self.outdented = self.indent.0 + beside("margin-left") + beside("padding-left") <= -SIDE;
+            }
         }
     }
 
@@ -661,6 +715,11 @@ impl Look {
         self.gone.max(self.invisible).max(self.moved).max(self.off).max(self.folded)
     }
 
+    /// Moved up, it may be above the page, or some of it.
+    pub(super) fn raised(&mut self) {
+        self.off = self.off.max(Seen::Unsure);
+    }
+
     /// The same, in a part of a box off the page that may reach onto it.
     pub(super) fn reaching(&self) -> Look {
         Look { off: self.off.min(Seen::Doubted), ..*self }
@@ -682,6 +741,7 @@ impl Look {
     pub(super) fn first_line(&self) -> Seen {
         match off_page(self.indent) {
             Seen::Shown if self.indent.1 >= OFF_PAGE => Seen::Unsure,
+            Seen::Unsure if self.indent.0 > -OFF_PAGE && self.indent.1 < FAR_RIGHT && !self.outdented => Seen::Shown,
             seen => seen,
         }
     }
@@ -720,9 +780,8 @@ pub(crate) fn could_hide(decls: &[Decl]) -> bool {
             "mso-hide" => v == "all",
             "opacity" => !none(v) && !matches!(number_of(v), Length::Px(n) if n >= FAINT),
             "font-size" => Look::default().within("", "", std::slice::from_ref(d), false).text() != Seen::Shown,
-            "text-indent" | "left" | "top" | "margin-left" | "margin-top" | "right" | "bottom" | "padding-left" => {
-                long().is_some_and(|(a, b)| a <= -OFF_PAGE || b >= OFF_PAGE)
-            }
+            "text-indent" | "left" | "top" | "margin-left" | "margin-right" | "margin-top" | "margin-bottom" | "right" | "bottom"
+            | "padding-left" => long().is_some_and(|(a, b)| a <= -SIDE || b >= OFF_PAGE),
             "height" | "max-height" | "width" | "max-width" => long().is_some_and(|(a, _)| (a < TINY && !v.ends_with('%')) || v == "0%"),
             "x-other" => v == "set",
             "content-visibility" => v == "hidden",
