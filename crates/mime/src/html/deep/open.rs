@@ -148,6 +148,10 @@ const AGAIN_FONT: usize = 2_400;
 /// A byte of text, for each element it's struck out by: the converter puts a mark on every letter
 /// for each, and on the marks before it.
 pub(super) const STRUCK: usize = 2_500;
+/// A line of words, for each quote or list it's in and each element that says how it looks: the
+/// converter writes it again for each it's in, with all that's said of it.
+const QUOTED: usize = 7;
+const QUOTES: &[&str] = &["blockquote", "ul", "ol", "dd"];
 /// Those alike that go on at most.
 const ALIKE: usize = 3;
 
@@ -171,6 +175,8 @@ struct Element {
     looks: Option<Looks>,
     /// What it takes at each tag in it ([`BOX`]).
     takes: usize,
+    /// It says how the words in it look.
+    styled: bool,
     /// Ended, with elements still open in it.
     ended: bool,
     /// A cell: nothing in it goes on past it, and nothing goes on into it.
@@ -216,6 +222,8 @@ pub(super) struct Work {
     open: Open<Element>,
     /// What all of them that aren't ended take at a tag.
     takes: usize,
+    /// How many of those say how the words in them look.
+    styled: usize,
     /// Where the cells and tables open are, and the boxes and they: nothing outside the
     /// innermost is looked for.
     cells: Vec<usize>,
@@ -244,6 +252,12 @@ impl Work {
         self.does(STRUCK.saturating_mul(self.open.count("s") + self.open.count("del")), long);
     }
 
+    /// Those are words, on a line of their own.
+    pub(super) fn line(&mut self) {
+        let quotes: usize = QUOTES.iter().map(|q| self.open.count(q)).sum();
+        self.does(QUOTED.saturating_mul(quotes), self.styled);
+    }
+
     /// One more tag (`written` as it is), of an element `name`.
     pub(super) fn tag(&mut self, name: &str, end: bool, written: &str) {
         let name = if matches!(name, "h1" | "h2" | "h3" | "h4" | "h5" | "h6") { "h" } else { name };
@@ -261,12 +275,14 @@ impl Work {
         for one in those {
             let name = LOOKS.get(one.name).copied().unwrap_or_default();
             self.does(if name == "font" { AGAIN_FONT } else { AGAIN }, 1);
-            self.push(name, Element { looks: Some(one), takes: if one.plain { PLAIN } else { STYLED }, ended: false, cell: false });
+            let takes = if one.plain { PLAIN } else { STYLED };
+            self.push(name, Element { looks: Some(one), takes, styled: !one.plain, ended: false, cell: false });
         }
     }
 
     fn push(&mut self, name: &str, e: Element) {
         self.takes = self.takes.saturating_add(e.takes);
+        self.styled = self.styled.saturating_add(usize::from(e.styled));
         self.open.push(name, e);
     }
 
@@ -320,7 +336,8 @@ impl Work {
         if boxed {
             self.boxes.push(self.open.len());
         }
-        let plain = !boxed && !styled(name, written);
+        let styled = styled(name, written);
+        let plain = !boxed && !styled;
         let looks = looks.map(|name| {
             let mut says = DefaultHasher::new();
             written.hash(&mut says);
@@ -342,7 +359,7 @@ impl Work {
         } else {
             STYLED
         };
-        self.push(name, Element { looks, takes, ended: false, cell });
+        self.push(name, Element { looks, takes, styled, ended: false, cell });
     }
 
     fn end(&mut self, name: &str) {
@@ -368,6 +385,7 @@ impl Work {
         if let Some(e) = self.open.end_alone(name) {
             e.ended = true;
             self.takes = self.takes.saturating_sub(e.takes);
+            self.styled = self.styled.saturating_sub(usize::from(e.styled));
             if let Some(one) = e.looks {
                 self.list().remove(one);
             }
@@ -379,7 +397,10 @@ impl Work {
 
     fn pop(&mut self, than: usize) -> Option<Element> {
         let e = self.open.pop(than)?;
-        self.takes = self.takes.saturating_sub(if e.ended { 0 } else { e.takes });
+        if !e.ended {
+            self.takes = self.takes.saturating_sub(e.takes);
+            self.styled = self.styled.saturating_sub(usize::from(e.styled));
+        }
         for those in [&mut self.cells, &mut self.boxes] {
             if those.last() == Some(&self.open.len()) {
                 those.pop();

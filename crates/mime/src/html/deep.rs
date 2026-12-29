@@ -79,7 +79,11 @@ fn leaves_too_many_open(html: &str) -> bool {
     let mut before = 0;
     tags(html, |name, end, at| {
         // (What's in a sheet or a script isn't.)
-        work.text(if end && matches!(name, "style" | "script") { 0 } else { at.start.saturating_sub(before) });
+        let words = html.get(before..at.start).filter(|_| !(end && matches!(name, "style" | "script"))).unwrap_or("");
+        work.text(words.len());
+        if !words.trim_start().is_empty() {
+            work.line();
+        }
         before = at.end;
         work.tag(name, end, html.get(at).unwrap_or(""));
         !past(work.done, MAX_THROUGH)
@@ -279,6 +283,26 @@ mod tests {
         assert!(too_deep(&"<s style=\"color:red\">x".repeat(3_000)));
         assert!(too_deep(&format!("{}{}", "<del>".repeat(300), "some words ".repeat(5_000))));
         assert!(too_deep(&(0..2_000).map(|i| format!("<p><b class=c{i}>x")).collect::<String>()));
+    }
+
+    /// Found in review: replies one in another, each in a colour never ended, took as long as their
+    /// number cubed: 430 KB of them two seconds, and 900 KB twenty-five.
+    #[test]
+    fn replies_in_colours_left_open_are_read_in_time() {
+        let replies = |open: &str, n: usize, lines: usize| {
+            let line = "<div>On Monday someone wrote a line, with some words in it to be read:</div>\n".repeat(lines);
+            (0..n).map(|i| format!("{}{line}", open.replace("{}", &format!("{:02x}", i % 256)))).collect::<String>()
+        };
+        for open in
+            ["<blockquote><font color=\"#0000{}\">", "<blockquote style=\"color:#0000{}\">", "<ul><li><span style=\"color:#0000{}\">", "<dl><dd><b>"]
+        {
+            assert!(too_deep(&replies(open, 450, 12)), "{open}");
+            // As deep as mail goes, or with nothing said of how it looks, it keeps its place.
+            assert!(!too_deep(&replies(open, 100, 12)), "{open}");
+        }
+        assert!(!too_deep(&replies("<blockquote>", 450, 12)));
+        // A colour that's ended is none for the lines after it.
+        assert!(!too_deep(&replies("<blockquote><font color=red>Ana:</font>", 450, 12)));
     }
 
     #[test]
