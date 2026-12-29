@@ -5,6 +5,7 @@
 
 use mailcraft_model::work::scanned;
 
+mod open;
 mod selectors;
 pub(crate) use selectors::without_slow_sheets;
 
@@ -12,6 +13,9 @@ pub(crate) use selectors::without_slow_sheets;
 const MAX_TABLES: usize = 48;
 /// Boxes (`div`, `blockquote`) open one in another past which HTML is read flat.
 const MAX_BOXES: usize = 2048;
+/// The elements gone through for those open at each tag ([`open::Work`]), past which HTML is read
+/// flat: under half a second's, and many times what mail has.
+const MAX_THROUGH: usize = 4_000_000;
 
 /// The tags of `html` in order, outside comments and the text of `script`, `style`, `textarea`
 /// and `title`, each as (its name, lowercase; whether it ends an element; where it is): the one
@@ -52,8 +56,27 @@ fn tags(html: &str, mut each: impl FnMut(&str, bool, std::ops::Range<usize>) -> 
     }
 }
 
-/// Whether `html` nests tables, or boxes, past what any mail does.
+/// Whether `html` nests tables, or boxes, past what any mail does, or leaves more open than can
+/// be gone through at each of its tags.
 pub(crate) fn too_deep(html: &str) -> bool {
+    nests_too_deep(html) || leaves_too_many_open(html)
+}
+
+fn leaves_too_many_open(html: &str) -> bool {
+    // Too few for that, were each left open: looked at no further.
+    let most = html.as_bytes().iter().filter(|c| **c == b'<').count();
+    if most.saturating_mul(most) / 2 * 16 <= MAX_THROUGH {
+        return false;
+    }
+    let mut work = open::Work::default();
+    tags(html, |name, end, at| {
+        work.tag(name, end, html.get(at).unwrap_or(""));
+        work.done <= MAX_THROUGH
+    });
+    work.done > MAX_THROUGH
+}
+
+fn nests_too_deep(html: &str) -> bool {
     // Too few to nest that deep: looked at no further.
     let lower = html.as_bytes();
     let count = |needle: &[u8]| lower.windows(needle.len()).filter(|w| w.eq_ignore_ascii_case(needle)).count();
@@ -75,16 +98,26 @@ pub(crate) fn too_deep(html: &str) -> bool {
 }
 
 /// `html` with nothing nested: each block's tags a line break, links, pictures and what marks
-/// words (bold, italic…) as they were, everything else left out but its text.
+/// words (bold, italic…) as they were but in another of its kind, everything else left out but
+/// its text.
 pub(crate) fn flattened(html: &str) -> String {
-    const KEPT: &[&str] = &["a", "b", "strong", "i", "em", "u", "s", "strike", "code", "img", "br", "head", "style", "script", "title"];
+    const KEPT: &[&str] = &["a", "img", "br", "head", "style", "script", "title"];
     const BLOCKS: &[&str] =
         &["p", "div", "table", "tr", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "hr", "dl", "dt", "dd", "center"];
+    // Those that mark words: one in another of its kind says nothing more.
+    const MARKS: &[&str] = &["b", "strong", "i", "em", "u", "s", "strike", "code"];
+    let mut open = [0usize; MARKS.len()];
     let mut out = String::with_capacity(html.len() / 2);
     let mut at = 0;
-    tags(html, |name, _, range| {
+    tags(html, |name, end, range| {
         out.push_str(html.get(at..range.start).unwrap_or_default());
-        if KEPT.contains(&name) {
+        if let Some(open) = MARKS.iter().position(|m| *m == name).and_then(|i| open.get_mut(i)) {
+            let had = *open;
+            *open = if end { had.saturating_sub(1) } else { had.saturating_add(1) };
+            if (had == 0 && !end) || (had == 1 && end) {
+                out.push_str(html.get(range.clone()).unwrap_or_default());
+            }
+        } else if KEPT.contains(&name) {
             out.push_str(html.get(range.clone()).unwrap_or_default());
         } else if BLOCKS.contains(&name) {
             out.push_str("<br>");

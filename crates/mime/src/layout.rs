@@ -657,9 +657,12 @@ pub(crate) fn html_layout_within(html: &str, max: usize) -> Vec<Block> {
     let built = std::panic::catch_unwind(|| {
         let root = parse(html);
         let mut css = String::new();
-        collect_css(&root, &mut css, 0);
+        if !crate::html::slow_sheets(html) {
+            collect_css(&root, &mut css, 0);
+        }
         let mut ctx = Ctx {
             css,
+            css_read: Default::default(),
             cells: 0,
             buttons: 0,
             color: None,

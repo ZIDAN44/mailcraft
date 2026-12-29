@@ -2,9 +2,16 @@
 
 use super::*;
 
+/// Bytes of the message's `<style>` blocks its pieces of text read in all, each piece all of
+/// them: past it, they're read without (what the sheets say is in the elements' own styles by
+/// then, [`super::inline_css`]). A thousand cells and 40 KB of rules took ten seconds.
+const CSS_READ_MAX: usize = 8 << 20;
+
 pub(super) struct Ctx {
     /// The message's `<style>` blocks, given to each piece of text (for colours and hidden parts).
     pub(super) css: String,
+    /// How much of them the pieces have read so far ([`CSS_READ_MAX`]).
+    pub(super) css_read: std::cell::Cell<usize>,
     pub(super) cells: usize,
     /// Links drawn as buttons so far ([`MAX_BUTTONS`]).
     pub(super) buttons: usize,
@@ -212,11 +219,14 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
     let flush = |pending: &mut String, out: &mut Vec<Block>, ctx: &Ctx| {
         if pending.chars().any(|c| !c.is_whitespace()) || pending.contains("<img") {
             // With the sizes the text was marked with as it was written ([`super::ready`]).
-            let rich = |html: &str| crate::html::html_to_rich_within(html, crate::HTML_MAX, false, &ctx.faces.borrow());
+            let rich = |html: &str| crate::html::piece_to_rich(html, &ctx.faces.borrow());
             let marked = crate::html::link_color::mark_links(pending);
+            let read = ctx.css_read.get().saturating_add(ctx.css.len());
+            ctx.css_read.set(read);
+            let css = if read <= CSS_READ_MAX { ctx.css.as_str() } else { "" };
             let rich = match &ctx.color {
-                Some(c) => rich(&format!("{}<div style=\"color:{c}\">{marked}</div>", ctx.css)),
-                None => rich(&format!("{}{marked}", ctx.css)),
+                Some(c) => rich(&format!("{css}<div style=\"color:{c}\">{marked}</div>")),
+                None => rich(&format!("{css}{marked}")),
             };
             if !rich.is_empty() {
                 out.push(Block::Text(rich));

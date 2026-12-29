@@ -341,7 +341,21 @@ pub fn written_rich(html: &str) -> RichText {
 /// when `hidden` ([`marked_hidden`]); `faces`, the typefaces its marks are of ([`typeface_mark`]).
 pub(crate) fn html_to_rich_within(html: &str, max: usize, hidden: bool, faces: &[String]) -> RichText {
     let html = flat_if_too_deep(crate::capped(html, max));
-    let html = &*deep::without_slow_sheets(&html);
+    rich_of(&deep::without_slow_sheets(&html), hidden, faces)
+}
+
+/// [`html_to_rich_within`] for a piece of a message that's quick to read ([`too_deep`],
+/// [`slow_sheets`]): it isn't looked through for that again, once for each piece.
+pub(crate) fn piece_to_rich(html: &str, faces: &[String]) -> RichText {
+    rich_of(crate::capped(html, HTML_MAX), false, faces)
+}
+
+/// Whether the text converter would be at a message's style sheets for longer than any mail's.
+pub(crate) fn slow_sheets(html: &str) -> bool {
+    matches!(deep::without_slow_sheets(html), std::borrow::Cow::Owned(_))
+}
+
+fn rich_of(html: &str, hidden: bool, faces: &[String]) -> RichText {
     // Wide enough that paragraphs stay one line each (the UI wraps them to the pane).
     let marked = close_css_rules(&mark_pictures(&mark_scripts(&mark_headings(&no_page_background(&footers_last(html))))));
     // The message's own CSS is read for colours and hidden parts (`display: none`), nothing else.

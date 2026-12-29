@@ -8,6 +8,9 @@
 //! too small to see, a box with no height and its overflow hidden, one moved off the page,
 //! `hidden`), after the message's style sheet has been written into each element's `style`.
 
+use std::collections::HashMap;
+use std::rc::Rc;
+
 use crate::css::hiding_declarations;
 
 mod look;
@@ -106,10 +109,14 @@ fn comment_end(c: &str) -> Option<usize> {
     other.or(end)
 }
 
+/// What the `style`s read so far say: most of a message's elements have one that others have too.
+type Styles<'a> = HashMap<&'a str, Rc<[crate::css::Decl]>>;
+
 /// Goes over `html`, its style sheet written into its elements, telling `each` its pieces in
 /// order, all of them.
 fn scan<'a>(html: &'a str, mso_hide_hides: bool, mut each: impl FnMut(Piece<'a>)) {
     let mut open: Vec<Open> = Vec::new();
+    let mut styles = Styles::new();
     let mut rest = html;
     while !rest.is_empty() {
         let raw = open.last().filter(|o| RAW_TEXT.contains(&o.name.as_str())).map(|o| raw_end(rest, &o.name));
@@ -152,7 +159,7 @@ fn scan<'a>(html: &'a str, mso_hide_hides: bool, mut each: impl FnMut(Piece<'a>)
             continue;
         }
         let holder = open.last();
-        let decls = style_of(tag);
+        let decls = style_of(tag, &mut styles);
         let mut look = holder.map(|o| o.look).unwrap_or_default().within(tag, &name, &decls, mso_hide_hides);
         let flexed = holder.is_some_and(|o| o.look.flexes);
         if let Some(line) = holder.and_then(|o| o.lines).and_then(|l| open.get(l)).filter(|l| !l.first_over && !flexed) {
@@ -229,15 +236,18 @@ fn tag_name(tag: &str) -> String {
 
 /// The declarations of an opening tag's `style`, its references read as a browser reads them
 /// (`&#100;isplay:none`).
-fn style_of(tag: &str) -> Vec<crate::css::Decl> {
-    let Some(style) = crate::html::tag_attr(tag, "style") else { return Vec::new() };
-    hiding_declarations(&crate::html::decode_refs(style, crate::html::Refs::Value))
+fn style_of<'a>(tag: &'a str, known: &mut Styles<'a>) -> Rc<[crate::css::Decl]> {
+    let Some(style) = crate::html::tag_attr(tag, "style") else { return Rc::default() };
+    let read = || hiding_declarations(&crate::html::decode_refs(style, crate::html::Refs::Value)).into();
+    known.entry(style).or_insert_with(read).clone()
 }
 
 #[cfg(test)]
 mod browsers;
 #[cfg(test)]
 mod seen;
+#[cfg(test)]
+mod slow;
 #[cfg(test)]
 mod tests {
     use super::*;
