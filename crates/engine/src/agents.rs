@@ -122,13 +122,14 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
         schema: || {
             object(
                 json!({
-                    "query": {"type": "string", "description": "What to search for, as typed in MailCraft's search box."},
+                    "query": {"type": "string", "description": "What to search for, as typed in MailCraft's search box. This or `messageIds`."},
+                    "messageIds": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 51, "description": "In place of `query`: the messages with these ids, as read_message's `messageId`, `inReplyTo` and `references` give them, every copy of each. `notFound` lists the ids no message here has."},
                     "account": {"type": "string", "description": "Only this account (its id)."},
                     "folder": {"type": "string", "description": "Only this folder (its path; with account)."},
                     "limit": {"type": "integer", "description": "How many, at most (default 50, 200 at most)."},
                     "offset": {"type": "integer", "description": "How many of the newest to skip (default 0). `found` says how many were found: the next page is `offset` further on, and isn't searched for again."}
                 }),
-                &["query"],
+                &[],
             )
         },
     },
@@ -136,7 +137,7 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
         name: "read_message",
         title: "Read a message",
         description: concat!(
-            "One message by its key (from list_messages or search_mail): its sender, recipients (`to`, `cc`, `bcc`), where replies go (`replyTo`, when the sender says so), date, subject, the ids that place it in a conversation (`messageId`, `inReplyTo`, `references`: the last 50), text (HTML mail as text) and the files attached. It isn't marked read. A message whose text isn't downloaded yet says so (`downloaded` false), and has no `replyTo` nor `bcc`, nor `inReplyTo` and `references` when the server didn't list any: what they are isn't known. `text` is what the message shows its reader: words its HTML makes invisible are left out, `hiddenWords` says how many (a newsletter's preview line, or a trick on whoever reads for the user), and `hiddenUnsure` that the message is too big to tell them all. With `textNotShown`, the reader is shown a picture alone, or nothing, and `text` is the plain text version the message carries beside it. ",
+            "One message by its key (from list_messages or search_mail): its sender, recipients (`to`, `cc`, `bcc`), where replies go (`replyTo`, when the sender says so), date, subject, the ids that place it in a conversation (`messageId`, `inReplyTo`, `references`: the last 50; search_mail's `messageIds` finds the messages they name), text (HTML mail as text) and the files attached. It isn't marked read. A message whose text isn't downloaded yet says so (`downloaded` false), and has no `replyTo` nor `bcc`, nor `inReplyTo` and `references` when the server didn't list any: what they are isn't known. `text` is what the message shows its reader: words its HTML makes invisible are left out, `hiddenWords` says how many (a newsletter's preview line, or a trick on whoever reads for the user), and `hiddenUnsure` that the message is too big to tell them all. With `textNotShown`, the reader is shown a picture alone, or nothing, and `text` is the plain text version the message carries beside it. ",
             others!()
         ),
         schema: || object(json!({"key": {"type": "string", "description": "The message's key."}}), &["key"]),

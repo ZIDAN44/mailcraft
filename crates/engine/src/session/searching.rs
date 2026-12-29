@@ -23,7 +23,7 @@ mod publish;
 mod run;
 mod work;
 
-pub(crate) use agents::{AgentFound, query_awaits};
+pub(crate) use agents::{AgentFound, newest_first, query_awaits};
 pub use person::{PersonActivity, PersonFile, PersonLink, PersonMeeting, PersonPeer, PersonThread};
 pub use run::{SearchProgress, SearchStats};
 pub use work::SearchWork;

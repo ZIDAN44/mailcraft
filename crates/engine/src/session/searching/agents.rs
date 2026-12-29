@@ -135,7 +135,7 @@ impl Session {
 
 /// The newest first, those of one time in an order of their own: the next page starts where this
 /// one ends, however each was found.
-fn newest_first(list: &mut [SharedSummary]) {
+pub(crate) fn newest_first(list: &mut [SharedSummary]) {
     list.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| b.key.cmp(&a.key)));
 }
 

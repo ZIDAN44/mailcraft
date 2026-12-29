@@ -1,9 +1,13 @@
 //! `list_messages`, `search_mail` and `everything_with`: which mail there is.
 
-use mailcraft_model::summary::SharedSummary;
+use std::collections::HashSet;
 
+use mailcraft_model::summary::SharedSummary;
+use mailcraft_model::thread::norm_id;
+
+use super::messages::REFERENCES_MAX;
 use super::*;
-use crate::session::{AgentFound, PersonActivity, query_awaits};
+use crate::session::{AgentFound, PersonActivity, newest_first, query_awaits};
 
 /// How many messages of an answer to give, and from which on.
 type Page = (usize, usize);
@@ -15,6 +19,14 @@ const THREAD_MAX: usize = 50;
 const ITEMS_MAX: usize = 200;
 /// The most people beside them.
 const PEERS_MAX: usize = 100;
+
+/// The most Message-IDs one search takes: those of a message's `references`, and its `inReplyTo`.
+const IDS_MAX: usize = REFERENCES_MAX + 1;
+
+/// A folder whose list couldn't be read, as an answer says it.
+fn unread_json(account: &str, folder: &str) -> Value {
+    json!({"account": account, "folder": folder, "why": "it couldn't be read"})
+}
 
 fn page(args: &Value) -> Page {
     (count(args, "limit", 50, MESSAGES_MAX), count(args, "offset", 0, usize::MAX))
@@ -53,32 +65,40 @@ impl Session {
         }))
     }
 
-    pub(super) fn agent_search(&mut self, args: &Value) -> Result<AgentReading, String> {
-        let query = text(args, "query").ok_or("say what to search for")?;
-        let mut not_searched = Vec::new();
-        let folders: Vec<(String, String)> = match (text(args, "account"), text(args, "folder")) {
-            (None, Some(_)) => return Err("say the folder's account too".into()),
+    /// The folders a search with `args` goes over (account, path), and the accounts it can't.
+    fn agent_scope(&mut self, args: &Value) -> Result<(Vec<(String, String)>, Vec<Value>), String> {
+        match (text(args, "account"), text(args, "folder")) {
+            (None, Some(_)) => Err("say the folder's account too".into()),
             (Some(a), folder) => {
                 let account = self.agent_account(a)?;
                 if let Some(why) = self.agent_cant_read(a) {
                     return Err(format!("`{a}` can't be read now: {why}"));
                 }
-                match folder {
+                let folders = match folder {
                     Some(f) => {
                         let folder = by_path(&account.folders, f).ok_or_else(|| format!("no folder `{f}` in {a}"))?;
                         vec![(a.to_string(), folder.path.clone())]
                     }
                     None => account.folders.iter().filter(|f| f.selectable).map(|f| (a.to_string(), f.path.clone())).collect(),
-                }
+                };
+                Ok((folders, Vec::new()))
             }
             (None, None) => {
                 let mut all = self.scope_folders(crate::SearchScope::All);
-                all.retain(|(a, _)| self.agent_sees(a));
-                not_searched = self.agent_left_out();
-                all.retain(|(a, _)| self.agent_cant_read(a).is_none());
-                all
+                all.retain(|(a, _)| self.agent_sees(a) && self.agent_cant_read(a).is_none());
+                Ok((all, self.agent_left_out()))
             }
+        }
+    }
+
+    pub(super) fn agent_search(&mut self, args: &Value) -> Result<AgentReading, String> {
+        let query = match (text(args, "query"), args.get("messageIds")) {
+            (Some(_), Some(ids)) if !ids.is_null() => return Err("`query` or `messageIds`, one of them".into()),
+            (Some(query), _) => query,
+            (None, Some(ids)) if !ids.is_null() => return self.agent_by_ids(ids, args),
+            (None, _) => return Err("say what to search for: `query`, or `messageIds`".into()),
         };
+        let (folders, not_searched) = self.agent_scope(args)?;
         let (page, query) = (page(args), query.to_string());
         let answer = move |s: &mut Session, found: &AgentFound| {
             let mut answer = json!({
@@ -89,7 +109,7 @@ impl Session {
                 "textsNotRead": found.left.len(),
                 "notDownloaded": found.not_downloaded,
             });
-            let unread = found.unread.iter().map(|(account, folder)| json!({"account": account, "folder": folder, "why": "it couldn't be read"}));
+            let unread = found.unread.iter().map(|(account, folder)| unread_json(account, folder));
             let not_searched: Vec<Value> = not_searched.iter().cloned().chain(unread).collect();
             if !not_searched.is_empty() {
                 answer["notSearched"] = json!(not_searched);
@@ -109,6 +129,38 @@ impl Session {
                 })
             })),
         }
+    }
+
+    /// The messages with these Message-IDs, every copy of each: what `inReplyTo` and `references`
+    /// name, which nothing else finds.
+    fn agent_by_ids(&mut self, ids: &Value, args: &Value) -> Result<AgentReading, String> {
+        let given: Vec<&str> = ids.as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+        if given.is_empty() || given.len() > IDS_MAX || given.len() != ids.as_array().map_or(0, Vec::len) {
+            return Err(format!("`messageIds` is a list of 1 to {IDS_MAX} ids, as `messageId`, `inReplyTo` and `references` give them"));
+        }
+        let ids: HashSet<String> = given.into_iter().map(norm_id).filter(|id| !id.is_empty()).collect();
+        let (folders, mut not_searched) = self.agent_scope(args)?;
+        let (store, folders, page) = (self.store.clone(), self.folders_aside(folders), page(args));
+        Ok(self.agent_work(move |_| {
+            let mut found: Vec<SharedSummary> = Vec::new();
+            for mut folder in folders {
+                match folder.list(store.as_ref()) {
+                    Some(list) => found.extend(list.into_iter().filter(|m| !m.flags.deleted && ids.contains(&norm_id(&m.message_id)))),
+                    None => not_searched.push(unread_json(&folder.account, &folder.folder)),
+                }
+            }
+            newest_first(&mut found);
+            let had: HashSet<String> = found.iter().map(|m| norm_id(&m.message_id)).collect();
+            let mut missing: Vec<String> = ids.into_iter().filter(|id| !had.contains(id)).collect();
+            missing.sort_unstable();
+            Box::new(move |s| {
+                let mut answer = json!({"found": found.len(), "messages": s.agent_page(found.iter(), page), "notFound": missing});
+                if !not_searched.is_empty() {
+                    answer["notSearched"] = json!(not_searched);
+                }
+                Ok(answer)
+            })
+        }))
     }
 
     /// The accounts agents read whose mail can't be now, each with why.

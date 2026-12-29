@@ -76,3 +76,43 @@ fn what_an_undownloaded_message_answers_isnt_said_when_it_isnt_known() {
     let m = read(&mut s, 9404, "Message-ID: <m3@soundlab.example>\r\n");
     assert_eq!((&m["inReplyTo"], &m["references"]), (&json!(""), &json!([])), "{m}");
 }
+
+/// Nothing took the ids a message read gives: the message it answers couldn't be found by them.
+/// Every copy is, however the id is written, and none of an account kept from agents.
+#[test]
+fn messages_are_found_by_their_ids() {
+    let mut s = sample_session("agents-by-ids");
+    for (uid, folder, id) in
+        [(9501, "INBOX", "m1@soundlab.example"), (9502, "Archive", "m1@soundlab.example"), (9503, "INBOX", "m2@soundlab.example")]
+    {
+        let raw = format!("From: Ana <ana@soundlab.example>\r\nSubject: Mix {uid}\r\nMessage-ID: <{id}>\r\n\r\nhi\r\n");
+        let key = mailcraft_model::MessageKey { uid, ..next_key(&s, "sample", folder) };
+        file_whole(&mut s, key, raw.as_bytes());
+    }
+    let find = |s: &mut Session, args: Value| s.agent_read("search_mail", &args);
+    let subjects = |r: &Value| r["messages"].as_array().unwrap().iter().map(|m| m["subject"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    let r = find(&mut s, json!({"messageIds": ["m1@soundlab.example", "<gone@x.example>"]})).unwrap();
+    let mut both = subjects(&r);
+    both.sort();
+    assert_eq!((both, &r["found"], &r["notFound"]), (vec!["Mix 9501".into(), "Mix 9502".into()], &json!(2), &json!(["gone@x.example"])), "{r}");
+    let r = find(&mut s, json!({"messageIds": [" <m1@soundlab.example>"], "account": "sample", "folder": "INBOX"})).unwrap();
+    assert_eq!(subjects(&r), ["Mix 9501"]);
+    let r = find(&mut s, json!({"messageIds": ["m1@soundlab.example", "m2@soundlab.example"], "limit": 1, "offset": 2})).unwrap();
+    assert_eq!((&r["found"], subjects(&r).len()), (&json!(3), 1), "a page at a time");
+    // One or the other, and a list of ids alone.
+    for args in [
+        json!({}),
+        json!({"query": "mix", "messageIds": ["m1@soundlab.example"]}),
+        json!({"messageIds": []}),
+        json!({"messageIds": "m1@soundlab.example"}),
+        json!({"messageIds": ["m1@soundlab.example", 7]}),
+        json!({"messageIds": vec!["x@y"; 52]}),
+    ] {
+        assert!(find(&mut s, args.clone()).is_err(), "{args}");
+    }
+    // An id no message has: not every message without one.
+    assert_eq!(find(&mut s, json!({"messageIds": ["<>"]})).unwrap()["found"], 0);
+    s.prefs.agents_hidden = vec!["sample".into()];
+    let r = find(&mut s, json!({"messageIds": ["m1@soundlab.example"]})).unwrap();
+    assert_eq!((&r["found"], &r["notFound"]), (&json!(0), &json!(["m1@soundlab.example"])), "as if it weren't there");
+}

@@ -12,7 +12,7 @@ use crate::session::FolderAside;
 use crate::store::Store;
 
 /// The most message ids of a conversation one message's answer lists (its last: the nearest).
-const REFERENCES_MAX: usize = 50;
+pub(super) const REFERENCES_MAX: usize = 50;
 /// The most characters its keys hold together: far more than twenty messages' take.
 const KEYS_CHARS_MAX: usize = 20_000;
 
