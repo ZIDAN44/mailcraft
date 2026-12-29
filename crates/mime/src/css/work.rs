@@ -22,7 +22,7 @@ pub(super) fn written(style: &str) -> usize {
 }
 
 /// Whether what's been done of something is past the `most` that's done of it for one message.
-fn past(done: usize, most: usize) -> bool {
+pub(crate) fn past(done: usize, most: usize) -> bool {
     done > most
 }
 

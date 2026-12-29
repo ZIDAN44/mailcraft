@@ -5,6 +5,8 @@
 
 use mailcraft_model::work::scanned;
 
+use crate::css::past;
+
 mod open;
 mod selectors;
 pub(crate) use selectors::without_slow_sheets;
@@ -13,9 +15,9 @@ pub(crate) use selectors::without_slow_sheets;
 const MAX_TABLES: usize = 48;
 /// Boxes (`div`, `blockquote`) open one in another past which HTML is read flat.
 const MAX_BOXES: usize = 2048;
-/// The elements gone through for those open at each tag ([`open::Work`]), past which HTML is read
-/// flat: under half a second's, and many times what mail has.
-const MAX_THROUGH: usize = 4_000_000;
+/// The time gone through those open takes, in nanoseconds ([`open::Work`]), past which HTML is
+/// read flat: a second's.
+const MAX_THROUGH: usize = 1_000_000_000;
 
 /// The tags of `html` in order, outside comments and the text of `script`, `style`, `textarea`
 /// and `title`, each as (its name, lowercase; whether it ends an element; where it is): the one
@@ -65,15 +67,23 @@ pub(crate) fn too_deep(html: &str) -> bool {
 fn leaves_too_many_open(html: &str) -> bool {
     // Too few for that, were each left open: looked at no further.
     let most = html.as_bytes().iter().filter(|c| **c == b'<').count();
-    if most.saturating_mul(most) / 2 * 16 <= MAX_THROUGH {
+    let strikes = |w: &[u8]| matches!(w, [b'<', b's' | b'S', c] if !c.is_ascii_alphanumeric()) || w.eq_ignore_ascii_case(b"<de");
+    let struck = html.as_bytes().windows(3).filter(|w| strikes(w)).count();
+    let most = (most.saturating_mul(most) / 2).saturating_mul(open::AGAIN);
+    if most.saturating_add(struck.saturating_mul(html.len()).saturating_mul(open::STRUCK)) <= MAX_THROUGH {
         return false;
     }
     let mut work = open::Work::default();
+    let mut before = 0;
     tags(html, |name, end, at| {
+        // (What's in a sheet or a script isn't.)
+        work.text(if end && matches!(name, "style" | "script") { 0 } else { at.start.saturating_sub(before) });
+        before = at.end;
         work.tag(name, end, html.get(at).unwrap_or(""));
-        work.done <= MAX_THROUGH
+        !past(work.done, MAX_THROUGH)
     });
-    work.done > MAX_THROUGH
+    work.text(html.len().saturating_sub(before));
+    past(work.done, MAX_THROUGH)
 }
 
 fn nests_too_deep(html: &str) -> bool {
@@ -190,6 +200,33 @@ mod tests {
 
     /// Found in review: `<` with no name after it, and `<a` inside a `style` left open, were
     /// each read to the end of the message, a megabyte of them for minutes.
+    /// Found in review: 900 sections of a digest, each a `<div>` left open, lost all their looks,
+    /// though reading them takes no time; and so did 2,000 lines of a log.
+    #[test]
+    fn what_takes_no_time_left_open_keeps_its_looks() {
+        for (one, n) in [
+            ("<div style=\"padding:8px\"><h3><a href=\"x\">One</a></h3><p style=\"color:#555\">Its words</p>", 1_200),
+            ("<span style=\"color:#008000\">12:00 a line<br>", 3_000),
+            ("<p><font color=red size=2>Ana:</font> a line", 5_000),
+        ] {
+            let html = one.repeat(n);
+            assert!(!too_deep(&html), "{one}");
+            let raw = format!("Content-Type: text/html\r\n\r\n{html}<table><tr><td>a</td><td>b</td></tr></table>");
+            let read = crate::parse(raw.as_bytes()).unwrap();
+            let coloured = read.rich.iter().flatten().filter(|s| s.color.is_some()).count();
+            assert!(coloured >= n, "{one}: {coloured}");
+        }
+        // Struck out, as a few words are, or a long list.
+        for html in [format!("<p><s>{}", "some words ".repeat(5_000)), "<li><s>One</s> two".repeat(5_000), "<p><s>One".repeat(100)] {
+            assert!(!too_deep(&html));
+        }
+        // What does take long is still read flat: found in review, `<s>` a thousand times in 32 KB
+        // took a second, and in 100 KB half a minute, a mark on every letter for each.
+        assert!(too_deep(&"<s style=\"color:red\">x".repeat(3_000)));
+        assert!(too_deep(&format!("{}{}", "<del>".repeat(300), "some words ".repeat(5_000))));
+        assert!(too_deep(&(0..2_000).map(|i| format!("<p><b class=c{i}>x")).collect::<String>()));
+    }
+
     #[test]
     fn a_megabyte_of_stray_angle_brackets_is_read_once() {
         // The work counted: the bytes looked through, held in proportion to the message.

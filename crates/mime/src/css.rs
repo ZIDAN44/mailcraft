@@ -31,6 +31,7 @@ pub(crate) use lengths::{By, Length};
 pub(crate) use media::{Is, for_screen, for_window};
 pub(crate) use pieces::pieces;
 pub(crate) use seen::Hides;
+pub(crate) use work::past;
 
 /// CSS read at most, in bytes.
 const MAX_CSS: usize = 256 * 1024;
