@@ -20,7 +20,7 @@ const MAX_THROUGH: usize = 4_000_000;
 /// The tags of `html` in order, outside comments and the text of `script`, `style`, `textarea`
 /// and `title`, each as (its name, lowercase; whether it ends an element; where it is): the one
 /// pass both [`too_deep`] and [`flattened`] make, linear in `html`.
-fn tags(html: &str, mut each: impl FnMut(&str, bool, std::ops::Range<usize>) -> bool) {
+pub(super) fn tags(html: &str, mut each: impl FnMut(&str, bool, std::ops::Range<usize>) -> bool) {
     let bytes = html.as_bytes();
     let mut at = 0;
     let mut raw: Option<&'static str> = None;

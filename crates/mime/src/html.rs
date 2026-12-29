@@ -364,7 +364,7 @@ fn rich_of(html: &str, hidden: bool, faces: &[String]) -> RichText {
         let all = std::rc::Rc::default();
         let plain = || html2text::config::with_decorator(lines::said::Marks::new(&all));
         let rich = || plain().add_agent_css(link_color::RULE).unwrap_or_else(|_| plain()).use_doc_css();
-        let lines = with_hidden(rich, hidden).lines_from_read(marked.as_bytes(), 2000).ok()?;
+        let lines = with_hidden(rich, hidden).lines_from_read(lines::styles::styles_used(&marked).as_bytes(), 2000).ok()?;
         Some((lines, all.take()))
     });
     let Ok(Some((lines, said))) = result else { return Vec::new() };

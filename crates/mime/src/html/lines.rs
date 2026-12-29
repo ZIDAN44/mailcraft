@@ -4,6 +4,7 @@
 use super::*;
 
 pub(super) mod said;
+pub(super) mod styles;
 use said::Said;
 
 impl Span {
