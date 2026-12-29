@@ -119,37 +119,70 @@ impl Condition {
     }
 }
 
-/// `an+b`, `odd`, `even` or a number.
-fn an_plus_b(text: &str) -> Option<(i32, i32)> {
-    let text = text.trim().to_ascii_lowercase();
-    match text.as_str() {
-        "odd" => return Some((2, 1)),
-        "even" => return Some((2, 0)),
-        _ => {}
-    }
-    // Digits, with a sign or without: `+ 3` and `1 2` are none.
-    let number = |t: &str| {
-        let digits = t.strip_prefix(['+', '-']).unwrap_or(t);
-        t.parse::<i32>().ok().filter(|_| digits.starts_with(|c: char| c.is_ascii_digit()))
+/// `2n + 1`, `odd`, `3`: `a` and `b` of `an + b`, told by its tokens, as CSS tells them: comments
+/// and escapes in it are none (`n/**/+/**/2`, `\6e`), and numbers past what's counted are as good
+/// as the last that is.
+fn an_plus_b(of: Part<'_>) -> Option<(i32, i32)> {
+    let of = of.trimmed();
+    let toks: Vec<(&Tok, &str)> = (of.from..of.to).filter_map(|i| of.get(i).map(|t| (t, of.part(i, i + 1).text()))).collect();
+    // Whole numbers alone: no point in them, nor an `e`.
+    let whole = |n: f32, text: &str| {
+        let digits = text.trim_start_matches(['+', '-']);
+        let digits = digits.get(..digits.find(|c: char| !c.is_ascii_digit()).unwrap_or(digits.len()))?;
+        let rest = text.trim_start_matches(['+', '-']).get(digits.len()..)?;
+        let exact = !digits.is_empty() && !rest.starts_with('.') && !rest.starts_with(['e', 'E']);
+        // (Read again: a number of the tokens' has seven digits.)
+        exact.then(|| digits.parse::<i32>().unwrap_or(i32::MAX) * if n.is_sign_negative() { -1 } else { 1 })
     };
-    let Some((a, b)) = text.split_once('n') else { return Some((0, number(&text)?)) };
-    let a = match a {
-        "" | "+" => 1,
-        "-" => -1,
-        a => number(a)?,
-    };
-    // White space can be on either side of the sign between them.
-    let b = b.trim_start();
-    let b = match b.chars().next() {
-        None => 0,
-        Some(sign @ ('+' | '-')) => {
-            let digits = b.get(1..)?.trim_start();
-            let n = number(digits).filter(|_| digits.starts_with(|c: char| c.is_ascii_digit()))?;
-            if sign == '-' { n.checked_neg()? } else { n }
+    let signed = |text: &str| text.starts_with(['+', '-']);
+    // What follows the `n`: nothing, or a sign and digits, together or apart.
+    let after = |rest: &[(&Tok, &str)]| -> Option<i32> {
+        let rest: Vec<&(&Tok, &str)> = rest.iter().filter(|(t, _)| **t != Tok::Space).collect();
+        match rest.as_slice() {
+            [] => Some(0),
+            [(Tok::Num(n, u), text)] if u.is_empty() && signed(text) => whole(*n, text),
+            [(Tok::Delim(sign @ ('+' | '-')), _), (Tok::Num(n, u), text)] if u.is_empty() && !signed(text) => {
+                whole(*n, text).map(|n| if *sign == '-' { -n } else { n })
+            }
+            _ => None,
         }
-        Some(_) => return None,
     };
-    Some((a, b))
+    // The `n` and what's in one name with it: `n`, `n-` (its number follows), `n-3`.
+    let named = |a: i32, name: &str, rest: &[(&Tok, &str)]| -> Option<(i32, i32)> {
+        let tail = name.strip_prefix('n')?;
+        if tail.is_empty() {
+            return Some((a, after(rest)?));
+        }
+        let digits = tail.strip_prefix('-')?;
+        if digits.is_empty() {
+            let rest: Vec<&(&Tok, &str)> = rest.iter().filter(|(t, _)| **t != Tok::Space).collect();
+            return match rest.as_slice() {
+                [(Tok::Num(n, u), text)] if u.is_empty() && !signed(text) => Some((a, -whole(*n, text)?)),
+                _ => None,
+            };
+        }
+        let known = rest.is_empty() && digits.chars().all(|c| c.is_ascii_digit());
+        known.then(|| (a, -digits.parse::<i32>().unwrap_or(i32::MAX)))
+    };
+    let (first, rest) = toks.split_first()?;
+    match first {
+        (Tok::Num(n, u), text) if u.is_empty() => rest.is_empty().then(|| whole(*n, text)).flatten().map(|b| (0, b)),
+        (Tok::Num(n, u), text) => named(whole(*n, text)?, u, rest),
+        // (`+n`, nothing between them.)
+        (Tok::Delim('+'), _) => match rest.split_first()? {
+            ((Tok::Ident(w), _), rest) if !w.starts_with('-') => named(1, &w.to_ascii_lowercase(), rest),
+            _ => None,
+        },
+        (Tok::Ident(w), _) => match w.to_ascii_lowercase().as_str() {
+            "odd" if rest.is_empty() => Some((2, 1)),
+            "even" if rest.is_empty() => Some((2, 0)),
+            w => match w.strip_prefix('-') {
+                Some(w) => named(-1, w, rest),
+                None => named(1, w, rest),
+            },
+        },
+        _ => None,
+    }
 }
 
 /// Pseudo-classes CSS has that aren't followed here.
@@ -309,7 +342,7 @@ impl Sheet {
             ("nth-child" | "nth-last-child" | "nth-of-type" | "nth-last-of-type", Some(which)) => {
                 let (last, of_type) = (name.contains("last"), name.contains("type"));
                 let of = which.find(which.from, |t| matches!(t, Tok::Ident(o) if o.eq_ignore_ascii_case("of")));
-                let (a, b) = an_plus_b(which.part(which.from, of.unwrap_or(which.to)).text()).ok_or(Not::Css)?;
+                let (a, b) = an_plus_b(which.part(which.from, of.unwrap_or(which.to))).ok_or(Not::Css)?;
                 match of {
                     None => one(vec![nth(a, b, last, of_type)]),
                     Some(_) if of_type => Err(Not::Css),
@@ -434,9 +467,25 @@ mod tests {
             ("2 n", None),
             ("2n + -1", None),
             ("+-2", None),
-            ("99999999999", None),
+            ("1.5", None),
+            ("1e2", None),
+            ("2.0n", None),
+            ("n2", None),
+            ("2/**/n", None),
+            ("n-", None),
+            // As the tokens are, whatever is between them or however they're written.
+            ("n/**/+/**/2", Some((1, 2))),
+            ("\\6e", Some((1, 0))),
+            ("e\\76 en", Some((2, 0))),
+            ("2\\6e +1", Some((2, 1))),
+            ("n-3", Some((1, -3))),
+            ("n- 3", Some((1, -3))),
+            ("-n-/**/3", Some((-1, -3))),
+            ("+ n", None),
+            ("99999999999", Some((0, i32::MAX))),
+            ("-n+99999999999", Some((-1, i32::MAX))),
         ] {
-            assert_eq!(an_plus_b(text), want, "{text}");
+            assert_eq!(an_plus_b(super::super::tokens::Tokens::read(text).whole()), want, "{text}");
         }
     }
 }
