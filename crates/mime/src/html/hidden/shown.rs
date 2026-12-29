@@ -213,6 +213,39 @@ fn a_wide_table_reaches_out_of_a_box_off_the_page() {
     }
 }
 
+/// What's off the page is on it again where it's long enough, or high enough: a browser shows 622
+/// of 800 words moved off by `text-indent: -9999px`, and all of them were left out.
+#[test]
+fn what_reaches_back_onto_the_page_isnt_left_out() {
+    let long = format!("{WORDS} ").repeat(12);
+    let off = |style: &str, held: &str| format!("<p>Dear Ana</p><div style='{style}'>{held}</div><p>Bye</p>");
+    let high = |n: usize| format!("<div style=height:{n}px></div>{WORDS}");
+    for (html, told) in [
+        (off("text-indent:-9999px", &long), Unsure),
+        (off("position:absolute;left:-9999px", &long), Unsure),
+        (off("position:relative;left:-9999px;white-space:nowrap", &long), Unsure),
+        (off("position:absolute;top:-9999px;width:50px", &long.repeat(4)), Unsure),
+        (off("position:absolute;top:-9999px", &high(11_000)), Unsure),
+        (off("position:absolute;top:-9999px", &high(500)), Hidden),
+        (off("position:absolute;top:-9999px;left:-9999px", &high(11_000)), Hidden),
+        // From where it would be, or where what it's in is.
+        (off("height:11000px", "") + &off("position:relative;top:-9999px", WORDS), Unsure),
+        (off("height:11000px", "") + &format!("<div style=position:relative>{}</div>", off("position:absolute;top:-9999px", WORDS)), Unsure),
+        (off("height:11000px", "") + &off("position:absolute;top:-9999px", WORDS), Hidden),
+        (off("position:relative;top:-9999px", WORDS), Hidden),
+        // Lines no longer than its width.
+        (off("position:absolute;left:-9999px;width:300px", &long), Hidden),
+        (off("position:relative;left:-9999px", &long), Hidden),
+        (off("position:absolute;left:-9999px", &format!("<p>{WORDS}</p>").repeat(12)), Hidden),
+        (off("text-indent:-9999px", &format!("<p>{WORDS}</p>").repeat(12)), Hidden),
+        // Hidden some other way as well.
+        (off("text-indent:-9999px;display:none", &long), Hidden),
+        (off("position:absolute;top:-9999px;height:0;overflow:hidden", &high(11_000)), Hidden),
+    ] {
+        assert_eq!((agent(&html), warned(&html)), (told, true), "{}", html.get(..120).unwrap_or(&html));
+    }
+}
+
 /// Rows and cells out of any table are nothing to a browser, nor is what a rule says of them:
 /// those in a box, and those after a table right in another's row, which ends that one.
 #[test]

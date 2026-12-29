@@ -15,6 +15,7 @@ use crate::css::hiding_declarations;
 
 mod clipped;
 mod look;
+mod reach;
 pub(crate) use look::could_hide;
 use look::{Kind, Look, Seen};
 
@@ -82,10 +83,20 @@ struct Open {
     lines: Option<usize>,
     /// Its first line is over: what's next in it is on another.
     first_over: bool,
+    /// How long that is so far, when it begins off the page.
+    first_long: f32,
     /// It, or one it's in, holds no text to read.
     not_text: bool,
     /// It's on lines of its own.
     boxed: bool,
+}
+
+impl Open {
+    /// Whether its first line is on the page, as far as it's come.
+    fn first_line(&self) -> Seen {
+        let seen = self.look.first_line();
+        if self.first_long >= self.look.line_away() { seen.min(Seen::Doubted) } else { seen }
+    }
 }
 
 /// Where the text of an element that holds nothing else ends in `rest`: at its own end tag.
@@ -121,14 +132,24 @@ fn scan<'a>(html: &'a str, mso_hide_hides: bool, mut each: impl FnMut(Piece<'a>)
     let mut open: Vec<Open> = Vec::new();
     let mut styles = Styles::new();
     let mut boxes = clipped::Boxes::default();
+    let mut reach = reach::Reach::default();
     let mut rest = html;
     while !rest.is_empty() {
         let raw = open.last().filter(|o| RAW_TEXT.contains(&o.name.as_str())).map(|o| raw_end(rest, &o.name));
         let (text, after) = rest.split_at(raw.unwrap_or_else(|| rest.find('<').unwrap_or(rest.len())));
         if !text.is_empty() {
+            if let Some(look) = open.last().filter(|o| !o.not_text && !o.look.absent).map(|o| o.look)
+                && let Some(line) = open.last().and_then(|o| o.lines).and_then(|l| open.get_mut(l))
+                && !line.first_over
+                && line.look.first_line() == Seen::Hidden
+            {
+                line.first_long += reach::long(text, &look);
+            }
             let of = |o: &Open| {
                 let line = o.lines.and_then(|l| open.get(l)).filter(|l| !l.first_over);
-                o.look.text().max(line.map_or(Seen::Shown, |l| l.look.first_line()))
+                let reached = !o.not_text && !o.look.absent && reach.reaches(text, &o.look);
+                let look = if reached { o.look.reaching() } else { o.look };
+                look.text().max(line.map_or(Seen::Shown, Open::first_line))
             };
             let mut seen = open.last().map_or(Seen::Shown, of);
             if open.last().is_some_and(|o| !o.not_text && !o.look.absent && boxes.cuts(text, &o.look)) {
@@ -157,8 +178,10 @@ fn scan<'a>(html: &'a str, mso_hide_hides: bool, mut each: impl FnMut(Piece<'a>)
             let name = tag_name(name);
             if let Some(at) = open.iter().rposition(|o| o.name == name) {
                 boxes.ends(at);
-                if open.get(at).is_some_and(|o| o.boxed) {
+                reach.ends(at);
+                if let Some(o) = open.get(at).filter(|o| o.boxed) {
                     boxes.line_ends();
+                    reach.line_ends(o.look.line());
                 }
                 open.truncate(at);
             }
@@ -177,7 +200,7 @@ fn scan<'a>(html: &'a str, mso_hide_hides: bool, mut each: impl FnMut(Piece<'a>)
         }
         let flexed = holder.is_some_and(|o| o.look.flexes);
         if let Some(line) = holder.and_then(|o| o.lines).and_then(|l| open.get(l)).filter(|l| !l.first_over && !flexed) {
-            look.moved_with(&decls, line.look.first_line());
+            look.moved_with(&decls, line.first_line());
         }
         let seen = if name == "img" && look::dot(tag, &decls) { Seen::Hidden } else { look.seen() };
         each(Piece::Tag { tag, seen });
@@ -190,20 +213,22 @@ fn scan<'a>(html: &'a str, mso_hide_hides: bool, mut each: impl FnMut(Piece<'a>)
         // (Beside one of a flex box's, text is in a box of its own: on its first line again.)
         let apart = flexed && !look.absent && !look.beside && name != "br";
         if let Some(line) = around.filter(|_| ends_line || apart).and_then(|l| open.get_mut(l)) {
-            line.first_over = !apart;
+            (line.first_over, line.first_long) = (!apart, 0.0);
         }
         let holds = !(crate::html::void(&name) || tag.trim_end().ends_with('/') || open.len() >= DEPTH_MAX);
         if name == "br" {
             boxes.breaks(look.line());
+            reach.line_ends(look.line());
         }
         if !look.absent {
+            reach.starts(holds.then_some(open.len()), &look, own_line);
             boxes.starts(holds.then_some(open.len()), &look, own_line);
         }
         if !holds {
             continue;
         }
         let lines = if matches!(look.kind, Kind::Inline | Kind::Contents) { around } else { Some(open.len()) };
-        open.push(Open { name, look, lines, first_over: false, not_text, boxed: own_line });
+        open.push(Open { name, look, lines, first_over: false, first_long: 0.0, not_text, boxed: own_line });
     }
 }
 

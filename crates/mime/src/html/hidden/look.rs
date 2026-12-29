@@ -2,6 +2,7 @@
 //! element's own style and from what it's in.
 
 use super::clipped::Room;
+use super::reach::Away;
 use crate::css::{By, Decl, FAINT, Length, length_of, number_of, pick};
 
 /// Text moved this far left or up, in pixels, is off the page.
@@ -67,8 +68,15 @@ pub(super) struct Look {
     tiny: bool,
     /// How far its first line starts from its edge (inherited).
     indent: Range,
-    /// Off the page, or in a box with no room: something in it can be placed elsewhere.
+    /// In a box with no room, or in a line that's off the page: something in it can be placed
+    /// elsewhere.
     moved: Seen,
+    /// Off the page by where it's placed, or what it's in is.
+    off: Seen,
+    /// It's placed, or in something that is: what's placed in it is by where that is.
+    anchored: bool,
+    /// How far, when that's its own doing.
+    pub(super) away: Option<Away>,
     /// It's off to the left in a box of no width of its own: a table in it with a column of
     /// `100%` makes it as wide as there's room for, and its other columns are on the page.
     stretches: bool,
@@ -114,6 +122,9 @@ impl Default for Look {
             tiny: false,
             indent: (0.0, 0.0),
             moved: Seen::Shown,
+            off: Seen::Shown,
+            anchored: false,
+            away: None,
             stretches: false,
             folded: Seen::Shown,
             folded_outside: Seen::Shown,
@@ -307,6 +318,12 @@ impl<'d> Own<'d> {
         Some(Room { high, wide: if x { wide } else { ANY } })
     }
 
+    /// How far its own place puts it off the page; `grows`: its lines are as long as what's in them.
+    fn away(&self, size: Range, grows: bool) -> Away {
+        let far = |prop: &str| self.set(prop).map(|v| -range(v, size, WHOLE).1).filter(|by| *by >= OFF_PAGE);
+        Away { left: far("left"), up: far("top"), from_there: false, grows }
+    }
+
     /// Whether its own place puts it off the page: `left: -9999px`.
     fn off_page(&self, placed: bool, size: Range) -> Seen {
         let by = |prop: &str| self.set(prop).map_or((0.0, 0.0), |v| range(v, size, WHOLE));
@@ -335,7 +352,7 @@ impl Look {
     /// How what's in an element looks, `self` being how what's around it does: its opening `tag`,
     /// its `name` and its own style's `decls` (`mso_hide`: hidden from Outlook counts).
     pub(super) fn within(&self, tag: &str, name: &str, decls: &[Decl], mso_hide: bool) -> Look {
-        let mut me = Look { beside: false, room: None, above: 0.0, inside: 0.0, high: 0.0, ..*self };
+        let mut me = Look { beside: false, away: None, room: None, above: 0.0, inside: 0.0, high: 0.0, ..*self };
         let own = Own(decls);
         let hidden = has(tag, "hidden");
         // `hidden` is a `display: none` any other takes the place of.
@@ -366,7 +383,7 @@ impl Look {
             kind => kind,
         };
         if me.kind == Kind::Table && me.stretches {
-            me.moved = me.moved.min(Seen::Doubted);
+            me.off = me.off.min(Seen::Doubted);
         }
         me.flexes = match display {
             Some("flex" | "inline-flex") => true,
@@ -421,13 +438,16 @@ impl Look {
         let placed = !matches!(position, None | Some("static" | "sticky" | "-webkit-sticky" | "initial" | "unset" | "revert"));
         // Placed by itself, it isn't cut off with what it's in, nor moved with it for sure.
         if matches!(position, Some("absolute" | "fixed" | "var()" | "inherit")) || own.comes_back(me.size) {
-            me.moved = me.moved.min(Seen::Doubted);
+            (me.moved, me.off) = (me.moved.min(Seen::Doubted), me.off.min(Seen::Doubted));
         }
         let off = own.off_page(placed, me.size);
         if off == Seen::Hidden {
             me.stretches = me.beside && own.set("width").is_none() && own.set("max-width").is_none();
+            let from_there = me.anchored || !me.beside;
+            me.away = Some(Away { from_there, ..own.away(me.size, me.stretches) });
         }
-        me.moved = me.moved.max(off);
+        me.anchored |= placed;
+        me.off = me.off.max(off);
         me.placed(&own, placed, position == Some("fixed"));
         if matches!(me.kind, Kind::Block | Kind::InlineBlock) {
             // (A cell stays one on a page that doesn't say it follows the standard, and grows.)
@@ -638,7 +658,12 @@ impl Look {
 
     /// Whether the element itself is seen.
     pub(super) fn seen(&self) -> Seen {
-        self.gone.max(self.invisible).max(self.moved).max(self.folded)
+        self.gone.max(self.invisible).max(self.moved).max(self.off).max(self.folded)
+    }
+
+    /// The same, in a part of a box off the page that may reach onto it.
+    pub(super) fn reaching(&self) -> Look {
+        Look { off: self.off.min(Seen::Doubted), ..*self }
     }
 
     /// Whether text right in it is, on its first line (`first`) or not.
@@ -659,6 +684,11 @@ impl Look {
             Seen::Shown if self.indent.1 >= OFF_PAGE => Seen::Unsure,
             seen => seen,
         }
+    }
+
+    /// How far to the left of the page that line begins.
+    pub(super) fn line_away(&self) -> f32 {
+        -self.indent.1
     }
 }
 
