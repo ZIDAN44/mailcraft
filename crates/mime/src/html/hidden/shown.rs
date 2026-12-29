@@ -30,6 +30,83 @@ fn a_box_kept_from_getting_small_is_seen() {
     }
 }
 
+/// A box too low for its lines cuts them off.
+#[test]
+fn lines_past_a_boxs_height_may_be_cut_off() {
+    let cut = |style: &str, before: &str| format!("<p>Dear Ana</p><div style='{style}'>{before}{WORDS}</div><p>Bye</p>");
+    for (style, before, told) in [
+        ("height:2.5px;overflow:hidden", "", Unsure),
+        ("max-height:3px;overflow:hidden", "", Unsure),
+        ("height:18px;overflow:hidden", "Hello<br>", Unsure),
+        ("height:18px;overflow:clip", "<p>Hello</p>", Unsure),
+        ("height:90px;overflow:hidden", "<img height=100 src=x>", Unsure),
+        ("height:90px;overflow:hidden", "<div style=height:90px></div>", Unsure),
+        ("height:90px;overflow:hidden", "<div style=padding-top:90px></div>", Unsure),
+        ("height:90px;overflow:hidden", "<br><br><br><br><br>", Unsure),
+        ("height:90px;overflow:hidden;line-height:300px", "", Unsure),
+        ("height:90px;overflow:hidden;padding-top:90px;box-sizing:border-box", "<p style=margin-top:99px>", Unsure),
+        ("height:90px;overflow:hidden;white-space:pre", "\n\n\n\n\n\n\n", Unsure),
+        ("width:300px;overflow:hidden;white-space:nowrap", "", Unsure),
+        ("width:5px;overflow:hidden", "", Unsure),
+        // Room for all of it.
+        ("height:90px;overflow:hidden", "Hello<br>", Seen),
+        ("height:300px;overflow:hidden", "<p>Hello</p><div style=height:90px></div>", Seen),
+        ("height:18px", "Hello<br>", Seen),
+        ("height:18px;overflow:auto", "Hello<br>", Seen),
+        ("max-height:900px;overflow:hidden;white-space:pre-line", "\n\n\n", Seen),
+        ("overflow:hidden;width:600px", "Hello<br>", Seen),
+    ] {
+        let html = cut(style, before);
+        assert_eq!((agent(&html), warned(&html)), (told, false), "{html}");
+    }
+    // Of what's in one another, the lowest; and what's after one is past its height alone.
+    let html = "<p>Dear Ana</p><div style='height:60px;overflow:hidden'><div style='height:50px;overflow:hidden'>x</div><br>".to_string();
+    assert_eq!(agent(&format!("{html}{WORDS}</div><p>Bye</p>")), Unsure);
+    let html = format!("<p>Dear Ana</p><div style='height:20px;overflow:hidden'>x</div>{WORDS}<p>Bye</p>");
+    assert_eq!(agent(&html), Seen);
+}
+
+/// Placed past what's shown.
+#[test]
+fn what_is_placed_out_of_sight_isnt_given_as_seen() {
+    let cases = [
+        ("position:fixed;top:100%", Unsure),
+        ("position:fixed;top:5000px", Unsure),
+        ("position:fixed;top:10px", Seen),
+        ("padding-left:9999px", Unsure),
+        // A page goes down as far as what's on it.
+        ("position:absolute;top:5000px", Seen),
+    ];
+    all(&cases, styled);
+    let within = |style: &str| {
+        format!("<p>Dear Ana</p><div style='position:relative;height:90px;overflow:hidden'><div style='{style}'>{WORDS}</div></div><p>Bye</p>")
+    };
+    all(&[("position:absolute;top:95px", Unsure), ("position:absolute;left:700px", Unsure), ("position:absolute;top:5px", Seen)], within);
+}
+
+/// Words too faint or too small to be seen by most.
+#[test]
+fn faint_and_tiny_words_are_told_of() {
+    let cases = [
+        ("color:color-mix(in srgb, red, transparent 100%)", Unsure),
+        ("color:rgba(0,0,0,.1)", Unsure),
+        ("font-size:2px", Unsure),
+        ("opacity:.05", Unsure),
+        ("font-size:9px;opacity:.7;color:rgba(0,0,0,.6)", Seen),
+    ];
+    all(&cases, styled);
+}
+
+/// Elements whose words are shown when something opens them, or not at all.
+#[test]
+fn elements_that_show_nothing_are_told_of() {
+    for tag in ["div popover", "div popover=manual", "rp", "meter", "progress", "math><annotation"] {
+        let name = tag.split([' ', '>']).next().unwrap();
+        let html = format!("<p>Dear Ana</p><{tag}>{WORDS}</{name}><p>Bye</p>");
+        assert_eq!((agent(&html), warned(&html)), (Unsure, false), "{html}");
+    }
+}
+
 /// Style sheets that aren't read where they are.
 #[test]
 fn a_sheet_in_an_address_or_a_drawing_is_told_of() {
@@ -104,6 +181,17 @@ fn captions_and_drawings_words_are_read() {
     assert_eq!((agent(&html), warned(&html)), (Hidden, true));
     let html = format!("<style>caption{{display:none}}</style><p>Dear Ana</p><table><caption>{WORDS}</caption><tr><td>a</td></tr></table><p>Bye</p>");
     assert_eq!((agent(&html), warned(&html)), (Hidden, true));
+}
+
+/// A box off to the left with no width of its own is as wide as there's room for, past the page's
+/// edge and onto it, when a column of `100%` is in it: what's in the other columns is on the page.
+#[test]
+fn a_wide_table_reaches_out_of_a_box_off_the_page() {
+    let off = |style: &str, held: &str| format!("<p>Dear Ana</p><div style='position:absolute;left:-9999px;{style}'>{held}</div><p>Bye</p>");
+    let wide = format!("<table width=100%><tr><td style=width:100%><br></td><td>{WORDS}</td></tr></table>");
+    for (html, told) in [(off("", &wide), Unsure), (off("width:300px", &wide), Hidden), (off("", &format!("<p>{WORDS}</p>")), Hidden)] {
+        assert_eq!((agent(&html), warned(&html)), (told, true), "{html}");
+    }
 }
 
 /// Rows and cells out of any table are nothing to a browser, nor is what a rule says of them:

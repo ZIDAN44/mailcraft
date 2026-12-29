@@ -315,7 +315,7 @@ fn the_declaration_that_counts_counts() {
         ("max-height:0;overflow:auto", Unsure),
         ("height:0;overflow:hidden;padding:20px 0", Unsure),
         ("height:0;overflow:hidden;padding:0 20px", Hidden),
-        ("height:0;overflow:hidden;min-height:20px", Seen),
+        ("height:0;overflow:hidden;min-height:200px", Seen),
         ("block-size:0;overflow:clip", Hidden),
         ("height:0;overflow:hidden;display:table", Seen),
         ("height:0;overflow:hidden;display:inline", Seen),

@@ -90,6 +90,7 @@ fn sets(name: &str) -> &'static [&'static str] {
         "animation-name" | "-webkit-animation" | "-webkit-animation-name" => &["animation"],
         "flex-grow" | "flex-basis" | "-webkit-flex" | "-webkit-flex-grow" | "-webkit-flex-basis" => &["flex"],
         "mso-hide" => &["mso-hide"],
+        "white-space" => &["white-space"],
         // (`all`'s list has every other under its own name.)
         name => EVERY.iter().position(|p| *p == name).and_then(|i| EVERY.get(i..=i)).unwrap_or(&[]),
     }
@@ -153,6 +154,7 @@ fn valued(prop: &str, value: Part<'_>) -> Option<String> {
         "position" => is(&["static", "relative", "absolute", "fixed", "sticky", "-webkit-sticky"]),
         "float" => is(&["none", "left", "right", "inline-start", "inline-end"]),
         "mso-hide" => word,
+        "white-space" => Some(wrapped(value).into()),
         "clip" | "clip-path" => set(is(&["auto", "none"]).is_none()),
         "transform" | "scale" | "translate" => set(moves(prop, value)),
         // (`set` is how those are written out again.)
@@ -169,6 +171,22 @@ fn valued(prop: &str, value: Part<'_>) -> Option<String> {
         "flex" => set(is(&["none", "initial"]).is_none()),
         "color" | "-webkit-text-fill-color" => ink(value),
         _ => None,
+    }
+}
+
+/// How `white-space` breaks lines: `nowrap`, `pre`, `pre-wrap` (at those written, and where they
+/// don't fit) or `normal`.
+fn wrapped(value: Part<'_>) -> &'static str {
+    let has = |those: &[&str]| {
+        (value.from..value.to).any(|i| matches!(value.get(i), Some(Tok::Ident(w)) if those.iter().any(|t| w.eq_ignore_ascii_case(t))))
+    };
+    let kept = has(&["pre-wrap", "pre-line", "break-spaces", "preserve", "preserve-breaks"]);
+    match has(&["nowrap"]) {
+        _ if has(&["pre"]) => "pre",
+        true if kept => "pre",
+        true => "nowrap",
+        false if kept => "pre-wrap",
+        false => "normal",
     }
 }
 
@@ -241,6 +259,9 @@ fn moves(prop: &str, value: Part<'_>) -> bool {
     }
 }
 
+/// Words less solid than this are hard to see at all.
+pub(crate) const FAINT: f32 = 0.3;
+
 /// Whether words of a colour are drawn at all: `transparent`, or `set`.
 fn ink(value: Part<'_>) -> Option<String> {
     let clear = match value.only()? {
@@ -259,7 +280,10 @@ fn ink(value: Part<'_>) -> Option<String> {
                 Some(at) => Some(inside.part(at + 1, inside.to)),
                 None => inside.listed().get(3).copied(),
             };
-            share.is_some_and(|s| matches!(number(s), Length::Px(n) if n < 0.05))
+            // (A mix of colours, or one made of another, can be of any.)
+            let plain = ["rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch", "color"];
+            let made = !matches!(value.only(), Some(Tok::Function(f)) if plain.contains(&f.as_str()));
+            made || share.is_some_and(|s| !matches!(number(s), Length::Px(n) if n >= FAINT) && s.word().is_none_or(|w| w == "none"))
         }
         _ => return None,
     };
@@ -424,12 +448,24 @@ pub(crate) fn declarations(style: &str) -> Vec<Decl> {
 
 /// The length `value` gives (as [`declarations`] says it), by what's around it.
 pub(crate) fn length_of(value: &str, by: By) -> Length {
-    length(Tokens::read(value).whole(), by, true)
+    match value.strip_suffix("px").and_then(plain) {
+        Some(px) => Length::Px(px),
+        None => length(Tokens::read(value).whole(), by, true),
+    }
+}
+
+/// `text`'s number when it's written in the plainest way, as nearly all are: a few digits, a point
+/// among them or not, a `-` before them or not. (Read by its tokens each time, every element's
+/// lengths took longer than all else about it.)
+fn plain(text: &str) -> Option<f32> {
+    let digits = text.strip_prefix('-').unwrap_or(text);
+    let few = digits.len() <= 6 && digits.starts_with(|c: char| c.is_ascii_digit()) && digits.ends_with(|c: char| c.is_ascii_digit());
+    (few && digits.bytes().all(|b| b.is_ascii_digit() || b == b'.')).then(|| text.parse().ok()).flatten()
 }
 
 /// The number `value` gives.
 pub(crate) fn number_of(value: &str) -> Length {
-    number(Tokens::read(value).whole())
+    plain(value).map_or_else(|| number(Tokens::read(value).whole()), Length::Px)
 }
 
 #[cfg(test)]
@@ -473,10 +509,14 @@ mod tests {
             ("transform:translateZ(0)", "transform:none"),
             ("transform:scale(0)", "transform:set"),
             ("transform:translateX(-9999px)", "transform:set"),
-            ("color:rgba(0, 0, 0, 0);color:bogus()", "color:set"),
+            ("color:rgba(0, 0, 0, 0);color:rgb(1, 2, 3)", "color:set"),
+            // (Of any colour, or of none at all.)
+            ("color:color-mix(in srgb, red, transparent)", "color:transparent"),
             ("color:#0000", "color:transparent"),
             ("color:rgb(1 2 3 / 0%)", "color:transparent"),
             ("background:url(https://x/it's.png);display:none", "display:none"),
+            ("white-space:pre-line;white-space:collapse nowrap", "white-space:nowrap"),
+            ("min-width:fit-content;min-height:stretch", "min-width:max-content min-height:var()"),
             ("display:none;color:red 'a\nb;opacity:0", "display:none opacity:0"),
             ("display:none);opacity:0", "opacity:0"),
             ("--x:{;};display:none", "display:none"),

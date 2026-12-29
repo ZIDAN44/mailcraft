@@ -25,7 +25,7 @@ mod selectors;
 mod tokens;
 mod work;
 pub(crate) use asks::Place;
-pub(crate) use hiding::{declarations as hiding_declarations, length_of, number_of};
+pub(crate) use hiding::{FAINT, declarations as hiding_declarations, length_of, number_of};
 pub(crate) use lengths::{By, Length};
 pub(crate) use media::{Is, for_screen, for_window};
 pub(crate) use pieces::pieces;

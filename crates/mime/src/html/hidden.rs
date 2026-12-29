@@ -13,6 +13,7 @@ use std::rc::Rc;
 
 use crate::css::hiding_declarations;
 
+mod clipped;
 mod look;
 pub(crate) use look::could_hide;
 use look::{Kind, Look, Seen};
@@ -83,6 +84,8 @@ struct Open {
     first_over: bool,
     /// It, or one it's in, holds no text to read.
     not_text: bool,
+    /// It's on lines of its own.
+    boxed: bool,
 }
 
 /// Where the text of an element that holds nothing else ends in `rest`: at its own end tag.
@@ -117,6 +120,7 @@ type Styles<'a> = HashMap<&'a str, (Rc<[crate::css::Decl]>, bool)>;
 fn scan<'a>(html: &'a str, mso_hide_hides: bool, mut each: impl FnMut(Piece<'a>)) {
     let mut open: Vec<Open> = Vec::new();
     let mut styles = Styles::new();
+    let mut boxes = clipped::Boxes::default();
     let mut rest = html;
     while !rest.is_empty() {
         let raw = open.last().filter(|o| RAW_TEXT.contains(&o.name.as_str())).map(|o| raw_end(rest, &o.name));
@@ -126,7 +130,10 @@ fn scan<'a>(html: &'a str, mso_hide_hides: bool, mut each: impl FnMut(Piece<'a>)
                 let line = o.lines.and_then(|l| open.get(l)).filter(|l| !l.first_over);
                 o.look.text().max(line.map_or(Seen::Shown, |l| l.look.first_line()))
             };
-            let seen = open.last().map_or(Seen::Shown, of);
+            let mut seen = open.last().map_or(Seen::Shown, of);
+            if open.last().is_some_and(|o| !o.not_text && !o.look.absent && boxes.cuts(text, &o.look)) {
+                seen = seen.max(Seen::Unsure);
+            }
             each(if open.last().is_some_and(|o| o.not_text) { Piece::Other(text) } else { Piece::Text { text, seen } });
         }
         if after.is_empty() {
@@ -149,6 +156,10 @@ fn scan<'a>(html: &'a str, mso_hide_hides: bool, mut each: impl FnMut(Piece<'a>)
             each(Piece::Tag { tag, seen: open.last().map_or(Seen::Shown, |o| o.look.seen()) });
             let name = tag_name(name);
             if let Some(at) = open.iter().rposition(|o| o.name == name) {
+                boxes.ends(at);
+                if open.get(at).is_some_and(|o| o.boxed) {
+                    boxes.line_ends();
+                }
                 open.truncate(at);
             }
             continue;
@@ -174,15 +185,23 @@ fn scan<'a>(html: &'a str, mso_hide_hides: bool, mut each: impl FnMut(Piece<'a>)
         let not_text = holder.is_some_and(|o| o.not_text) || NOT_TEXT.contains(&name.as_str());
         // What's after a line's end, or after a box of its own, isn't on the first line.
         let boxed = matches!(look.kind, Kind::Block | Kind::Table) && !look.beside && !flexed;
+        let own_line = !look.absent && boxed && !matches!(name.as_str(), "td" | "th");
         let ends_line = !look.absent && (name == "br" || boxed);
         if let Some(line) = around.filter(|_| ends_line).and_then(|l| open.get_mut(l)) {
             line.first_over = true;
         }
-        if crate::html::void(&name) || tag.trim_end().ends_with('/') || open.len() >= DEPTH_MAX {
+        let holds = !(crate::html::void(&name) || tag.trim_end().ends_with('/') || open.len() >= DEPTH_MAX);
+        if name == "br" {
+            boxes.breaks(look.line());
+        }
+        if !look.absent {
+            boxes.starts(holds.then_some(open.len()), &look, own_line);
+        }
+        if !holds {
             continue;
         }
         let lines = if matches!(look.kind, Kind::Inline | Kind::Contents) { around } else { Some(open.len()) };
-        open.push(Open { name, look, lines, first_over: false, not_text });
+        open.push(Open { name, look, lines, first_over: false, not_text, boxed: own_line });
     }
 }
 
@@ -334,7 +353,7 @@ mod tests {
             assert_eq!(hidden_text(&html), None, "{wrapper}");
             let seen = without_hidden(&html, true);
             // (Some of it is cut off there, at the box's end.)
-            let cut = wrapper.contains("1%");
+            let cut = wrapper.contains("1%") || wrapper.contains("1.5em");
             assert!(seen.words == 0 && seen.unsure == cut && seen.html.contains(LONG), "{wrapper}: {seen:?}");
         }
         for wrapper in [
