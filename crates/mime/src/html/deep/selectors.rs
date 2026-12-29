@@ -37,10 +37,12 @@ struct There {
     around: f64,
 }
 
-/// A message's elements, and the most there are in one.
+/// A message's elements, as much as there is to look at to find a class among theirs, and the
+/// most there are in one.
 #[derive(Clone, Copy, Default)]
 struct All {
     elements: usize,
+    classes: usize,
     beside: usize,
 }
 
@@ -179,10 +181,12 @@ fn count(html: &str, there: &mut HashMap<&str, There>) -> All {
             names.extend(lower.split_whitespace().filter_map(|c| classes.get(c)).copied());
         }
         let holder = open.innermost();
-        let around = (1 + class.len() / CLASSES).saturating_add(holder.as_ref().map_or(0, |e| e.around));
+        let own = 1 + class.len() / CLASSES;
+        let around = own.saturating_add(holder.as_ref().map_or(0, |e| e.around));
         let holds = holder.map_or(&mut outermost, |e| &mut e.holds);
         *holds += 1;
         all.elements += 1;
+        all.classes = all.classes.saturating_add(own);
         all.beside = all.beside.max(*holds);
         for n in names.get(from..).unwrap_or_default() {
             if let Some(t) = those.get_mut(*n) {
@@ -215,13 +219,15 @@ fn asked(selector: &[Part], sets: usize, there: &HashMap<&str, There>, all: All)
     let counted = |p: &Part| if p.counts { all.beside as f64 } else { 1.0 };
     let Some((last, around)) = selector.split_last() else { return 0.0 };
     let here = of(last);
+    // (One that's nowhere is looked for in each all the same.)
+    let looked = if last.name.starts_with('.') { all.classes } else { all.elements } as f64;
     if here.all == 0 {
-        return all.elements as f64;
+        return looked;
     }
     let mut times: HashMap<&str, usize> = HashMap::new();
     let mut ways = here.all as f64;
     let each = here.around / ways;
-    let mut asked = all.elements as f64 + ways * counted(last) + ways * sets as f64 / 4.0;
+    let mut asked = looked + ways * counted(last) + ways * sets as f64 / 4.0;
     // From the element out: once a part is nowhere, no other is tried.
     for part in around.iter().rev() {
         asked += ways * if part.right_around { 1.0 } else { each } * counted(part);

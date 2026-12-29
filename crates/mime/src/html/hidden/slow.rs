@@ -57,6 +57,15 @@ fn a_message_made_to_be_slow_is_read_soon() {
     assert!(late.is_empty(), "{late:#?}");
 }
 
+/// A class no element has is looked for among each one's all the same.
+#[test]
+fn a_class_thats_nowhere_is_counted() {
+    let classes = |n: usize| (0..n).map(|i| format!("c{i} ")).collect::<String>();
+    let sheet = rules(500, |i| (0..50).map(|l| format!(".k{}", i * 50 + l)).collect::<Vec<_>>().join(",") + "{color:red}");
+    let slow = |n: usize| crate::html::slow_sheets(&format!("{sheet}<div class='{}'>x</div>", classes(n)));
+    assert_eq!((slow(20_000), slow(20)), (true, false));
+}
+
 /// Elements left open past what's gone through keep how their words look.
 #[test]
 fn what_is_left_open_keeps_its_looks() {
