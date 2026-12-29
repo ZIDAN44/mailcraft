@@ -12,6 +12,8 @@ struct Window {
     time: f64,
     builder: Option<egui::ViewportBuilder>,
     texts: Vec<Drawn>,
+    /// What's filled: a scroll bar's handle among them.
+    filled: Vec<egui::Rect>,
     size: egui::Vec2,
     events: Vec<Event>,
     close: bool,
@@ -41,6 +43,8 @@ fn window() -> Rc<RefCell<Window>> {
         out.textures_delta.clear();
         let mut w = held.borrow_mut();
         w.texts = texts_in(&out.shapes);
+        w.filled =
+            out.shapes.iter().filter_map(|c| if let egui::Shape::Rect(r) = &c.shape { (r.fill.a() > 0).then_some(r.rect) } else { None }).collect();
         for c in out.viewport_output.into_values().flat_map(|v| v.commands) {
             if let egui::ViewportCommand::InnerSize(size) = c {
                 w.size = size;
@@ -172,4 +176,29 @@ fn another_ask_leaves_the_buttons_where_they_are() {
     assert_eq!(at(&own, "Allow"), Some(before));
     let more = at(&own, "1 more waiting").expect("said");
     assert!(more.top() >= before.bottom() && more.bottom() < own.borrow().size.y, "in sight under them: {more:?}");
+}
+
+/// A long question's words ran right up to its scroll bar: the bar has room of its own beside
+/// them, in Details too.
+#[test]
+fn a_long_questions_words_keep_clear_of_its_scroll_bar() {
+    let own = window();
+    let mut a = asking("agents-long-question");
+    let ctx = egui::Context::default();
+    ctx.set_embed_viewports(false);
+    let guests = (0..120).map(|n| format!("guest{n}@example.org")).collect::<Vec<_>>().join(", ");
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({"to": guests, "subject": "Plans", "body": "Hi"}));
+    let AgentAnswer::Asking(_) = a.agent_request("engine.execute", &json!({"command": "compose.send"})) else { panic!("asked") };
+    // (Over half a second: the bar eases in.)
+    for i in 0..30 {
+        own.borrow_mut().time = 10.0 + f64::from(i) / 60.0;
+        minimized(&ctx, &mut a);
+    }
+    let w = own.borrow();
+    let text = w.texts.iter().filter(|d| d.text.contains("guest1@")).max_by(|a, b| a.ink.right().total_cmp(&b.ink.right())).expect("its words");
+    // The handle: narrow, tall and right of the middle.
+    let bar = w.filled.iter().find(|r| (1.0..12.0).contains(&r.width()) && r.height() > 20.0 && r.left() > w.size.x / 2.0).expect("a scroll bar");
+    assert!(bar.left() - text.ink.right() >= 4.0, "{:?} against {bar:?}", text.ink);
+    assert!(w.size.x - bar.right() <= 24.0, "at the window's edge: {bar:?} in {:?}", w.size);
 }

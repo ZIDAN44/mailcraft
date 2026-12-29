@@ -77,6 +77,7 @@ on GitHub.
 ### Fixed
 
 - A password an AI agent gives as it adds, checks or changes an account is no longer shown in the question MailCraft asks you: it says that there is one. Nor is one inside an address (`https://name:password@server`), there or in what agents asked lately in **File › Info**.
+- In a long question from an AI agent, the words keep clear of the scroll bar: they ran right up to it (#255).
 - The windows that add an account and change its settings stay as wide as they are when no encryption is chosen for a server: they grew in most languages.
 - A file with a very long name keeps its ending when it's attached, saved or opened: it was cut off, and with it what the file opens in.
 - In the browser, on a site that signs people in itself, someone signing in after another person on the same browser no longer finds that person's account there, asking for their password with their mail kept: it's removed with everything it kept in the browser. Only an account the site added goes: one added by hand stays, on the site's own server too (#457).

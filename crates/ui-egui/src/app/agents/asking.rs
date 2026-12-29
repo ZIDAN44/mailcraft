@@ -121,8 +121,14 @@ impl MailApp {
         let mut hidden = 0.0;
         let mut scrolled = |ui: &mut Ui, id: &str, add: &mut dyn FnMut(&mut Ui)| {
             let most = crate::sizes::SCROLLED_MAX_H;
-            let out = egui::ScrollArea::vertical().id_salt((id, ask.ticket)).max_height(most).min_scrolled_height(0.0).show(ui, |ui| add(ui));
-            hidden += (out.content_size.y.min(most) - out.inner_rect.height()).max(0.0);
+            ui.scope(|ui| {
+                // Its scroll bar beside the words, at the window's edge: floating, it was drawn
+                // against them (issue #255).
+                crate::theme::solid_scroll_bars(ui);
+                let area = egui::ScrollArea::vertical().id_salt((id, ask.ticket)).auto_shrink([false, true]);
+                let out = area.max_height(most).min_scrolled_height(0.0).show(ui, |ui| add(ui));
+                hidden += (out.content_size.y.min(most) - out.inner_rect.height()).max(0.0);
+            });
         };
         scrolled(ui, "agent-ask-about", &mut |ui| {
             for line in &ask.about {
