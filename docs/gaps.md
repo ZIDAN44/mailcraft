@@ -227,14 +227,14 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   A Microsoft 365 message not downloaded yet doesn't say which message it answers (`inReplyTo`,
   `references`).
   Words a message hides from its reader are left out of what agents read, but not those it only
-  makes hard to see, in the colour of what's behind them.
+  makes hard to see, in the colour of what's behind them or with something else over them.
 - **Workaround:** Open MailCraft for an agent to run commands; open a folder to download its
   mail, and show a colleague's weeks in **Calendar**.
 - **Cause:** Only the open window asks you about a command, so nothing runs while it's closed; and
-  what reads for an agent asks nothing of a server. Colours are told apart where text is drawn, not
-  where it's read. Microsoft 365 lists what a message answers only with all of its header, which
-  makes a folder's list slow enough to fail, and refuses to give it alone beside a folder's changes;
-  a request for each message would slow every sync.
+  what reads for an agent asks nothing of a server. Colours, and what's over what, are told where
+  text is drawn, not where it's read. Microsoft 365 lists what a message answers only with all of
+  its header, which makes a folder's list slow enough to fail, and refuses to give it alone beside
+  a folder's changes; a request for each message would slow every sync.
 - **Impact:** An organisation's profile can turn agents off, let them only read, or have every
   command asked about, but can't let them reach only some accounts (its own domain's): which
   accounts agents read is each person's choice.

@@ -126,13 +126,20 @@ impl Nesting {
     }
 }
 
-/// An element as a selector is asked of it.
-pub(super) fn element(n: &Node) -> crate::css::El {
+/// An element as a selector is asked of it, with `every` class it has or the first of them.
+pub(super) fn element(n: &Node, every: bool) -> crate::css::El {
+    let classes = || n.attr("class").unwrap_or("");
     crate::css::El {
         tag: n.tag.clone(),
         id: n.attr("id").map(str::to_string),
-        classes: n.attr("class").map(|c| c.split_whitespace().take(16).map(str::to_string).collect()).unwrap_or_default(),
-        met: Vec::new(),
+        classes: match every {
+            true => {
+                let mut had = std::collections::HashSet::new();
+                classes().split_ascii_whitespace().map(str::to_ascii_lowercase).filter(|c| had.insert(c.clone())).collect()
+            }
+            false => classes().split_whitespace().take(16).map(str::to_string).collect(),
+        },
+        met: 0,
     }
 }
 
@@ -146,15 +153,21 @@ pub(super) struct Family {
 
 /// Whether what's shown under `n` can be hidden in a browser, by an element it ends elsewhere
 /// than here: one that hides what's in it, by its own style or by a rule of `sheet`; or one in
-/// something hidden, which can show what's in it again. `hidden`: `n` is in one that hides.
+/// something hidden, which can show what's in it again; or by a cell or a row out of any table,
+/// which is no element to a browser. `hidden`: `n` is in one that hides.
 pub(super) fn crossed_hides(n: &Node, sheet: Option<&crate::css::Sheet>, hidden: bool, depth: usize) -> bool {
-    let hides =
-        |n: &Node| n.attr("hidden").is_some() || n.attr("style").is_some_and(|s| crate::html::hidden::could_hide(&crate::css::declarations_read(s)));
+    let part = |tag: &str| matches!(tag, "tr" | "td" | "th" | "tbody" | "thead" | "tfoot" | "caption");
+    // (One in such a row is none either.)
+    let astray = !(part(&n.tag) || n.tag == "table") || (part(&n.tag) && n.crossed);
+    let hides = |n: &Node| {
+        n.attr("hidden").is_some() || n.attr("style").is_some_and(|s| crate::html::hidden::could_hide(&crate::css::hiding_declarations(s)))
+    };
     depth <= MAX_OPEN + 2
         && n.kids.iter().any(|k| {
             let Kid::El(n) = k else { return false };
             let hidden = hidden || hides(n);
-            (n.crossed && (hidden || sheet.is_some_and(|s| s.may_hide_in(&element(n))))) || crossed_hides(n, sheet, hidden, depth + 1)
+            let crossed = n.crossed || (astray && part(&n.tag));
+            (crossed && (hidden || sheet.is_some_and(|s| s.may_hide_in(&element(n, true))))) || crossed_hides(n, sheet, hidden, depth + 1)
         })
 }
 
@@ -165,6 +178,15 @@ fn heading(tag: &str) -> bool {
 /// What stays in the `<head>` when a message writes none.
 fn heads(tag: &str) -> bool {
     matches!(tag, "meta" | "link" | "style" | "script" | "title" | "base" | "template" | "basefont" | "bgsound")
+}
+
+/// Whether `n` is a `<noscript>` with nothing but what a `<head>` holds.
+fn for_head(n: &Node) -> bool {
+    let holds = |k: &Kid| match k {
+        Kid::Text(t) => t.trim().is_empty(),
+        Kid::El(e) => matches!(e.tag.as_str(), "meta" | "link" | "style" | "basefont" | "bgsound"),
+    };
+    n.tag == "noscript" && n.kids.iter().all(holds)
 }
 
 /// The page as it's put together.
@@ -195,7 +217,7 @@ impl Page {
                     }
                     self.take(kids);
                 }
-                Kid::El(n) if !self.in_body && heads(&n.tag) => self.head.kids.push(Kid::El(n)),
+                Kid::El(n) if !self.in_body && (heads(&n.tag) || for_head(&n)) => self.head.kids.push(Kid::El(n)),
                 Kid::Text(t) if !self.in_body && t.trim().is_empty() => {}
                 kid => {
                     self.in_body = true;
@@ -217,6 +239,10 @@ pub(super) fn settled(mut root: Node) -> Node {
     root
 }
 
+fn unshown(tag: &str) -> bool {
+    matches!(tag, "style" | "script" | "template")
+}
+
 /// The rows right in a table put in a `<tbody>`, those one after another in the same.
 fn rows_in_bodies(n: &mut Node, depth: usize) {
     if depth > MAX_OPEN {
@@ -233,7 +259,10 @@ fn rows_in_bodies(n: &mut Node, depth: usize) {
                 open = true;
             }
             match kids.last_mut() {
-                Some(Kid::El(body)) if open && (row || matches!(kid, Kid::Text(_))) => body.kids.push(kid),
+                // (What isn't shown is left where it is.)
+                Some(Kid::El(body)) if open && (row || matches!(&kid, Kid::Text(_)) || matches!(&kid, Kid::El(e) if unshown(&e.tag))) => {
+                    body.kids.push(kid)
+                }
                 _ => {
                     open = false;
                     kids.push(kid);
@@ -245,6 +274,27 @@ fn rows_in_bodies(n: &mut Node, depth: usize) {
     for k in &mut n.kids {
         if let Kid::El(e) = k {
             rows_in_bodies(e, depth + 1);
+        }
+    }
+}
+
+/// The style sheets in the page under `n`, each with whether it's for the screen: not those a
+/// `<template>` holds.
+pub(super) fn sheets(n: &Node, found: &mut Vec<(String, crate::css::Is)>, depth: usize) {
+    if depth > MAX_OPEN + 2 || n.tag == "template" {
+        return;
+    }
+    if n.tag == "style" {
+        let text: String = n.kids.iter().filter_map(|k| if let Kid::Text(t) = k { Some(t.as_str()) } else { None }).collect();
+        // One of another kind is none to browsers, and one to the window.
+        let css = n.attr("type").is_none_or(|t| t.is_empty() || t.eq_ignore_ascii_case("text/css"));
+        let is = crate::css::for_screen(n.attr("media").unwrap_or(""));
+        found.push((text, if css { is } else { is.min(crate::css::Is::Unsure) }));
+        return;
+    }
+    for k in &n.kids {
+        if let Kid::El(e) = k {
+            sheets(e, found, depth + 1);
         }
     }
 }

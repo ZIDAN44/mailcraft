@@ -1,0 +1,523 @@
+//! How what's in an element looks: whether its reader sees it, as far as can be told from the
+//! element's own style and from what it's in.
+
+use crate::css::{By, Decl, Length, length_of, number_of, pick};
+
+/// Text moved this far left or up, in pixels, is off the page.
+const OFF_PAGE: f32 = 500.0;
+/// Moved this far the other way, it's likely to be.
+const FAR_RIGHT: f32 = 1024.0;
+/// Text smaller than this can't be seen, nor in a box with less room.
+const SMALL: f32 = 2.0;
+/// The widest and narrowest what shares (`50%`) are of is taken to be.
+const WHOLE: (f32, f32) = (0.0, 1024.0);
+/// As far as a length that can't be told may go.
+const ANY: f32 = 1e6;
+
+/// Whether something is seen.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Seen {
+    #[default]
+    Shown,
+    /// It can't be told: for an AI agent, given and said to be.
+    Unsure,
+    /// It can't be told for sure, and is hidden as far as the message's reader is warned.
+    Doubted,
+    Hidden,
+}
+
+/// How an element is laid out, as far as it matters here.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Kind {
+    /// In a line of text: it has no size of its own.
+    Inline,
+    InlineBlock,
+    #[default]
+    Block,
+    /// A table or a part of one: it grows to what's in it.
+    Table,
+    /// It's as if it weren't there, but for what's in it.
+    Contents,
+}
+
+/// From the least it can be to the most.
+type Range = (f32, f32);
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Look {
+    /// It takes no place on the page at all, nor does anything in it.
+    pub(super) absent: bool,
+    /// It hides all it holds, whatever that says of itself.
+    gone: Seen,
+    opacity: f32,
+    /// `visibility: hidden` here, its own or inherited: an element in it can be visible again.
+    invisible: Seen,
+    /// The size of its text. It's inherited until something sets its own: a template sets
+    /// `font-size: 0` on its columns, to close the gaps between them, and a size on the text in
+    /// them (issue #47: every word of a shipping notice was taken for hidden).
+    size: Range,
+    /// Its text is too small to see as a size is read elsewhere here, a share being of 16 pixels.
+    tiny: bool,
+    /// How far its first line starts from its edge (inherited).
+    indent: Range,
+    /// Off the page, or in a box with no room: something in it can be placed elsewhere.
+    moved: Seen,
+    /// In something shown when the reader opens it, or in place of what can't be played.
+    folded: Seen,
+    /// The same, around the nearest `<details>`: its `<summary>` is shown.
+    folded_outside: Seen,
+    /// Its text is drawn in no colour.
+    clear: bool,
+    clear_fill: Option<bool>,
+    pub(super) kind: Kind,
+    /// What's in it is each in a box of its own (`display: flex`).
+    pub(super) flexes: bool,
+    /// It's beside the lines of what it's in, not between them.
+    pub(super) beside: bool,
+}
+
+impl Default for Look {
+    fn default() -> Look {
+        Look {
+            absent: false,
+            gone: Seen::Shown,
+            opacity: 1.0,
+            invisible: Seen::Shown,
+            size: (16.0, 16.0),
+            tiny: false,
+            indent: (0.0, 0.0),
+            moved: Seen::Shown,
+            folded: Seen::Shown,
+            folded_outside: Seen::Shown,
+            clear: false,
+            clear_fill: None,
+            kind: Kind::Block,
+            flexes: false,
+            beside: false,
+        }
+    }
+}
+
+/// How an element is laid out when nothing says.
+fn usual(name: &str) -> Kind {
+    match name {
+        "table" | "tbody" | "thead" | "tfoot" | "tr" | "td" | "th" | "caption" | "col" | "colgroup" => Kind::Table,
+        "img" | "input" | "button" | "textarea" | "select" | "object" | "video" | "audio" | "canvas" | "iframe" | "meter" | "progress" => {
+            Kind::InlineBlock
+        }
+        "html" | "body" | "address" | "article" | "aside" | "blockquote" | "center" | "dd" | "details" | "dialog" | "dir" | "div" | "dl" | "dt"
+        | "fieldset" | "figcaption" | "figure" | "footer" | "form" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "header" | "hgroup" | "hr"
+        | "legend" | "li" | "listing" | "main" | "marquee" | "menu" | "nav" | "ol" | "optgroup" | "option" | "p" | "plaintext" | "pre" | "search"
+        | "section" | "summary" | "ul" | "xmp" => Kind::Block,
+        _ => Kind::Inline,
+    }
+}
+
+/// A declared value that leaves a property as if it weren't declared, for one not inherited.
+fn none(value: &str) -> bool {
+    matches!(value, "initial" | "unset" | "revert" | "auto")
+}
+
+/// `value`'s length in `size`d text, a share of it one of `whole`; between any when it can't be
+/// told.
+fn range(value: &str, size: Range, whole: Range) -> Range {
+    let of = |em, whole| length_of(value, By { em, whole });
+    match (of(size.0, whole.0), of(size.1, whole.1)) {
+        (Length::Px(a), Length::Px(b)) => (a.min(b), a.max(b)),
+        _ => (-ANY, ANY),
+    }
+}
+
+/// Whether text is moved off the page, `by` so far to the left or up.
+fn off_page(by: Range) -> Seen {
+    match by {
+        (_, most) if most <= -OFF_PAGE => Seen::Hidden,
+        (least, most) if least <= -OFF_PAGE || most >= FAR_RIGHT => Seen::Unsure,
+        _ => Seen::Shown,
+    }
+}
+
+/// How big `<font size="…">` makes text, as a browser reads it: digits, a sign before them or not.
+fn font_attr(value: &str) -> Option<f32> {
+    let value = value.trim_start();
+    let digits = value.strip_prefix(['+', '-']).unwrap_or(value);
+    let end = digits.find(|c: char| !c.is_ascii_digit()).unwrap_or(digits.len());
+    crate::layout::font_attr_px(value.get(..value.len() - digits.len() + end)?)
+}
+
+/// Whether an element has the attribute `name`, whatever it says: looked for with the quoted
+/// values left out.
+fn has(tag: &str, name: &str) -> bool {
+    if !tag.contains(|c: char| c.is_whitespace() || c == '/') {
+        return false;
+    }
+    let mut names = String::with_capacity(tag.len());
+    let mut quote = None;
+    for c in tag.chars() {
+        match (quote, c) {
+            (Some(q), c) if c == q => quote = None,
+            (Some(_), _) => {}
+            (None, '"' | '\'') => quote = Some(c),
+            (None, c) => names.push(c.to_ascii_lowercase()),
+        }
+    }
+    names.split(|c: char| c.is_whitespace() || c == '/').skip(1).any(|a| a.split('=').next() == Some(name))
+}
+
+/// An element's own style.
+struct Own<'d>(&'d [Decl]);
+
+impl<'d> Own<'d> {
+    fn get(&self, prop: &str) -> Option<&'d str> {
+        pick(self.0, prop)
+    }
+
+    /// The same, `None` when it says nothing of its own.
+    fn set(&self, prop: &str) -> Option<&'d str> {
+        self.get(prop).filter(|v| !none(v))
+    }
+
+    /// Whether a side of a box (`width`, `height`) leaves what's in it no room: under two pixels.
+    /// Not a share of what's around it (`width: 1%`).
+    fn small(&self, side: &str, size: Range) -> Seen {
+        let long = |prop: &str| {
+            let v = self.set(prop)?;
+            let Some(share) = v.strip_suffix('%') else { return Some(range(v, size, (100.0, WHOLE.1))) };
+            // (Nothing of what's as high as what's in it is as high as that.)
+            share.trim().parse::<f32>().ok().filter(|n| *n <= 0.0).map(|_| if side == "height" { (0.0, SMALL) } else { (0.0, 0.0) })
+        };
+        let least = long(&format!("min-{side}")).unwrap_or((0.0, 0.0));
+        if least.0 >= SMALL {
+            return Seen::Shown;
+        }
+        let one = |prop: &str| match long(prop) {
+            Some((_, most)) if most < SMALL => Seen::Hidden,
+            Some((least, most)) if least <= 0.0 && most <= SMALL => Seen::Doubted,
+            Some((least, _)) if least < SMALL => Seen::Unsure,
+            _ => Seen::Shown,
+        };
+        let small = one(&format!("max-{side}")).max(one(side));
+        if least.1 >= SMALL { small.min(Seen::Unsure) } else { small }
+    }
+
+    /// Whether its size leaves its text no room, its overflow hidden.
+    fn no_room(&self, size: Range) -> Seen {
+        let clips = |axis: &str| match self.get(axis) {
+            None | Some("visible" | "initial" | "unset" | "revert") => None,
+            Some("hidden" | "clip") => Some(Seen::Hidden),
+            // It can be scrolled to, in a box that has any size.
+            _ => Some(Seen::Unsure),
+        };
+        let (x, y) = match (clips("overflow-x"), clips("overflow-y")) {
+            (None, None) => return Seen::Shown,
+            // One that's hidden has the other scroll.
+            (x, y) => (x.unwrap_or(Seen::Unsure), y.unwrap_or(Seen::Unsure)),
+        };
+        let padded = |one: &str, other: &str| {
+            let of = |side: &str| self.set(&format!("padding-{side}")).map_or(0.0, |v| range(v, size, WHOLE).1);
+            of(one) + of(other) >= SMALL
+        };
+        let mut high = self.small("height", size);
+        // (A number alone is that many times its text's size.)
+        let line = |v: &str| if let Length::Px(times) = number_of(v) { times * size.1 } else { range(v, size, size).1 };
+        if high == Seen::Shown && y == Seen::Hidden && self.set("line-height").is_some_and(|v| line(v) < SMALL) {
+            high = Seen::Unsure;
+        }
+        let mut wide = self.small("width", size);
+        // Its padding is room too.
+        if padded("top", "bottom") {
+            high = high.min(Seen::Doubted);
+        }
+        if padded("left", "right") {
+            wide = wide.min(Seen::Doubted);
+        }
+        let room = x.min(wide).max(y.min(high));
+        if self.get("flex") == Some("set") { room.min(Seen::Doubted) } else { room }
+    }
+
+    /// Whether its own place puts it off the page: `left: -9999px`.
+    fn off_page(&self, placed: bool, size: Range) -> Seen {
+        let by = |prop: &str| self.set(prop).map_or((0.0, 0.0), |v| range(v, size, WHOLE));
+        // (A page goes down as far as what's on it.)
+        let up = |prop: &str| off_page((by(prop).0, by(prop).1.min(0.0)));
+        let margins = off_page(by("margin-left")).max(up("margin-top")).min(Seen::Unsure);
+        if !placed {
+            return margins;
+        }
+        let back = |prop: &str| {
+            let (least, most) = by(prop);
+            off_page((-most, -least)).min(Seen::Unsure)
+        };
+        off_page(by("left")).max(up("top")).max(back("right")).max(back("bottom")).max(margins)
+    }
+
+    /// Whether it could be back on the page, in something off it.
+    fn comes_back(&self, size: Range) -> bool {
+        let far = |prop: &str| self.set(prop).is_some_and(|v| range(v, size, WHOLE).1 >= OFF_PAGE);
+        self.get("transform") == Some("set") || ["left", "top", "margin-left", "margin-top"].into_iter().any(far)
+    }
+}
+
+impl Look {
+    /// How what's in an element looks, `self` being how what's around it does: its opening `tag`,
+    /// its `name` and its own style's `decls` (`mso_hide`: hidden from Outlook counts).
+    pub(super) fn within(&self, tag: &str, name: &str, decls: &[Decl], mso_hide: bool) -> Look {
+        let mut me = Look { beside: false, ..*self };
+        let own = Own(decls);
+        let hidden = has(tag, "hidden");
+        // `hidden` is a `display: none` any other takes the place of.
+        let display = own.get("display");
+        let (kind, gone) = match display {
+            Some("none") => (Kind::Contents, Seen::Hidden),
+            None | Some("revert") if hidden => (Kind::Contents, Seen::Hidden),
+            None | Some("revert") => (usual(name), Seen::Shown),
+            Some("initial" | "unset" | "inline") => (Kind::Inline, Seen::Shown),
+            Some("inherit") => (self.kind, Seen::Shown),
+            Some("contents") => (Kind::Contents, Seen::Shown),
+            Some("inline-block" | "inline-flex") => (Kind::InlineBlock, Seen::Shown),
+            Some("table" | "inline-table") => (Kind::Table, Seen::Shown),
+            Some("block" | "flex") => (Kind::Block, Seen::Shown),
+            _ => (usual(name), Seen::Unsure),
+        };
+        me.absent |= gone == Seen::Hidden;
+        me.gone = me.gone.max(gone);
+        if mso_hide && own.get("mso-hide") == Some("all") {
+            me.gone = Seen::Hidden;
+        }
+        let position = own.get("position");
+        me.beside = matches!(position, Some("absolute" | "fixed" | "var()" | "inherit")) || own.set("float").is_some_and(|f| f != "none");
+        me.kind = match kind {
+            Kind::Inline if me.beside || self.flexes => Kind::Block,
+            // A cell on its own there is no part of a table.
+            Kind::Table if self.flexes && name != "table" && display != Some("table") => Kind::Block,
+            kind => kind,
+        };
+        me.flexes = match display {
+            Some("flex" | "inline-flex") => true,
+            Some("inherit" | "contents") => self.flexes,
+            _ => false,
+        };
+        me.folds(tag, name);
+        me.sized(tag, name, &own);
+        // (A cell laid out as something else has a box around it that isn't written.)
+        if usual(name) == Kind::Table && kind != Kind::Table && off_page(me.indent).max(off_page(self.indent)) != Seen::Shown {
+            me.gone = me.gone.max(Seen::Unsure);
+        }
+        me.inked(tag, name, &own);
+        me.invisible = match own.get("visibility") {
+            Some("hidden" | "collapse") => Seen::Hidden,
+            Some("visible" | "initial") => Seen::Shown,
+            None | Some("inherit" | "unset" | "revert") => me.invisible,
+            _ => Seen::Unsure,
+        };
+        if me.kind == Kind::Contents || decls.is_empty() {
+            return me;
+        }
+        match own.set("opacity").map(number_of) {
+            None => {}
+            Some(Length::Px(n)) => me.opacity *= n.clamp(0.0, 1.0),
+            Some(_) => me.gone = me.gone.max(Seen::Unsure),
+        }
+        if me.opacity < 0.05 {
+            me.gone = Seen::Hidden;
+        }
+        let set = |prop: &str| matches!(own.get(prop), Some("set" | "var()"));
+        let boxed = me.kind != Kind::Inline;
+        if set("clip-path")
+            || set("filter")
+            || set("mask")
+            || set("zoom")
+            || (set("clip") && me.beside)
+            || (boxed && (set("transform") || set("scale") || set("translate") || own.get("content-visibility") == Some("hidden")))
+        {
+            me.gone = me.gone.max(Seen::Unsure);
+        }
+        let placed = !matches!(position, None | Some("static" | "sticky" | "-webkit-sticky" | "initial" | "unset" | "revert"));
+        // Placed by itself, it isn't cut off with what it's in, nor moved with it for sure.
+        if matches!(position, Some("absolute" | "fixed" | "var()" | "inherit")) || own.comes_back(me.size) {
+            me.moved = me.moved.min(Seen::Doubted);
+        }
+        me.moved = me.moved.max(own.off_page(placed, me.size));
+        if matches!(me.kind, Kind::Block | Kind::InlineBlock) {
+            // (A cell stays one on a page that doesn't say it follows the standard, and grows.)
+            let most = if usual(name) == Kind::Table { Seen::Doubted } else { Seen::Hidden };
+            me.moved = me.moved.max(own.no_room(me.size).min(most));
+        }
+        me
+    }
+
+    /// What's shown once the reader opens it, or never where it isn't needed: MailCraft's window
+    /// shows it all.
+    fn folds(&mut self, tag: &str, name: &str) {
+        match name {
+            "summary" => self.folded = self.folded_outside,
+            "details" | "dialog" if !has(tag, "open") => {
+                self.folded_outside = self.folded;
+                self.folded = Seen::Unsure;
+            }
+            "details" => self.folded_outside = self.folded,
+            "title" | "datalist" | "select" | "video" | "audio" | "canvas" | "object" | "iframe" | "noembed" | "noframes" => {
+                self.folded = Seen::Unsure;
+            }
+            _ => {}
+        }
+    }
+
+    /// The size of its text, and how far its first line starts from its edge.
+    fn sized(&mut self, tag: &str, name: &str, own: &Own<'_>) {
+        let around = self.size;
+        let mut set = |size: Range| {
+            self.size = size;
+            // (As the layout has it, where a share is one of 16 pixels.)
+            self.tiny &= size.0 < SMALL;
+        };
+        match own.get("font-size") {
+            Some("inherit" | "unset") => {}
+            None | Some("revert") => match name {
+                "font" if own.get("font-size").is_none() => {
+                    if let Some(px) = crate::html::tag_attr(tag, "size").and_then(font_attr) {
+                        set((px, px));
+                    }
+                }
+                // Theirs, whatever is around them.
+                "button" | "textarea" | "select" | "input" => set((13.0, 13.0)),
+                // A page that doesn't say it follows the standard starts again in a table.
+                "table" if around.0 < SMALL => self.size.1 = around.1.max(16.0),
+                _ => {}
+            },
+            Some(v) => {
+                let px = |v: &str| {
+                    Some(match v {
+                        "xx-small" => 9.0,
+                        "x-small" => 10.0,
+                        "small" => 13.0,
+                        "medium" | "initial" => 16.0,
+                        "large" => 18.0,
+                        "x-large" => 24.0,
+                        "xx-large" => 32.0,
+                        "xxx-large" => 48.0,
+                        _ => return None,
+                    })
+                };
+                match (px(v), v) {
+                    (Some(px), _) => set((px, px)),
+                    (_, "smaller") => set((around.0 / 1.2, around.1 / 1.2)),
+                    (_, "larger") => set((around.0 * 1.2, around.1 * 1.2)),
+                    _ => {
+                        let mut size = range(v, around, around);
+                        size = (size.0.max(0.0), size.1.max(0.0));
+                        let here = crate::layout::font_px(v);
+                        // Where a share is one of 16 pixels, it can be seen.
+                        if size.1 < SMALL && here.is_some_and(|px| px >= SMALL) {
+                            size.1 = SMALL;
+                        }
+                        set(size);
+                        let nothing = v.trim_end_matches(|c: char| c.is_ascii_alphabetic() || c == '%').parse::<f32>().is_ok_and(|n| n <= 0.0);
+                        if nothing || size.1 < SMALL {
+                            self.tiny = true;
+                        } else if let Some(px) = here {
+                            self.tiny = px < SMALL && size.0 < SMALL;
+                        }
+                    }
+                }
+            }
+        }
+        match own.get("text-indent") {
+            Some("initial") => self.indent = (0.0, 0.0),
+            // These start with none, whatever is around them.
+            None | Some("revert") if matches!(name, "table" | "button" | "textarea" | "select" | "input") => self.indent = (0.0, 0.0),
+            None | Some("inherit" | "unset" | "revert") => {}
+            Some(v) => self.indent = range(v, self.size, WHOLE),
+        }
+    }
+
+    /// Whether its text is drawn in a colour.
+    fn inked(&mut self, tag: &str, name: &str, own: &Own<'_>) {
+        match own.get("color") {
+            Some("transparent") => self.clear = true,
+            Some("set" | "initial") => self.clear = false,
+            // A link has its own colour, and a `<font>` can.
+            None | Some("revert") if name == "a" || (name == "font" && has(tag, "color")) => self.clear = false,
+            _ => {}
+        }
+        match own.get("-webkit-text-fill-color") {
+            Some("transparent") => self.clear_fill = Some(true),
+            Some("set") => self.clear_fill = Some(false),
+            Some("initial") => self.clear_fill = None,
+            _ => {}
+        }
+    }
+
+    /// In a line of text that's moved, or not: with what's in it, whatever that says.
+    pub(super) fn moved_with(&mut self, decls: &[Decl], line: Seen) {
+        let inline = self.kind == Kind::InlineBlock || Own(decls).get("display") == Some("inline-table");
+        if inline && !self.beside {
+            self.moved = self.moved.max(line);
+        }
+    }
+
+    /// Whether the element itself is seen.
+    pub(super) fn seen(&self) -> Seen {
+        self.gone.max(self.invisible).max(self.moved).max(self.folded)
+    }
+
+    /// Whether text right in it is, on its first line (`first`) or not.
+    pub(super) fn text(&self) -> Seen {
+        let small = match self.size {
+            (_, most) if most < SMALL => Seen::Hidden,
+            (least, _) if least < SMALL && self.tiny => Seen::Doubted,
+            (least, _) if least < SMALL => Seen::Unsure,
+            _ => Seen::Shown,
+        };
+        let clear = if self.clear_fill.unwrap_or(self.clear) { Seen::Unsure } else { Seen::Shown };
+        self.seen().max(small).max(clear)
+    }
+
+    /// Whether the first line of the text in it is on the page.
+    pub(super) fn first_line(&self) -> Seen {
+        match off_page(self.indent) {
+            Seen::Shown if self.indent.1 >= OFF_PAGE => Seen::Unsure,
+            seen => seen,
+        }
+    }
+}
+
+/// Whether a picture is too small to see (what counts who opened a message), by its style's size,
+/// or its attributes' where that sets none.
+pub(super) fn dot(tag: &str, decls: &[Decl]) -> bool {
+    let own = Own(decls);
+    let least = |v: &str| range(v, (16.0, 16.0), (100.0, WHOLE.1)).1 <= SMALL;
+    let written = |side: &str| {
+        crate::html::tag_attr(tag, side).is_some_and(|v| v.trim().trim_end_matches("px").trim().parse::<f32>().is_ok_and(|n| n <= SMALL))
+    };
+    let tiny = |side: &str| own.set(&format!("max-{side}")).is_some_and(least) || own.set(side).map_or_else(|| written(side), least);
+    tiny("width") && tiny("height")
+}
+
+/// Whether declarations could hide the words of what they're for, by themselves or with others: in
+/// a rule that isn't read ([`crate::css::Sheet::unsure`]).
+pub(crate) fn could_hide(decls: &[Decl]) -> bool {
+    let text = (16.0, 16.0);
+    decls.iter().any(|d| {
+        let v = d.value.as_str();
+        let long = || Some(v).filter(|v| !none(v)).map(|v| range(v, text, WHOLE));
+        match d.prop.as_str() {
+            // (What it's moved by is told by its own.)
+            "animation" | "flex" | "float" | "position" | "line-height" => false,
+            _ if v == "var()" => !d.prop.starts_with("padding") && !d.prop.starts_with("overflow") && !d.prop.contains("color"),
+            "display" => matches!(v, "none" | "revert-layer"),
+            "visibility" => matches!(v, "hidden" | "collapse"),
+            "mso-hide" => v == "all",
+            "opacity" => !none(v) && !matches!(number_of(v), Length::Px(n) if n >= 0.05),
+            "font-size" => Look::default().within("", "", std::slice::from_ref(d), false).text() != Seen::Shown,
+            "text-indent" | "left" | "top" | "margin-left" | "margin-top" | "right" | "bottom" => {
+                long().is_some_and(|(a, b)| a <= -OFF_PAGE || b >= OFF_PAGE)
+            }
+            "height" | "max-height" | "width" | "max-width" => long().is_some_and(|(a, _)| (a < SMALL && !v.ends_with('%')) || v == "0%"),
+            "content-visibility" => v == "hidden",
+            "clip" | "clip-path" | "transform" | "scale" | "translate" | "filter" | "mask" | "zoom" => v == "set",
+            "color" | "-webkit-text-fill-color" => v == "transparent",
+            _ => false,
+        }
+    })
+}

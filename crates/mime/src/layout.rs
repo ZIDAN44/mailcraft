@@ -494,32 +494,16 @@ fn apply_css(n: &mut Node, sheet: &crate::css::Sheet, around: &mut Family, depth
         if implied {
             around.chain.push(crate::css::El { tag: "tbody".into(), ..Default::default() });
         }
-        around.chain.push(element(kid));
+        around.chain.push(element(kid, sheet.reads_all()));
         sheet.meets(&mut around.chain, &around.before, places.next().unwrap_or_default(), |name| kid.attr(name));
-        if !sheet.is_empty() {
-            let matched = sheet.matching(&around.chain, &around.before);
-            if !matched.is_empty() {
-                let mut style: Vec<(String, String)> = Vec::new();
-                let set = |p: &str, v: &str, style: &mut Vec<(String, String)>| match style.iter_mut().find(|(k, _)| k == p) {
-                    Some(e) => e.1 = v.to_string(),
-                    None => style.push((p.to_string(), v.to_string())),
-                };
-                for d in matched.iter().filter(|d| !d.important) {
-                    set(&d.prop, &d.value, &mut style);
-                }
-                for d in sheet.own(kid.attr("style").unwrap_or("")) {
-                    set(&d.prop, &d.value, &mut style);
-                }
-                for d in matched.iter().filter(|d| d.important) {
-                    set(&d.prop, &d.value, &mut style);
-                }
-                let written = style.iter().map(|(k, v)| format!("{k}: {v}")).collect::<Vec<_>>().join("; ");
-                match kid.attrs.iter_mut().find(|(k, _)| k == "style") {
-                    Some(a) => a.1 = written,
-                    None => kid.attrs.push(("style".into(), written)),
-                }
-                kid.styles = std::cell::OnceCell::new();
+        let own = kid.attr("style").unwrap_or("");
+        sheet.note_own(own);
+        if let Some(written) = sheet.written(&around.chain, &around.before, own) {
+            match kid.attrs.iter_mut().find(|(k, _)| k == "style") {
+                Some(a) => a.1 = written.to_string(),
+                None => kid.attrs.push(("style".into(), written.to_string())),
             }
+            kid.styles = std::cell::OnceCell::new();
         }
         apply_css(kid, sheet, around, depth + 1);
         let me = around.chain.pop();

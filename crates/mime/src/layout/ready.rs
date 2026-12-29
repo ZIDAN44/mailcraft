@@ -67,8 +67,30 @@ pub(crate) struct Seen {
 
 /// What can hide text: a style sheet or an element's `style`, whatever they say (they can be
 /// written so that no property's name is in them: `&#100;isplay:none`), an attribute, or a
-/// picture's size. With none of it, all is seen.
-const HIDERS: &[&str] = &["style", "hidden", "<img"];
+/// picture's size; and what's shown only once the reader opens it, or where it can't be played.
+/// With none of it, all is seen.
+const HIDERS: &[&str] = &[
+    "style",
+    "hidden",
+    "<img",
+    "<details",
+    "<dialog",
+    "<select",
+    "<datalist",
+    "<video",
+    "<audio",
+    "<canvas",
+    "<object",
+    "<iframe",
+    "<noembed",
+    "<noframes",
+];
+
+/// Whether `lower`, a message's HTML in lower case, has a title among its text, where browsers
+/// show none and the text has it.
+fn title_in_text(lower: &str) -> bool {
+    lower.rfind("<title").is_some_and(|t| lower.find("</head").or_else(|| lower.find("<body")).is_none_or(|b| b < t))
+}
 
 /// The message as [`ready`] reads its text, without the text it hides from its reader (issue
 /// #255), whatever hides it: a style sheet's rule as an element's own style.
@@ -79,8 +101,8 @@ pub(crate) fn seen(raw: &str, copy: &OutlookCopy) -> Seen {
     }
     let hide = !otherwise;
     read_seen(raw, None, hide).unwrap_or_else(|| {
-        let (text, hidden) = crate::html::hidden::without_hidden(&as_it_came(raw), hide);
-        Seen { text, hidden, sure: false }
+        let left = crate::html::hidden::without_hidden(&as_it_came(raw), hide);
+        Seen { text: left.html, hidden: left.words, sure: false }
     })
 }
 
@@ -92,7 +114,8 @@ fn read_seen(html: &str, outlook: Option<&OutlookCopy>, hide: bool) -> Option<Se
     let (outlooks, nests, own) = outlook.map_or((false, false, false), |c| (c.tables, c.nests, c.own));
     let lower = html.to_ascii_lowercase();
     let styles = sets_styles(&lower);
-    if !(outlooks || nests || HIDERS.iter().any(|h| lower.contains(h))) {
+    let titled = title_in_text(&lower);
+    if !(outlooks || nests || titled || HIDERS.iter().any(|h| lower.contains(h))) {
         return Some(Seen { text: as_it_came(html), hidden: 0, sure: true });
     }
     let long = |s: &str| s.len() > crate::WRITTEN_MAX && s.chars().count() > crate::WRITTEN_MAX;
@@ -105,27 +128,28 @@ fn read_seen(html: &str, outlook: Option<&OutlookCopy>, hide: bool) -> Option<Se
             return None;
         }
         let mut root = tree.root;
-        let mut sure = true;
-        if styles {
+        let mut names = HashSet::new();
+        let mut sheet = None;
+        if styles || titled {
             root = settled::settled(root);
-            let mut text = String::new();
-            style_text(&root, &mut text, 0);
-            let sheet = crate::css::Sheet::parse_all(&text, crate::html::hidden::could_hide);
-            let mut names = HashSet::new();
-            each_name(&root, &mut names, 0);
-            apply_css(&mut root, &sheet, &mut Family::default(), 0);
-            // (Outlook's copy has elements of its own among the others.)
-            sure = !sheet.unsure(&names, tree.tidy && !copy) && (tree.tidy || !settled::crossed_hides(&root, Some(&sheet), false, 0));
-        } else if !tree.tidy {
-            sure = !settled::crossed_hides(&root, None, false, 0);
         }
+        if styles {
+            let mut sheets = Vec::new();
+            settled::sheets(&root, &mut sheets, 0);
+            let sheet = sheet.insert(crate::css::Sheet::parse_all(&sheets, crate::html::hidden::could_hide));
+            each_name(&root, &mut names, 0);
+            apply_css(&mut root, sheet, &mut Family::default(), 0);
+        }
+        let crossed = !tree.tidy && settled::crossed_hides(&root, sheet.as_ref(), false, 0);
         let mut out = String::with_capacity(html.len() + html.len() / 4);
         write_as(&Kid::El(root), &mut out, How { leave_hidden: hide && own, styles: true, ..How::text(outlooks) });
         if long(&out) {
             return None;
         }
-        let (text, hidden) = crate::html::hidden::without_hidden(&out, hide && !own);
-        Some(Seen { text, hidden, sure })
+        let left = crate::html::hidden::without_hidden(&out, hide && !own);
+        // (Outlook's copy has elements of its own among the others.)
+        let unsure = crossed || left.unsure || sheet.is_some_and(|s| s.unsure(&names, tree.tidy && !copy, left.words > 0));
+        Some(Seen { text: left.html, hidden: left.words, sure: !unsure })
     });
     done.ok().flatten()
 }

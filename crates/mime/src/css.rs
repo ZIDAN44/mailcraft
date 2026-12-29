@@ -15,10 +15,18 @@ use std::sync::Arc;
 use mailcraft_model::work::scanned;
 
 mod asks;
+mod hiding;
+mod lengths;
+mod media;
+mod merged;
 mod seen;
+mod selectors;
+mod tokens;
 pub(crate) use asks::Place;
+pub(crate) use hiding::{declarations as hiding_declarations, length_of, number_of};
+pub(crate) use lengths::{By, Length};
+pub(crate) use media::{Is, for_screen};
 pub(crate) use seen::Hides;
-pub(crate) use seen::declarations as declarations_read;
 
 /// CSS read at most, in bytes.
 const MAX_CSS: usize = 256 * 1024;
@@ -36,8 +44,10 @@ struct Compound {
     id: Option<String>,
     classes: Vec<String>,
     joined: Joined,
-    /// What else it asks of an element, by its place in the sheet's.
-    conditions: Vec<usize>,
+    /// What else it asks of an element: a bit for each of the sheet's conditions, by its place.
+    conditions: u64,
+    /// How much heavier it is for what it asks twice.
+    more: asks::Weight,
 }
 
 /// Where a part of a selector is from the part before it.
@@ -62,6 +72,8 @@ struct Rule {
     specificity: (u16, u16, u16),
     order: usize,
     decls: Arc<[Decl]>,
+    /// Whether it counts at all can't be told ([`Sheet::parse_all`]).
+    doubted: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -79,7 +91,7 @@ pub(crate) struct El {
     pub id: Option<String>,
     pub classes: Vec<String>,
     /// Which of the sheet's conditions it meets ([`Sheet::meets`]).
-    pub met: Vec<usize>,
+    pub met: u64,
 }
 
 /// The rules of a message's style sheets, indexed by what their last part needs.
@@ -106,8 +118,15 @@ pub(crate) struct Sheet {
     shows_over: bool,
     /// Elements looked at for that ([`Sheet::fits`]).
     steps: std::cell::Cell<usize>,
-    /// What each rule not read that could hide something needs a message to have.
-    unread: Vec<seen::Needs>,
+    /// The rules not read that could hide something, or show it.
+    unread: Vec<seen::Unread>,
+    /// Whether a rule that may count or not is for something, and could hide it, or show it.
+    doubts: std::cell::Cell<(bool, bool)>,
+    /// Something moves (`@keyframes`) in a way that hides words or shows them; and is moved so.
+    moving: bool,
+    moved: std::cell::Cell<bool>,
+    /// The styles written so far ([`Sheet::written`]).
+    known: std::cell::RefCell<merged::Known>,
 }
 
 /// `text` without `/* … */` comments.
@@ -170,30 +189,21 @@ pub(crate) fn hex(c: [u8; 3]) -> String {
     format!("#{r:02x}{g:02x}{b:02x}")
 }
 
-/// One selector (`table.report td`), or `None` when it uses what isn't supported. `all`: as
-/// [`Sheet::parse_all`] reads, one after another too, and what characters stand for past
-/// themselves ([`Sheet::selector_all`]).
-fn selector(text: &str, all: bool) -> Option<Vec<Compound>> {
-    let named = |c| if all { seen::named(c) } else { None };
+/// One selector (`table.report td`), or `None` when it uses what isn't supported.
+fn selector(text: &str) -> Option<Vec<Compound>> {
     let text = text.trim();
-    if text.is_empty() || text.contains([':', '[', '(', '\\', '"', '\'']) || (!all && text.contains(['+', '~'])) {
+    if text.is_empty() || text.contains([':', '[', '(', '\\', '"', '\'', '+', '~']) {
         return None;
     }
     let mut parts = Vec::new();
     let mut joined = Joined::Within;
-    for word in text.replace('>', " > ").replace('+', " + ").replace('~', " ~ ").split_whitespace() {
-        let between = match word {
-            ">" => Joined::Child,
-            "+" => Joined::Next,
-            "~" => Joined::After,
-            _ => Joined::Within,
-        };
-        if between != Joined::Within {
+    for word in text.replace('>', " > ").split_whitespace() {
+        if word == ">" {
             // One between two parts: `> a` and `a > > b` say nothing.
             if joined != Joined::Within || parts.is_empty() {
                 return None;
             }
-            joined = between;
+            joined = Joined::Child;
             continue;
         }
         if parts.len() >= MAX_PARTS {
@@ -215,17 +225,6 @@ fn selector(text: &str, all: bool) -> Option<Vec<Compound>> {
             Some(())
         };
         for ch in word.chars() {
-            match named(ch) {
-                Some(seen::Named::Condition(n)) => {
-                    c.conditions.push(n);
-                    continue;
-                }
-                Some(seen::Named::Char(ch)) => {
-                    piece.push(ch);
-                    continue;
-                }
-                None => {}
-            }
             match ch {
                 '.' | '#' => {
                     flush(kind, &mut piece, &mut c)?;
@@ -246,7 +245,12 @@ impl Compound {
         self.tag.as_deref().is_none_or(|t| e.tag.eq_ignore_ascii_case(t))
             && self.id.as_deref().is_none_or(|id| e.id.as_deref().is_some_and(|x| x.eq_ignore_ascii_case(id)))
             && self.classes.iter().all(|c| e.classes.iter().any(|x| x.eq_ignore_ascii_case(c)))
-            && self.conditions.iter().all(|c| e.met.contains(c))
+            && e.met & self.conditions == self.conditions
+    }
+
+    /// How much there is to look at past its tag, for an element with many classes.
+    fn cost(&self, e: &El) -> usize {
+        self.classes.len().saturating_mul(e.classes.len()) / 8
     }
 }
 
@@ -296,26 +300,21 @@ fn wide_screen(head: &str) -> bool {
     })
 }
 
+/// `css` cut at a character's edge at or before `most` (cut inside one, all of it was lost).
+fn cut(css: &str, most: usize) -> &str {
+    let mut end = css.len().min(most);
+    while !css.is_char_boundary(end) {
+        end = end.saturating_sub(1);
+    }
+    css.get(..end).unwrap_or("")
+}
+
 impl Sheet {
     /// The rules in a message's style sheets (their text, one after another).
     pub(crate) fn parse(css: &str) -> Sheet {
-        Sheet::parsed(css, None)
-    }
-
-    fn parsed(css: &str, all: Option<Hides>) -> Sheet {
-        let whole = css.len();
-        // Cut at a character's edge at or before the cap (cut inside one, all of it was lost).
-        let mut end = css.len().min(MAX_CSS);
-        while !css.is_char_boundary(end) {
-            end = end.saturating_sub(1);
-        }
-        let css = css.get(..end).unwrap_or("");
-        let css = if all.is_some() { seen::without_comments(css) } else { without_comments(css) }.replace("<!--", " ").replace("-->", " ");
-        let mut sheet = Sheet { all, ..Sheet::default() };
+        let css = without_comments(cut(css, MAX_CSS)).replace("<!--", " ").replace("-->", " ");
+        let mut sheet = Sheet::default();
         sheet.read(&css, 0);
-        if whole > end || sheet.rules.len() >= MAX_RULES {
-            sheet.leave_rest();
-        }
         sheet
     }
 
@@ -351,10 +350,7 @@ impl Sheet {
                     _ => {}
                 }
             }
-            let Some(close) = scanned(block, close).map(|i| open + i) else {
-                self.leave_rest();
-                break;
-            };
+            let Some(close) = scanned(block, close).map(|i| open + i) else { break };
             let body = rest.get(open + 1..close).unwrap_or("");
             rest = rest.get(close + 1..).unwrap_or("");
             if head.starts_with('@') && nested < 2 && wide_screen(head) {
@@ -362,57 +358,36 @@ impl Sheet {
                 continue;
             }
             if head.starts_with('@') || body.contains('{') {
-                self.leave_block(head, body);
                 continue;
             }
-            let mut decls = if self.all.is_some() { seen::declarations(body) } else { declarations(body) };
+            let decls = declarations(body);
             if decls.is_empty() {
                 continue;
             }
-            // The last are the ones that win.
-            if decls.len() > MAX_DECLS {
-                decls.drain(..decls.len().saturating_sub(MAX_DECLS));
-                self.leave_rest();
-            }
             // One block for all its selectors: a copy for each made gigabytes of a
             // 250 KB style sheet.
-            let decls: Arc<[Decl]> = decls.into();
-            let hides = self.all.is_some_and(|hides| hides(&decls));
-            let selectors = if self.all.is_some() { seen::listed(head) } else { head.split(',').collect() };
-            for sel in selectors {
-                let parts = if self.all.is_some() { self.selector_all(sel) } else { selector(sel, false) };
-                let Some(parts) = parts else {
-                    self.leave_rule(sel, hides);
-                    continue;
-                };
-                let specificity = self.weight(&parts);
-                let beside = self.beside(&parts);
-                self.asks_beside |= beside;
-                // (One that hides what's in something is told by what's crossed: `may_hide_in`.)
-                if self.all.is_some() && (beside || (parts.len() > 1 && !hides)) {
-                    self.set_by_nesting.extend(decls.iter().map(|d| d.prop.clone()));
-                    // (Over an element's own `style`, which can hide it.)
-                    self.shows_over |=
-                        decls.iter().any(|d| d.important && matches!(d.prop.as_str(), "display" | "visibility" | "opacity" | "font-size"));
-                }
-                if hides {
-                    self.set_to_hide.extend(decls.iter().map(|d| d.prop.clone()));
-                    self.hiding.extend(parts.iter().map(|p| Compound { conditions: Vec::new(), ..p.clone() }));
-                }
-                let i = self.rules.len();
-                let Some(last) = parts.last() else { continue };
-                match (&last.id, last.classes.first(), &last.tag) {
-                    (Some(id), _, _) => self.by_id.entry(id.clone()).or_default().push(i),
-                    (None, Some(c), _) => self.by_class.entry(c.clone()).or_default().push(i),
-                    (None, None, Some(t)) => self.by_tag.entry(t.clone()).or_default().push(i),
-                    (None, None, None) => self.any.push(i),
-                }
-                self.rules.push(Rule { parts, specificity, order: i, decls: decls.clone() });
+            let decls: Arc<[Decl]> = merged::most(decls).into();
+            for parts in head.split(',').filter_map(selector) {
+                self.add(parts, decls.clone(), false);
                 if self.rules.len() >= MAX_RULES {
                     break;
                 }
             }
         }
+    }
+
+    /// One more rule: `decls` for what `parts` select.
+    fn add(&mut self, parts: Vec<Compound>, decls: Arc<[Decl]>, doubted: bool) {
+        let i = self.rules.len();
+        let Some(last) = parts.last() else { return };
+        match (&last.id, last.classes.first(), &last.tag) {
+            (Some(id), _, _) => self.by_id.entry(id.clone()).or_default().push(i),
+            (None, Some(c), _) => self.by_class.entry(c.clone()).or_default().push(i),
+            (None, None, Some(t)) => self.by_tag.entry(t.clone()).or_default().push(i),
+            (None, None, None) => self.any.push(i),
+        }
+        let specificity = self.weight(&parts);
+        self.rules.push(Rule { parts, specificity, order: i, decls, doubted });
     }
 
     pub(crate) fn is_empty(&self) -> bool {
@@ -427,15 +402,14 @@ impl Sheet {
                 b.saturating_add(u16::try_from(p.classes.len()).unwrap_or(u16::MAX)),
                 c.saturating_add(u16::from(p.tag.is_some())),
             );
-            let asked = p.conditions.iter().filter_map(|n| self.conditions.get(*n)).map(|t| t.weight);
-            asked.fold(own, |(a, b, c), (x, y, z)| (a.saturating_add(x), b.saturating_add(y), c.saturating_add(z)))
+            self.asked(p).map(|t| t.weight).chain([p.more]).fold(own, selectors::heavier)
         })
     }
 
-    /// The declarations that apply to the last element of `chain` (its ancestors before it),
-    /// weakest first, so a later one wins. `before`: the elements before each of `chain` in its
-    /// parent, for a sheet that asks for them ([`Sheet::asks_place`]).
-    pub(crate) fn matching(&self, chain: &[El], before: &[Vec<El>]) -> Vec<&Decl> {
+    /// The rules that apply to the last element of `chain` (its ancestors before it), weakest
+    /// first, so a later one wins. `before`: the elements before each of `chain` in its parent,
+    /// for a sheet that asks for them ([`Sheet::asks_place`]).
+    fn matched(&self, chain: &[El], before: &[Vec<El>]) -> Vec<&Rule> {
         let Some(me) = chain.last() else { return Vec::new() };
         let mut found: Vec<usize> = self.any.clone();
         found.extend(self.by_tag.get(&me.tag.to_ascii_lowercase()).into_iter().flatten());
@@ -449,13 +423,19 @@ impl Sheet {
         found.dedup();
         let mut rules: Vec<&Rule> = found.into_iter().filter_map(|i| self.rules.get(i)).filter(|r| self.applies(r, chain, before)).collect();
         rules.sort_by_key(|r| (r.specificity, r.order));
-        rules.into_iter().flat_map(|r| r.decls.iter()).collect()
+        rules
+    }
+
+    /// The declarations of the rules that apply to the last element of `chain`, weakest first.
+    #[cfg(test)]
+    fn matching(&self, chain: &[El], before: &[Vec<El>]) -> Vec<&Decl> {
+        self.matched(chain, before).into_iter().flat_map(|r| r.decls.iter()).collect()
     }
 
     fn applies(&self, rule: &Rule, chain: &[El], before: &[Vec<El>]) -> bool {
         match rule.parts.iter().any(|p| matches!(p.joined, Joined::Next | Joined::After)) {
             true => self.fits(&rule.parts, chain, before, chain.len().saturating_sub(1), None),
-            false => rule.applies(chain),
+            false => rule.applies(chain, |p, e| (!self.reads_all() || self.step(p.cost(e))) && p.matches(e)),
         }
     }
 }
@@ -465,7 +445,7 @@ impl Rule {
     /// element's own parent where it's a child's (`>`; read as any ancestor, a rule for a box's
     /// own cells took every cell nested in it, each adding its padding until the text was a
     /// letter wide, #578).
-    fn applies(&self, chain: &[El]) -> bool {
+    fn applies(&self, chain: &[El], is: impl Fn(&Compound, &El) -> bool) -> bool {
         // Parts joined by `>` go together, one right inside the other. The nearest place such a
         // run fits is the one to take (it leaves the most room further out), found run by run
         // from the element out: no place is tried twice, whatever the selector.
@@ -477,7 +457,7 @@ impl Rule {
             let (outer, run) = parts.split_at(from);
             let fits = |end: usize| {
                 let place = end.checked_sub(run.len()).and_then(|start| chain.get(start..end));
-                place.is_some_and(|els| run.iter().rev().zip(els.iter().rev()).all(|(p, e)| p.matches(e)))
+                place.is_some_and(|els| run.iter().rev().zip(els.iter().rev()).all(|(p, e)| is(p, e)))
             };
             // The run with the last part in it ends at the element itself.
             let end = if innermost { Some(up).filter(|e| fits(*e)) } else { (run.len()..=up).rev().find(|e| fits(*e)) };
@@ -638,9 +618,10 @@ mod tests {
         }
         let many = ".c{color:red}".repeat(10_000);
         assert_eq!(Sheet::parse(&many).rules.len(), MAX_RULES);
-        assert!(selector(&"a ".repeat(20), false).is_none(), "too long a selector");
+        assert!(selector(&"a ".repeat(20)).is_none(), "too long a selector");
         // A long block for many selectors is there once, cut to its last declarations.
-        let sheet = Sheet::parse(&format!("{}a{{{}z:last}}", "b,".repeat(1_000), "x:y;".repeat(50_000)));
+        let junk: String = (0..20_000).map(|n| format!("x{n}:y;")).collect();
+        let sheet = Sheet::parse(&format!("{}a{{{junk}z:last}}", "b,".repeat(1_000)));
         assert!(sheet.rules.len() == 1_001 && sheet.rules.iter().all(|r| Arc::ptr_eq(&r.decls, &sheet.rules[0].decls)));
         let given = sheet.matching(&[el("a", &[])], &[]);
         assert_eq!((given.len(), given.last().map(|d| d.value.as_str())), (MAX_DECLS, Some("last")));

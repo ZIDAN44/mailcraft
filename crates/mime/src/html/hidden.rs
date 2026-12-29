@@ -8,17 +8,23 @@
 //! too small to see, a box with no height and its overflow hidden, one moved off the page,
 //! `hidden`), after the message's style sheet has been written into each element's `style`.
 
+use crate::css::hiding_declarations;
+
+mod look;
+pub(crate) use look::could_hide;
+use look::{Kind, Look, Seen};
+
 /// Fewer hidden words than this is a preview line or a spacer, not worth a word.
 pub const HIDDEN_WORDS_MIN: usize = 25;
 /// The most hidden text kept to show.
 const KEPT_MAX: usize = 20_000;
-/// Text moved this far left or up, in pixels, is off the page.
-const OFF_PAGE: f32 = 500.0;
 /// Elements nested deeper than this are counted as the deepest.
 const DEPTH_MAX: usize = 512;
 
 /// Elements whose content is never text to read.
-const NOT_TEXT: &[&str] = &["head", "script", "style", "title", "template"];
+const NOT_TEXT: &[&str] = &["head", "script", "style", "template"];
+/// Elements whose content is text, whatever looks like a tag in it, up to their own end tag.
+const RAW_TEXT: &[&str] = &["script", "style", "title", "textarea", "xmp", "iframe", "noembed", "noframes"];
 
 /// The text `html` hides, and how many words it is: `None` below [`HIDDEN_WORDS_MIN`] words.
 pub fn hidden_text(html: &str) -> Option<(String, usize)> {
@@ -31,7 +37,7 @@ pub(crate) fn hidden_text_where(html: &str, mso_hide_hides: bool) -> Option<(Str
     let mut kept = String::new();
     let mut words = 0usize;
     scan(crate::capped(html, crate::HTML_MAX), mso_hide_hides, |piece| {
-        let Piece::Text { text, shown: false } = piece else { return };
+        let Piece::Text { text, seen: Seen::Doubted | Seen::Hidden } = piece else { return };
         let text = crate::html::decode_refs(text, crate::html::Refs::Words);
         let n = words_in(&text);
         if n > 0 {
@@ -57,9 +63,9 @@ fn words_in(text: &str) -> usize {
 enum Piece<'a> {
     /// Text, seen by the reader or hidden from them. That of a style sheet or a script is
     /// neither: it comes as [`Piece::Other`].
-    Text { text: &'a str, shown: bool },
-    /// A tag as written, between its `<` and `>`, and whether what's in it is shown.
-    Tag { tag: &'a str, shown: bool },
+    Text { text: &'a str, seen: Seen },
+    /// A tag as written, between its `<` and `>`, and whether what's in it is seen.
+    Tag { tag: &'a str, seen: Seen },
     /// A comment, a declaration, what a style sheet or a script holds, an unfinished tag.
     Other(&'a str),
 }
@@ -67,16 +73,37 @@ enum Piece<'a> {
 /// An element open where [`scan`] is.
 struct Open {
     name: String,
-    /// It, or one it's in, hides all it holds.
-    gone: bool,
-    /// `visibility: hidden` here, its own or inherited: an element in it can be visible again.
-    invisible: bool,
-    /// Its text is too small to see. A size is inherited until something sets its own: a template
-    /// sets `font-size: 0` on its columns, to close the gaps between them, and a size on the text
-    /// in them (issue #47: every word of a shipping notice was taken for hidden).
-    tiny: bool,
+    look: Look,
+    /// The nearest element whose text is in lines of its own: itself, or one it's in.
+    lines: Option<usize>,
+    /// Its first line is over: what's next in it is on another.
+    first_over: bool,
     /// It, or one it's in, holds no text to read.
     not_text: bool,
+}
+
+/// Where the text of an element that holds nothing else ends in `rest`: at its own end tag.
+fn raw_end(rest: &str, name: &str) -> usize {
+    let mut from = 0;
+    while let Some(at) = rest.get(from..).and_then(|r| mailcraft_model::work::scanned(r, r.find("</"))).map(|i| from + i) {
+        let after = rest.get(at + 2..).unwrap_or("");
+        let named = after.get(..name.len()).is_some_and(|n| n.eq_ignore_ascii_case(name));
+        if named && after.as_bytes().get(name.len()).is_none_or(|c| c.is_ascii_whitespace() || matches!(c, b'/' | b'>')) {
+            return at;
+        }
+        from = at + 2;
+    }
+    rest.len()
+}
+
+/// Where a comment ends in `c`, past its `<!--`, as a browser finds it.
+fn comment_end(c: &str) -> Option<usize> {
+    if let Some(short) = [">", "->"].into_iter().find(|s| c.starts_with(s)) {
+        return Some(short.len());
+    }
+    let end = c.find("-->").map(|e| e + 3);
+    let other = c.get(..end.unwrap_or(c.len())).and_then(|c| c.find("--!>")).map(|e| e + 4);
+    other.or(end)
 }
 
 /// Goes over `html`, its style sheet written into its elements, telling `each` its pieces in
@@ -85,17 +112,22 @@ fn scan<'a>(html: &'a str, mso_hide_hides: bool, mut each: impl FnMut(Piece<'a>)
     let mut open: Vec<Open> = Vec::new();
     let mut rest = html;
     while !rest.is_empty() {
-        let (text, after) = rest.split_at(rest.find('<').unwrap_or(rest.len()));
-        let shown = open.last().is_none_or(|o| !o.gone && !o.invisible && !o.tiny);
+        let raw = open.last().filter(|o| RAW_TEXT.contains(&o.name.as_str())).map(|o| raw_end(rest, &o.name));
+        let (text, after) = rest.split_at(raw.unwrap_or_else(|| rest.find('<').unwrap_or(rest.len())));
         if !text.is_empty() {
-            each(if open.last().is_some_and(|o| o.not_text) { Piece::Other(text) } else { Piece::Text { text, shown } });
+            let of = |o: &Open| {
+                let line = o.lines.and_then(|l| open.get(l)).filter(|l| !l.first_over);
+                o.look.text().max(line.map_or(Seen::Shown, |l| l.look.first_line()))
+            };
+            let seen = open.last().map_or(Seen::Shown, of);
+            each(if open.last().is_some_and(|o| o.not_text) { Piece::Other(text) } else { Piece::Text { text, seen } });
         }
         if after.is_empty() {
             break;
         }
         // A comment, or a declaration: skipped whole.
         if let Some(c) = after.strip_prefix("<!--") {
-            rest = c.find("-->").and_then(|e| c.get(e + 3..)).unwrap_or("");
+            rest = comment_end(c).and_then(|e| c.get(e..)).unwrap_or("");
             each(Piece::Other(after.get(..after.len() - rest.len()).unwrap_or("")));
             continue;
         }
@@ -107,7 +139,7 @@ fn scan<'a>(html: &'a str, mso_hide_hides: bool, mut each: impl FnMut(Piece<'a>)
         rest = after.get(end + 1..).unwrap_or("");
         if let Some(name) = tag.strip_prefix('/') {
             // Shown as what it ends is.
-            each(Piece::Tag { tag, shown: open.last().is_none_or(|o| !o.gone && !o.invisible) });
+            each(Piece::Tag { tag, seen: open.last().map_or(Seen::Shown, |o| o.look.seen()) });
             let name = tag_name(name);
             if let Some(at) = open.iter().rposition(|o| o.name == name) {
                 open.truncate(at);
@@ -120,41 +152,69 @@ fn scan<'a>(html: &'a str, mso_hide_hides: bool, mut each: impl FnMut(Piece<'a>)
             continue;
         }
         let holder = open.last();
-        let gone = holder.is_some_and(|o| o.gone) || hides(tag, &name, mso_hide_hides);
-        let invisible = invisible(tag).unwrap_or_else(|| holder.is_some_and(|o| o.invisible));
-        each(Piece::Tag { tag, shown: !gone && !invisible });
+        let decls = style_of(tag);
+        let mut look = holder.map(|o| o.look).unwrap_or_default().within(tag, &name, &decls, mso_hide_hides);
+        let flexed = holder.is_some_and(|o| o.look.flexes);
+        if let Some(line) = holder.and_then(|o| o.lines).and_then(|l| open.get(l)).filter(|l| !l.first_over && !flexed) {
+            look.moved_with(&decls, line.look.first_line());
+        }
+        let seen = if name == "img" && look::dot(tag, &decls) { Seen::Hidden } else { look.seen() };
+        each(Piece::Tag { tag, seen });
+        let around = holder.and_then(|o| o.lines);
+        let not_text = holder.is_some_and(|o| o.not_text) || NOT_TEXT.contains(&name.as_str());
+        // What's after a line's end, or after a box of its own, isn't on the first line.
+        let boxed = matches!(look.kind, Kind::Block | Kind::Table) && !look.beside && !flexed;
+        let ends_line = !look.absent && (name == "br" || boxed);
+        if let Some(line) = around.filter(|_| ends_line).and_then(|l| open.get_mut(l)) {
+            line.first_over = true;
+        }
         if crate::html::void(&name) || tag.trim_end().ends_with('/') || open.len() >= DEPTH_MAX {
             continue;
         }
-        let not_text = holder.is_some_and(|o| o.not_text) || NOT_TEXT.contains(&name.as_str());
-        let tiny = tiny_text(tag).unwrap_or_else(|| holder.is_some_and(|o| o.tiny));
-        open.push(Open { name, gone, invisible, tiny, not_text });
+        let lines = if matches!(look.kind, Kind::Inline | Kind::Contents) { around } else { Some(open.len()) };
+        open.push(Open { name, look, lines, first_over: false, not_text });
     }
+}
+
+/// A message's HTML without the text it hides from its reader.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Without {
+    pub(crate) html: String,
+    /// The words left out.
+    pub(crate) words: usize,
+    /// Whether some of those left in may be hidden: it couldn't be told.
+    pub(crate) unsure: bool,
 }
 
 /// `html` without the text it hides from its reader, and how many words that was: for an AI agent,
 /// which would read what the user never saw (issue #255). Its elements stay, without what they
 /// say themselves (where a link goes, a picture's words), so the rest reads as it's laid out.
-pub(crate) fn without_hidden(html: &str, mso_hide_hides: bool) -> (String, usize) {
+pub(crate) fn without_hidden(html: &str, mso_hide_hides: bool) -> Without {
     let mut out = String::with_capacity(html.len());
-    let mut words = 0usize;
+    let (mut words, mut unsure) = (0usize, false);
+    let count = |text: &str| words_in(&crate::html::decode_refs(text, crate::html::Refs::Words));
     scan(html, mso_hide_hides, |piece| match piece {
-        Piece::Text { text, shown: true } | Piece::Other(text) => out.push_str(text),
-        Piece::Text { text, .. } => {
-            words += words_in(&crate::html::decode_refs(text, crate::html::Refs::Words));
+        Piece::Text { text, seen: Seen::Hidden } => {
+            words += count(text);
             // The words around it stay apart.
             out.push(' ');
         }
-        Piece::Tag { tag, shown } => {
+        Piece::Text { text, seen } => {
+            unsure |= seen != Seen::Shown && !unsure && count(text) > 0;
+            out.push_str(text);
+        }
+        Piece::Other(text) => out.push_str(text),
+        Piece::Tag { tag, seen } => {
             let name = tag_name(tag.trim_start_matches('/'));
-            if shown {
+            if seen != Seen::Hidden {
+                unsure |= seen != Seen::Shown && name == "img" && crate::html::tag_attr(tag, "alt").is_some_and(|alt| count(alt) > 0);
                 out.extend(["<", tag, ">"]);
             } else if !crate::html::void(&name) && !name.contains(['<', '>']) {
                 out.extend([if tag.starts_with('/') { "</" } else { "<" }, name.as_str(), ">"]);
             }
         }
     });
-    (out, words)
+    Without { html: out, words, unsure }
 }
 
 /// Where a tag that starts `s` (at its `<`) ends: its `>`, as a browser finds it
@@ -167,149 +227,15 @@ fn tag_name(tag: &str) -> String {
     tag.trim_start().split(|c: char| c.is_whitespace() || c == '/' || c == '>').next().unwrap_or("").to_ascii_lowercase()
 }
 
-/// The declaration of `prop` that counts, as in CSS ([`crate::css::pick`]): `display:none;
-/// display:block` isn't hidden; `display:none!important;display:block` is. Without its spaces.
-fn declared(decls: &[crate::css::Decl], prop: &str) -> Option<String> {
-    crate::css::pick(decls, prop).map(|v| v.to_ascii_lowercase().split_whitespace().collect())
-}
-
 /// The declarations of an opening tag's `style`, its references read as a browser reads them
 /// (`&#100;isplay:none`).
 fn style_of(tag: &str) -> Vec<crate::css::Decl> {
     let Some(style) = crate::html::tag_attr(tag, "style") else { return Vec::new() };
-    crate::css::declarations_read(&crate::html::decode_refs(style, crate::html::Refs::Value))
+    hiding_declarations(&crate::html::decode_refs(style, crate::html::Refs::Value))
 }
 
-/// Whether an opening tag's element hides all it holds (`mso_hide`: hidden from Outlook counts).
-fn hides(tag: &str, name: &str, mso_hide: bool) -> bool {
-    // `hidden` as an attribute of its own: looked for with the quoted values left out.
-    let mut names = String::with_capacity(tag.len());
-    let mut quote = None;
-    for c in tag.chars() {
-        match (quote, c) {
-            (Some(q), c) if c == q => quote = None,
-            (Some(_), _) => {}
-            (None, '"' | '\'') => quote = Some(c),
-            (None, c) => names.push(c.to_ascii_lowercase()),
-        }
-    }
-    let bare_hidden = names.split(|c: char| c.is_whitespace() || c == '/').skip(1).any(|a| a == "hidden" || a.starts_with("hidden="));
-    let decls = style_of(tag);
-    let value = |prop: &str| declared(&decls, prop);
-    if name == "img" && dot(tag, value) {
-        return true;
-    }
-    let display = value("display");
-    // `hidden` is a `display: none` any other takes the place of.
-    display.as_deref().map_or(bare_hidden, |v| v == "none")
-        || (mso_hide && value("mso-hide").is_some_and(|v| v == "all"))
-        || faint(value)
-        || off_page(value)
-        || (value("overflow").is_some_and(|v| v == "hidden") && no_room(name, display.is_some(), value))
-}
-
-/// Whether declarations could hide the words of what they're for, by themselves or with others: in
-/// a rule that isn't read ([`crate::css::Sheet::unsure`]).
-pub(crate) fn could_hide(decls: &[crate::css::Decl]) -> bool {
-    let value = |prop: &str| declared(decls, prop);
-    let is = |prop: &str, those: &[&str]| value(prop).is_some_and(|v| those.contains(&v.as_str()));
-    is("display", &["none"])
-        || is("visibility", &["hidden", "collapse"])
-        || is("mso-hide", &["all"])
-        || faint(value)
-        || tiny(decls) == Some(true)
-        || ["text-indent", "left", "top"].iter().any(|p| far(p, value))
-        || ["height", "max-height", "width", "max-width"]
-            .iter()
-            .any(|p| value(p).is_some_and(|v| v == "0%" || crate::layout::length_px(&v).is_some_and(|n| n < 2.0)))
-}
-
-/// Whether an element is see-through.
-fn faint(value: impl Fn(&str) -> Option<String>) -> bool {
-    let share = |v: String| match v.strip_suffix('%') {
-        Some(share) => share.parse::<f32>().ok().map(|n| n / 100.0),
-        None => v.parse::<f32>().ok(),
-    };
-    value("opacity").and_then(share).is_some_and(|n| n < 0.05)
-}
-
-/// Whether a picture is too small to see (what counts who opened a message), by its style's size,
-/// or its attributes' where that sets none.
-fn dot(tag: &str, value: impl Fn(&str) -> Option<String>) -> bool {
-    let least = |v: &str| crate::layout::length_px(v).is_some_and(|n| n <= 2.0);
-    let own =
-        |side: &str| crate::html::tag_attr(tag, side).is_some_and(|v| v.trim().trim_end_matches("px").trim().parse::<f32>().is_ok_and(|n| n <= 2.0));
-    let tiny = |side: &str| value(&format!("max-{side}")).is_some_and(|v| least(&v)) || value(side).map_or_else(|| own(side), |v| least(&v));
-    tiny("width") && tiny("height")
-}
-
-/// Whether an element's own place puts its text off the page: `left: -9999px`.
-fn off_page(value: impl Fn(&str) -> Option<String>) -> bool {
-    far("text-indent", &value) || (value("position").is_some_and(|v| v != "static") && (far("left", &value) || far("top", &value)))
-}
-
-/// Whether `prop` moves text as far left or up as off the page.
-fn far(prop: &str, value: impl Fn(&str) -> Option<String>) -> bool {
-    value(prop).and_then(|v| crate::layout::length_px(v.strip_prefix('-')?)).is_some_and(|px| px >= OFF_PAGE)
-}
-
-/// Whether an element's own size leaves its text no room (its overflow hidden): under two pixels
-/// high or wide. Not a share of what's around it (`width: 1%`), nor a part of a table, which grows
-/// to what's in it, nor a word of a line, which has no size.
-fn no_room(name: &str, displayed: bool, value: impl Fn(&str) -> Option<String>) -> bool {
-    if matches!(name, "table" | "tbody" | "thead" | "tfoot" | "tr" | "td" | "th") {
-        return false;
-    }
-    let floats = || value("float").is_some_and(|v| v != "none") || value("position").is_some_and(|v| v == "absolute" || v == "fixed");
-    if matches!(name, "span" | "a" | "b" | "strong" | "i" | "em" | "u" | "s" | "font" | "small" | "big" | "sub" | "sup" | "code")
-        && !displayed
-        && !floats()
-    {
-        return false;
-    }
-    let px = |prop: &str| {
-        let v = value(prop)?;
-        match v.strip_suffix('%') {
-            Some(share) => share.parse::<f32>().ok().filter(|n| *n <= 0.0),
-            None => crate::layout::length_px(&v),
-        }
-    };
-    let small = |side: &str| {
-        let least = px(&format!("min-{side}")).unwrap_or(0.0);
-        least < 2.0 && [format!("max-{side}"), side.to_string()].iter().any(|p| px(p).is_some_and(|n| n < 2.0))
-    };
-    small("height") || small("width")
-}
-
-/// Whether an opening tag's own `visibility` hides what it holds or shows it; `None` when it says
-/// nothing of it.
-fn invisible(tag: &str) -> Option<bool> {
-    match declared(&style_of(tag), "visibility")?.as_str() {
-        "hidden" | "collapse" => Some(true),
-        "visible" | "initial" => Some(false),
-        _ => None,
-    }
-}
-
-/// Whether an opening tag's own `font-size` makes its text too small to see; `None` when it sets
-/// none it can be told from.
-fn tiny_text(tag: &str) -> Option<bool> {
-    tiny(&style_of(tag))
-}
-
-/// [`tiny_text`], of its declarations.
-fn tiny(decls: &[crate::css::Decl]) -> Option<bool> {
-    // The size in `font: 0/0 a`, when there's no other.
-    let short =
-        || crate::css::pick(decls, "font")?.split_whitespace().find(|w| w.starts_with(|c: char| c.is_ascii_digit() || c == '.'))?.split('/').next();
-    let v = crate::css::pick(decls, "font-size").or_else(short)?.to_ascii_lowercase();
-    let v = v.trim();
-    if v.trim_end_matches(|c: char| c.is_ascii_alphabetic() || c == '%').parse::<f32>().is_ok_and(|n| n <= 0.0) {
-        return Some(true);
-    }
-    crate::layout::font_px(v).map(|px| px < 2.0)
-}
-
+#[cfg(test)]
+mod browsers;
 #[cfg(test)]
 mod seen;
 #[cfg(test)]
@@ -388,8 +314,8 @@ mod tests {
         ] {
             let html = wrapper.replace("{}", LONG);
             assert_eq!(hidden_text(&html), None, "{wrapper}");
-            let (seen, words) = without_hidden(&html, true);
-            assert!(words == 0 && seen.contains(LONG), "{wrapper}: {seen}");
+            let seen = without_hidden(&html, true);
+            assert!(seen.words == 0 && !seen.unsure && seen.html.contains(LONG), "{wrapper}: {seen:?}");
         }
         for wrapper in [
             "<span style=\"display:inline-block;width:0;overflow:hidden\">{}</span>",
@@ -408,9 +334,9 @@ mod tests {
         let html = "<p>Dear Ana<br>see <a href=\"https://a.example\">this</a></p>\
             <div style=\"display:none\">secret <a href=\"https://evil.example/secret\">words</a><img alt=\"secret\" src=\"x\"><p>here</div>\
             <img style=\"display:none\" alt=\"secret\"><p>Bye<!-- c --></p>";
-        let (seen, words) = without_hidden(html, true);
-        assert_eq!(words, 3);
-        assert_eq!(seen, "<p>Dear Ana<br>see <a href=\"https://a.example\">this</a></p><div> <a> </a><p> </div><p>Bye<!-- c --></p>");
+        let seen = without_hidden(html, true);
+        assert_eq!((seen.words, seen.unsure), (3, false));
+        assert_eq!(seen.html, "<p>Dear Ana<br>see <a href=\"https://a.example\">this</a></p><div> <a> </a><p> </div><p>Bye<!-- c --></p>");
     }
 
     #[test]
