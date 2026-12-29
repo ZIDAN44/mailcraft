@@ -1999,6 +1999,7 @@ count	occurrences	előfordulás
 	Nothing here matches the search.	Itt semmi sem felel meg a keresésnek.
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	A mellékletek és hivatkozások a számítógépen lévő levelekből származnak: {n} üzenet nincs letöltve.
 	Only the newest of the mail with them is shown.	Csak a legújabb levelek láthatók ezzel a személlyel.
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	A következő mappák levelei most nem olvashatók: {folders}. Nyissa meg ezt újra egy pillanat múlva.
 	In their signature	Az aláírásában
 	Add to their contact…	Hozzáadás a névjegyéhez…
 	Open the newest	A legújabb megnyitása

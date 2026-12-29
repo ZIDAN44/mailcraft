@@ -1989,6 +1989,7 @@ count	occurrences	tillfällen
 	Nothing here matches the search.	Inget här matchar sökningen.
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	Filer och länkar hämtas från e-posten på den här datorn: {n} av dessa meddelanden har inte laddats ned.
 	Only the newest of the mail with them is shown.	Endast den senaste e-posten med den här personen visas.
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	E-posten i {folders} kunde inte läsas just nu. Öppna det här igen om en stund.
 	In their signature	I personens signatur
 	Add to their contact…	Lägg till i kontakten…
 	Open the newest	Öppna senaste

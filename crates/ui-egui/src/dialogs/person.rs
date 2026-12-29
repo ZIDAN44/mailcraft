@@ -17,6 +17,8 @@ const ROWS_SHOWN: usize = 200;
 const MESSAGES_SHOWN: usize = 20;
 /// The rows of each part the overview shows.
 const OVERVIEW_ROWS: usize = 5;
+/// The most folders named whose mail couldn't be read.
+const FOLDERS_NAMED: usize = 5;
 /// The most people the box at the top offers.
 pub(crate) const PEOPLE_OFFERED: usize = 6;
 
@@ -147,8 +149,29 @@ pub(super) fn draw(ui: &mut Ui, f: &mut PersonForm, s: &Session, t: &Tokens, act
     if f.all.cut_short {
         ui.label(RichText::new(tl!("Only the newest of the mail with them is shown.")).color(t.dim).small());
     }
+    if let Some(folders) = not_read(&f.all, s) {
+        let note = tf!("The mail in {folders} couldn't be read just now. Open this again in a moment.", folders = folders);
+        ui.label(RichText::new(note).color(t.dim).small());
+    }
     ui.add_space(6.0);
     close_row(ui)
+}
+
+/// The folders whose mail couldn't be read (their read marks being saved, their data file being
+/// compacted), as shown: said, or what isn't there reads as mail there never was.
+fn not_read(a: &PersonActivity, s: &Session) -> Option<String> {
+    let name = |(account, path): &(String, String)| {
+        let folder = s.folder(account, path).map_or_else(|| path.clone(), crate::i18n::folder);
+        match s.account(account) {
+            Some(of) if s.accounts.len() > 1 => format!("{folder} ({})", of.config.email),
+            _ => folder,
+        }
+    };
+    let mut names: Vec<String> = a.unread.iter().chain(&a.late).take(FOLDERS_NAMED).map(name).collect();
+    if a.unread.len() + a.late.len() > FOLDERS_NAMED {
+        names.push("…".into());
+    }
+    (!names.is_empty()).then(|| names.join(", "))
 }
 
 /// A part's name with how many it holds.

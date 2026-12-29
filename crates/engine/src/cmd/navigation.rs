@@ -571,12 +571,14 @@ fn person_activity(s: &mut Session, v: &Value) -> CmdResult {
         .map(|m| json!({"account": m.account, "uid": m.uid, "summary": m.summary, "start": m.start, "end": m.end, "theirs": m.theirs}))
         .collect();
     let people: Vec<Value> = a.people.iter().take(limit).map(|x| json!({"name": x.name, "email": x.email, "count": x.count})).collect();
+    let not_searched: Vec<Value> = a.unread.iter().chain(&a.late).map(|(account, folder)| json!({"account": account, "folder": folder})).collect();
     Ok(json!({
         "email": a.email, "name": a.name, "addresses": a.addresses, "contact": a.contact.as_ref().map(|(acc, uid)| json!({"account": acc, "uid": uid})),
         "messages": a.message_count(), "threads": threads, "threadCount": a.threads.len(),
         "files": files, "fileCount": a.files.len(), "links": links, "linkCount": a.links.len(),
         "meetings": meetings, "meetingCount": a.meetings.len(), "people": people, "peopleCount": a.people.len(),
         "found": {"phones": a.found.phones, "websites": a.found.websites}, "notDownloaded": a.not_downloaded, "cutShort": a.cut_short,
+        "notSearched": not_searched,
     }))
 }
 

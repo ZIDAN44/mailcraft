@@ -2004,6 +2004,7 @@ count	occurrences	次
 	Nothing here matches the search.	这里没有与搜索匹配的内容。
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	附件和链接来自这台电脑上的邮件：其中 {n} 封邮件尚未下载。
 	Only the newest of the mail with them is shown.	仅显示与此人的最新邮件。
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	暂时无法读取“{folders}”中的邮件。请稍后重新打开。
 	In their signature	签名中的信息
 	Add to their contact…	添加到其联系人…
 	Open the newest	打开最新的

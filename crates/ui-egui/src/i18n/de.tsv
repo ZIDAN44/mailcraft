@@ -1999,6 +1999,7 @@ count	occurrences	Terminen
 	Nothing here matches the search.	Hier passt nichts zur Suche.
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	Anlagen und Links stammen aus den E-Mails auf diesem Computer: {n} dieser Nachrichten sind nicht heruntergeladen.
 	Only the newest of the mail with them is shown.	Es werden nur die neuesten E-Mails mit dieser Person angezeigt.
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	Die E-Mails in {folders} konnten gerade nicht gelesen werden. Öffnen Sie dies gleich noch einmal.
 	In their signature	In der Signatur
 	Add to their contact…	Zum Kontakt hinzufügen…
 	Open the newest	Die neueste öffnen

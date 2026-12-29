@@ -1998,6 +1998,7 @@ count	occurrences	회
 	Nothing here matches the search.	검색과 일치하는 항목이 없습니다.
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	첨부 파일과 링크는 이 컴퓨터에 있는 메일에서 가져옵니다: 이 중 {n}개 메시지는 다운로드되지 않았습니다.
 	Only the newest of the mail with them is shown.	이 사람과의 최신 메일만 표시됩니다.
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	지금은 {folders}의 메일을 읽을 수 없습니다. 잠시 후 다시 여세요.
 	In their signature	서명에 있는 정보
 	Add to their contact…	연락처에 추가…
 	Open the newest	최신 항목 열기

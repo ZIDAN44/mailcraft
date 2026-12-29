@@ -2012,6 +2012,7 @@ count	occurrences	wystąpieniach
 	Nothing here matches the search.	Nic tu nie pasuje do wyszukiwania.
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	Załączniki i linki pochodzą z poczty na tym komputerze: wiadomości niepobrane: {n}.
 	Only the newest of the mail with them is shown.	Wyświetlana jest tylko najnowsza poczta z tą osobą.
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	Nie można teraz odczytać poczty w folderach: {folders}. Otwórz to ponownie za chwilę.
 	In their signature	W podpisie
 	Add to their contact…	Dodaj do kontaktu…
 	Open the newest	Otwórz najnowszą

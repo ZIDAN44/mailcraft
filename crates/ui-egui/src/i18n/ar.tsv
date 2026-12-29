@@ -2003,6 +2003,7 @@ count	occurrences	مرات
 	Nothing here matches the search.	لا شيء هنا يطابق البحث.
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	تأتي المرفقات والروابط من البريد الموجود على هذا الكمبيوتر: لم يتم تنزيل {n} من هذه الرسائل.
 	Only the newest of the mail with them is shown.	يُعرض أحدث بريد فقط مع هذا الشخص.
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	تعذّرت قراءة البريد الموجود في {folders} الآن. افتح هذه النافذة مرة أخرى بعد لحظات.
 	In their signature	في توقيعه
 	Add to their contact…	إضافة إلى جهة اتصاله…
 	Open the newest	فتح الأحدث

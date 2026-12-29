@@ -1995,6 +1995,7 @@ count	occurrences	回
 	Nothing here matches the search.	検索に一致するものはありません。
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	添付ファイルとリンクはこのコンピューター上のメールから取得しています: このうち {n} 件のメッセージはダウンロードされていません。
 	Only the newest of the mail with them is shown.	この人との最新のメールだけが表示されています。
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	{folders} のメールは現在読み取れませんでした。しばらくしてからもう一度開いてください。
 	In their signature	署名にある情報
 	Add to their contact…	連絡先に追加…
 	Open the newest	最新を開く

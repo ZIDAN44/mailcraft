@@ -197,15 +197,25 @@ impl Session {
         // their mail alone taken of it right away: the cache may let go of it for the next one.
         // Never read past the cache: one whose read marks are being written, or whose data file
         // is being compacted, isn't there, and reading it here would hold the window until it is.
-        for (account, folder) in self.person_folders(&|_| true) {
+        // Those there already are taken first: the cache may let go of one to read another, and
+        // such a one couldn't be read again.
+        let mut folders: Vec<(usize, (String, String))> = self.person_folders(&|_| true).into_iter().enumerate().collect();
+        folders.sort_by_key(|(_, at)| !self.cache.contains_key(at));
+        let (mut read, mut unread) = (Vec::new(), Vec::new());
+        for (n, (account, folder)) in folders {
             let list = &self.folder_state(&account, &folder).messages;
             let theirs = list.iter().filter(|m| is_with(&work.out.addresses, m)).cloned().collect();
             if self.cache.contains_key(&(account.clone(), folder.clone())) {
-                work.folders.push(FolderAside::of(account, folder, theirs));
+                read.push((n, FolderAside::of(account, folder, theirs)));
             } else {
-                work.out.unread.push((account, folder));
+                unread.push((n, (account, folder)));
             }
         }
+        // In their own order again.
+        read.sort_by_key(|(n, _)| *n);
+        unread.sort_by_key(|(n, _)| *n);
+        work.folders = read.into_iter().map(|(_, f)| f).collect();
+        work.out.unread = unread.into_iter().map(|(_, at)| at).collect();
         work
     }
 

@@ -1997,6 +1997,7 @@ count	occurrences	apariții
 	Nothing here matches the search.	Nimic de aici nu se potrivește căutării.
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	Fișierele și linkurile provin din mailurile de pe acest computer; mesaje de aici care nu sunt descărcate: {n}.
 	Only the newest of the mail with them is shown.	Sunt afișate doar cele mai noi mailuri cu această persoană.
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	Mailurile din {folders} nu au putut fi citite acum. Deschideți din nou peste câteva momente.
 	In their signature	În semnătura lui
 	Add to their contact…	Adaugă la contactul lui…
 	Open the newest	Deschide cel mai nou

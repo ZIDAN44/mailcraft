@@ -1999,6 +1999,7 @@ count	occurrences	occurrences
 	Nothing here matches the search.	Rien ici ne correspond à la recherche.
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	Les pièces jointes et les liens viennent du courrier présent sur cet ordinateur : {n} de ces messages ne sont pas téléchargés.
 	Only the newest of the mail with them is shown.	Seul le courrier le plus récent avec cette personne est affiché.
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	Le courrier de ces dossiers n’a pas pu être lu pour l’instant : {folders}. Rouvrez ceci dans un instant.
 	In their signature	Dans sa signature
 	Add to their contact…	Ajouter à son contact…
 	Open the newest	Ouvrir le plus récent

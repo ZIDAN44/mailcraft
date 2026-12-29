@@ -533,6 +533,12 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
                 other_names: true,
             }),
         }),
+        // Two folders' read marks being saved as it opened.
+        Some(Dialog::Person(Box::new({
+            let mut f = crate::dialogs::PersonForm::new(&mut a.session, "nobody@nowhere.example");
+            f.all.unread = ["INBOX", "Projects"].map(|folder| ("sample".to_string(), folder.to_string())).to_vec();
+            f
+        }))),
     ]
 }
 

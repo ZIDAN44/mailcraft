@@ -2007,6 +2007,7 @@ count	occurrences	次
 	Nothing here matches the search.	這裡沒有符合搜尋的內容。
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	附件和連結來自這台電腦上的郵件：其中 {n} 封郵件尚未下載。
 	Only the newest of the mail with them is shown.	僅顯示與此人的最新郵件。
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	暫時無法讀取「{folders}」中的郵件。請稍後重新開啟。
 	In their signature	簽名中的資訊
 	Add to their contact…	新增至其連絡人…
 	Open the newest	開啟最新的

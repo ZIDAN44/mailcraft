@@ -1988,6 +1988,7 @@ count	occurrences	ponavljanja
 	Nothing here matches the search.	Ništa ovdje ne odgovara pretraživanju.
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	Datoteke i poveznice dolaze iz pošte na ovom računalu. Broj ovih poruka koje nisu preuzete: {n}.
 	Only the newest of the mail with them is shown.	Prikazuje se samo najnovija pošta razmijenjena s tom osobom.
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	Pošta u mapama {folders} trenutačno se nije mogla pročitati. Otvorite ovo ponovno za koji trenutak.
 	In their signature	U potpisu te osobe
 	Add to their contact…	Dodaj u kontakt te osobe…
 	Open the newest	Otvori najnovije

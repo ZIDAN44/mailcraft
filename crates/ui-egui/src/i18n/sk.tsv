@@ -2013,6 +2013,7 @@ count	occurrences	opakovaní
 	Nothing here matches the search.	Nič tu nezodpovedá hľadaniu.
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	Prílohy a odkazy pochádzajú z pošty v tomto počítači: nestiahnuté správy: {n}.
 	Only the newest of the mail with them is shown.	Zobrazuje sa len najnovšia pošta s touto osobou.
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	Poštu v priečinkoch {folders} sa teraz nepodarilo prečítať. Otvorte toto znova o chvíľu.
 	In their signature	V podpise
 	Add to their contact…	Pridať do kontaktu…
 	Open the newest	Otvoriť najnovšiu
