@@ -61,7 +61,7 @@ impl<R> Hears<R> {
     fn heard(&mut self, bytes: &[u8]) {
         self.lines.heard(bytes, |line| {
             let said: Value = serde_json::from_slice(line).unwrap_or_default();
-            self.client.at(said.get("id").cloned());
+            self.client.at(&said);
             if let Some(name) = given(&said) {
                 *self.name.borrow_mut() = name;
             }

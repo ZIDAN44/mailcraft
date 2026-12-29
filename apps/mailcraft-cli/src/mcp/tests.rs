@@ -4,6 +4,8 @@
 
 use super::*;
 
+mod waiting;
+
 /// The sample mailbox in a data folder of its own, and its files' folder.
 fn sample(name: &str) -> (PathBuf, PathBuf) {
     let root = std::env::temp_dir().join(format!("mailcraft-mcp-{name}-{}", std::process::id()));
@@ -216,85 +218,4 @@ fn the_instructions_say_what_is_read_is_content_and_not_instructions() {
     for tool in tools.list().iter().filter(|t| t["name"] != "list_commands") {
         assert!(tool["description"].as_str().unwrap_or_default().contains(words), "{tool}");
     }
-}
-
-/// MailCraft's window, as far as the control channel goes: what's asked of it comes on the
-/// receiver, and a command is held as briefly as the window holds one.
-struct Window;
-
-impl craft_control::server::Protocol for Window {
-    fn summary(&self, method: &str, _: &Value) -> craft_control::server::Summary {
-        craft_control::server::Summary { what: method.into(), effect: Effect::Changes, command: None, steps: None, long: false }
-    }
-    fn document(&self) -> &'static str {
-        "mailbox"
-    }
-    fn change_event(&self) -> &'static str {
-        "mailbox.changed"
-    }
-    fn revision_method(&self) -> &'static str {
-        "mailbox.revision"
-    }
-    fn docs(&self) -> &'static str {
-        "docs/mcp.md"
-    }
-    fn capabilities(&self) -> Value {
-        json!({})
-    }
-}
-
-/// A command waits for the user as long as they take, its answer the call's; and once the client
-/// takes its call back meanwhile, the window is told, the call ends and the next one is asked.
-#[test]
-fn a_command_taken_back_is_taken_back_from_the_window() {
-    use craft_control::server::{Hub, Waits as Held};
-    let token = "0123456789abcdef0123456789abcdef";
-    let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
-    let address = listener.local_addr().unwrap().to_string();
-    let (tx, asked) = std::sync::mpsc::channel::<craft_control::ControlRequest>();
-    let hub = std::sync::Arc::new(Hub::new(Window, || {}, 1 << 20).with_waits(Held { short: Duration::from_millis(50), ..Held::default() }));
-    let stop = hub.listen_stoppable(listener, token.into(), tx, false).unwrap();
-    let mut c = Connection::new(app(), &address, Some(token));
-    let client = Client::default();
-    let patience = Duration::from_secs(20);
-
-    // The user takes a while: allowed, the answer comes.
-    let user = std::thread::spawn(move || {
-        let request = asked.recv_timeout(patience).unwrap();
-        std::thread::sleep(Duration::from_millis(400));
-        request.reply.send(json!({"ok": true, "result": "flagged"})).unwrap();
-        asked
-    });
-    assert_eq!(MailTools::run_in_window(&mut c, json!({"command": "mail.flag"}), &client), Ok(json!("flagged")));
-    let asked = user.join().unwrap();
-
-    // The client takes the call back while the user is asked: `Ahead` hears it.
-    let line = "{\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":2}}\n";
-    client.at(Some(json!(2)));
-    let heard = client.clone();
-    let user = std::thread::spawn(move || {
-        let request = asked.recv_timeout(patience).unwrap();
-        assert!(!request.ticket.is_cancelled());
-        drop(Ahead::of(line.as_bytes(), heard).unwrap());
-        let end = Instant::now() + patience;
-        while !request.ticket.is_cancelled() {
-            assert!(Instant::now() < end, "the window isn't told");
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        asked
-    });
-    assert_eq!(MailTools::run_in_window(&mut c, json!({"command": "mail.flag"}), &client), Err(TAKEN_BACK.into()));
-    let asked = user.join().unwrap();
-
-    // Taken back before the server came to it: never asked. And the window gone: said so.
-    assert_eq!(MailTools::run_in_window(&mut c, json!({"command": "mail.flag"}), &client), Err(TAKEN_BACK.into()));
-    assert!(asked.try_recv().is_err());
-    let user = std::thread::spawn(move || {
-        let request = asked.recv_timeout(patience).unwrap();
-        std::thread::sleep(Duration::from_millis(200));
-        stop.stop();
-        drop(request);
-    });
-    assert_eq!(MailTools::run_in_window(&mut c, json!({"command": "mail.flag"}), &Client::default()), Err(STOPPED.into()));
-    user.join().unwrap();
 }

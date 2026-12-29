@@ -164,7 +164,11 @@ undo), the reminders it lists, dismisses or snoozes, and the calendars it closes
 from or refreshes. Send with no message being written is refused at once.
 A command that may no longer run by the time you answer (agents not let ask any more, an account
 kept meanwhile) isn't run, nor one the agent took back; the question of an agent that takes its
-call back (`notifications/cancelled`), or closes, goes from your screen.
+call back (`notifications/cancelled`), or closes, goes from your screen, and what it had sent
+before it closed isn't asked about at all: what runs without asking runs, so a script can pipe its
+calls in. A call taken back once its command ran is told so. Turned off, or as MailCraft closes, an
+agent whose command waits is told that nothing ran, or that it did when a server's answer was all
+it waited for.
 
 An agent's command is asked about, every time, unless MailCraft lists it as safe and you let the
 safe ones run: with **Always allow** in a command's question, for that one, or with **Run safe
@@ -228,12 +232,16 @@ What `mailcraft-cli mcp` sends the window, for another client: the Craft apps' c
 (`craft-control`), JSON lines on the port in `agent-connection.json`: each request
 `{"id": 1, "method": "…", "params": {…}}`, the first on a connection with `"token"` beside them,
 the token from the file it names. Each gets one reply, `{"ok": true, "result": …}` or
-`{"ok": false, "error": "…"}`:
+`{"ok": false, "error": "…"}`. A command or a reading not answered within a second is told
+`{"ok": false, "running": true, …}`: ask `control.pending` on the same connection for its answer
+every so often (`{"done": false}` until `{"done": true, "reply": …}`), or take it back with
+`control.cancel`, which refuses once a command runs. Until then nothing else is run on that
+connection, and closing it takes back what it asked:
 
 | Method | Params | |
 |---|---|---|
 | `agents.read` | `{tool, args}` | A reading tool above. |
 | `engine.commands` | `{search?, offset?}` | As `list_commands`. |
-| `engine.execute` | `{command, params}` | As `execute_command`: answered once you decide. |
+| `engine.execute` | `{command, params, unattended?}` | As `execute_command`: running after a second, its answer had with `control.pending` once you decided. `unattended`: no one is there for a question, so a command that needs one is refused. |
 | `ui.inspect` | | As `inspect`. |
 | `ui.screenshot` | | `{png, width, height}`, the picture base64. |
