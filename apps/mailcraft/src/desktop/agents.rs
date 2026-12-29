@@ -34,6 +34,12 @@ const MAX_LINE: usize = 4 << 20;
 const SHOTS_MAX: usize = 4;
 /// How long a command waits for the user's answer: then it's refused, nothing run.
 const ASK_WAIT: Duration = Duration::from_secs(600);
+/// How long the channel holds a command's reply back before it says it's still running, for the
+/// agent's side to ask after it from then on. Less than that side reads for at the most
+/// ([`craft_control::client::READ_TIMEOUT`]): it means to read for an hour, but on Windows the
+/// limit it set as it connected stays, and past it an agent was told that MailCraft had stopped
+/// answering, while the command could still be allowed.
+const HELD: Duration = Duration::from_secs(240);
 
 /// The data folder the token file goes in, for `craft-control`'s [`craft_control::auth::App`].
 static DATA: OnceLock<PathBuf> = OnceLock::new();
@@ -297,8 +303,8 @@ fn listen(dir: &Path, ctx: &egui::Context) -> Result<Listening, String> {
     app().write_token_file(&token_file, &token).map_err(|e| e.to_string())?;
     let wake = ctx.clone();
     // Patient: a command waits for the user's answer, which comes within [`ASK_WAIT`] (refused
-    // then), so the channel waits a little longer than that rather than its usual hour.
-    let waits = Waits { long: ASK_WAIT + Duration::from_secs(60), ..Waits::default() };
+    // then).
+    let waits = Waits { long: HELD, ..Waits::default() };
     let hub = Arc::new(Hub::new(Mail, move || mailcraft_ui_egui::wake(&wake), MAX_LINE).with_waits(waits));
     let (tx, requests) = channel();
     let stop = hub.listen_stoppable(listener, token.clone(), tx, true).map_err(|e| e.to_string())?;
@@ -457,6 +463,13 @@ mod tests {
         assert_eq!(read_connection(&dir).unwrap().map(|c| c.port), Some(port));
         drop(theirs);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A question answered after five minutes is one the agent still waits on: it's told the
+    /// command is running before its side stops reading.
+    #[test]
+    fn a_reply_is_held_for_less_than_the_agents_side_reads() {
+        assert!(HELD + Duration::from_secs(30) < craft_control::client::READ_TIMEOUT, "{HELD:?}");
     }
 
     /// A picture waiting has the window drawn again soon; none waiting, nothing more is asked.
