@@ -182,11 +182,21 @@ impl<'d> Own<'d> {
     fn small(&self, side: &str, size: Range) -> Seen {
         let long = |prop: &str| {
             let v = self.set(prop)?;
-            let Some(share) = v.strip_suffix('%') else { return Some(range(v, size, (100.0, WHOLE.1))) };
-            // (Nothing of what's as high as what's in it is as high as that.)
-            share.trim().parse::<f32>().ok().filter(|n| *n <= 0.0).map(|_| if side == "height" { (0.0, SMALL) } else { (0.0, 0.0) })
+            let share = v.strip_suffix('%').and_then(|s| s.trim().parse::<f32>().ok());
+            match share {
+                // (Nothing of what's as high as what's in it is as high as that, and any other
+                // share of it is no height at all.)
+                Some(n) if side == "height" => (n <= 0.0).then_some((0.0, SMALL)),
+                _ => Some(range(v, size, (100.0, WHOLE.1))),
+            }
         };
-        let least = long(&format!("min-{side}")).unwrap_or((0.0, 0.0));
+        let least = match self.set(&format!("min-{side}")) {
+            // As large as what's in it.
+            Some("max-content") => (ANY, ANY),
+            // Of a height that isn't known here, or of none.
+            Some(v) if side == "height" && v.ends_with('%') => (0.0, if v.starts_with(['0', '-']) { 0.0 } else { ANY }),
+            _ => long(&format!("min-{side}")).unwrap_or((0.0, 0.0)),
+        };
         if least.0 >= SMALL {
             return Seen::Shown;
         }

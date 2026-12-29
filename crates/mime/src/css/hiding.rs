@@ -143,6 +143,11 @@ fn valued(prop: &str, value: Part<'_>) -> Option<String> {
             ];
             let none = if prop.starts_with("max") { "none" } else { "auto" };
             let fitted = matches!(value.only(), Some(Tok::Function(f)) if f == "fit-content");
+            // At least as large as what's in it, or as what it's in (which can be of any height).
+            if prop.starts_with("min") && (fitted || is(&fits).is_some()) {
+                let fills = is(&["stretch", "-webkit-fill-available"]).is_some();
+                return Some(if fills && prop == "min-height" { "var()" } else { "max-content" }.into());
+            }
             if fitted || is(&fits).or_else(|| is(&[none])).is_some() { Some("auto".into()) } else { from(0.0) }
         }
         "position" => is(&["static", "relative", "absolute", "fixed", "sticky", "-webkit-sticky"]),

@@ -333,7 +333,9 @@ mod tests {
             let html = wrapper.replace("{}", LONG);
             assert_eq!(hidden_text(&html), None, "{wrapper}");
             let seen = without_hidden(&html, true);
-            assert!(seen.words == 0 && !seen.unsure && seen.html.contains(LONG), "{wrapper}: {seen:?}");
+            // (Some of it is cut off there, at the box's end.)
+            let cut = wrapper.contains("1%");
+            assert!(seen.words == 0 && seen.unsure == cut && seen.html.contains(LONG), "{wrapper}: {seen:?}");
         }
         for wrapper in [
             "<span style=\"display:inline-block;width:0;overflow:hidden\">{}</span>",

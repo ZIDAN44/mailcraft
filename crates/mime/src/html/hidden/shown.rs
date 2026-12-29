@@ -5,6 +5,31 @@
 use super::browsers::*;
 use crate::*;
 
+/// `width: 1px; min-width: 100%`, as newsletters fit a column to the page: shown, and the reader
+/// isn't told of anything hidden.
+#[test]
+fn a_box_kept_from_getting_small_is_seen() {
+    let cases = [
+        ("width:0;min-width:100%;overflow:hidden", Seen),
+        ("width:1px;min-width:100%;overflow:hidden", Seen),
+        ("max-width:0;min-width:100%;overflow:hidden", Seen),
+        ("width:0;min-width:fit-content;overflow:hidden", Seen),
+        ("width:0;min-width:max-content;overflow:hidden", Seen),
+        ("width:0;min-width:-webkit-fill-available;overflow:hidden", Seen),
+        ("height:0;min-height:fit-content;overflow:hidden", Seen),
+        // A share of a height that isn't known.
+        ("height:0;min-height:100%;overflow:hidden", Unsure),
+        ("height:0;min-height:0%;overflow:hidden", Hidden),
+        ("width:0;min-width:0%;overflow:hidden", Hidden),
+        ("width:0;min-width:fit;overflow:hidden", Hidden),
+    ];
+    for (style, told) in cases {
+        for html in [styled(style), page(&format!("<style>.x{{{style}}}</style>"))] {
+            assert_eq!((agent(&html), warned(&html)), (told, told == Hidden), "{html}");
+        }
+    }
+}
+
 /// Style sheets that aren't read where they are.
 #[test]
 fn a_sheet_in_an_address_or_a_drawing_is_told_of() {
