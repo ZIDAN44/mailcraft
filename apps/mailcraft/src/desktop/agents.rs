@@ -5,10 +5,11 @@
 //! `mailcraft-cli mcp` finds it before each tool call. Turned off, or as MailCraft closes, it stops
 //! listening and the file goes.
 //!
-//! Each request is handed to the window ([`MailApp::agent_request`]): reading answers at once; a
-//! command waits for the user's Allow or Deny, its reply sent once they answered; a picture of
-//! the window is taken over the next frames. MailCraft's own switch decides, not the ArtCraft
-//! Launcher's list of Craft apps (MailCraft isn't one of them).
+//! Each request is handed to the window ([`MailApp::agent_request`]): mail is read on a thread of
+//! its own, the rest of what reads answers at once; a command waits for the user's Allow or Deny,
+//! its reply sent once they answered; a picture of the window is taken over the next frames.
+//! MailCraft's own switch decides, not the ArtCraft Launcher's list of Craft apps (MailCraft isn't
+//! one of them).
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -203,10 +204,11 @@ impl Channel {
             match app.agent_request(&req.method, &req.params) {
                 AgentAnswer::Now(r) => reply(&req, r),
                 // Asked about (the window brings itself forward and says so, `agents_asking_window`),
-                // or a server's answer awaited: answered once decided.
+                // a server's answer awaited, or mail being read: answered once there's one.
                 AgentAnswer::Asking(ticket) => self.asking.push((ticket, req, Instant::now())),
             }
         }
+        app.agents_reads_begin(ctx);
         if !self.asking.is_empty() {
             ctx.request_repaint_after(std::time::Duration::from_millis(200));
         }

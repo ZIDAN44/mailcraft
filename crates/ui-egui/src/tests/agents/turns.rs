@@ -5,6 +5,8 @@
 
 use super::*;
 
+mod reads;
+
 /// Agents let in and let ask, the window's new messages written in the main window.
 fn asking(name: &str) -> (MailApp, egui::Context) {
     let (mut a, _) = app(name);

@@ -1,9 +1,10 @@
 //! AI agents in the open window (issue #255): what MailCraft's MCP server asks of it, over the
 //! control channel the desktop app serves while the user lets agents in (File › Options › AI
-//! agents). What reads (the agents' tools, the commands there are, what the window shows) is
-//! answered at once and changes nothing. A command waits for the user, in a small window of its
-//! own above the rest (a dialog being filled in stays): Allow, Always allow (that command, from
-//! then on), or Deny. What agents asked, and what came of it, is listed in File › Info.
+//! agents). What reads (the agents' tools, the commands there are, what the window shows) asks
+//! nothing and changes nothing; mail is read away from the window's thread ([`reads`]). A command
+//! waits for the user, in a small window of its own above the rest (a dialog being filled in
+//! stays): Allow, Always allow (that command, from then on), or Deny. What agents asked, and what
+//! came of it, is listed in File › Info.
 
 use serde_json::{Value, json};
 
@@ -16,6 +17,7 @@ mod asking;
 mod changed;
 mod ldap;
 pub(crate) mod noted;
+mod reads;
 mod settings;
 mod shown;
 mod turn;
@@ -35,7 +37,8 @@ const SHOWN: usize = 5;
 pub enum AgentAnswer {
     /// Answered.
     Now(Result<Value, String>),
-    /// Waits for the user: [`MailApp::agent_decisions`] gives its answer under this ticket.
+    /// Waits for the user, a server, or mail being read ([`MailApp::agents_reads_begin`]):
+    /// [`MailApp::agent_decisions`] gives its answer under this ticket.
     Asking(u64),
 }
 
@@ -80,6 +83,8 @@ pub struct Agents {
     front_since: f64,
     /// Commands run whose answer is the server's, awaited ([`SETTLES`]).
     settling: Vec<Settling>,
+    /// Mail being read for them.
+    reads: reads::Reads,
     /// While an agent's command is asked about or run, the message the user had at hand
     /// ([`MailApp::in_agents_turn`]).
     users_message: Option<u64>,
@@ -121,10 +126,7 @@ impl MailApp {
             "agents.read" => {
                 let tool = text("tool");
                 let args = params.get("args").cloned().unwrap_or_else(|| json!({}));
-                let read = self.session.agent_read(&tool, &args);
-                let outcome = read.as_ref().map_or_else(|e| Outcome::Failed(addresses::why(e, &args)), |_| Outcome::Read);
-                self.agent_log(&tool, &args, outcome);
-                AgentAnswer::Now(read)
+                self.agent_reads(&tool, args)
             }
             "engine.commands" => AgentAnswer::Now(Ok(self.agent_commands(&text("search")))),
             "ui.inspect" => {
@@ -160,6 +162,12 @@ impl MailApp {
         Ok(())
     }
 
+    /// The next answer to come later goes by this.
+    fn agent_ticket(&mut self) -> u64 {
+        self.ui.agents.next = self.ui.agents.next.wrapping_add(1);
+        self.ui.agents.next
+    }
+
     /// A command an agent asks to run: at once when the user always allows it
     /// ([`MailApp::agent_runs_unasked`]), else asked about. On the agent's own message, where
     /// it's one on the message being written.
@@ -189,8 +197,7 @@ impl MailApp {
         if self.agent_runs_unasked(command, Some(&params)) {
             let ran = self.agent_run(command, &params, Outcome::Unasked);
             if awaits_server(command, &ran) {
-                self.ui.agents.next = self.ui.agents.next.wrapping_add(1);
-                let ticket = self.ui.agents.next;
+                let ticket = self.agent_ticket();
                 self.ui.agents.settling.push(Settling { ticket, command: command.to_string(), params, since: None });
                 return AgentAnswer::Asking(ticket);
             }
@@ -199,8 +206,7 @@ impl MailApp {
         if self.ui.agents.asks.len() >= ASKS_MAX {
             return AgentAnswer::Now(Err("too many commands are waiting for the user's answer".into()));
         }
-        self.ui.agents.next = self.ui.agents.next.wrapping_add(1);
-        let ticket = self.ui.agents.next;
+        let ticket = self.agent_ticket();
         let shown = shown_params(&unsaid::covered(&addresses::params(&params)));
         let (about, binds) = self.agent_question(command, &params);
         // Nothing being written: nothing to ask about (found in review: one written before Allow
@@ -459,13 +465,13 @@ impl MailApp {
         }
     }
 
-    /// The ask under `ticket` taken back, unanswered: the agent cancelled it or gave up waiting,
-    /// or it waited too long. Whether it was still waiting.
+    /// The ask (or reading) under `ticket` taken back, unanswered: the agent cancelled it or gave
+    /// up waiting, or it waited too long. Whether it was still waiting.
     pub fn agent_withdraw(&mut self, ticket: u64) -> bool {
         let before = self.ui.agents.asks.len() + self.ui.agents.settling.len();
         self.ui.agents.asks.retain(|a| a.ticket != ticket);
         self.ui.agents.settling.retain(|a| a.ticket != ticket);
-        self.ui.agents.asks.len() + self.ui.agents.settling.len() != before
+        self.ui.agents.reads.withdraw(ticket) || self.ui.agents.asks.len() + self.ui.agents.settling.len() != before
     }
 
     /// The commands awaiting a server's answer, answered once it came, or after [`SETTLE_WAIT`]
@@ -548,8 +554,10 @@ impl MailApp {
         self.ui.agents.decided.push((ticket, answer));
     }
 
-    /// The answers the user gave since the last call, each under its ticket.
+    /// The answers there are since the last call (the user's, or what was read), each under its
+    /// ticket.
     pub fn agent_decisions(&mut self) -> Vec<(u64, Result<Value, String>)> {
+        self.agents_reads_done();
         std::mem::take(&mut self.ui.agents.decided)
     }
 
@@ -560,9 +568,12 @@ impl MailApp {
 
     /// Everything waiting is refused: agents were turned off, or the channel closed.
     pub fn agents_refuse_all(&mut self, why: &str) {
-        for ask in std::mem::take(&mut self.ui.agents.asks) {
-            self.ui.agents.decided.push((ask.ticket, Err(why.to_string())));
-        }
+        let asked = std::mem::take(&mut self.ui.agents.asks).into_iter().map(|a| a.ticket);
+        let refused: Vec<u64> = asked.chain(self.ui.agents.reads.withdraw_all()).collect();
+        self.ui.agents.decided.extend(refused.into_iter().map(|ticket| (ticket, Err(why.to_string()))));
+        // One that ran already isn't told as if it hadn't.
+        let ran = std::mem::take(&mut self.ui.agents.settling).into_iter();
+        self.ui.agents.decided.extend(ran.map(|s| (s.ticket, Err(format!("it was run, and what the server answers won't be told: {why}")))));
     }
 
     /// The commands there are (those whose id, label or place has `search`), as the CLI's
