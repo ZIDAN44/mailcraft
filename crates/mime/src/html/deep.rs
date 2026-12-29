@@ -7,6 +7,8 @@ use mailcraft_model::work::scanned;
 
 use crate::css::past;
 
+#[cfg(test)]
+mod big;
 mod open;
 mod selectors;
 pub(crate) use selectors::without_slow_sheets;

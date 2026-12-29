@@ -91,7 +91,7 @@ pub(crate) fn without_slow_sheets(html: &str) -> Cow<'_, str> {
     let mut there: HashMap<&str, There> = selectors.iter().flat_map(|(s, _)| s).map(|p| (p.name.as_str(), There::default())).collect();
     let all = count(html, &mut there);
     let asked: f64 = selectors.iter().map(|(s, sets)| asked(s, *sets, &there, all)).sum();
-    if asked <= ASKED_MAX {
+    if !crate::css::past(asked as usize, ASKED_MAX as usize) {
         return Cow::Borrowed(html);
     }
     let mut out = String::with_capacity(html.len());

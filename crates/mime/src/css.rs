@@ -31,6 +31,8 @@ pub(crate) use lengths::{By, Length};
 pub(crate) use media::{Is, for_screen, for_window};
 pub(crate) use pieces::pieces;
 pub(crate) use seen::Hides;
+#[cfg(test)]
+pub(crate) use work::limits;
 pub(crate) use work::past;
 
 /// CSS read at most, in bytes.

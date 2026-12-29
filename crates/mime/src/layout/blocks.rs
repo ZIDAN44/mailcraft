@@ -227,7 +227,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
             let marked = crate::html::link_color::mark_links(pending);
             let read = ctx.css_read.get().saturating_add(ctx.css.len());
             ctx.css_read.set(read);
-            let css = if read <= CSS_READ_MAX { ctx.css.as_str() } else { "" };
+            let css = if crate::css::past(read, CSS_READ_MAX) { "" } else { ctx.css.as_str() };
             let rich = match &ctx.color {
                 Some(c) => rich(&format!("{css}<div style=\"color:{c}\">{marked}</div>")),
                 None => rich(&format!("{css}{marked}")),

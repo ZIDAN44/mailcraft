@@ -22,8 +22,10 @@ pub(super) fn written(style: &str) -> usize {
 }
 
 /// Whether what's been done of something is past the `most` that's done of it for one message.
+/// Every limit that costs a message some of its looks asks here, so that a test can read big plain
+/// mail without them ([`limits`]): none may be missed.
 pub(crate) fn past(done: usize, most: usize) -> bool {
-    done > most
+    done > most && !limits::lifted()
 }
 
 /// The work done so far.
@@ -46,5 +48,41 @@ impl Work {
     /// Something wasn't done, or won't be, for there being too much.
     pub(super) fn over(&self) -> bool {
         past(self.0.get(), MOST)
+    }
+}
+
+#[cfg(not(test))]
+mod limits {
+    pub(super) fn lifted() -> bool {
+        false
+    }
+}
+
+/// Reading without limits, on the thread of the test that asks for it.
+#[cfg(test)]
+pub(crate) mod limits {
+    std::thread_local! {
+        static LIFTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        static REACHED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
+    /// (Asked where one is reached.)
+    pub(super) fn lifted() -> bool {
+        REACHED.set(true);
+        LIFTED.get()
+    }
+
+    /// What `read` says, and whether a limit was reached.
+    pub(crate) fn reached<T>(read: impl Fn() -> T) -> (T, bool) {
+        REACHED.set(false);
+        (read(), REACHED.get())
+    }
+
+    /// What `read` says without limits.
+    pub(crate) fn without<T>(read: impl Fn() -> T) -> T {
+        LIFTED.set(true);
+        let said = read();
+        LIFTED.set(false);
+        said
     }
 }
