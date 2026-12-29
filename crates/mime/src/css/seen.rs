@@ -1,19 +1,23 @@
 //! A message's styles as they're read for the text an AI agent gets (issue #255): what hides words
-//! from its reader is found however it's written, with CSS's escapes and comments and by an
-//! attribute (`[title=x]`), as the window's flowing text and browsers read it; and a rule that
-//! could hide something but isn't read is told of, when it's for something the message has
-//! ([`Sheet::unsure`]). The layout reads them its own way ([`super::declarations`]).
+//! from its reader is found however it's written, with CSS's escapes and comments, by an attribute
+//! (`[title=x]`) and by an element's place (`:nth-child(2)`, `.a + .b`; [`super::asks`]), as the
+//! window's flowing text and browsers read it; and a rule that could hide something but isn't
+//! read is told of, when it's for something the message has ([`Sheet::unsure`]): a rule within a
+//! rule and `@supports`, which mail programs differ on, `:has()`, `:lang()`. The layout reads
+//! them its own way ([`super::declarations`]).
 
 use std::collections::HashSet;
 
-use super::{Compound, Decl, Sheet, declaration, selector};
+use super::asks::{STEPS_MAX, Test};
+use super::{Compound, Decl, El, Sheet, declaration, selector};
 
 /// A condition on an element's attributes: `[name]`, or `[name=value]` with the character before
-/// its `=` (a space: none).
+/// its `=` (a space: none), and whether capitals make no difference (`[name=value i]`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Condition {
-    name: String,
+    pub(super) name: String,
     value: Option<(char, String)>,
+    any_case: bool,
 }
 
 /// Whether declarations could hide the words of what they're for.
@@ -28,7 +32,7 @@ pub(super) type Needs = Vec<String>;
 const PLACE: u32 = 0xF_0000;
 const ESCAPED: u32 = 0xF_1000;
 const ESCAPED_MAX: u32 = 0xE000;
-/// The most conditions a sheet's rules have between them: each is looked for on every element.
+/// The most conditions a sheet's rules have between them: each is told for every element.
 const CONDITIONS_MAX: usize = 64;
 /// The most rules not read that are kept.
 const UNREAD_MAX: usize = 500;
@@ -47,7 +51,7 @@ pub(super) fn named(c: char) -> Option<Named> {
     n.checked_sub(PLACE).and_then(|n| usize::try_from(n).ok()).map(Named::Condition)
 }
 
-fn in_name(c: char) -> bool {
+pub(super) fn in_name(c: char) -> bool {
     c.is_alphanumeric() || c == '-' || c == '_'
 }
 
@@ -163,27 +167,57 @@ pub(crate) fn declarations(block: &str) -> Vec<Decl> {
     found
 }
 
+/// The selectors of a list: parted at a `,` that's in no string and no brackets.
+pub(super) fn listed(list: &str) -> Vec<&str> {
+    let mut found = Vec::new();
+    let (mut start, mut at, mut inside) = (0usize, 0usize, 0usize);
+    while let Some(rest) = list.get(at..).filter(|r| !r.is_empty()) {
+        let c = rest.chars().next().unwrap_or(' ');
+        match c {
+            '(' | '[' => inside += 1,
+            ')' | ']' => inside = inside.saturating_sub(1),
+            ',' if inside == 0 => {
+                found.push(list.get(start..at).unwrap_or(""));
+                start = at + 1;
+            }
+            _ => {}
+        }
+        at += piece(rest).unwrap_or(c.len_utf8());
+    }
+    found.push(list.get(start..).unwrap_or(""));
+    found
+}
+
 impl Condition {
     /// `[name="value"]`, without its brackets.
-    fn read(text: &str) -> Option<Condition> {
+    pub(super) fn read(text: &str) -> Option<Condition> {
         // (Escaped characters stand for themselves in a value.)
         let plain = |t: &str| t.chars().map(|c| if let Some(Named::Char(c)) = named(c) { c } else { c }).collect::<String>();
         let word = |n: &str| !n.is_empty() && n.chars().all(|c| in_name(c) || matches!(named(c), Some(Named::Char(_))));
         let Some((name, value)) = text.split_once('=') else {
             let name = text.trim();
-            return word(name).then(|| Condition { name: plain(name), value: None });
+            return word(name).then(|| Condition { name: plain(name), value: None, any_case: false });
         };
         let op = name.chars().next_back().filter(|c| "~|^$*".contains(*c)).unwrap_or(' ');
         let name = name.strip_suffix(op).unwrap_or(name).trim();
         let value = value.trim();
+        // A letter after it says whether capitals make a difference.
+        let (value, any_case) = match value.char_indices().next_back() {
+            Some((i, c @ ('i' | 'I' | 's' | 'S'))) if value.get(..i).is_some_and(|v| v.ends_with(['"', '\'']) || v.trim_end() != v) => {
+                (value.get(..i)?.trim_end(), c.eq_ignore_ascii_case(&'i'))
+            }
+            _ => (value, false),
+        };
         let quoted = ['"', '\''].iter().find_map(|q| value.strip_prefix(*q)?.strip_suffix(*q));
-        // One unquoted is a word; anything after it (`i`, to take no notice of case) isn't read.
+        // One unquoted is a word.
         let value = quoted.or_else(|| word(value).then_some(value)).filter(|v| !v.contains(['"', '\'']))?;
-        word(name).then(|| Condition { name: plain(name), value: Some((op, plain(value))) })
+        word(name).then(|| Condition { name: plain(name), value: Some((op, plain(value))), any_case })
     }
 
-    fn met(&self, has: &str) -> bool {
+    pub(super) fn met(&self, has: &str) -> bool {
         let Some((op, v)) = &self.value else { return true };
+        let (lower, small) = if self.any_case { (has.to_ascii_lowercase(), v.to_ascii_lowercase()) } else { Default::default() };
+        let (has, v) = if self.any_case { (lower.as_str(), &small) } else { (has, v) };
         match op {
             // Nothing is in, or starts or ends with, no value.
             '~' | '^' | '$' | '*' if v.is_empty() => false,
@@ -253,35 +287,45 @@ impl Sheet {
         if self.reads_all() { declarations(style) } else { super::declarations(style) }
     }
 
-    /// A selector with its conditions read, or `None` when it uses what still isn't supported.
+    /// A selector with all it asks read, or `None` when it uses what still isn't supported.
     pub(super) fn selector_all(&mut self, text: &str) -> Option<Vec<Compound>> {
         let text = unescaped(text)?;
-        let mut plain = String::with_capacity(text.len());
-        let mut rest = text.as_str();
-        while let Some(i) = rest.find('[') {
-            plain.push_str(rest.get(..i)?);
-            let inside = rest.get(i + 1..)?;
-            let end = inside.find(']')?;
-            let condition = Condition::read(inside.get(..end)?)?;
-            let n = self.conditions.iter().position(|c| *c == condition).unwrap_or(self.conditions.len());
-            if n >= CONDITIONS_MAX {
-                return None;
-            }
-            if n == self.conditions.len() {
-                self.conditions.push(condition);
-            }
-            plain.push(char::from_u32(PLACE + u32::try_from(n).ok()?)?);
-            rest = inside.get(end + 1..)?;
-        }
-        plain.push_str(rest);
-        selector(&plain, named)
+        self.selector_in(&text, 0)
     }
 
-    /// Which of the sheet's conditions an element meets, `attr` giving its attributes. Told once
-    /// for each element: a rule asks it of all those around every element it could be for.
-    pub(crate) fn met<'a>(&self, attr: impl Fn(&str) -> Option<&'a str>) -> Vec<usize> {
-        let met = |c: &Condition| attr(&c.name.to_ascii_lowercase()).is_some_and(|has| c.met(has));
-        self.conditions.iter().enumerate().filter(|(_, c)| met(c)).map(|(n, _)| n).collect()
+    /// [`Sheet::selector_all`] once its escapes are read, `nested` selectors deep.
+    pub(super) fn selector_in(&mut self, text: &str, nested: usize) -> Option<Vec<Compound>> {
+        let mut plain = String::with_capacity(text.len());
+        let mut rest = text;
+        while let Some(i) = rest.find(['[', ':']) {
+            plain.push_str(rest.get(..i)?);
+            let inside = rest.get(i + 1..)?;
+            let mut asks = Vec::new();
+            rest = if rest.get(i..)?.starts_with('[') {
+                let end = inside.find(']')?;
+                asks.push(self.attribute(inside.get(..end)?)?);
+                inside.get(end + 1..)?
+            } else {
+                self.pseudo(inside, &mut asks, nested)?
+            };
+            for n in asks {
+                plain.push(char::from_u32(PLACE + u32::try_from(n).ok()?)?);
+            }
+        }
+        plain.push_str(rest);
+        selector(&plain, true)
+    }
+
+    /// The place of `test` among the sheet's: each is there once.
+    pub(super) fn asks(&mut self, test: Test) -> Option<usize> {
+        let n = self.conditions.iter().position(|t| *t == test).unwrap_or(self.conditions.len());
+        if n >= CONDITIONS_MAX {
+            return None;
+        }
+        if n == self.conditions.len() {
+            self.conditions.push(test);
+        }
+        Some(n)
     }
 
     /// A rule whose selector isn't read; `hides`: it could hide something.
@@ -315,9 +359,20 @@ impl Sheet {
         }
     }
 
+    /// Whether a rule could hide `e`, or something for being in it or after it: told by its tag,
+    /// classes and id alone.
+    pub(crate) fn may_hide_in(&self, e: &El) -> bool {
+        let steps = self.steps.get().saturating_add(self.hiding.len());
+        self.steps.set(steps);
+        steps >= STEPS_MAX || self.hiding.iter().any(|p| p.matches(e))
+    }
+
     /// Whether a rule that wasn't read could hide something of a message with these `names`: its
-    /// elements' tags, `.class`es and `#id`s, in lower case.
-    pub(crate) fn unsure(&self, names: &HashSet<String>) -> bool {
-        self.unread.iter().any(|n| n.iter().all(|n| names.contains(n)))
+    /// elements' tags, `.class`es and `#id`s, in lower case. Told once its rules are applied: some
+    /// can have cost too much to follow; and with its elements not nested as they should be
+    /// (`tidy`), a browser may count them otherwise than they're counted here.
+    pub(crate) fn unsure(&self, names: &HashSet<String>, tidy: bool) -> bool {
+        let by_nesting = self.shows_over || !self.set_by_nesting.is_disjoint(&self.set_to_hide);
+        self.steps.get() >= STEPS_MAX || (by_nesting && !tidy) || self.unread.iter().any(|n| n.iter().all(|n| names.contains(n)))
     }
 }

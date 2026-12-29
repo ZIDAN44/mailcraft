@@ -43,7 +43,8 @@ pub struct SeenText {
     pub text: String,
     /// The words of its HTML left out, hidden from the reader.
     pub hidden_words: usize,
-    /// The HTML was too big to tell all it hides: some of it can be in `text`.
+    /// All its HTML hides couldn't be told (it's too big, a rule isn't read, its tags cross): some
+    /// of it can be in `text`.
     pub unsure: bool,
     /// The HTML, which is what the reader is shown, has no words (a picture alone, or all of
     /// them hidden): the text is that of the message's plain text version, which they aren't

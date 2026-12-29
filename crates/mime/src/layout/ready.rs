@@ -100,19 +100,24 @@ fn read_seen(html: &str, outlook: Option<&OutlookCopy>, hide: bool) -> Option<Se
         return None;
     }
     let done = std::panic::catch_unwind(|| {
-        let mut root = parse_as(html, copy)?.root;
-        if copy && tables_nested(&root) > MAX_COPY_TABLES {
+        let tree = parse_as(html, copy)?;
+        if copy && tables_nested(&tree.root) > MAX_COPY_TABLES {
             return None;
         }
+        let mut root = tree.root;
         let mut sure = true;
         if styles {
+            root = settled::settled(root);
             let mut text = String::new();
             style_text(&root, &mut text, 0);
             let sheet = crate::css::Sheet::parse_all(&text, crate::html::hidden::could_hide);
             let mut names = HashSet::new();
             each_name(&root, &mut names, 0);
-            sure = !sheet.unsure(&names);
-            apply_css(&mut root, &sheet, &mut Vec::new(), 0);
+            apply_css(&mut root, &sheet, &mut Family::default(), 0);
+            // (Outlook's copy has elements of its own among the others.)
+            sure = !sheet.unsure(&names, tree.tidy && !copy) && (tree.tidy || !settled::crossed_hides(&root, Some(&sheet), false, 0));
+        } else if !tree.tidy {
+            sure = !settled::crossed_hides(&root, None, false, 0);
         }
         let mut out = String::with_capacity(html.len() + html.len() / 4);
         write_as(&Kid::El(root), &mut out, How { leave_hidden: hide && own, styles: true, ..How::text(outlooks) });
@@ -127,7 +132,7 @@ fn read_seen(html: &str, outlook: Option<&OutlookCopy>, hide: bool) -> Option<Se
 
 /// The tags, `.class`es and `#id`s of the elements under `n`, in lower case.
 fn each_name(n: &Node, names: &mut HashSet<String>, depth: usize) {
-    if depth > MAX_OPEN {
+    if depth > MAX_OPEN + 2 {
         return;
     }
     names.insert(n.tag.to_ascii_lowercase());
@@ -178,7 +183,7 @@ fn read(html: &str, outlook: Option<&OutlookCopy>, hide: bool) -> Option<Ready> 
             style_text(&root, &mut text, 0);
             sheet_hides = hide && text.to_ascii_lowercase().contains("mso-hide");
             let sheet = crate::css::Sheet::parse(&text);
-            apply_css(&mut root, &sheet, &mut Vec::new(), 0);
+            apply_css(&mut root, &sheet, &mut Family::default(), 0);
         }
         let mut root = Kid::El(root);
         // The text written from the tree when Outlook's copy lays the message out with tables

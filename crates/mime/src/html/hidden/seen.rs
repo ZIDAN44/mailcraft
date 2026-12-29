@@ -127,6 +127,8 @@ fn a_rule_by_an_attribute_hides() {
         "div > [title=x]",
         "body [lang] ",
         "p[title=x][lang]",
+        "[title=X i]",
+        "[title='X'I]",
     ] {
         let body = format!(
             "<style>{sel}{{display:none}}</style><div><p>Dear Ana</p><p title=x lang=en-GB class=\"a b a:b c.d\">{HIDDEN}</p><p>Bye</p></div>"
@@ -139,9 +141,19 @@ fn a_rule_by_an_attribute_hides() {
         assert!(window.contains("Bye"), "{sel}");
     }
     // Not for this one: all of it's seen, and nothing's in doubt.
-    for sel in
-        ["[title=y]", "[title=X]", "[title*='']", r".a\.b", r"[title=\78 y]", "u + .b", "[title]:hover", ".b:after", "[class=b]", ".gone:not(.x)"]
-    {
+    for sel in [
+        "[title=y]",
+        "[title=X]",
+        "[title*='']",
+        r".a\.b",
+        r"[title=\78 y]",
+        "[title=X s]",
+        "u + .b",
+        "[title]:hover",
+        ".b:after",
+        "[class=b]",
+        ".gone:not(.x)",
+    ] {
         let got = seen(&html(&format!("<style>{sel}{{display:none}}</style><div><p>Dear Ana</p><p title=x class=\"a b\">Seen</p></div>")));
         assert!(got.text.contains("Seen") && got.hidden_words == 0 && !got.unsure, "{sel}: {got:?}");
     }
@@ -152,13 +164,13 @@ fn a_rule_by_an_attribute_hides() {
 fn a_rule_that_isnt_read_leaves_it_unsure() {
     let of = |css: &str| seen(&html(&format!("<style>{css}</style><p class=a>Dear Ana</p><p class=b>{HIDDEN}</p>"))).unsure;
     for css in [
-        ".a + .b{display:none}",
-        "p:last-child{font-size:0}",
-        "p:nth-child(2){display:none}",
-        ".b:not(:hover){display:none}",
+        "p:has(+ .c){display:none}",
+        ".b:lang(en){display:none}",
+        "p:nth-last-child(1 of .b){display:none}",
+        ".b::first-line{font-size:0}",
+        ":is(.b, .a:has(b)){display:none}",
+        ".b:not(:not(:not(:not(:not(.a))))){display:none}",
         ".b{display:none",
-        "[class=b i]{display:none}",
-        ".b:not(.a){visibility:hidden}",
         "@supports (display:block){.b{display:none}}",
         ".a{color:red; & + .b{display:none}}",
     ] {
@@ -167,6 +179,9 @@ fn a_rule_that_isnt_read_leaves_it_unsure() {
     assert!(of(&format!("{}.b{{display:none}}", ".z{color:red}".repeat(30_000))), "past what's read of a style sheet");
     for css in [
         ".a + .b{color:red}",
+        "p:nth-child(7){display:none}",
+        ".b::before, .b:after{display:none}",
+        ".b + .a{display:none}",
         ".a + .c{display:none}",
         "@media (max-width:600px){.b{display:none}}",
         "@font-face{font-family:x;src:y}",
@@ -175,6 +190,133 @@ fn a_rule_that_isnt_read_leaves_it_unsure() {
         "p:last-child{text-indent:-18pt;opacity:0.8;font-size:.9em;left:-5px}",
     ] {
         assert!(!of(css), "{css}");
+    }
+}
+
+/// A rule can go by an element's place, by what's before it, and by other selectors: followed, as
+/// browsers do and the window's own flowing text for `:nth-child`. (Each of these was only told of.)
+#[test]
+fn a_rule_by_an_elements_place_hides() {
+    let list = |css: &str| {
+        let of = |n: usize| format!("<li class=\"i{n}\">w{n}</li>");
+        let body: String = (1..=6).map(of).collect();
+        let got = seen(&html(&format!("<style>{css}</style><div class=box><h2>Title</h2><ul>{body}</ul><p>One</p><p>Two</p><p></p></div>")));
+        assert!(!got.unsure, "{css}");
+        let shown: Vec<usize> = (1..=6).filter(|n| got.text.contains(&format!("w{n}"))).collect();
+        (shown, ["Title", "One", "Two"].map(|w| got.text.contains(w)))
+    };
+    let all = [true; 3];
+    for (sel, shown) in [
+        ("li:nth-child(2)", vec![1, 3, 4, 5, 6]),
+        ("li:nth-child(odd)", vec![2, 4, 6]),
+        ("li:nth-child( 2n )", vec![1, 3, 5]),
+        ("li:nth-child(-n + 3)", vec![4, 5, 6]),
+        ("li:nth-child(n+3):nth-child(-n+4)", vec![1, 2, 5, 6]),
+        ("li:NTH-LAST-CHILD(2)", vec![1, 2, 3, 4, 6]),
+        ("li:first-child, li:last-of-type", vec![2, 3, 4, 5]),
+        ("li:not(:first-child)", vec![1]),
+        ("li:not(.i1, .i2, :last-child)", vec![1, 2, 6]),
+        ("li:not(:hover)", vec![]),
+        ("li:is(.i1, ul > .i3, p .i4)", vec![2, 4, 5, 6]),
+        ("li:where(.i5)", vec![1, 2, 3, 4, 6]),
+        (".i2 + li", vec![1, 2, 4, 5, 6]),
+        (".i2 ~ li", vec![1, 2]),
+        (".i2~.i4+li", vec![1, 2, 3, 4, 6]),
+        ("h2 + ul > .i1 ~ li:nth-child(3)", vec![1, 2, 4, 5, 6]),
+        ("li:nth-child(2 of :not(.i1))", vec![1, 2, 4, 5, 6]),
+        ("ul:nth-child(2) li", vec![]),
+        (":root .i6", vec![1, 2, 3, 4, 5]),
+        ("body:nth-child(2) > div:first-of-type .i6", vec![1, 2, 3, 4, 5]),
+        ("li:hover, li:visited, li:only-child, li:empty, li:link, .i9 + li, li + ul, li:nth-child(0)", vec![1, 2, 3, 4, 5, 6]),
+    ] {
+        assert_eq!(list(&format!("{sel}{{display:none}}")), (shown, all), "{sel}");
+    }
+    assert_eq!(list("p:nth-of-type(2){display:none}").1, [true, true, false]);
+    assert_eq!(list("p:nth-child(3){display:none}").1, [true, false, true]);
+    assert_eq!(list("h2:only-of-type, p:only-of-type{display:none}").1, [false, true, true]);
+    // The heavier rule counts, as CSS weighs them: `:where` nothing, `:not` and `:is` what's in them.
+    for (css, shown) in [
+        ("li:nth-child(1){display:none} li{display:block}", false),
+        (".i1{display:none} li:where(#a, .i1){display:block}", false),
+        (".i1{display:none} li:is(#a, .i1){display:block}", true),
+        (".i1.i1{display:none} li:not(#a){display:block}", true),
+        ("li:first-child{display:none} li.i1:first-child{display:block}", true),
+    ] {
+        assert_eq!(list(css).0.contains(&1), shown, "{css}");
+    }
+    // Rows are counted in their table's body, written or not, those of its head apart.
+    for (open, close) in [("", ""), ("<tbody>", "</tbody>")] {
+        let rows = format!("<thead><tr><th>Head</th></tr></thead>{open}<tr><td>r1</td></tr> <tr><td>r2</td></tr>{close}");
+        let got = seen(&html(&format!("<style>table > tbody:last-child > tr:nth-child(2){{display:none}}</style><table>{rows}</table>")));
+        assert!(got.text.contains("Head") && got.text.contains("r1") && !got.text.contains("r2") && !got.unsure, "{open}: {got:?}");
+    }
+}
+
+/// Where a browser would nest a message's elements otherwise than they're written, their places
+/// are its own: said to be unsure, for a rule that goes by them.
+#[test]
+fn places_in_tags_that_cross_are_unsure() {
+    let of = |css: &str, body: &str| seen(&html(&format!("<style>{css}{{display:none}}</style>{body}<p class=b>Bye</p>"))).unsure;
+    for body in [
+        "<p>a<div>b</div></p>",
+        "<b><div>a</b></div>",
+        "<div/><p>a</p>",
+        "<table><tr>a<td>b</td></tr></table>",
+        "<table><col><tr><td>b</td></tr></table>",
+        "</p>",
+        "<a href=x>a<a href=y>b</a></a>",
+        "<dl><dt>a<dd>b</dl>",
+        "<ul><li><div>a<li>b</div></ul>",
+        "<p><b>a<p>b",
+    ] {
+        assert!(of("p:nth-child(9)", body) && of("i + p", body) && of("body > i", body), "{body}");
+        assert!(!of(".c", body), "a class is a class: {body}");
+        assert!(!of("i + .c", "<p>a</p>"));
+    }
+    for body in [
+        "<p>a<p>b",
+        "<ul><li>a<li>b</ul>",
+        "<table><tr><td>a<td>b<tr><td>c</table>",
+        "<html><head><title>x</title></head><body><p>a</p></body></html>",
+        "<p>a<br/>b<img src=x /></p><hr/>",
+        "<ul><li>a<ul><li>b</li></ul></li></ul>",
+    ] {
+        assert!(!of("p:nth-child(9)", body), "{body}");
+    }
+}
+
+/// What a browser leaves open hides what comes after it too: said to be unsure, where that's
+/// hidden (found comparing with a browser's own reading: the words after it came as seen ones).
+#[test]
+fn what_tags_that_cross_leave_open_is_unsure() {
+    let of = |body: &str| seen(&html(&format!("{body}<p>Dear Ana</p>"))).unsure;
+    for body in [
+        "<p>a<b style=display:none>x</p>",
+        "<b><div style=display:none>x</b>y</div>",
+        "<span hidden><div>x</span>y</div>",
+        "<span style=font-size:0 />",
+        "<style>b{display:none}</style><p><b></p>",
+        "<style>.x i{display:none}</style><p><b class=x>a</p><i>b</i>",
+        "<style>b[title]{display:none}</style><p><b title=x>a</p>",
+        // What ends elsewhere there, and shows what's in it again here.
+        "<style>b{display:none} p b{display:block}</style><p><div><b>x</b></div></p>",
+        "<style>b{display:none} b:last-child{display:block}</style><p>a<h2><b>x</b></h2></p>",
+        "<style>:last-child{display:block!important}</style><p><h2><b style=display:none>x</b></h2></p>",
+        "<div style=visibility:hidden><p style=visibility:visible>a<div>x</div></p></div>",
+        "<style>li{visibility:hidden}</style><p><li>a</p><p>x</p>",
+        "<style>li{display:none}</style><b><li>a</b>x",
+        "<style>.x{visibility:hidden}</style><table><br><tbody class=x><tr><td>a<tr><td>x</table>",
+    ] {
+        assert!(of(body), "{body}");
+    }
+    for body in [
+        "<div style=display:none>x</div><p><b>a</p>",
+        "<style>.c{display:none}</style><p><b>a</p><p class=c>x</p>",
+        "<p><b style=display:none>x</b></p>",
+        "<ul style=display:none><li>x<li>y</ul>",
+        "<br style=display:none />",
+    ] {
+        assert!(!of(body), "{body}");
     }
 }
 
@@ -234,6 +376,13 @@ fn a_hostile_sheet_costs_no_more_than_its_size() {
     let long = "y".repeat(400_000);
     let _ = seen(&html(&format!("<style>[title*=zz] br{{display:none}}</style><div title=\"{long}\">{}</div>", "<br>".repeat(60_000))));
     let _ = seen(&html(&format!("<style>{}{{{}}}</style><p>a</p>", ":x,".repeat(40_000) + "p", "a:b;".repeat(30_000))));
+    // Every element asked of all those before it, by each of many rules: followed so far, and told.
+    let many = "<br class=a>".repeat(60_000);
+    let got = seen(&html(&format!("<style>{}</style>{many}<p>a</p>", ".a ~ .a ~ .a ~ .c ~ .a{display:none}".repeat(1_000))));
+    assert!(got.unsure);
+    let got = seen(&html(&format!("<style>:is({}.a){{display:none}}</style>{many}", ":not(:not(.c ~ .a)),".repeat(20))));
+    assert!(got.unsure);
+    let _ = seen(&html(&format!("<style>{}p{{display:none}}</style><p>a</p>", ":not(".repeat(80_000))));
     // (Seconds in a debug build; it was minutes.)
     assert!(began.elapsed().as_secs() < 30, "{:?}", began.elapsed());
 }

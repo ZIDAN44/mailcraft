@@ -22,6 +22,7 @@ mod node;
 mod parse;
 mod ready;
 mod row_spans;
+mod settled;
 mod write;
 pub(crate) use blocks::background_pictures;
 use blocks::*;
@@ -32,6 +33,7 @@ use parse::{parse, parse_as};
 use ready::{How, write_as};
 pub(crate) use ready::{Ready, ready, seen, sized_html};
 pub use row_spans::{places, spans_rows};
+use settled::{Family, element};
 pub use write::to_html;
 
 /// Tables nested deeper than this are flattened into text.
@@ -224,6 +226,8 @@ struct Node {
     /// each property asked for split the whole of it again, and a layout asks dozens of each
     /// element. Emptied when its `style` is written.
     styles: std::cell::OnceCell<Vec<StyleDecl>>,
+    /// A browser may end it elsewhere than here, later or sooner ([`settled::Nesting`]).
+    crossed: bool,
 }
 
 /// One declaration of an element's `style`: its property (lower case), its value as written
@@ -422,7 +426,7 @@ pub fn inline_css(html: &str) -> String {
         let mut text = String::new();
         style_text(&root, &mut text, 0);
         let sheet = crate::css::Sheet::parse(&text);
-        apply_css(&mut root, &sheet, &mut Vec::new(), 0);
+        apply_css(&mut root, &sheet, &mut Family::default(), 0);
         make_headings(&mut root, 0);
         let mut out = String::with_capacity(capped.len() + capped.len() / 4);
         write(&Kid::El(root), &mut out);
@@ -471,33 +475,29 @@ fn style_text(n: &Node, out: &mut String, depth: usize) {
     });
 }
 
-/// The style sheet's rules written into each element under `n`, `chain` the elements around it
+/// The style sheet's rules written into each element under `n`, `around` it the elements it's in
 /// (each pushed as it's gone into, popped after: not built again for every element).
-fn apply_css(n: &mut Node, sheet: &crate::css::Sheet, chain: &mut Vec<crate::css::El>, depth: usize) {
+fn apply_css(n: &mut Node, sheet: &crate::css::Sheet, around: &mut Family, depth: usize) {
     // As deep as the tree goes ([`MAX_OPEN`]): a template nests its boxes deep, and past four
     // dozen levels none of its style sheets' rules reached them (a product's picture kept the size
     // its style sets for a phone, a title its plain weight).
-    if depth > MAX_OPEN || matches!(n.tag.as_str(), "head" | "style" | "script" | "title" | "template") {
+    // (And the page's own elements around it, [`settled::settled`].)
+    if depth > MAX_OPEN + 2 || matches!(n.tag.as_str(), "head" | "style" | "script" | "title" | "template") {
         return;
     }
+    let mut places = if sheet.asks_place() { settled::places(n) } else { Vec::new() }.into_iter();
+    around.before.push(Vec::new());
     for k in &mut n.kids {
         let Kid::El(kid) = k else { continue };
-        // What's around it to a selector and isn't written, as in a browser: a row right in its
-        // table is in a `<tbody>`.
-        let implied: &[&str] = match (n.tag.as_str(), kid.tag.as_str()) {
-            ("table", "tr") => &["tbody"],
-            (parent, tag) if sheet.reads_all() => unwritten(parent, tag),
-            _ => &[],
-        };
-        chain.extend(implied.iter().map(|tag| crate::css::El { tag: (*tag).into(), ..Default::default() }));
-        chain.push(crate::css::El {
-            tag: kid.tag.clone(),
-            id: kid.attr("id").map(str::to_string),
-            classes: kid.attr("class").map(|c| c.split_whitespace().take(16).map(str::to_string).collect()).unwrap_or_default(),
-            met: sheet.met(|name| kid.attr(name)),
-        });
+        // A row right in its table is in a `<tbody>` to a selector, as in a browser.
+        let implied = n.tag == "table" && kid.tag == "tr";
+        if implied {
+            around.chain.push(crate::css::El { tag: "tbody".into(), ..Default::default() });
+        }
+        around.chain.push(element(kid));
+        sheet.meets(&mut around.chain, &around.before, places.next().unwrap_or_default(), |name| kid.attr(name));
         if !sheet.is_empty() {
-            let matched = sheet.matching(chain);
+            let matched = sheet.matching(&around.chain, &around.before);
             if !matched.is_empty() {
                 let mut style: Vec<(String, String)> = Vec::new();
                 let set = |p: &str, v: &str, style: &mut Vec<(String, String)>| match style.iter_mut().find(|(k, _)| k == p) {
@@ -521,21 +521,18 @@ fn apply_css(n: &mut Node, sheet: &crate::css::Sheet, chain: &mut Vec<crate::css
                 kid.styles = std::cell::OnceCell::new();
             }
         }
-        apply_css(kid, sheet, chain, depth + 1);
-        chain.truncate(chain.len().saturating_sub(1 + implied.len()));
+        apply_css(kid, sheet, around, depth + 1);
+        let me = around.chain.pop();
+        if implied {
+            around.chain.pop();
+        }
+        if sheet.asks_place()
+            && let Some(before) = around.before.last_mut()
+        {
+            before.extend(me);
+        }
     }
-}
-
-/// The page's own elements around a `tag` right in `parent`, where a message leaves them out:
-/// `body .note` is for a message with no `<body>` too.
-fn unwritten(parent: &str, tag: &str) -> &'static [&'static str] {
-    match (parent, tag) {
-        ("#root", "html") | ("html", "head" | "body") => &[],
-        ("#root", "head" | "body") => &["html"],
-        ("#root", _) => &["html", "body"],
-        ("html", _) => &["body"],
-        _ => &[],
-    }
+    around.before.pop();
 }
 
 /// Text sized as a title made a heading of that level (once the styles are written in): a
@@ -569,10 +566,10 @@ fn make_headings(n: &mut Node, depth: usize) {
         let h = format!("h{level}");
         if block_tag(&kid.tag) {
             let inner = std::mem::take(&mut kid.kids);
-            kid.kids = vec![Kid::El(Node { tag: h, attrs: Vec::new(), kids: inner, styles: Default::default() })];
+            kid.kids = vec![Kid::El(Node { tag: h, attrs: Vec::new(), kids: inner, ..Default::default() })];
         } else if only_child && parent_is_block {
             let inner = std::mem::take(kid);
-            *kid = Node { tag: h, attrs: Vec::new(), kids: vec![Kid::El(inner)], styles: Default::default() };
+            *kid = Node { tag: h, attrs: Vec::new(), kids: vec![Kid::El(inner)], ..Default::default() };
         }
     }
 }
@@ -597,9 +594,7 @@ fn copy(k: &Kid) -> Kid {
     mailcraft_model::work::steps(1);
     match k {
         Kid::Text(t) => Kid::Text(t.clone()),
-        Kid::El(n) => {
-            Kid::El(Node { tag: n.tag.clone(), attrs: n.attrs.clone(), kids: n.kids.iter().map(copy).collect(), styles: Default::default() })
-        }
+        Kid::El(n) => Kid::El(Node { tag: n.tag.clone(), attrs: n.attrs.clone(), kids: n.kids.iter().map(copy).collect(), ..Default::default() }),
     }
 }
 
@@ -621,13 +616,13 @@ impl Node {
                 (k.clone(), kept.join(";"))
             })
             .collect();
-        Node { tag: self.tag.clone(), attrs, kids: self.kids.iter().map(copy).collect(), styles: Default::default() }
+        Node { tag: self.tag.clone(), attrs, kids: self.kids.iter().map(copy).collect(), ..Default::default() }
     }
 
     /// The element without its placement (to draw it inside the box placed over another).
     fn unplaced(&self) -> Node {
         let attrs = self.attrs.iter().filter(|(k, _)| k != "style").cloned().collect();
-        Node { tag: self.tag.clone(), attrs, kids: self.kids.iter().map(copy).collect(), styles: Default::default() }
+        Node { tag: self.tag.clone(), attrs, kids: self.kids.iter().map(copy).collect(), ..Default::default() }
     }
 }
 
@@ -772,7 +767,7 @@ fn opened(kids: &[Kid], depth: usize) -> Vec<Kid> {
 
 /// A body of a set width as a column of that width, as a box would be.
 fn column(body: &Node) -> Node {
-    Node { tag: "div".into(), attrs: body.attrs.clone(), kids: body.kids.iter().map(copy).collect(), styles: Default::default() }
+    Node { tag: "div".into(), attrs: body.attrs.clone(), kids: body.kids.iter().map(copy).collect(), ..Default::default() }
 }
 
 /// Every `<style>` element, written again (without a `</` that could end it early).

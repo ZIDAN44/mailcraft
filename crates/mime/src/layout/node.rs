@@ -242,7 +242,7 @@ impl Node {
                 }
             })
             .collect();
-        Node { tag: self.tag.clone(), attrs, kids: self.kids.iter().map(copy).collect(), styles: Default::default() }
+        Node { tag: self.tag.clone(), attrs, kids: self.kids.iter().map(copy).collect(), ..Default::default() }
     }
 
     /// How what's in it lines up, when it says (`align`, `text-align`).
@@ -488,7 +488,7 @@ impl Node {
         if !style.is_empty() {
             attrs.push(("style".into(), style.join(";")));
         }
-        Node { tag: "a".into(), attrs, kids: self.kids.iter().map(copy).collect(), styles: Default::default() }
+        Node { tag: "a".into(), attrs, kids: self.kids.iter().map(copy).collect(), ..Default::default() }
     }
 
     /// The address of a link around boxes (a table, a card: issue #225, an Apple Mail rich link
@@ -513,7 +513,7 @@ impl Node {
             attrs.retain(|(k, _)| k != "style");
             attrs.push(("style".into(), style));
         }
-        Node { tag: "div".into(), attrs, kids: self.kids.iter().map(copy).collect(), styles: Default::default() }
+        Node { tag: "div".into(), attrs, kids: self.kids.iter().map(copy).collect(), ..Default::default() }
     }
 
     /// Whether a table's borders collapse (`border-collapse: collapse`): its cells side by side
