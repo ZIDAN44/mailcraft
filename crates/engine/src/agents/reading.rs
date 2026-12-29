@@ -1,6 +1,7 @@
 //! What each of the agents' tools ([`AGENT_TOOLS`]) reads: the accounts, a folder's mail, a search,
 //! messages, the calendar, the tasks and the people.
 
+use super::fitting::{Page, cut, fitting, in_room, with_next};
 use super::*;
 
 mod mail;
@@ -14,6 +15,18 @@ const TASKS_MAX: usize = 500;
 const DAYS_MAX: i64 = 366;
 /// The most people one answer lists.
 const PEOPLE_MAX: usize = 50;
+/// The most characters one item of an answer gives of a name, a title or an address, and of its
+/// recipients.
+const NAME_CHARS: usize = 500;
+/// The most characters of an event's or a task's id: a longer one is none a program gives.
+const UID_CHARS: usize = 1000;
+/// The most of an event's or a task's notes.
+const NOTES_CHARS: usize = 4000;
+const RECIPIENTS_CHARS: usize = 1000;
+/// The most guests an event lists.
+const GUESTS_MAX: usize = 200;
+/// The most folders waiting to be synced an account's status names.
+const WAITING_MAX: usize = 20;
 
 /// A number argument within `0..=most`, else `default`.
 fn count(args: &Value, name: &str, default: usize, most: usize) -> usize {
@@ -38,11 +51,11 @@ fn summary_json(m: &Summary, folder: &str, clock: &mailcraft_model::dates::Clock
         "folderName": folder,
         "date": m.date,
         "when": mailcraft_model::dates::full_time(m.date, clock),
-        "from": m.from.to_string(),
-        "to": mailcraft_model::addr::format_list(&m.to),
-        "cc": mailcraft_model::addr::format_list(&m.cc),
-        "subject": m.subject,
-        "preview": m.preview,
+        "from": cut(&m.from.to_string(), NAME_CHARS),
+        "to": cut(&mailcraft_model::addr::format_list(&m.to), RECIPIENTS_CHARS),
+        "cc": cut(&mailcraft_model::addr::format_list(&m.cc), RECIPIENTS_CHARS),
+        "subject": cut(&m.subject, NAME_CHARS),
+        "preview": cut(&m.preview, NAME_CHARS),
         "unread": !m.flags.seen,
         "flagged": m.flags.flagged,
         "attachments": m.has_attachments,
@@ -66,13 +79,7 @@ impl Session {
 
     fn agent_read_here(&mut self, tool: &str, args: &Value) -> Result<Value, String> {
         match tool {
-            "list_accounts" => {
-                let mut v = self.run("account.list", &json!({})).map_err(|e| e.to_string())?;
-                if let Value::Array(list) = &mut v {
-                    list.retain(|a| a["account"].as_str().is_some_and(|id| self.agent_sees(id)));
-                }
-                Ok(v)
-            }
+            "list_accounts" => self.agent_accounts(args),
             "list_events" => self.agent_events(args),
             "list_tasks" => Ok(self.agent_tasks(args)),
             "find_people" => {
@@ -88,10 +95,46 @@ impl Session {
                     people.retain(|c| known.contains(&c.address.email.trim().to_lowercase()));
                     people.truncate(limit);
                 }
-                Ok(json!(people.iter().map(|c| json!({"name": c.address.name, "email": c.address.email})).collect::<Vec<_>>()))
+                let people = people.iter().map(|c| json!({"name": cut(&c.address.name, NAME_CHARS), "email": cut(&c.address.email, NAME_CHARS)}));
+                Ok(json!(in_room(people, &mut TEXT_MAX.clone(), true)))
             }
             other => Err(format!("no tool `{other}`")),
         }
+    }
+
+    /// The accounts agents read, or the one asked for, each with its folders: they share the
+    /// answer's room between them, and an account with more says how many and where they start.
+    fn agent_accounts(&mut self, args: &Value) -> Result<Value, String> {
+        let one = text(args, "account").map(str::to_string);
+        let offset = count(args, "offset", 0, usize::MAX);
+        if let Some(id) = &one {
+            self.agent_account(id)?;
+        } else if offset > 0 {
+            return Err("say the account whose folders to go on with too".into());
+        }
+        let Value::Array(mut list) = self.run("account.list", &json!({})).map_err(|e| e.to_string())? else { return Ok(json!([])) };
+        list.retain(|a| a["account"].as_str().is_some_and(|id| self.agent_sees(id) && one.as_ref().is_none_or(|one| one == id)));
+        let mut room = TEXT_MAX;
+        let accounts = list.len();
+        for (n, a) in list.iter_mut().enumerate() {
+            if let Some(waiting) = a.pointer_mut("/status/waiting").and_then(Value::as_array_mut) {
+                waiting.truncate(WAITING_MAX);
+            }
+            let folders = a.get_mut("folders").and_then(Value::as_array_mut).map(std::mem::take).unwrap_or_default();
+            let total = folders.len();
+            // What the accounts before it left is shared by those after.
+            let share = room.checked_div(accounts.saturating_sub(n)).unwrap_or(room);
+            let mut left = share;
+            let given = in_room(folders.into_iter().skip(offset), &mut left, true);
+            room = room.saturating_sub(share.saturating_sub(left));
+            let next = offset.saturating_add(given.len());
+            a["folders"] = json!(given);
+            if next < total {
+                a["foldersLeftOut"] = json!(total.saturating_sub(next));
+                a["nextOffset"] = json!(next);
+            }
+        }
+        Ok(json!(list))
     }
 
     /// A message's summary as agents read it.
@@ -154,47 +197,53 @@ impl Session {
         let (limit, offset) = (count(args, "limit", EVENTS_MAX, EVENTS_MAX), count(args, "offset", 0, usize::MAX));
         let seen: Vec<_> = self.agenda_ticked_or_not(from, to).into_iter().filter(|i| !i.task && self.agent_sees(&i.account)).collect();
         let total = seen.len();
-        let events: Vec<Value> = seen
-            .into_iter()
-            .skip(offset)
-            .take(limit)
-            .map(|i| {
-                let stored = self.pim.get(&i.account).and_then(|p| {
-                    p.events
+        let event_json = |i: crate::AgendaItem| {
+            let stored = self.pim.get(&i.account).and_then(|p| {
+                p.events
+                    .iter()
+                    .find(|e| e.event.uid == i.uid && e.event.recurrence_id == Some(i.occurrence))
+                    .or_else(|| p.events.iter().find(|e| e.event.uid == i.uid && e.event.recurrence_id.is_none()))
+            });
+            let calendar = self.pim.get(&i.account).and_then(|p| p.calendars.iter().find(|c| c.id == i.calendar)).map(|c| c.name.clone());
+            let mut v = json!({
+                "uid": cut(&i.uid, UID_CHARS),
+                "account": i.account,
+                "calendar": cut(&calendar.unwrap_or_else(|| i.calendar.clone()), NAME_CHARS),
+                "calendarId": i.calendar,
+                "title": cut(&i.summary, NAME_CHARS),
+                "location": cut(&i.location, NAME_CHARS),
+                "start": i.start,
+                "end": i.end,
+                "when": mailcraft_model::dates::full_time(i.start, &self.clock),
+                "allDay": i.all_day,
+                "recurring": i.recurring,
+                "occurrence": i.occurrence,
+                "status": cut(&i.status, NAME_CHARS),
+                "showAs": format!("{:?}", i.show_as),
+                "busyOnly": i.busy_only,
+            });
+            if let Some(e) = stored.map(|s| &s.event).filter(|_| !i.busy_only) {
+                v["organizer"] = json!(e.organizer.as_ref().map(|o| cut(&o.email, NAME_CHARS)));
+                v["guests"] = json!(
+                    e.attendees
                         .iter()
-                        .find(|e| e.event.uid == i.uid && e.event.recurrence_id == Some(i.occurrence))
-                        .or_else(|| p.events.iter().find(|e| e.event.uid == i.uid && e.event.recurrence_id.is_none()))
-                });
-                let calendar = self.pim.get(&i.account).and_then(|p| p.calendars.iter().find(|c| c.id == i.calendar)).map(|c| c.name.clone());
-                let mut v = json!({
-                    "uid": i.uid,
-                    "account": i.account,
-                    "calendar": calendar.unwrap_or_else(|| i.calendar.clone()),
-                    "calendarId": i.calendar,
-                    "title": i.summary,
-                    "location": i.location,
-                    "start": i.start,
-                    "end": i.end,
-                    "when": mailcraft_model::dates::full_time(i.start, &self.clock),
-                    "allDay": i.all_day,
-                    "recurring": i.recurring,
-                    "occurrence": i.occurrence,
-                    "status": i.status,
-                    "showAs": format!("{:?}", i.show_as),
-                    "busyOnly": i.busy_only,
-                });
-                if let Some(e) = stored.map(|s| &s.event).filter(|_| !i.busy_only) {
-                    v["organizer"] = json!(e.organizer.as_ref().map(|o| o.email.clone()));
-                    v["guests"] =
-                        json!(e.attendees.iter().map(|a| json!({"email": a.email, "name": a.name, "answer": a.partstat})).collect::<Vec<_>>());
-                    v["yourAnswer"] =
-                        json!(e.attendees.iter().find(|a| mine.iter().any(|m| m.eq_ignore_ascii_case(&a.email))).map(|a| a.partstat.clone()));
-                    v["notes"] = json!(e.description.chars().take(4000).collect::<String>());
+                        .take(GUESTS_MAX)
+                        .map(
+                            |a| json!({"email": cut(&a.email, NAME_CHARS), "name": cut(&a.name, NAME_CHARS), "answer": cut(&a.partstat, NAME_CHARS)})
+                        )
+                        .collect::<Vec<_>>()
+                );
+                if e.attendees.len() > GUESTS_MAX {
+                    v["guestsLeftOut"] = json!(e.attendees.len().saturating_sub(GUESTS_MAX));
                 }
-                v
-            })
-            .collect();
-        let mut answer = json!({"from": from, "to": to, "total": total, "events": events});
+                v["yourAnswer"] =
+                    json!(e.attendees.iter().find(|a| mine.iter().any(|m| m.eq_ignore_ascii_case(&a.email))).map(|a| cut(&a.partstat, NAME_CHARS)));
+                v["notes"] = json!(cut(&e.description, NOTES_CHARS));
+            }
+            v
+        };
+        let (events, next) = fitting(seen.into_iter(), total, (limit, offset), event_json);
+        let mut answer = with_next(json!({"from": from, "to": to, "total": total, "events": events}), next);
         let unknown: Vec<Value> =
             self.free_busy_unknown(from, to).into_iter().filter(|u| self.agent_sees(&u.account)).map(times_unknown_json).collect();
         if !unknown.is_empty() {
@@ -205,25 +254,22 @@ impl Session {
 
     fn agent_tasks(&self, args: &Value) -> Value {
         let done = args.get("done").and_then(Value::as_bool).unwrap_or(false);
-        let tasks: Vec<Value> = self
-            .tasks_in_any_view(text(args, "query").unwrap_or(""))
-            .into_iter()
-            .filter(|t| (done || !t.task.is_done()) && self.agent_sees(t.account))
-            .skip(count(args, "offset", 0, usize::MAX))
-            .take(count(args, "limit", TASKS_MAX, TASKS_MAX))
-            .map(|t| {
-                json!({
-                    "uid": t.task.uid,
-                    "account": t.account,
-                    "list": t.list,
-                    "title": t.task.title,
-                    "due": t.task.due,
-                    "done": t.task.is_done(),
-                    "notes": t.task.notes.chars().take(4000).collect::<String>(),
-                })
+        let mut seen = self.tasks_in_any_view(text(args, "query").unwrap_or(""));
+        seen.retain(|t| (done || !t.task.is_done()) && self.agent_sees(t.account));
+        let total = seen.len();
+        let page = (count(args, "limit", TASKS_MAX, TASKS_MAX), count(args, "offset", 0, usize::MAX));
+        let (tasks, next) = fitting(seen.into_iter(), total, page, |t| {
+            json!({
+                "uid": cut(&t.task.uid, UID_CHARS),
+                "account": t.account,
+                "list": cut(t.list, NAME_CHARS),
+                "title": cut(&t.task.title, NAME_CHARS),
+                "due": t.task.due,
+                "done": t.task.is_done(),
+                "notes": cut(&t.task.notes, NOTES_CHARS),
             })
-            .collect();
-        json!(tasks)
+        });
+        with_next(json!({"total": total, "tasks": tasks}), next)
     }
 }
 

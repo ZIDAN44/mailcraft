@@ -13,6 +13,10 @@ use crate::store::Store;
 
 /// The most message ids of a conversation one message's answer lists (its last: the nearest).
 pub(super) const REFERENCES_MAX: usize = 50;
+/// The most files it lists, and the most characters of each header's people and of an id.
+const FILES_MAX: usize = 200;
+const PEOPLE_CHARS: usize = 20_000;
+const ID_CHARS: usize = 1000;
 /// The most characters its keys hold together: far more than twenty messages' take.
 const KEYS_CHARS_MAX: usize = 20_000;
 
@@ -166,12 +170,13 @@ impl Reading {
             let s = summary.ok_or_else(|| format!("no message `{id}`"))?;
             let mut v = summary_json(&s, &asked.folder, &self.clock);
             v["downloaded"] = json!(false);
-            v["messageId"] = json!(s.message_id);
+            let id = |id: &String| cut(id, ID_CHARS);
+            v["messageId"] = json!(id(&s.message_id));
             // Microsoft 365's list of a folder doesn't have these two: left out, as an answer
             // there would read as the start of a conversation.
             if !s.in_reply_to.is_empty() || !s.references.is_empty() {
-                v["inReplyTo"] = json!(s.in_reply_to);
-                v["references"] = json!(nearest(&s.references));
+                v["inReplyTo"] = json!(id(&s.in_reply_to));
+                v["references"] = json!(nearest(&s.references).iter().map(id).collect::<Vec<_>>());
             }
             return Ok(v);
         };
@@ -182,24 +187,29 @@ impl Reading {
         if seen.text.chars().nth(TEXT_MAX).is_some() {
             body.push_str("\n[…]");
         }
+        let people = |list: &[mailcraft_model::EmailAddress]| cut(&mailcraft_model::addr::format_list(list), PEOPLE_CHARS);
+        let id = |id: &String| cut(id, ID_CHARS);
         let mut answer = json!({
             "key": asked.key.to_id(),
             "downloaded": true,
-            "from": m.from.to_string(),
-            "to": mailcraft_model::addr::format_list(&m.to),
-            "cc": mailcraft_model::addr::format_list(&m.cc),
-            "bcc": mailcraft_model::addr::format_list(&m.bcc),
-            "replyTo": mailcraft_model::addr::format_list(&m.reply_to),
+            "from": cut(&m.from.to_string(), RECIPIENTS_CHARS),
+            "to": people(&m.to),
+            "cc": people(&m.cc),
+            "bcc": people(&m.bcc),
+            "replyTo": people(&m.reply_to),
             "date": m.date,
             "when": mailcraft_model::dates::full_time(m.date, &self.clock),
-            "subject": m.subject,
-            "messageId": m.message_id,
-            "inReplyTo": m.in_reply_to,
-            "references": nearest(&m.references),
+            "subject": cut(&m.subject, RECIPIENTS_CHARS),
+            "messageId": id(&m.message_id),
+            "inReplyTo": id(&m.in_reply_to),
+            "references": nearest(&m.references).iter().map(id).collect::<Vec<_>>(),
             "text": body,
-            "attachments": m.attachments.iter().map(|a| json!({"index": a.index, "name": a.name, "mime": a.mime, "size": a.size})).collect::<Vec<_>>(),
+            "attachments": m.attachments.iter().take(FILES_MAX).map(|a| json!({"index": a.index, "name": cut(&a.name, NAME_CHARS), "mime": cut(&a.mime, NAME_CHARS), "size": a.size})).collect::<Vec<_>>(),
             "unread": summary.is_some_and(|s| !s.flags.seen),
         });
+        if m.attachments.len() > FILES_MAX {
+            answer["attachmentsLeftOut"] = json!(m.attachments.len().saturating_sub(FILES_MAX));
+        }
         // Said how many, never which: what's hidden is what an attack on an agent is written in.
         if seen.hidden_words > 0 {
             answer["hiddenWords"] = json!(seen.hidden_words);

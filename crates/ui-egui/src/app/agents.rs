@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use crate::*;
 use mailcraft_engine::agents::record::Outcome;
+use mailcraft_engine::agents::{cut, fitting, with_next};
 
 mod acted_on;
 mod addresses;
@@ -26,6 +27,8 @@ mod writing;
 
 /// The most commands waiting for the user at once; past that, one is refused.
 const ASKS_MAX: usize = 8;
+/// The most characters `inspect` gives of a subject or of whom a message is to.
+const SAID: usize = 1000;
 /// The most characters of a command's params the asking window shows; past that, it says so.
 const PARAMS_SHOWN: usize = 20_000;
 
@@ -128,7 +131,7 @@ impl MailApp {
                 let args = params.get("args").cloned().unwrap_or_else(|| json!({}));
                 self.agent_reads(&tool, args)
             }
-            "engine.commands" => AgentAnswer::Now(Ok(self.agent_commands(&text("search")))),
+            "engine.commands" => AgentAnswer::Now(Ok(self.agent_commands(params))),
             "ui.inspect" => {
                 // What the window shows can be a message's subject and who it's from: noted.
                 self.session.agents_see_window();
@@ -579,41 +582,40 @@ impl MailApp {
     /// The commands there are (those whose id, label or place has `search`), as the CLI's
     /// `commands` lists them, with whether each can run now and whether agents run it without
     /// asking.
-    fn agent_commands(&self, search: &str) -> Value {
-        let s = search.trim().to_lowercase();
-        let listed: Vec<Value> = self
-            .session
-            .registry()
-            .all()
-            .iter()
-            .filter(|c| !c.id.starts_with("options.agents"))
-            .filter(|c| s.is_empty() || [c.id, c.label, c.location].iter().any(|x| x.to_lowercase().contains(&s)))
-            .map(|c| {
-                let why = (c.enabled)(&self.session);
-                let mut d = json!({
-                    "id": c.id,
-                    "label": c.label,
-                    "location": c.location,
-                    "params": c.params,
-                    "enabled": why.is_none(),
-                    "withoutAsking": self.agent_runs_unasked(c.id, None),
+    fn agent_commands(&self, args: &Value) -> Value {
+        let s = args.get("search").and_then(Value::as_str).unwrap_or_default().trim().to_lowercase();
+        let asked = |c: &&mailcraft_engine::CommandSpec| {
+            !c.id.starts_with("options.agents") && (s.is_empty() || [c.id, c.label, c.location].iter().any(|x| x.to_lowercase().contains(&s)))
+        };
+        let registry = self.session.registry();
+        let all: Vec<_> = registry.all().iter().filter(asked).collect();
+        let total = all.len();
+        let offset = args.get("offset").and_then(Value::as_u64).map_or(0, |n| usize::try_from(n).unwrap_or(usize::MAX));
+        let (commands, next) = fitting(all.into_iter(), total, (total, offset), |c| {
+            let why = (c.enabled)(&self.session);
+            let mut d = json!({
+                "id": c.id,
+                "label": c.label,
+                "location": c.location,
+                "params": c.params,
+                "enabled": why.is_none(),
+                "withoutAsking": self.agent_runs_unasked(c.id, None),
+            });
+            // Why not now, and (issue #255: "enabled: false unless something is selected")
+            // that the messages a command acts on can be named instead.
+            if let Some(why) = why {
+                d["why"] = json!(why);
+            }
+            if c.on_selection {
+                d["keys"] = json!(if mailcraft_engine::agents::KEYS_ANYWHERE.contains(&c.id) {
+                    "the messages it acts on, any you read (search_mail, list_messages), in any folder, acted on there: [key]; else those selected"
+                } else {
+                    "the messages it acts on, in the list shown: [key]; else those selected"
                 });
-                // Why not now, and (issue #255: "enabled: false unless something is selected")
-                // that the messages a command acts on can be named instead.
-                if let Some(why) = why {
-                    d["why"] = json!(why);
-                }
-                if c.on_selection {
-                    d["keys"] = json!(if mailcraft_engine::agents::KEYS_ANYWHERE.contains(&c.id) {
-                        "the messages it acts on, any you read (search_mail, list_messages), in any folder, acted on there: [key]; else those selected"
-                    } else {
-                        "the messages it acts on, in the list shown: [key]; else those selected"
-                    });
-                }
-                d
-            })
-            .collect();
-        json!(listed)
+            }
+            d
+        });
+        with_next(json!({"total": total, "commands": commands}), next)
     }
 
     /// What the window shows: where it is, what's open, what's waiting. What's of an account kept
@@ -631,8 +633,8 @@ impl MailApp {
             "search": s.search.as_ref().map(|(q, _)| q.clone()),
             "listed": s.list.iter().filter(|m| s.agent_sees(&m.key.account)).count(),
             "selected": s.selection.iter().filter(|k| s.agent_sees(&k.account)).take(100).map(|k| k.to_id()).collect::<Vec<_>>(),
-            "reading": s.reading.as_ref().filter(|r| s.agent_sees(&r.key.account)).map(|r| json!({"key": r.key.to_id(), "subject": r.parsed.as_ref().map(|m| m.subject.clone())})),
-            "writing": s.compose.as_ref().filter(|c| s.agent_sees(&c.account)).map(|c| json!({"to": c.to, "subject": c.subject})),
+            "reading": s.reading.as_ref().filter(|r| s.agent_sees(&r.key.account)).map(|r| json!({"key": r.key.to_id(), "subject": r.parsed.as_ref().map(|m| cut(&m.subject, SAID))})),
+            "writing": s.compose.as_ref().filter(|c| s.agent_sees(&c.account)).map(|c| json!({"to": cut(&c.to, SAID), "subject": cut(&c.subject, SAID)})),
             "dialog": self.ui.dialog.as_ref().map(kind),
             // An event, a task, a contact or a person's card open in its window (issue #370).
             "item": self.ui.item.as_ref().map(kind),

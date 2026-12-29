@@ -220,7 +220,9 @@ impl MailTools {
                 let params = args.get("params").cloned().unwrap_or_else(|| json!({}));
                 Self::ask_window(w, "engine.execute", json!({"command": text("command"), "params": params, "agent": agent}))
             }
-            "list_commands" => Self::ask_window(w, "engine.commands", json!({"search": text("search"), "agent": agent})),
+            "list_commands" => {
+                Self::ask_window(w, "engine.commands", json!({"search": text("search"), "offset": args.get("offset"), "agent": agent}))
+            }
             "inspect" => Self::ask_window(w, "ui.inspect", json!({"agent": agent})),
             "screenshot" => Self::ask_window(w, "ui.screenshot", json!({"agent": agent})),
             tool => Self::ask_window(w, "agents.read", json!({"tool": tool, "args": args, "agent": agent})),
@@ -263,8 +265,8 @@ impl Tools for MailTools {
         tools.push(read(
             "list_commands",
             "MailCraft's commands",
-            "Every command MailCraft has (those whose id, label or place has `search`): id, label, where it is in the window, its params, whether it can run now, and whether agents run it without the user being asked.",
-            json!({"type": "object", "properties": {"search": {"type": "string", "description": "Words of the id, label or place."}}, "additionalProperties": false}),
+            "Every command MailCraft has (those whose id, label or place has `search`): id, label, where it is in the window, its params, whether it can run now, and whether agents run it without the user being asked. `total` says how many there are, and `nextOffset`, when an answer has no room for them all, the `offset` that goes on.",
+            json!({"type": "object", "properties": {"search": {"type": "string", "description": "Words of the id, label or place."}, "offset": {"type": "integer", "description": "How many to skip (default 0)."}}, "additionalProperties": false}),
         ));
         tools.push(read(
             "inspect",

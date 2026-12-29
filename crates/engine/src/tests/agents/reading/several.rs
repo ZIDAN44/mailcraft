@@ -120,12 +120,12 @@ fn read_messages_holds_the_texts_to_the_most_and_lists_what_is_left() {
     assert_eq!((r["messages"].as_array().map(Vec::len), &r["notRead"]), (Some(2), &json!([keys[3]])));
 }
 
-/// A message can be addressed to any number of people: what they take counts as its text does, or
-/// twenty such messages made an answer of any size.
+/// A message can be addressed to any number of people: what they take, cut to so many, counts as
+/// its text does, or twenty such messages made an answer of any size.
 #[test]
 fn read_messages_counts_the_recipients_too() {
     let mut s = sample_session("agents-several-recipients");
-    let keys = inbox_keys(&mut s, 3);
+    let keys = inbox_keys(&mut s, 8);
     let store = s.store.clone().unwrap();
     let to = (0..4_000).map(|n| format!("person{n}@studio.example")).collect::<Vec<_>>().join(", ");
     for key in &keys {
@@ -133,15 +133,17 @@ fn read_messages_counts_the_recipients_too() {
         store.write_body(&key, format!("To: {to}\r\nSubject: All\r\n\r\nHi").as_bytes()).unwrap();
     }
     let r = s.agent_read("read_messages", &json!({"keys": keys})).unwrap();
-    assert_eq!(r["messages"].as_array().map(Vec::len), Some(1), "{}", r.to_string().len());
-    assert_eq!(r["notRead"], json!([keys[1], keys[2]]));
+    let read = r["messages"].as_array().map_or(0, Vec::len);
+    assert!((2..8).contains(&read) && r.to_string().chars().count() <= crate::agents::TEXT_MAX + 5_000, "{read} {}", r.to_string().len());
+    assert_eq!(r["notRead"], json!(keys[read..]));
+    assert!(r["messages"][0]["to"].as_str().unwrap().ends_with("[…]"));
 }
 
 /// Everything of a message counts, its files' names as well as its text.
 #[test]
 fn read_messages_counts_the_files_names_too() {
     let mut s = sample_session("agents-several-files");
-    let keys = inbox_keys(&mut s, 2);
+    let keys = inbox_keys(&mut s, 4);
     let store = s.store.clone().unwrap();
     let files: String = (0..400).map(|n| format!("--b\r\nContent-Type: application/zip; name=\"{n}{}.zip\"\r\n\r\nx\r\n", "a".repeat(200))).collect();
     for key in &keys {
@@ -150,8 +152,10 @@ fn read_messages_counts_the_files_names_too() {
         store.write_body(&key, raw.as_bytes()).unwrap();
     }
     let r = s.agent_read("read_messages", &json!({"keys": keys})).unwrap();
-    assert_eq!(r["messages"].as_array().map(Vec::len), Some(1), "{}", r.to_string().len());
-    assert_eq!(r["notRead"], json!([keys[1]]));
+    assert_eq!(r["messages"].as_array().map(Vec::len), Some(2), "{}", r.to_string().len());
+    assert_eq!(r["notRead"], json!([keys[2], keys[3]]));
+    let m = &r["messages"][0];
+    assert_eq!((m["attachments"].as_array().map(Vec::len), &m["attachmentsLeftOut"]), (Some(200), &json!(200)));
 }
 
 /// A key's numbers can be spelt more than one way (`042`, `+42`): it's still one message.

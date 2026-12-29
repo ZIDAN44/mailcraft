@@ -394,9 +394,16 @@ fn every_command_allowed_but_some_still_ask() {
     ran(&mut a, "compose.update", json!({"to": "ann@example.org", "subject": "Plans", "body": "Hi"}));
     ran(&mut a, "compose.discard", json!({}));
     // Listed as agents see them: what may ask isn't said to run without asking.
-    let listed = a.agent_request("engine.commands", &json!({}));
-    let AgentAnswer::Now(Ok(listed)) = listed else { panic!("{listed:?}") };
-    let unasked = |id: &str| listed.as_array().and_then(|c| c.iter().find(|c| c["id"] == id)).map(|c| c["withoutAsking"].clone());
+    // Every one of them, a page at a time: they're more than an answer holds.
+    let (mut listed, mut at) = (Vec::new(), json!(0));
+    while !at.is_null() {
+        let AgentAnswer::Now(Ok(page)) = a.agent_request("engine.commands", &json!({"offset": at})) else { panic!("a page") };
+        assert!(page.to_string().len() < 110_000 && !page["commands"].as_array().unwrap().is_empty());
+        listed.extend(page["commands"].as_array().unwrap().clone());
+        at = page["nextOffset"].clone();
+        assert!(!at.is_null() || page["total"] == listed.len(), "all of them");
+    }
+    let unasked = |id: &str| listed.iter().find(|c| c["id"] == id).map(|c| c["withoutAsking"].clone());
     assert_eq!(unasked("view.calendar"), Some(json!(true)));
     for id in ["compose.send", "account.update", "event.create", "mail.delete"] {
         assert_eq!(unasked(id), Some(json!(false)), "{id}");

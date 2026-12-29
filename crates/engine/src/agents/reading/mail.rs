@@ -9,9 +9,6 @@ use super::messages::REFERENCES_MAX;
 use super::*;
 use crate::session::{AgentFound, PersonActivity, newest_first, query_awaits};
 
-/// How many messages of an answer to give, and from which on.
-type Page = (usize, usize);
-
 /// The most conversations with a person one answer gives, and of each its newest messages.
 const THREADS_MAX: usize = 100;
 const THREAD_MAX: usize = 50;
@@ -19,6 +16,10 @@ const THREAD_MAX: usize = 50;
 const ITEMS_MAX: usize = 200;
 /// The most people beside them.
 const PEERS_MAX: usize = 100;
+/// The most characters each of those lists takes of an answer, and one link: the conversations
+/// have the rest.
+const LIST_CHARS: usize = 12_000;
+const LINK_CHARS: usize = 2000;
 
 /// The most Message-IDs one search takes: those of a message's `references`, and its `inReplyTo`.
 const IDS_MAX: usize = REFERENCES_MAX + 1;
@@ -33,8 +34,8 @@ fn page(args: &Value) -> Page {
 }
 
 impl Session {
-    fn agent_page<'a>(&self, list: impl Iterator<Item = &'a SharedSummary>, (limit, offset): Page) -> Vec<Value> {
-        list.skip(offset).take(limit).map(|m| self.agent_summary(m)).collect()
+    fn agent_page(&self, list: &[SharedSummary], page: Page) -> (Vec<Value>, Option<usize>) {
+        fitting(list.iter(), list.len(), page, |m| self.agent_summary(m))
     }
 
     pub(super) fn agent_messages(&mut self, args: &Value) -> Result<AgentReading, String> {
@@ -60,7 +61,8 @@ impl Session {
             }
             Box::new(move |s| {
                 let Some((Some(list), account, folder)) = read else { return Err("the folder couldn't be read".into()) };
-                Ok(json!({"account": account, "folder": folder, "total": list.len(), "messages": s.agent_page(list.iter(), page)}))
+                let (messages, next) = s.agent_page(&list, page);
+                Ok(with_next(json!({"account": account, "folder": folder, "total": list.len(), "messages": messages}), next))
             })
         }))
     }
@@ -101,14 +103,16 @@ impl Session {
         let (folders, not_searched) = self.agent_scope(args)?;
         let (page, query) = (page(args), query.to_string());
         let answer = move |s: &mut Session, found: &AgentFound| {
-            let mut answer = json!({
+            let (messages, next) = s.agent_page(&found.hits, page);
+            let answer = json!({
                 "query": query,
                 "found": found.hits.len(),
-                "messages": s.agent_page(found.hits.iter(), page),
+                "messages": messages,
                 "textsRead": found.texts_read,
                 "textsNotRead": found.left.len(),
                 "notDownloaded": found.not_downloaded,
             });
+            let mut answer = with_next(answer, next);
             let unread = found.unread.iter().map(|(account, folder)| unread_json(account, folder));
             let not_searched: Vec<Value> = not_searched.iter().cloned().chain(unread).collect();
             if !not_searched.is_empty() {
@@ -154,7 +158,8 @@ impl Session {
             let mut missing: Vec<String> = ids.into_iter().filter(|id| !had.contains(id)).collect();
             missing.sort_unstable();
             Box::new(move |s| {
-                let mut answer = json!({"found": found.len(), "messages": s.agent_page(found.iter(), page), "notFound": missing});
+                let (messages, next) = s.agent_page(&found, page);
+                let mut answer = with_next(json!({"found": found.len(), "messages": messages, "notFound": missing}), next);
                 if !not_searched.is_empty() {
                     answer["notSearched"] = json!(not_searched);
                 }
@@ -205,46 +210,61 @@ impl Session {
     }
 
     fn agent_person_answer(&self, email: &str, p: &PersonActivity, not_searched: Vec<Value>) -> Value {
-        let threads: Vec<Value> = p
-            .threads
+        let name = |n: &str| cut(n, NAME_CHARS);
+        let files = p
+            .files
             .iter()
-            .take(THREADS_MAX)
-            .map(|t| {
-                let messages = self.agent_page(t.messages.iter(), (THREAD_MAX, 0));
-                let mut v = json!({"subject": t.subject, "latest": t.latest, "messages": messages});
-                if t.messages.len() > THREAD_MAX {
-                    v["messagesLeftOut"] = json!(t.messages.len().saturating_sub(THREAD_MAX));
-                }
-                v
-            })
-            .collect();
-        let mut answer = json!({
-            "email": email,
-            "messages": p.message_count(),
-            "conversations": threads,
-            "files": p.files.iter().take(ITEMS_MAX).map(|f| json!({"name": f.name, "size": f.size, "key": f.key.to_id(), "index": f.index, "date": f.date, "fromThem": f.from_them})).collect::<Vec<_>>(),
-            "links": p.links.iter().take(ITEMS_MAX).map(|l| json!({"url": l.url, "key": l.key.to_id(), "date": l.date})).collect::<Vec<_>>(),
-            "meetings": p.meetings.iter().take(ITEMS_MAX).map(|m| json!({"uid": m.uid, "title": m.summary, "start": m.start, "theirs": m.theirs})).collect::<Vec<_>>(),
-            "people": p.people.iter().take(PEERS_MAX).map(|x| json!({"name": x.name, "email": x.email})).collect::<Vec<_>>(),
-        });
+            .map(|f| json!({"name": name(&f.name), "size": f.size, "key": f.key.to_id(), "index": f.index, "date": f.date, "fromThem": f.from_them}));
+        let links = p.links.iter().map(|l| json!({"url": cut(&l.url, LINK_CHARS), "key": l.key.to_id(), "date": l.date}));
+        let meetings = p.meetings.iter().map(|m| json!({"uid": cut(&m.uid, UID_CHARS), "title": name(&m.summary), "start": m.start, "theirs": m.theirs}));
+        let people = p.people.iter().map(|x| json!({"name": name(&x.name), "email": name(&x.email)}));
+        // Each list its room, and what those leave is the conversations'.
+        let mut room = TEXT_MAX;
+        let mut answer = json!({"email": email, "messages": p.message_count()});
         // What an answer looking whole doesn't have, said.
-        let left_out: serde_json::Map<String, Value> = [
-            ("conversations", p.threads.len(), THREADS_MAX),
-            ("files", p.files.len(), ITEMS_MAX),
-            ("links", p.links.len(), ITEMS_MAX),
-            ("meetings", p.meetings.len(), ITEMS_MAX),
-            ("people", p.people.len(), PEERS_MAX),
-        ]
-        .into_iter()
-        .filter(|(_, all, most)| all > most)
-        .map(|(name, all, most)| (name.to_string(), json!(all.saturating_sub(most))))
-        .collect();
+        let mut left_out = serde_json::Map::new();
+        let mut put = |list: &str, all: usize, given: Vec<Value>| {
+            if all > given.len() {
+                left_out.insert(list.to_string(), json!(all.saturating_sub(given.len())));
+            }
+            answer[list] = json!(given);
+        };
+        let mut part = |all: &mut dyn Iterator<Item = Value>, most: usize| {
+            let mut own = LIST_CHARS;
+            let given = in_room(all.take(most), &mut own, false);
+            room = room.saturating_sub(LIST_CHARS.saturating_sub(own));
+            given
+        };
+        put("files", p.files.len(), part(&mut { files }, ITEMS_MAX));
+        put("links", p.links.len(), part(&mut { links }, ITEMS_MAX));
+        put("meetings", p.meetings.len(), part(&mut { meetings }, ITEMS_MAX));
+        put("people", p.people.len(), part(&mut { people }, PEERS_MAX));
+        let mut threads = Vec::new();
+        for t in p.threads.iter().take(THREADS_MAX) {
+            let head = json!({"subject": name(&t.subject), "latest": t.latest, "messagesLeftOut": t.messages.len()});
+            let mut own = room.saturating_sub(head.to_string().chars().count());
+            let messages = in_room(t.messages.iter().take(THREAD_MAX).map(|m| self.agent_summary(m)), &mut own, threads.is_empty());
+            if messages.is_empty() {
+                break;
+            }
+            room = own;
+            let mut v = json!({"subject": name(&t.subject), "latest": t.latest});
+            if t.messages.len() > messages.len() {
+                v["messagesLeftOut"] = json!(t.messages.len().saturating_sub(messages.len()));
+            }
+            v["messages"] = json!(messages);
+            threads.push(v);
+        }
+        put("conversations", p.threads.len(), threads);
         for (name, said, is) in [
             ("leftOut", !left_out.is_empty(), json!(left_out)),
             ("textsNotRead", p.not_read > 0, json!(p.not_read)),
             ("notDownloaded", p.not_downloaded > 0, json!(p.not_downloaded)),
             ("olderLeftOut", p.cut_short, json!(true)),
-            ("notSearched", !not_searched.is_empty(), json!(not_searched)),
+            ("notSearched", !not_searched.is_empty() || !p.unread.is_empty(), {
+                let folders = p.unread.iter().map(|(account, folder)| unread_json(account, folder));
+                json!(not_searched.into_iter().chain(folders).collect::<Vec<_>>())
+            }),
         ] {
             if said {
                 answer[name] = is;

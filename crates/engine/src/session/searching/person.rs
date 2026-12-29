@@ -24,6 +24,8 @@ const FILES_MAX: usize = 1_000;
 const LINKS_MAX: usize = 1_000;
 const MEETINGS_MAX: usize = 500;
 const PEOPLE_MAX: usize = 200;
+/// The most files and links counted for an agent.
+const COUNTED_MAX: usize = 100_000;
 /// The newest messages of theirs looked at for a signature.
 const SIGNATURES_LOOKED: usize = 10;
 /// The most characters of each message's text kept for the search within it.
@@ -105,6 +107,8 @@ pub struct PersonActivity {
     pub not_read: usize,
     /// More messages than are gathered: the oldest left out.
     pub cut_short: bool,
+    /// The folders (account, path) whose mail couldn't be read.
+    pub unread: Vec<(String, String)>,
     /// The text of the messages read and their files' names, for the search within them.
     pub texts: Arc<HashMap<MessageKey, IndexDoc>>,
 }
@@ -240,6 +244,9 @@ impl Session {
             .collect();
         out.addresses = theirs;
         self.person_meetings(&mut out, keep);
+        if !for_agent {
+            out.meetings.truncate(MEETINGS_MAX);
+        }
         PersonWork { out, contact, mine, folders: self.folders_aside(self.person_folders(keep)), store: self.store.clone(), for_agent }
     }
 
@@ -267,7 +274,6 @@ impl Session {
             }
         }
         out.meetings.sort_by_key(|m| std::cmp::Reverse(m.start));
-        out.meetings.truncate(MEETINGS_MAX);
     }
 }
 
@@ -304,7 +310,11 @@ impl PersonWork {
         let mut seen_ids: HashSet<String> = HashSet::new();
         let mut mail: Vec<SharedSummary> = Vec::new();
         for mut folder in folders {
-            for m in folder.list(store.as_ref()).unwrap_or_default() {
+            let Some(list) = folder.list(store.as_ref()) else {
+                out.unread.push((folder.account.clone(), folder.folder.clone()));
+                continue;
+            };
+            for m in list {
                 if (is_them(&m.from.email) || m.to.iter().chain(&m.cc).any(|r| is_them(&r.email)))
                     && (m.message_id.is_empty() || seen_ids.insert(m.message_id.clone()))
                 {
@@ -355,13 +365,17 @@ impl PersonWork {
         out.people.sort_by(|a, b| {
             b.count.cmp(&a.count).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())).then_with(|| a.email.cmp(&b.email))
         });
-        out.people.truncate(PEOPLE_MAX);
+        if !for_agent {
+            out.people.truncate(PEOPLE_MAX);
+        }
 
         // The files and links of the newest messages on this computer, their text, and their
         // signature.
         let mut texts: HashMap<MessageKey, IndexDoc> = HashMap::new();
         let mut links: HashSet<String> = HashSet::new();
         let (mut signatures, mut kept) = (0, 0usize);
+        // An agent's list is cut as it's answered, saying how many more there are.
+        let (files_max, links_max) = if for_agent { (COUNTED_MAX, COUNTED_MAX) } else { (FILES_MAX, LINKS_MAX) };
         for (n, m) in mail.iter().enumerate() {
             if (n >= BODIES_MAX && !for_agent) || kept >= TEXTS_KEPT || !go_on() {
                 out.not_read = mail.len().saturating_sub(n);
@@ -380,12 +394,12 @@ impl PersonWork {
             let Some(parsed) = read else { continue };
             let from_them = is_them(&m.from.email);
             for a in parsed.attachments.iter().filter(|a| !a.inline) {
-                if out.files.len() < FILES_MAX {
+                if out.files.len() < files_max {
                     out.files.push(PersonFile { name: a.name.clone(), size: a.size, key: m.key.clone(), index: a.index, date: m.when(), from_them });
                 }
             }
             for url in mailcraft_model::pim::ical::links_in(&parsed.text) {
-                if out.links.len() < LINKS_MAX && links.insert(url.to_lowercase()) {
+                if out.links.len() < links_max && links.insert(url.to_lowercase()) {
                     out.links.push(PersonLink { url, key: m.key.clone(), date: m.when() });
                 }
             }

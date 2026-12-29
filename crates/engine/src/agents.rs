@@ -15,6 +15,7 @@ use crate::Session;
 use crate::cmd::asking::AgentRule;
 
 mod binding;
+mod fitting;
 mod params;
 mod place;
 mod reading;
@@ -22,6 +23,7 @@ pub mod record;
 mod sealed;
 mod working;
 pub use crate::session::KEYS_ANYWHERE;
+pub use fitting::{cut, fitting, with_next};
 pub use params::agents_params;
 pub use place::AgentsTurn;
 pub use working::{AgentReading, AgentWork, AgentWorked, GoOn};
@@ -73,10 +75,6 @@ pub struct AgentTool {
     pub schema: fn() -> Value,
 }
 
-fn none() -> Value {
-    json!({"type": "object", "properties": {}, "additionalProperties": false})
-}
-
 fn object(props: Value, required: &[&str]) -> Value {
     json!({"type": "object", "properties": props, "required": required, "additionalProperties": false})
 }
@@ -88,16 +86,24 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
         title: "Accounts and folders",
         // (A news feed's folder is called as its web site calls itself.)
         description: concat!(
-            "The mail accounts in MailCraft, each with its folders: their paths (to name a folder in other tools), names, roles (inbox, sent, drafts…) and how many messages and unread ones they hold. ",
+            "The mail accounts in MailCraft, each with its folders: their paths (to name a folder in other tools), names, roles (inbox, sent, drafts…) and how many messages and unread ones they hold. An account with more folders than an answer has room for says how many are left (`foldersLeftOut`) and where they start (`nextOffset`): ask for it alone from there. ",
             others!()
         ),
-        schema: none,
+        schema: || {
+            object(
+                json!({
+                    "account": {"type": "string", "description": "Only this account (its id)."},
+                    "offset": {"type": "integer", "description": "How many of its folders to skip (default 0; with account)."}
+                }),
+                &[],
+            )
+        },
     },
     AgentTool {
         name: "list_messages",
         title: "Messages in a folder",
         description: concat!(
-            "The messages in one folder, newest first: each one's key (to read it with read_message or read_messages), date, sender, recipients, subject, the start of its text, and whether it's unread, flagged or has files. Reading them changes nothing. ",
+            "The messages in one folder, newest first: each one's key (to read it with read_message or read_messages), date, sender, recipients, subject, the start of its text, and whether it's unread, flagged or has files. `total` says how many the folder has, and `nextOffset`, when there are more, the `offset` that goes on: an answer holds some 100000 characters, so it can have fewer than `limit`. A long list of recipients is cut (`[…]`): read_message gives more of it. The start of the text is the line MailCraft's list shows, which a newsletter can hide in the message itself. Reading them changes nothing. ",
             others!()
         ),
         schema: || {
@@ -116,7 +122,7 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
         name: "search_mail",
         title: "Search mail",
         description: concat!(
-            "Messages in every account's folders that match a search, newest first, as MailCraft's search box finds them: words anywhere (in the text and the files' names of the messages downloaded), attachment: a file's name, from:, to:, subject:, has:attachment, is:unread, is:flagged, received:2026-11, before:/after: a date, category:, -word to leave out, \"a phrase\". `found` says how many were found. A long search stops after some 20 seconds: `textsNotRead`, above 0, is how many older messages' text it didn't come to, and the same search asked again goes on from there (from the start with MailCraft closed: narrow it then). `notDownloaded` is how many were searched by their sender, subject and first words alone, their text not being on this computer; `notSearched` lists the accounts and folders that couldn't be read, and `notUnderstood` the parts of the query left out. Reading them changes nothing, and the search box keeps what it had. ",
+            "Messages in every account's folders that match a search, newest first, as MailCraft's search box finds them: words anywhere (in the text and the files' names of the messages downloaded), attachment: a file's name, from:, to:, subject:, has:attachment, is:unread, is:flagged, received:2026-11, before:/after: a date, category:, -word to leave out, \"a phrase\". `found` says how many were found, and `nextOffset`, when there are more, the `offset` that goes on (an answer holds some 100000 characters, so it can have fewer than `limit`). A long search stops after some 20 seconds: `textsNotRead`, above 0, is how many older messages' text it didn't come to, and the same search asked again goes on from there (from the start with MailCraft closed: narrow it then). `notDownloaded` is how many were searched by their sender, subject and first words alone, their text not being on this computer; `notSearched` lists the accounts and folders that couldn't be read, and `notUnderstood` the parts of the query left out. Reading them changes nothing, and the search box keeps what it had. ",
             others!()
         ),
         schema: || {
@@ -127,7 +133,7 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
                     "account": {"type": "string", "description": "Only this account (its id)."},
                     "folder": {"type": "string", "description": "Only this folder (its path; with account)."},
                     "limit": {"type": "integer", "description": "How many, at most (default 50, 200 at most)."},
-                    "offset": {"type": "integer", "description": "How many of the newest to skip (default 0). `found` says how many were found: the next page is `offset` further on, and isn't searched for again."}
+                    "offset": {"type": "integer", "description": "How many of the newest to skip (default 0): `nextOffset` of the page before, which isn't searched for again."}
                 }),
                 &[],
             )
@@ -137,7 +143,7 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
         name: "read_message",
         title: "Read a message",
         description: concat!(
-            "One message by its key (from list_messages or search_mail): its sender, recipients (`to`, `cc`, `bcc`), where replies go (`replyTo`, when the sender says so), date, subject, the ids that place it in a conversation (`messageId`, `inReplyTo`, `references`: the last 50; search_mail's `messageIds` finds the messages they name), text (HTML mail as text) and the files attached. It isn't marked read. A message whose text isn't downloaded yet says so (`downloaded` false), and has no `replyTo` nor `bcc`, nor `inReplyTo` and `references` when the server didn't list any: what they are isn't known. `text` is what the message shows its reader: words its HTML makes invisible are left out, `hiddenWords` says how many (a newsletter's preview line, or a trick on whoever reads for the user), and `hiddenUnsure` that the message is too big to tell them all. With `textNotShown`, the reader is shown a picture alone, or nothing, and `text` is the plain text version the message carries beside it. ",
+            "One message by its key (from list_messages or search_mail): its sender, recipients (`to`, `cc`, `bcc`), where replies go (`replyTo`, when the sender says so), date, subject, the ids that place it in a conversation (`messageId`, `inReplyTo`, `references`: the last 50; search_mail's `messageIds` finds the messages they name), text (HTML mail as text) and the files attached (200 at most; `attachmentsLeftOut`: how many more). It isn't marked read. A message whose text isn't downloaded yet says so (`downloaded` false), and has no `replyTo` nor `bcc`, nor `inReplyTo` and `references` when the server didn't list any: what they are isn't known. `text` is what the message shows its reader: words its HTML makes invisible are left out, `hiddenWords` says how many (a newsletter's preview line, or a trick on whoever reads for the user), and `hiddenUnsure` that the message is too big to tell them all. With `textNotShown`, the reader is shown a picture alone, or nothing, and `text` is the plain text version the message carries beside it. ",
             others!()
         ),
         schema: || object(json!({"key": {"type": "string", "description": "The message's key."}}), &["key"]),
@@ -160,7 +166,7 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
         name: "list_events",
         title: "Calendar",
         description: concat!(
-            "The events in the user's calendars from one day to another (each occurrence of a series on its own): title, start and end, place, whether it's all day, the user's answer to a meeting, its organizer and guests, and its calendar (its name, and its id as `calendarId`). Default: today and the six days after. `total` says how many there are; `limit` and `offset` page through them. A colleague's calendar shared for its free/busy times alone has them only for the weeks MailCraft showed it: `timesNotKnown` lists those whose times these days aren't known, or not all, or were asked for over an hour ago (`known`: from when to when, and `asOf`). Someone listed there isn't free for having no events. ",
+            "The events in the user's calendars from one day to another (each occurrence of a series on its own): title, start and end, place, whether it's all day, the user's answer to a meeting, its organizer and guests, and its calendar (its name, and its id as `calendarId`). Default: today and the six days after. `total` says how many there are, and `nextOffset`, when there are more, the `offset` that goes on: an answer holds some 100000 characters, so it can have fewer than `limit`. A meeting lists 200 guests at most (`guestsLeftOut`: how many more). A colleague's calendar shared for its free/busy times alone has them only for the weeks MailCraft showed it: `timesNotKnown` lists those whose times these days aren't known, or not all, or were asked for over an hour ago (`known`: from when to when, and `asOf`). Someone listed there isn't free for having no events. ",
             others!()
         ),
         schema: || {
@@ -179,7 +185,7 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
         name: "list_tasks",
         title: "Tasks",
         description: concat!(
-            "The user's tasks: title, due day, whether done, its list, and its notes. A search narrows them. Up to 500 an answer: one with 500, or as many as `limit`, may have more: ask again with `offset`. ",
+            "The user's tasks: title, due day, whether done, its list, and its notes. A search narrows them. `total` says how many there are, and `nextOffset`, when there are more, the `offset` that goes on (up to 500 an answer, and some 100000 characters). ",
             others!()
         ),
         schema: || {
@@ -215,7 +221,7 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
         name: "everything_with",
         title: "Everything with one person",
         description: concat!(
-            "Everything here with one person, by their address: the conversations the user and they had (each with its messages' keys), the files and links in them, the meetings they organize or are invited to, and the others on that mail. A search narrows it: the conversations as search_mail's does (but `is:awaiting`), the files by `attachment:` or its words, the rest by its words. What it leaves out is said: `leftOut` (how many more of each list there are), `messagesLeftOut` (in a conversation), `olderLeftOut` (there is older mail than it goes over), `textsNotRead` and `notDownloaded` (messages whose files and links aren't known) `notSearched` (accounts that couldn't be read) and `notUnderstood` (parts of the search). ",
+            "Everything here with one person, by their address: the conversations the user and they had (each with its messages' keys), the files and links in them, the meetings they organize or are invited to, and the others on that mail. A search narrows it: the conversations as search_mail's does (but `is:awaiting`), the files by `attachment:` or its words, the rest by its words. What it leaves out is said: `leftOut` (how many more of each list there are; search_mail with from: or to: goes through all the mail), `messagesLeftOut` (in a conversation), `olderLeftOut` (there is older mail than it goes over), `textsNotRead` and `notDownloaded` (messages whose files and links aren't known), `notSearched` (accounts and folders that couldn't be read) and `notUnderstood` (parts of the search). ",
             others!()
         ),
         schema: || {
