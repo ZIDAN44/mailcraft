@@ -25,7 +25,7 @@ pub struct Replaced {
 type Said<'a> = &'a dyn Fn(&str, &Value) -> Option<String>;
 
 impl Session {
-    /// What a `note.update`, `task.update`, `contact.update` or `event.update` with `params`
+    /// What a `note.update`, `task.update`, `task.regroup`, `contact.update` or `event.update` with `params`
     /// replaces or clears. Empty: it only fills in what's empty, or changes nothing. An event is
     /// the copy in the account named, an occurrence of a series as that occurrence is, as the
     /// run finds them.
@@ -49,6 +49,15 @@ impl Session {
                     "completed" | "reminder" => v.as_i64().map(time),
                     _ => None,
                 })
+            }
+            // What the heading stands for, as the task's update it is.
+            "task.regroup" => {
+                let to = params.get("group").and_then(Value::as_str).unwrap_or_default();
+                let Ok(Value::Object(mut change)) = self.task_regrouped(uid, params.get("from").and_then(Value::as_str), to) else {
+                    return Vec::new();
+                };
+                change.insert("uid".into(), Value::from(uid));
+                self.text_replaced("task.update", &Value::Object(change))
             }
             "event.update" => {
                 let account = params.get("account").and_then(Value::as_str);

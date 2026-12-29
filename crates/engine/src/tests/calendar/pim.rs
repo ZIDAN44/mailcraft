@@ -6,6 +6,7 @@ mod agenda;
 mod dav_merge;
 mod deleting;
 mod huge_times;
+mod listed;
 mod moving;
 mod people;
 mod printing;

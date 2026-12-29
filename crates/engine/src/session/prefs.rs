@@ -191,11 +191,21 @@ pub struct Prefs {
     /// The CalDAV task list the Tasks list shows alone (issue #201); `None`: every task.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tasks_list: Option<String>,
+    /// The categories servers had in their own lists (lower-case names, issue #568), put in
+    /// `categories` once: one deleted here stays so.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub categories_brought: BTreeSet<String>,
     /// Calendars left out of the calendar (`account/calendar id`), as Outlook's unticked ones.
     pub hidden_calendars: BTreeSet<String>,
     /// Calendars left out of the calendar's side pane as well (issue #496), named as those.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub unlisted_calendars: BTreeSet<String>,
+    /// An account's calendar and address book on this computer aren't listed while they're empty
+    /// and another account keeps its own on a server (issue #496).
+    pub hide_empty_local: bool,
+    /// Calendars whose events don't remind here (issue #567), named as those.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub silent_calendars: BTreeSet<String>,
     /// Day and week show each calendar in a column of its own (Outlook's side-by-side view)
     /// rather than all of them together.
     pub calendars_side_by_side: bool,
@@ -349,10 +359,21 @@ pub struct Prefs {
     /// A signature put in starts with the `-- ` line (RFC 3676's delimiter, which mail programs
     /// find a signature by); off (#354), it goes in as Outlook puts one, without.
     pub signature_line: bool,
+    /// A reply has one line over the original ("On …, Zoe wrote:") in place of From, Sent, To
+    /// and Subject (issue #575).
+    pub reply_one_line: bool,
+    /// A reply's original is quoted: a line at its left, `> ` in plain text (issue #572), as
+    /// Outlook's "Prefix each line of the original message" and Thunderbird's quotes.
+    pub reply_quoted: bool,
     /// A message whose text says something is attached ("see attached") but that has nothing
     /// attached is held before it's sent, to look at (issue #406), as Outlook's attachment
     /// reminder. On at first.
     pub attachment_reminder: bool,
+    /// Every message sent goes to the address it's from too, in Bcc (issue #497).
+    pub bcc_myself: bool,
+    /// A reply is kept in the folder of the message it answers, not in Sent (discussion 565), as
+    /// Outlook's "save the reply in the same folder": not for one in the Inbox.
+    pub replies_in_folder: bool,
     /// The interface's text size in percent (the comment on issue #267): everything in the
     /// window drawn larger or smaller, as a browser zooms; 100 is MailCraft's own.
     #[serde(default = "normal_text", skip_serializing_if = "is_normal_text", deserialize_with = "checked_text_size")]
@@ -630,8 +651,11 @@ impl Default for Prefs {
             tasks_view: pim::TasksView::All,
             tasks_folded: BTreeSet::new(),
             tasks_list: None,
+            categories_brought: BTreeSet::new(),
             hidden_calendars: BTreeSet::new(),
             unlisted_calendars: BTreeSet::new(),
+            hide_empty_local: true,
+            silent_calendars: BTreeSet::new(),
             calendars_side_by_side: false,
             schedule_work_hours: false,
             calendar_months: 1,
@@ -687,7 +711,11 @@ impl Default for Prefs {
             compose_size: None,
             compose_html: false,
             signature_line: true,
+            reply_one_line: false,
+            reply_quoted: false,
             attachment_reminder: true,
+            bcc_myself: false,
+            replies_in_folder: false,
             text_size: NORMAL_TEXT,
             close_to_tray: false,
             start_in_tray: false,

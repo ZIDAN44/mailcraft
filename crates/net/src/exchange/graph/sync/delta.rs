@@ -48,6 +48,7 @@ pub(super) fn sync(
     opts: &SyncOptions,
     midway: &mut dyn Midway,
 ) -> Result<SyncReport> {
+    categories::give(c, st, store, (account, seen), folder)?;
     let id = st.mailbox(folder)?.to_string();
     if st.delta_refused || !by_delta(opts.window) {
         // (A link of a smaller window's, from before, isn't asked of the list kept now.)

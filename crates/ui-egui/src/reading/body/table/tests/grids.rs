@@ -68,3 +68,68 @@ fn words_tables_of_values_wrap_their_headings() {
     let t = all_tables(&page).first().copied().expect("a table");
     assert!(!values_in_grid(t), "a page's columns");
 }
+
+/// #544: a month beside its weeks: each column as wide in every row, wherever its cells start, and
+/// all of it as wide as the table was measured to be.
+#[test]
+fn a_cell_spanning_rows_leaves_the_columns_as_they_are() {
+    let html = r#"<table cellspacing="3" cellpadding="0"><tr><td>Month</td><td>Week</td><td>101</td><td>202</td></tr>
+        <tr><td rowspan="2">December</td><td>W51</td><td>827</td><td>3203</td></tr><tr><td>W52</td><td>1116</td><td>1647</td></tr>
+        <tr><td colspan="4">Every week of the winter so far and the ones to come</td></tr></table>"#;
+    let blocks = html_layout(html);
+    let t = all_tables(&blocks).first().copied().expect("a table");
+    let m = with_ui(|ui| measured(ui, &key(), t));
+    assert_eq!(m.columns.len(), 4);
+    let room = m.whole.expect("measured").max - 6.0;
+    let columns = column_widths(&t.rows);
+    let rows = Rows {
+        columns: &columns,
+        content: &m.columns,
+        width: room,
+        page: [255; 3],
+        room: Room { spacing: 3.0, padding: 0.0 },
+        depth: 0,
+        values: values_in_grid(t),
+        stacked: false,
+    };
+    let places = mime::layout::places(&t.rows);
+    let w = super::super::spans::column_sizes(&t.rows, &places, &rows).expect("side by side");
+    assert!((w.iter().sum::<f32>() + 9.0 - room).abs() < 0.5, "{w:?} in {room}");
+    assert!(w.iter().zip(&m.columns).all(|(w, f)| f.is_some_and(|f| *w + 0.5 >= f.max)), "{w:?} {:?}", m.columns);
+    // Too narrow for its words: one under the other, unless it's scrolled sideways.
+    assert!(super::super::spans::column_sizes(&t.rows, &places, &Rows { width: 60.0, ..rows }).is_none());
+}
+
+/// Two columns, a cell of the first over two rows: still a grid, scrolled sideways in a pane too
+/// narrow for it, though the second row has one cell of its own. A row alone under it isn't one.
+#[test]
+fn two_columns_with_a_spanning_cell_are_a_grid() {
+    let blocks = html_layout("<table><tr><td rowspan=2>December</td><td>827</td></tr><tr><td>214</td></tr></table>");
+    let t = all_tables(&blocks).first().copied().expect("a table");
+    assert!(values_in_grid(t));
+    let m = with_ui(|ui| measured(ui, &key(), t));
+    assert!(sideways(t, m.whole, 40.0, false).is_some());
+    let blocks = html_layout("<table><tr><td rowspan=2>December</td><td>827</td></tr><tr><td>214</td></tr><tr><td>In all</td></tr></table>");
+    assert!(!values_in_grid(all_tables(&blocks).first().copied().expect("a table")));
+}
+
+/// More columns than are laid out side by side: one under the other, none drawn on another.
+#[test]
+fn a_grid_of_too_many_columns_stacks() {
+    let html = format!("<table><tr><td rowspan=2>a</td>{}</tr><tr><td>c</td></tr></table>", "<td>b</td>".repeat(70));
+    let blocks = html_layout(&html);
+    let t = all_tables(&blocks).first().copied().expect("a table");
+    let m = with_ui(|ui| measured(ui, &key(), t));
+    let columns = column_widths(&t.rows);
+    let rows = Rows {
+        columns: &columns,
+        content: &m.columns,
+        width: 5_000.0,
+        page: [255; 3],
+        room: Room { spacing: 0.0, padding: 0.0 },
+        depth: 0,
+        values: true,
+        stacked: false,
+    };
+    assert!(super::super::spans::column_sizes(&t.rows, &mime::layout::places(&t.rows), &rows).is_none());
+}

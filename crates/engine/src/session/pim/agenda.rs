@@ -128,9 +128,13 @@ impl Session {
         !self.prefs.hidden_calendars.contains(&key) && self.calendar_listed(account, calendar)
     }
 
-    /// Whether a calendar is in the side pane's list, ticked or not (issue #496).
+    /// Whether a calendar is in the side pane's list, ticked or not (issue #496): one left out
+    /// of it isn't, nor an unused one ([`Session::unused_calendar`]).
     pub fn calendar_listed(&self, account: &str, calendar: &str) -> bool {
         let is_default = || self.pim.get(account).and_then(|p| p.default_calendar()).is_some_and(|c| c.id == calendar);
+        if self.unused_calendar(account) {
+            return false;
+        }
         !self.prefs.unlisted_calendars.contains(&Session::calendar_key(account, calendar)) || is_default()
     }
 
@@ -189,9 +193,23 @@ impl Session {
     /// The occurrences overlapping `[from, to)`, by start, from every calendar that's shown.
     /// (Each with its calendar's colour: [`Session::calendar_color`].)
     pub fn agenda(&self, from: i64, to: i64) -> Vec<AgendaItem> {
-        let mut out = self.agenda_where(from, to, |account, cal| self.calendar_shown(account, &cal.id));
-        self.free_busy_items(from, to, &mut out);
-        out.sort_by(|a, b| (b.all_day, a.start, &a.summary).cmp(&(a.all_day, b.start, &b.summary)));
+        self.agenda_of(from, to, |account, calendar| self.calendar_shown(account, calendar))
+    }
+
+    /// As [`Session::agenda`], for AI agents: from every calendar listed, ticked or not. One
+    /// unticked is out of sight in the window, and an agent would take its days to be free.
+    pub(crate) fn agenda_ticked_or_not(&self, from: i64, to: i64) -> Vec<AgendaItem> {
+        self.agenda_of(from, to, |account, calendar| self.calendar_listed(account, calendar))
+    }
+
+    /// The occurrences of the calendars `keep` takes (an account's id, a calendar's), by start.
+    fn agenda_of(&self, from: i64, to: i64, keep: impl Fn(&str, &str) -> bool) -> Vec<AgendaItem> {
+        let mut out = self.agenda_where(from, to, |account, cal| keep(account, &cal.id));
+        self.free_busy_items(from, to, keep, &mut out);
+        // Those that tie (a meeting in two accounts) in one order too: the accounts come in none of
+        // their own, and an agent reads the calendar a page at a time.
+        let place = |i: &AgendaItem| (i.account.clone(), i.calendar.clone(), i.uid.clone(), i.occurrence);
+        out.sort_by(|a, b| (b.all_day, a.start, &a.summary).cmp(&(a.all_day, b.start, &b.summary)).then_with(|| place(a).cmp(&place(b))));
         out
     }
 
@@ -208,7 +226,7 @@ impl Session {
             for cal in p.calendars.iter().filter(|c| keep(account, c)) {
                 // Borrowed, not copied: this runs each frame the calendar is drawn, and an
                 // imported event can carry files.
-                let events: Vec<&CalEvent> = p.events.iter().filter(|e| e.calendar == cal.id).map(|e| &e.event).collect();
+                let events: Vec<&CalEvent> = p.events.iter().chain(&p.twins).filter(|e| e.calendar == cal.id).map(|e| &e.event).collect();
                 // All-day events are dates, not times: widen the window by a day each way.
                 for o in ical::occurrences(&events, from.saturating_sub(86_400), to.saturating_add(86_400)) {
                     let Some(e) = events.get(o.event) else { continue };

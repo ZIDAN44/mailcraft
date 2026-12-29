@@ -37,14 +37,14 @@ pub use mailcraft_store as store;
 pub use session::camel as setting_key;
 pub use session::{
     ACCENTS, ARRANGE_HEADINGS, AccountCheck, AccountState, AgeUnit, AlreadyThere, ArchiveRule, Arrange, AutoArchive, BY_ORGANISATION, BodyWork,
-    COLUMN_WIDTH, CardSearch, Changes, Compacting, Compaction, Compose, CtrlEnter, DETAILS, Drafted, Favorite, FeedDownload, Filed, FolderArchive,
-    FolderDensity, FolderRef, IDLE_AFTER_S, ImportState, Imports, IndexPass, KeySource, KnownCert, KnownKey, ListColumn, ListColumns, ListFilter,
-    Lock, MoveTarget, NO_HELD_KEYS, NORMAL_TEXT, NotesOrder, Notice, ORG_SETTINGS, OpenGroups, OutboxGoing, PANICS_CAUGHT, PGP_DOC, PINNED_HEADING,
-    PaneSection, PersonActivity, PersonFile, PersonLink, PersonMeeting, PersonPeer, PersonThread, PgpSettings, Picture, Prefs, PreparedBody,
-    PrintTypeface, ProviderServers, Quote, ROW_ACTIONS_MAX, Reach, Reactions, ReadInPane, Reading, ReadingPane, RevocationCheck, Row, RowAction,
-    SAVE_DRAFTS_MAX, SMIME_DOC, SNOOZED_ITEMS, SOURCE_SHOWN, Scheme, Seal, SearchProgress, SearchScope, SearchStats, SearchWork, Security, SendBlock,
-    SendCheck, SendReceive, SenderAddresses, SenderMarks, SentFollowUp, ServerSearch, Session, SignedBy, SmimeSettings, SourceView, StartIn,
-    TEMPLATE_TITLE_MAX, TEXT_SIZE_RANGE, TEXT_SIZES, Template, TransferRow, TrustedCertificate, UNDO_SEND_MAX, Undo, UndoHold, UpdateCheck,
+    COLUMN_WIDTH, CardSearch, Changes, Compacting, Compaction, Compose, CtrlEnter, Drafted, Favorite, FeedDownload, Filed, FolderArchive,
+    FolderCopying, FolderDensity, FolderRef, IDLE_AFTER_S, ImportState, Imports, IndexPass, KeySource, KnownCert, KnownKey, ListColumn, ListColumns,
+    ListFilter, Lock, MoveTarget, NO_HELD_KEYS, NORMAL_TEXT, NotesOrder, Notice, ORG_SETTINGS, OpenGroups, OutboxGoing, PANICS_CAUGHT, PGP_DOC,
+    PINNED_HEADING, PaneSection, PersonActivity, PersonFile, PersonLink, PersonMeeting, PersonPeer, PersonThread, PgpSettings, Picture, Prefs,
+    PreparedBody, PrintTypeface, ProviderServers, Quote, ROW_ACTIONS_MAX, Reach, Reactions, ReadInPane, Reading, ReadingPane, RevocationCheck, Row,
+    RowAction, SAVE_DRAFTS_MAX, SMIME_DOC, SNOOZED_ITEMS, SOURCE_SHOWN, Scheme, Seal, SearchProgress, SearchScope, SearchStats, SearchWork, Security,
+    SendBlock, SendCheck, SendReceive, SenderAddresses, SenderMarks, SentFollowUp, ServerSearch, Session, SignedBy, SmimeSettings, SourceView,
+    StartIn, TEMPLATE_TITLE_MAX, TEXT_SIZE_RANGE, TEXT_SIZES, Template, TransferRow, TrustedCertificate, UNDO_SEND_MAX, Undo, UndoHold, UpdateCheck,
     VacationState, View, WrittenAs, accent_code, accent_rgb, brings_events, card_photo, event_numbers,
     invite::{
         AnsweredInvites, Fit, Invite, InviteDay, InviteProblem, MailWords, PRINT_WORDS, PassedOn, PrintWords, Route, WaitingInvite, WaitingSearch,
@@ -122,8 +122,8 @@ pub struct CommandSpec {
     /// The setting it changes, as the settings name it (`autoPictures`, or the field's own name,
     /// `auto_pictures`); `""` for none. Locked by the organisation (issue #245), it's refused.
     pub setting: &'static str,
-    /// It acts on the selected messages: `keys` (messages in the list shown) selects them first,
-    /// as clicks would (issue #255: an agent couldn't name the messages to delete).
+    /// It acts on the selected messages: `keys` (messages in the list shown; an AI agent's, any it
+    /// reads, for [`crate::agents::KEYS_ANYWHERE`]) selects them first, as clicks would (issue #255: an agent couldn't name the messages to delete).
     pub on_selection: bool,
     /// With no `account`, it acts on the account shown (`account_or_shown`): an agent's is asked
     /// about naming that account, and acts on it whatever is shown by the time it's allowed

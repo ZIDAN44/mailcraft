@@ -47,3 +47,27 @@ fn a_copy_filed_in_a_folder_with_mail_shows_at_once() {
     assert_eq!(store.load_folder("p1", "Drafts").unwrap().messages.len(), 2, "on disk before it's said");
     pool.submit(Job::Remove { account: "p1".into() });
 }
+
+/// Issue #581: Gmail files what it sends in its own Sent, which an account whose mail comes in
+/// with POP, or from another server, never shows: mail sent through Gmail wasn't in Sent Items.
+/// Its copy is kept there.
+#[test]
+fn mail_sent_through_gmail_is_kept_where_gmails_folders_arent_shown() {
+    let gmail = || ServerConfig { host: "smtp.gmail.com".into(), port: 587, security: Security::StartTls };
+    let server = crate::pop::fake::serve(Vec::new());
+    let store = crate::fake::store("pop-gmail-sent");
+    let pool = Pool::new(store.clone(), std::sync::Arc::new(MemoryCredentials::default()));
+    let worker = |account: AccountConfig| Worker::new(account, Auth::shared("pw"), store.clone(), pool.sink.clone(), SyncOptions::default());
+
+    let mut pop = worker(AccountConfig { smtp: gmail(), ..pop_account(server.port) });
+    pop.after_sent(1, MAIL, "me@pop.example", Some("Sent Items".into()));
+    assert_eq!(store.load_folder("p1", "Sent Items").unwrap().messages.len(), 1);
+
+    let st = crate::fake::State::new();
+    let mut imap = worker(AccountConfig { smtp: gmail(), ..imap_account("a1", crate::fake::serve_tcp(&st)) });
+    let appends = || st.lock().unwrap().log.iter().filter(|c| c.contains("APPEND")).count();
+    imap.file_sent_quick(2, MAIL, "me@studio.example", None);
+    assert_eq!(appends(), 1, "sent on the second connection: {:?}", st.lock().unwrap().log);
+    imap.after_sent(3, MAIL, "me@studio.example", None);
+    assert_eq!(appends(), 2, "sent on the main one: {:?}", st.lock().unwrap().log);
+}

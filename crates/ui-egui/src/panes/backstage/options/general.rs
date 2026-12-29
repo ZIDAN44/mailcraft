@@ -298,6 +298,8 @@ pub(super) fn data_files(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<
             let every = s.prefs.auto_archive.every_days;
             let about = if every == 0 {
                 tl!("Off: old mail stays where it is until you clean it up.").to_string()
+            } else if every == 1 {
+                tl!("Every day, old mail is archived by each folder's settings.").to_string()
             } else {
                 tf!("Every {days} days, old mail is archived by each folder's settings.", days = every)
             };

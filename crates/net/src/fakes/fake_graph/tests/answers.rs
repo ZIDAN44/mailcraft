@@ -64,7 +64,7 @@ fn answers_are_given_on_graphs_copies() {
     d.instances.push(("EV-weekly".into(), instances));
     let server = serve(d);
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap().with_addresses([ME]);
-    let read = crate::graph_pim::sync(&c, &Pim::default(), FIRST - 86_400).unwrap();
+    let read = crate::graph_pim::sync(&c, &Pim::default(), FIRST - 86_400, Zone::UTC).unwrap();
     assert!(read.errors.is_empty(), "{:?}", read.errors);
     let series = answered(&read.events, "EV-weekly", "ACCEPTED");
     let second = FIRST + WEEK;
@@ -80,7 +80,7 @@ fn answers_are_given_on_graphs_copies() {
         ],
         ..Default::default()
     };
-    let sync = crate::graph_pim::sync(&c, &pim, FIRST - 86_000).unwrap();
+    let sync = crate::graph_pim::sync(&c, &pim, FIRST - 86_000, Zone::UTC).unwrap();
     assert!(sync.errors.is_empty(), "{:?}", sync.errors);
     {
         let d = server.data.lock().unwrap();
@@ -109,7 +109,7 @@ fn answers_are_given_on_graphs_copies() {
     let back = sync.events.iter().find(|e| e.href == "EV-weekly").unwrap();
     assert_eq!(back.event.exdates, [second], "the occurrence declined, out of the series");
     // Nothing more is given.
-    let again = crate::graph_pim::sync(&c, &Pim { events: sync.events.clone(), ..Default::default() }, FIRST).unwrap();
+    let again = crate::graph_pim::sync(&c, &Pim { events: sync.events.clone(), ..Default::default() }, FIRST, Zone::UTC).unwrap();
     assert!(again.errors.is_empty() && again.mail_answers.is_empty(), "{again:?}");
     assert_eq!(server.data.lock().unwrap().answered.len(), 4);
 }

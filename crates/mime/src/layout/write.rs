@@ -55,7 +55,10 @@ fn write(blocks: &[Block], text: &mut dyn FnMut(usize) -> String, n: &mut usize,
                 for (row, row_lines) in t.rows.iter().zip(&shared) {
                     out.push_str("<tr>");
                     for (c, borders) in row.iter().zip(row_lines) {
-                        let span = if c.span > 1 { format!(" colspan=\"{}\"", c.span) } else { String::new() };
+                        let mut span = if c.span > 1 { format!(" colspan=\"{}\"", c.span) } else { String::new() };
+                        if c.rows > 1 {
+                            span.push_str(&format!(" rowspan=\"{}\"", c.rows));
+                        }
                         // Its room inside and the lines along its sides, as it has them (a table
                         // pasted from Excel, issue #268, keeps its cells' lines).
                         let room = match c.padding {

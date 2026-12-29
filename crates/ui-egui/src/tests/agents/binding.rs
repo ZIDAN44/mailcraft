@@ -308,9 +308,9 @@ fn a_check_says_how_its_servers_are_encrypted() {
 /// of its own).
 #[test]
 fn the_question_takes_its_heights_from_the_ramp() {
-    let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/app/agents.rs")).unwrap();
+    let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/app/agents/asking.rs")).unwrap();
     assert!(!source.contains("max_height(2") && !source.contains("max_height(1"), "a height of its own");
-    assert!(source.contains("max_height(crate::sizes::SCROLLED_MAX_H)"));
+    assert!(source.contains("let most = crate::sizes::SCROLLED_MAX_H;") && source.contains("max_height(most)"));
 }
 
 /// Found in review: a rule moves, deletes and files mail, yet an agent's rule commands ran
@@ -366,4 +366,215 @@ fn an_agents_command_runs_as_its_own() {
     let decided = a.agent_decisions();
     assert!(matches!(decided.as_slice(), [(_, Err(e))] if e.contains("name the account")), "{decided:?}");
     assert!(a.session.rules.is_empty());
+}
+
+/// A message of `Projects/Short film`, which the list shown (the Inbox) hasn't, and what the
+/// window shows now.
+fn elsewhere(a: &mut MailApp) -> (MessageKey, Shown) {
+    a.run("folder.open", json!({"account": "sample", "folder": "INBOX"}));
+    let first = a.session.list[0].key.to_id();
+    a.session.run("list.select", &json!({"key": first})).unwrap();
+    let k = a.session.folder_state("sample", "Projects/Short film").messages[0].key.clone();
+    (k, shown_now(a))
+}
+
+/// The view, the list, the selection, the focus and the message read.
+type Shown = (mailcraft_engine::View, Vec<MessageKey>, Vec<MessageKey>, Option<MessageKey>, Option<MessageKey>);
+
+fn shown_now(a: &MailApp) -> Shown {
+    let s = &a.session;
+    (s.view.clone(), s.list.iter().map(|m| m.key.clone()).collect(), s.selection.clone(), s.focus.clone(), s.reading.as_ref().map(|r| r.key.clone()))
+}
+
+fn in_folder(a: &mut MailApp, folder: &str, message_id: &str) -> Option<mailcraft_engine::model::Summary> {
+    a.session.folder_state("sample", folder).messages.iter().find(|m| m.message_id == message_id).map(|m| (**m).clone())
+}
+
+/// An agent names mail of another folder: the question names it, and Allow acts on it alone,
+/// the window as it was.
+#[test]
+fn a_question_names_mail_elsewhere_and_allow_acts_on_it_alone() {
+    let (mut a, _) = asking("agents-elsewhere-flag");
+    let (k, before) = elsewhere(&mut a);
+    let m = a.session.folder_state("sample", &k.folder).messages[0].clone();
+    let params = json!({"command": "mail.flag", "params": {"keys": [k.to_id()], "on": !m.flags.flagged}});
+    let AgentAnswer::Asking(ticket) = a.agent_request("engine.execute", &params) else { panic!("asked") };
+    assert!(asked(&a).iter().any(|l| l.starts_with("Message: “") && l.contains(&m.subject)), "{:?}", asked(&a));
+    a.agent_decide(ticket, true, false);
+    let decided = a.agent_decisions();
+    assert!(matches!(decided.as_slice(), [(_, Ok(_))]), "{decided:?}");
+    assert_eq!(in_folder(&mut a, &k.folder, &m.message_id).unwrap().flags.flagged, !m.flags.flagged);
+    assert_eq!(shown_now(&a), before);
+}
+
+/// Mail named in a folder, gone from it by the time the user allows: refused, not asked about
+/// again with fewer messages, and not acted on.
+#[test]
+fn mail_elsewhere_gone_before_allow_is_refused_not_asked_again() {
+    let (mut a, _) = asking("agents-elsewhere-gone");
+    let (k, _) = elsewhere(&mut a);
+    let m = a.session.folder_state("sample", &k.folder).messages[0].clone();
+    let AgentAnswer::Asking(ticket) = a.agent_request("engine.execute", &json!({"command": "mail.delete", "params": {"keys": [k.to_id()]}})) else {
+        panic!("asked")
+    };
+    a.session.apply_op("sample", mailcraft_engine::model::job::Op::Move { keys: vec![k.clone()], to: "Archive".into() });
+    a.agent_decide(ticket, true, false);
+    let decided = a.agent_decisions();
+    assert!(matches!(decided.as_slice(), [(t, Err(e))] if *t == ticket && e.contains("`keys`")), "{decided:?}");
+    assert!(a.ui.agents.asks.is_empty());
+    assert!(in_folder(&mut a, "Archive", &m.message_id).is_some() && in_folder(&mut a, "Trash", &m.message_id).is_none());
+}
+
+/// Deleting mail of another folder is said as it is: moved to Deleted Items with that shown, and
+/// no whole conversations for mail the list hasn't.
+#[test]
+fn an_agents_delete_of_mail_elsewhere_says_what_it_does() {
+    let (mut a, _) = asking("agents-elsewhere-delete");
+    let (k, _) = elsewhere(&mut a);
+    let m = a.session.folder_state("sample", &k.folder).messages[0].clone();
+    a.session.prefs.conversations = true;
+    a.run("folder.open", json!({"account": "sample", "folder": "Trash"}));
+    let AgentAnswer::Asking(ticket) = a.agent_request("engine.execute", &json!({"command": "mail.delete", "params": {"keys": [k.to_id()]}})) else {
+        panic!("asked")
+    };
+    assert_eq!(a.ui.agents.asks[0].params["keys"], json!([k.to_id()]));
+    let said = asked(&a);
+    assert!(!said.iter().any(|l| l.starts_with("Whole conversations") || l.contains("For good")), "{said:?}");
+    a.agent_decide(ticket, true, false);
+    assert!(matches!(a.agent_decisions().as_slice(), [(_, Ok(_))]));
+    assert!(in_folder(&mut a, "Trash", &m.message_id).is_some());
+}
+
+/// A key that names no message isn't asked about: the question couldn't name it.
+#[test]
+fn a_key_that_names_no_message_isnt_asked_about() {
+    let (mut a, _) = asking("agents-elsewhere-none");
+    let (k, _) = elsewhere(&mut a);
+    let none = MessageKey { uid: 9999, ..k.clone() };
+    let AgentAnswer::Now(Err(e)) = a.agent_request("engine.execute", &json!({"command": "mail.flag", "params": {"keys": [k.to_id(), none.to_id()]}}))
+    else {
+        panic!("refused")
+    };
+    assert!(e.contains("`keys`"), "{e}");
+    assert!(a.ui.agents.asks.is_empty());
+}
+
+/// The commands list says which take mail of any folder.
+#[test]
+fn list_commands_says_which_take_mail_of_any_folder() {
+    let (mut a, _) = asking("agents-elsewhere-list");
+    let AgentAnswer::Now(Ok(listed)) = a.agent_request("engine.commands", &json!({"search": "mail."})) else { panic!("listed") };
+    let keys = |id: &str| listed.as_array().unwrap().iter().find(|c| c["id"] == id).and_then(|c| c["keys"].as_str()).unwrap_or_default().to_string();
+    assert!(keys("mail.move").contains("any you read"), "{listed}");
+    assert!(keys("mail.ignore").contains("in the list shown"), "{listed}");
+}
+
+/// Mail of any folder can be named, so the question says where each message is, and every folder
+/// of those it only counts: a copy elsewhere read as the one in the list in front of the user.
+#[test]
+fn a_question_says_which_folders_the_mail_named_is_in() {
+    let (mut a, _) = asking("agents-elsewhere-where");
+    let (k, _) = elsewhere(&mut a);
+    let lines = |a: &MailApp| asked(a).iter().flat_map(|l| l.lines().map(str::to_string).collect::<Vec<_>>()).collect::<Vec<_>>();
+    let inside = |a: &MailApp| lines(a).into_iter().filter(|l| l.starts_with("Inside ")).collect::<Vec<_>>();
+    let email = a.session.account("sample").unwrap().config.email.clone();
+    let ask = |a: &mut MailApp, keys: &[MessageKey]| {
+        let params = json!({"keys": keys.iter().map(MessageKey::to_id).collect::<Vec<_>>()});
+        let AgentAnswer::Asking(t) = a.agent_request("engine.execute", &json!({"command": "mail.archive", "params": params})) else {
+            panic!("asked")
+        };
+        t
+    };
+    let t = ask(&mut a, std::slice::from_ref(&k));
+    assert_eq!(inside(&a), [format!("Inside Projects › Short film ({email})")]);
+    a.agent_withdraw(t);
+    // Five of the Inbox named, the sixth only counted: its folder is said all the same.
+    let mut keys: Vec<MessageKey> = a.session.list.iter().take(5).map(|m| m.key.clone()).collect();
+    assert_eq!(keys.len(), 5);
+    keys.push(k);
+    let t = ask(&mut a, &keys);
+    let said = lines(&a);
+    let more = said.iter().position(|l| l == "And 1 more").unwrap();
+    assert_eq!(said[more + 1], format!("Inside Projects › Short film ({email})"), "{said:?}");
+    assert_eq!(inside(&a).len(), 6, "{said:?}");
+    a.agent_withdraw(t);
+    // As the folder pane has it: Deleted Items, not its server's path, and the account by its name.
+    a.session.run("account.rename", &json!({"account": "sample", "name": "Studio"})).unwrap();
+    let sent = a.session.folder_state("sample", "Sent").messages[0].key.clone();
+    a.session.apply_op("sample", mailcraft_engine::model::job::Op::Move { keys: vec![sent], to: "Trash".into() });
+    let trash = a.session.folder_state("sample", "Trash").messages[0].key.clone();
+    let t = ask(&mut a, &[trash]);
+    assert_eq!(inside(&a), ["Inside Deleted Items (Studio)"]);
+    a.agent_withdraw(t);
+}
+
+/// The notification has the question's first three lines: where two messages go, or that they go for
+/// good, is still among them, and not where they are in its place.
+#[test]
+fn where_mail_goes_is_said_in_the_notification() {
+    let (mut a, _) = asking("agents-elsewhere-notified");
+    elsewhere(&mut a);
+    let two: Vec<String> = a.session.list.iter().take(2).map(|m| m.key.to_id()).collect();
+    for (command, more, want) in
+        [("mail.move", json!({"folder": "Archive"}), "Archive"), ("mail.delete", json!({"permanent": true}), "For good, not to Deleted Items")]
+    {
+        let mut params = more;
+        params["keys"] = json!(two);
+        let AgentAnswer::Asking(t) = a.agent_request("engine.execute", &json!({"command": command, "params": params})) else { panic!("asked") };
+        let said = asked(&a);
+        assert!(said[2].contains(want) && said[1].contains("\nInside Inbox ("), "{command}: {said:?}");
+        a.agent_withdraw(t);
+    }
+}
+
+/// With conversations on, one of the list goes with its whole conversation and one elsewhere alone:
+/// "whole conversations" isn't said of both.
+#[test]
+fn a_delete_of_listed_mail_and_mail_elsewhere_doesnt_say_whole_conversations() {
+    let (mut a, _) = asking("agents-elsewhere-whole");
+    let (k, _) = elsewhere(&mut a);
+    a.session.prefs.conversations = true;
+    a.run("folder.open", json!({"account": "sample", "folder": "INBOX"}));
+    let listed = a.session.list[0].key.clone();
+    for (keys, whole) in [(vec![listed.to_id()], true), (vec![listed.to_id(), k.to_id()], false)] {
+        let AgentAnswer::Asking(t) = a.agent_request("engine.execute", &json!({"command": "mail.delete", "params": {"keys": keys}})) else {
+            panic!("asked")
+        };
+        assert_eq!(asked(&a).iter().any(|l| l.starts_with("Whole conversations")), whole, "{:?}", asked(&a));
+        a.agent_withdraw(t);
+    }
+}
+
+/// Read / Unread says which way it goes, and the message read meanwhile, it's asked about again.
+#[test]
+fn read_or_unread_says_which_way_it_goes() {
+    let (mut a, _) = asking("agents-elsewhere-way");
+    let (k, _) = elsewhere(&mut a);
+    let mark = |a: &mut MailApp, command: &str| a.session.run_for_agent(command, &json!({"keys": [k.to_id()]})).unwrap();
+    mark(&mut a, "mail.markUnread");
+    let params = json!({"command": "mail.toggleRead", "params": {"keys": [k.to_id()]}});
+    let AgentAnswer::Asking(ticket) = a.agent_request("engine.execute", &params) else { panic!("asked") };
+    assert!(asked(&a).iter().any(|l| l == "Action: Mark read"), "{:?}", asked(&a));
+    mark(&mut a, "mail.markRead");
+    a.agent_decide(ticket, true, false);
+    assert!(a.agent_decisions().is_empty());
+    assert!(a.ui.agents.asks[0].changed && asked(&a).iter().any(|l| l == "Action: Mark unread"), "{:?}", asked(&a));
+}
+
+/// Another account's folder of the same path may have another delimiter: each is named by its own.
+#[test]
+fn a_question_names_a_folder_by_its_own_accounts_delimiter() {
+    let (mut a, _) = asking("agents-elsewhere-delimiter");
+    let (k, _) = elsewhere(&mut a);
+    let mut first = a.session.accounts[0].clone();
+    first.config.id = "first".into();
+    for f in &mut first.folders {
+        f.account = "first".into();
+        f.delimiter = Some('.');
+    }
+    a.session.accounts.insert(0, first);
+    let AgentAnswer::Asking(_) = a.agent_request("engine.execute", &json!({"command": "mail.archive", "params": {"keys": [k.to_id()]}})) else {
+        panic!("asked")
+    };
+    assert!(asked(&a).iter().any(|l| l.contains("Inside Projects › Short film (")), "{:?}", asked(&a));
 }

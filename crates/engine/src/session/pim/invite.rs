@@ -33,7 +33,7 @@ mod words;
 
 #[cfg(test)]
 pub(crate) use arrival::HOLD_SECS;
-pub(crate) use arrival::drop_empty_local;
+pub(crate) use arrival::{MAX_ARRIVED_INVITES, drop_empty_local};
 use awaited::Missing;
 pub use backlog::{WaitingInvite, WaitingSearch};
 pub use counter::{PassedOn, proposals_allowed};

@@ -1,8 +1,10 @@
 //! Microsoft To Do lists and tasks through Microsoft Graph.
 
-use mailcraft_model::pim::{StoredTask, Task, TaskList, TaskPriority, TaskStatus, task_day};
+use mailcraft_model::pim::{StoredTask, Task, TaskList, TaskPriority, TaskStatus};
 
 use super::*;
+
+mod days;
 
 const HREF: &str = "graph-task:";
 const MAX_TASKS: usize = 20_000;
@@ -161,8 +163,7 @@ fn body_text(v: &Value) -> String {
 /// A zone not known is taken for UTC.
 fn moment(v: Option<&Value>) -> Option<i64> {
     let at = when(v)?;
-    let zone = v.and_then(|v| v.get("timeZone")).and_then(Value::as_str).unwrap_or("UTC");
-    Some(Zone::named(zone.strip_prefix("tzone://Microsoft/").unwrap_or(zone)).map_or(at, |z| z.to_utc(at)))
+    Some(v.and_then(days::zone_named).map_or(at, |z| z.to_utc(at)))
 }
 
 fn status(value: &str) -> TaskStatus {
@@ -176,8 +177,8 @@ fn status_name(value: TaskStatus) -> &'static str {
     }
 }
 
-/// A Graph `todoTask` as MailCraft's task.
-fn task_of(v: &Value, list: &str, uid: Option<&str>) -> Option<StoredTask> {
+/// A Graph `todoTask` as MailCraft's task, on a computer in `zone`.
+fn task_of(v: &Value, list: &str, uid: Option<&str>, zone: Zone) -> Option<StoredTask> {
     let id = s(v, "id");
     if id.is_empty() {
         return None;
@@ -192,19 +193,20 @@ fn task_of(v: &Value, list: &str, uid: Option<&str>) -> Option<StoredTask> {
         .and_then(Value::as_array)
         .map(|a| a.iter().filter_map(Value::as_str).map(str::trim).filter(|x| !x.is_empty()).take(20).map(str::to_string).collect())
         .unwrap_or_default();
+    let due = days::day(v.get("dueDateTime"), zone);
     let mut task = Task {
         uid: uid.unwrap_or(&location).to_string(),
         title: s(v, "title"),
         notes: body_text(v),
-        start: when(v.get("startDateTime")).map(task_day),
-        due: when(v.get("dueDateTime")).map(task_day),
+        start: days::day(v.get("startDateTime"), zone),
+        due,
         completed,
         status,
         percent: if status == TaskStatus::Completed { 100 } else { 0 },
         priority,
         categories,
         reminder: if v.get("isReminderOn").and_then(Value::as_bool) == Some(true) { moment(v.get("reminderDateTime")) } else { None },
-        rrule: v.get("recurrence").filter(|x| !x.is_null()).and_then(rrule_of),
+        rrule: days::rule(v, due),
         modified,
         ..Default::default()
     };
@@ -250,8 +252,10 @@ fn recurrence_of_task(rule: &str, start: i64) -> Option<Value> {
     recurrence_keeps(rule, &converted).then_some(converted)
 }
 
-/// A MailCraft task as Graph's write shape.
-fn task_json(task: &Task, patch: bool) -> Result<Value> {
+/// A MailCraft task as Graph's write shape, new or as To Do has it already (`there`), and its
+/// repeat when that's to be sent after it ([`days::put_days`]).
+fn task_json(task: &Task, there: Option<&Value>, zone: Zone) -> Result<(Value, Option<Value>)> {
+    let patch = there.is_some();
     let html = task.notes.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('\n', "<br>");
     let mut value = json!({
         "title": task.title,
@@ -262,53 +266,39 @@ fn task_json(task: &Task, patch: bool) -> Result<Value> {
         "categories": task.categories,
     });
     let optional = |at: Option<i64>| at.map(date_time).unwrap_or(Value::Null);
-    if task.start.is_some() || patch {
-        value["startDateTime"] = optional(task.start);
-    }
-    if task.due.is_some() || patch {
-        value["dueDateTime"] = optional(task.due);
-    }
     if task.reminder.is_some() || patch {
         value["reminderDateTime"] = optional(task.reminder);
     }
     if task.completed.is_some() || patch {
         value["completedDateTime"] = optional(task.completed);
     }
-    if task.rrule.is_some() || patch {
-        let at = task.due.or(task.start).unwrap_or(task.modified);
-        value["recurrence"] = match task.rrule.as_deref() {
-            Some(rule) => {
-                recurrence_of_task(rule, at).ok_or_else(|| NetError::No(format!("Microsoft To Do can't keep this task's repeat rule: {rule}")))?
-            }
-            None => Value::Null,
-        };
+    let repeat = days::put_days(&mut value, task, there, zone)?;
+    Ok((value, repeat))
+}
+
+/// A task stored in To Do, new or changed, as To Do then has it. One changed is read first: its
+/// days and repeat go only when they differ from those there. When the repeat, sent last, is
+/// refused, the task is still to send, and is sent again whole.
+fn store(c: &Client, stored: &StoredTask, zone: Zone) -> Result<Value> {
+    if stored.href.is_empty() {
+        return c.post(&path(&stored.list, None), &task_json(&stored.task, None, zone)?.0);
     }
-    Ok(value)
+    let path = task_path(&stored.href)?;
+    let patch = |body: &Value| {
+        let bytes = serde_json::to_vec(body).map_err(|e| NetError::Protocol(e.to_string()))?;
+        c.send_raw("PATCH", &path, "application/json", bytes)
+    };
+    let (body, repeat) = task_json(&stored.task, Some(&c.get(&path)?), zone)?;
+    let taken = patch(&body)?;
+    repeat.map_or(Ok(taken), |repeat| patch(&json!({ "recurrence": repeat })))
 }
 
 /// Tasks changed here, into their Microsoft To Do lists.
-pub(super) fn push(c: &Client, pim: &Pim, lists: &[TaskList], out: &mut DavSync) {
+pub(super) fn push(c: &Client, pim: &Pim, lists: &[TaskList], zone: Zone, out: &mut DavSync) {
     let known: std::collections::HashSet<&str> = lists.iter().filter(|l| !l.read_only).map(|l| l.id.as_str()).collect();
     for stored in pim.tasks.iter().filter(|t| t.dirty && known.contains(t.list.as_str())) {
-        let body = match task_json(&stored.task, !stored.href.is_empty()) {
-            Ok(body) => body,
-            Err(e) => {
-                out.errors.push(format!("{}: {e}", stored.task.title));
-                continue;
-            }
-        };
         let previous = if stored.href.is_empty() { None } else { href_parts(&stored.href) };
-        let changed = if stored.href.is_empty() {
-            c.post(&path(&stored.list, None), &body)
-        } else {
-            match task_path(&stored.href) {
-                Ok(path) => match serde_json::to_vec(&body) {
-                    Ok(bytes) => c.send_raw("PATCH", &path, "application/json", bytes),
-                    Err(e) => Err(NetError::Protocol(e.to_string())),
-                },
-                Err(e) => Err(e),
-            }
-        };
+        let changed = store(c, stored, zone);
         match changed {
             Ok(value) => {
                 let id = s(&value, "id");
@@ -320,13 +310,20 @@ pub(super) fn push(c: &Client, pim: &Pim, lists: &[TaskList], out: &mut DavSync)
                 let id = if id.is_empty() { old_id.to_string() } else { id };
                 out.pushed_tasks.push(StoredTask { href: href(&stored.list, &id), etag: s(&value, "@odata.etag"), dirty: false, ..stored.clone() });
             }
-            Err(e) => out.errors.push(format!("{}: {}", stored.task.title, refusal(&e))),
+            Err(e) => {
+                // Deleted there, or moved to another list, where it's another item: what's there
+                // stays, as with a calendar's. Sent as a new one, a task moved would be there twice.
+                if !stored.href.is_empty() && crate::ews::gone(&e) {
+                    out.refused.push(stored.task.uid.clone());
+                }
+                out.errors.push(format!("{}: {}", stored.task.title, refusal(&e)));
+            }
         }
     }
 }
 
 /// Every list's tasks, read again.
-pub(super) fn read(c: &Client, pim: &Pim, lists: &[TaskList], out: &mut DavSync) {
+pub(super) fn read(c: &Client, pim: &Pim, lists: &[TaskList], zone: Zone, out: &mut DavSync) {
     let mut uids: std::collections::HashMap<(String, String), String> = std::collections::HashMap::new();
     for task in pim.tasks.iter().filter(|task| !task.href.is_empty()) {
         uids.insert((task.list.clone(), task.href.clone()), task.task.uid.clone());
@@ -346,7 +343,7 @@ pub(super) fn read(c: &Client, pim: &Pim, lists: &[TaskList], out: &mut DavSync)
                     }
                     let location = href(&list.id, &id);
                     let uid = uids.get(&(list.id.clone(), location.clone())).map(String::as_str);
-                    if let Some(task) = task_of(&value, &list.id, uid) {
+                    if let Some(task) = task_of(&value, &list.id, uid, zone) {
                         out.list_tasks.push(task);
                     }
                 }
@@ -394,21 +391,21 @@ mod tests {
     #[test]
     fn task_rules_keep_every_constraint() {
         let task = Task { uid: "t".into(), rrule: Some("FREQ=DAILY;BYDAY=MO".into()), ..Default::default() };
-        assert!(task_json(&task, false).is_err());
+        assert!(task_json(&task, None, Zone::UTC).is_err());
         let daily = Task { rrule: Some("FREQ=DAILY".into()), ..task };
-        assert!(task_json(&daily, false).is_ok());
+        assert!(task_json(&daily, None, Zone::UTC).is_ok());
         // The same rule written another way is kept: an end as MailCraft's repeat writes it (the
         // day alone), a number with a nought before it, a list's days in another order.
         let due = Some(1_792_000_000);
         for kept in ["FREQ=WEEKLY;BYDAY=MO;UNTIL=20271231", "FREQ=WEEKLY;BYDAY=MO;INTERVAL=02", "FREQ=WEEKLY;BYDAY=WE,MO", "FREQ=DAILY;COUNT=05"] {
             let t = Task { rrule: Some(kept.into()), due, ..daily.clone() };
-            assert!(task_json(&t, false).is_ok(), "{kept}");
+            assert!(task_json(&t, None, Zone::UTC).is_ok(), "{kept}");
         }
         for lost in ["FREQ=WEEKLY;BYDAY=MO;BYHOUR=9", "FREQ=MONTHLY;BYMONTHDAY=1,15"] {
             let t = Task { rrule: Some(lost.into()), due, ..daily.clone() };
-            assert!(task_json(&t, false).is_err(), "{lost}");
+            assert!(task_json(&t, None, Zone::UTC).is_err(), "{lost}");
         }
         let padded = Task { rrule: Some("FREQ=WEEKLY;BYDAY=MO;INTERVAL=02".into()), ..daily };
-        assert!(task_json(&padded, false).is_ok());
+        assert!(task_json(&padded, None, Zone::UTC).is_ok());
     }
 }

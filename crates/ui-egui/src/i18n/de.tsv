@@ -2044,7 +2044,6 @@ count	occurrences	Terminen
 	What AI agents did	Was KI-Agenten getan haben
 	{n} more waiting	{n} weitere warten
 	Looked, changed nothing	Nur gelesen, nichts geändert
-	Ran	Ausgeführt
 	You didn't allow it	Von Ihnen nicht erlaubt
 	Didn't run: {why}	Nicht ausgeführt: {why}
 	Let AI agents ask to run commands	KI-Agenten dürfen um das Ausführen von Befehlen bitten
@@ -3110,3 +3109,85 @@ count	occurrences	Terminen
 	A feed you no longer follow	Ein Feed, dem Sie nicht mehr folgen
 	An address made for you alone, as a paid podcast's, is in it too.	Auch eine Adresse, die nur für Sie bestimmt ist, etwa die eines bezahlten Podcasts, steht darin.
 	Its sign-in from the browser goes to {server}	Die Anmeldung aus dem Browser geht an {server}
+	Ran, you allowed it	Ausgeführt, von Ihnen erlaubt
+	Ran without asking you	Ohne Nachfrage ausgeführt
+	Kept for 30 days on this computer, without the text they wrote or read	30 Tage auf diesem Computer aufbewahrt, ohne den Text, den sie geschrieben oder gelesen haben
+	Since MailCraft started, {when}	Seit dem Start von MailCraft, {when}
+	{when}, with MailCraft closed	{when}, bei geschlossenem MailCraft
+	Your organisation set this account up for you.	Ihre Organisation hat dieses Konto für Sie eingerichtet.
+	Move to another heading	Unter eine andere Überschrift verschieben
+	Redo (Ctrl+Y)	Wiederholen (Strg+Y)
+	Ctrl+Z	Strg+Z
+	Ctrl+Y	Strg+Y
+	On {date}, {name} wrote:	Am {date} schrieb {name}:
+	One line above the original in replies	Eine Zeile über dem Original in Antworten
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	Antworten nennen, wann die Nachricht gesendet wurde und wer sie geschrieben hat, statt Von, Gesendet, An und Betreff.
+	Mark the original in replies	Original in Antworten kennzeichnen
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	Links neben dem Original steht eine Linie. Drücken Sie darin die Eingabetaste, um zwischen seinen Absätzen zu schreiben.
+	Turn off reminders	Erinnerungen ausschalten
+	Turn on reminders	Erinnerungen einschalten
+	Send a copy of every message to me	Eine Kopie jeder Nachricht an mich senden
+	Each message you send also goes to the address it's from, in Bcc	Jede Nachricht, die Sie senden, geht auch als Bcc an die Adresse, von der sie kommt
+	Keep replies with the message they answer	Antworten bei der beantworteten Nachricht aufbewahren
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Eine Antwort auf eine Nachricht in einem Ihrer Ordner kommt in diesen Ordner, nicht in Gesendete Elemente. Antworten auf Nachrichten im Posteingang bleiben in Gesendete Elemente.
+	Save draft as PDF	Entwurf als PDF speichern
+	Hide empty calendars and contacts on this computer	Leere Kalender und Kontakte auf diesem Computer ausblenden
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Ein Konto, dessen Server keinen Kalender und keine Kontakte hat, zeigt seine eigenen an, sobald etwas darin ist oder wenn kein Konto sie auf einem Server hat.
+	Add an address book…	Adressbuch hinzufügen…
+	Copy to another account…	In ein anderes Konto kopieren…
+	Copy folder to another account	Ordner in ein anderes Konto kopieren
+	Stop copying a folder	Kopieren eines Ordners beenden
+	Copy “{folder}” to	„{folder}“ kopieren nach
+	Copying {folder} to {account}	{folder} wird nach {account} kopiert
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 zeigt dorthin kopierte E-Mails als Entwürfe an, auch in Outlook.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Die Ordner darin werden mitkopiert, und alles bleibt auch hier. Nachrichten, die schon dort sind, werden nicht doppelt kopiert.
+	Calendar, People, Tasks or Notes in a window	Kalender, Personen, Aufgaben oder Notizen in einem Fenster
+	“{agent}”, an AI agent, wants to: {command}	Der KI-Agent „{agent}“ möchte: {command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft hat MailCraft keinen Zugriff gegeben. Verlangt die Seite eine Administratorgenehmigung, muss Ihr Administrator MailCraft zuerst genehmigen.
+	Sign-in needed	Anmeldung erforderlich
+	{email}: the directory can't be searched: {error}	{email}: Das Verzeichnis kann nicht durchsucht werden: {error}
+	1 task	1 Aufgabe
+	1 note	1 Notiz
+	Saved 1 attachment in {folder}	1 Anlage in {folder} gespeichert
+	Kept for 1 day	1 Tag lang behalten
+	Kept for 1 day, or until deleted from Deleted Items	1 Tag lang behalten oder bis sie aus „Gelöschte Elemente“ gelöscht wird
+	1 item in 1 folder	1 Element in 1 Ordner
+	{items} items in 1 folder	{items} Elemente in 1 Ordner
+	1 item in {folders} folders	1 Element in {folders} Ordnern
+	1 message in 1 folder ({time})	1 Nachricht in 1 Ordner ({time})
+	{messages} messages in 1 folder ({time})	{messages} Nachrichten in 1 Ordner ({time})
+	1 message in {folders} folders ({time})	1 Nachricht in {folders} Ordnern ({time})
+	1 message couldn't be read	1 Nachricht konnte nicht gelesen werden
+	1 message couldn't be put back together	1 Nachricht konnte nicht wieder zusammengesetzt werden
+	1 message couldn't be saved	1 Nachricht konnte nicht gespeichert werden
+	1 folder's list couldn't be saved (its mail is kept, unlisted)	Die Liste von 1 Ordner konnte nicht gespeichert werden (seine E-Mails bleiben erhalten, ungelistet)
+	1 attachment couldn't be read	1 Anlage konnte nicht gelesen werden
+	1 attachment was too big to bring in	1 Anlage war zu groß für die Übernahme
+	1 attachment was only a link to a file elsewhere	1 Anlage war nur ein Verweis auf eine Datei an anderer Stelle
+	1 attached message couldn't be read	1 angehängte Nachricht konnte nicht gelesen werden
+	1 attached message lost some of its files	1 angehängte Nachricht hat einige ihrer Dateien verloren
+	1 message was attached too deep inside others	1 Nachricht war zu tief in andere eingebettet
+	1 recipient had no address	1 Empfänger hatte keine Adresse
+	1 message text couldn't be converted	Der Text von 1 Nachricht konnte nicht umgewandelt werden
+	1 message text was in a character set MailCraft can't read	Der Text von 1 Nachricht war in einem Zeichensatz, den MailCraft nicht lesen kann
+	1 folder couldn't be read	1 Ordner konnte nicht gelesen werden
+	1 folder was nested too deep	1 Ordner war zu tief verschachtelt
+	1 folder of a kind MailCraft has no place for	1 Ordner einer Art, für die MailCraft keinen Platz hat
+	1 item in such a folder	1 Element in einem solchen Ordner
+	1 contact, calendar item, task or note couldn't be read	1 Kontakt, Kalenderelement, Aufgabe oder Notiz konnte nicht gelesen werden
+	1 item couldn't be used (such as an empty note)	1 Element war nicht verwendbar (etwa eine leere Notiz)
+	1 item for another reason	1 Element aus einem anderen Grund
+	Every minute	Jede Minute
+	Every day, old mail is archived by each folder's settings.	Jeden Tag werden alte E-Mails nach den Einstellungen jedes Ordners archiviert.
+	Still reading 1 message…	1 Nachricht wird noch gelesen…
+	1 message so far	Bisher 1 Nachricht
+	1 second after it's shown	1 Sekunde nach der Anzeige
+	Mail is deleted from the POP server 1 day after it's downloaded	E-Mails werden 1 Tag nach dem Herunterladen vom POP-Server gelöscht
+	Files and links come from the mail on this computer: 1 of these messages isn't downloaded.	Anlagen und Links stammen aus den E-Mails auf diesem Computer: 1 dieser Nachrichten ist nicht heruntergeladen.
+	Group of 1 person	Gruppe mit 1 Person
+	… and 1 more character	… und 1 weiteres Zeichen
+	{done} of 1 subtask done	{done} von 1 Teilaufgabe erledigt
+	1 unread	1 ungelesen
+	1 overdue	1 überfällig
+	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Importierte Regeln: {n}; 1 ausgeschaltet, da ihr Konto nicht auf diesem Computer ist
+	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Kategorien importiert: {n} neu, {changed} geändert, 1 ausgelassen (ihr Schlüsselwort gehört hier einer anderen Kategorie)

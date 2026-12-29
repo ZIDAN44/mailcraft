@@ -6,7 +6,8 @@
 //!    `/Library/Application Support/MailCraft/` on macOS, `/etc/mailcraft/` on Linux and the BSDs
 //!    (`/usr/local/etc/mailcraft/` too on FreeBSD; a Flatpak sees the computer's `/etc` once its
 //!    administrator allows it). A file anyone else could have written or replaced is refused,
-//!    and said: another user's file could send a domain's sign-ins to a server of theirs.
+//!    and said: another user's file could send a domain's sign-ins to a server of theirs. On
+//!    Linux and the BSDs, `users/<login name>.json` beside it is that person's, over it.
 //! 3. Windows: `Software\Policies\MailCraft`, the user's then the computer's, as Group Policy and
 //!    Intune write them (`packaging/windows/policy/`). macOS: the configuration profile for
 //!    `io.github.zidan44.MailCraft`, the user's then the computer's.
@@ -23,6 +24,7 @@ use serde_json::Value;
 use super::{Organisation, PROFILE_MAX};
 
 mod named;
+mod person;
 #[cfg(unix)]
 mod unix;
 #[cfg(windows)]
@@ -55,10 +57,21 @@ pub fn read(beside_program: Option<&Path>) -> Organisation {
     #[cfg(windows)]
     windows::system(&mut found, &mut ignored);
     let mut o = Organisation::from_sources(found);
+    for_whoever_is_here(&mut o);
     ignored.append(&mut o.ignored);
     ignored.truncate(100);
     o.ignored = ignored;
     o
+}
+
+/// The person's account, by who is signed in to the computer (asked only where it names them).
+fn for_whoever_is_here(o: &mut Organisation) {
+    let Some(p) = &o.top.preset else { return };
+    let named = |what: &str| p.address.contains(what) || p.name.as_deref().is_some_and(|n| n.contains(what));
+    let (user, full) = (named("{user}"), named("{fullName}"));
+    let login = if user || full { person::login() } else { None };
+    let full_name = login.as_deref().filter(|_| full).and_then(person::full_name);
+    o.for_person(login.as_deref(), full_name.as_deref());
 }
 
 /// A profile's JSON from its bytes (a UTF-8 byte-order mark is allowed, as Notepad writes one).

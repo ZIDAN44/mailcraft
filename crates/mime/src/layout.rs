@@ -31,6 +31,7 @@ pub(crate) use parse::void;
 use parse::{parse, parse_as};
 use ready::{How, write_as};
 pub(crate) use ready::{Ready, ready, sized_html};
+pub use row_spans::{places, spans_rows};
 pub use write::to_html;
 
 /// Tables nested deeper than this are flattened into text.
@@ -153,6 +154,10 @@ pub struct Cell {
     pub align: Align,
     /// Columns it spans.
     pub span: u16,
+    /// Rows it spans (`rowspan`; none is one): the rows under its own have no cell for the columns
+    /// it's in ([`places`]).
+    #[serde(default, skip_serializing_if = "one_row")]
+    pub rows: u16,
     /// A picture behind its content, covering the cell.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background_image: Option<String>,
@@ -181,6 +186,10 @@ pub struct Cell {
     /// (a box's side margins, in a line of boxes, #445): its column that much wider than it.
     #[serde(default, skip_serializing_if = "no_room_beside")]
     pub beside: [u16; 2],
+}
+
+fn one_row(rows: &u16) -> bool {
+    *rows <= 1
 }
 
 fn is_top(v: &VAlign) -> bool {
@@ -473,6 +482,11 @@ fn apply_css(n: &mut Node, sheet: &crate::css::Sheet, chain: &mut Vec<crate::css
     }
     for k in &mut n.kids {
         let Kid::El(kid) = k else { continue };
+        // A row written right in its table is in a `<tbody>` to a selector, as in a browser.
+        let grouped = kid.tag == "tr" && n.tag == "table";
+        if grouped {
+            chain.push(crate::css::El { tag: "tbody".into(), ..Default::default() });
+        }
         chain.push(crate::css::El {
             tag: kid.tag.clone(),
             id: kid.attr("id").map(str::to_string),
@@ -505,6 +519,9 @@ fn apply_css(n: &mut Node, sheet: &crate::css::Sheet, chain: &mut Vec<crate::css
         }
         apply_css(kid, sheet, chain, depth + 1);
         chain.pop();
+        if grouped {
+            chain.pop();
+        }
     }
 }
 

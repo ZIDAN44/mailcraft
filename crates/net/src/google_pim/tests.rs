@@ -10,9 +10,36 @@ fn spawn_mock(handler: impl Fn(String, String) -> (u16, String) + Send + 'static
     thread::spawn(move || {
         for stream in listener.incoming().take(count) {
             let Ok(mut s) = stream else { break };
-            let mut buf = vec![0u8; 16384];
-            let n = s.read(&mut buf).unwrap_or(0);
-            let raw = String::from_utf8_lossy(&buf[..n]).to_string();
+            let mut buf = Vec::new();
+            let mut chunk = [0u8; 4096];
+            let mut content_len: Option<usize> = None;
+            let mut header_end: Option<usize> = None;
+            loop {
+                match s.read(&mut chunk) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => {
+                        buf.extend_from_slice(&chunk[..n]);
+                        if header_end.is_none()
+                            && let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n")
+                        {
+                            let end = pos + 4;
+                            header_end = Some(end);
+                            let head = String::from_utf8_lossy(&buf[..pos]);
+                            content_len = head.lines().find_map(|l| {
+                                let (k, v) = l.split_once(':')?;
+                                k.trim().eq_ignore_ascii_case("content-length").then(|| v.trim().parse().ok()).flatten()
+                            });
+                        }
+                        if let Some(end) = header_end {
+                            let need = content_len.unwrap_or(0);
+                            if buf.len() >= end + need {
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            let raw = String::from_utf8_lossy(&buf).to_string();
             let req_line = raw.lines().next().unwrap_or("").to_string();
             let body = raw.split_once("\r\n\r\n").map(|(_, b)| b.to_string()).unwrap_or_default();
             let (status, resp_body) = handler(req_line, body);

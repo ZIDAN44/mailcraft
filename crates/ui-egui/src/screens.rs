@@ -17,7 +17,7 @@ pub fn dialog(a: &mut MailApp, i: usize) -> Option<Dialog> {
         Some(j) => {
             let later = later(a);
             let rest = j.checked_sub(later.len());
-            later.into_iter().nth(j).or_else(|| feeds(a, rest?))
+            later.into_iter().nth(j).or_else(|| feeds(a, rest?)).or_else(|| last(rest?.checked_sub(FEEDS)?))
         }
         None => checked(a, k),
     }
@@ -25,7 +25,16 @@ pub fn dialog(a: &mut MailApp, i: usize) -> Option<Dialog> {
 
 /// How many there are.
 pub fn count(a: &mut MailApp) -> usize {
-    all(a).len() + CHECKED + later(a).len() + FEEDS
+    all(a).len() + CHECKED + later(a).len() + FEEDS + LAST
+}
+
+/// How many [`last`] has.
+const LAST: usize = 1;
+
+/// Those added after the feeds' ones, for the same reason.
+fn last(k: usize) -> Option<Dialog> {
+    // A folder into another account (issue #583).
+    (k == 0).then(|| Dialog::copy_folder("sample", Some("Projects")))
 }
 
 /// Those added after the checked ones, so the numbers before them stay.
@@ -491,7 +500,7 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
         event
             .as_ref()
             .map(|e| Dialog::PassMeeting(crate::pim_dialogs::PassForm::new(crate::pim_dialogs::Passing::Forward, None, &e.uid, &e.summary, None))),
-        event.as_ref().map(|e| Dialog::CancelMeeting(crate::pim_dialogs::CancelForm::new("", &e.uid, &e.summary, None))),
+        event.as_ref().map(|e| Dialog::CancelMeeting(crate::pim_dialogs::CancelForm::new("", None, &e.uid, &e.summary, None))),
         Some(Dialog::names_for(crate::dialogs::NamesFor::Calendars, "")),
         Some(Dialog::NewTaskList { name: "Errands".into(), account: None, error: None }),
         Some(Dialog::SearchFolder(Box::new(crate::dialogs::SearchFolderForm::new()))),

@@ -1394,8 +1394,8 @@ month	May	mai
 	Another signature has that name.	O altă semnătură are deja acest nume.
 	Add to the list	Adaugă în listă
 	All categories…	Toate categoriile…
-	Categories imported: {n} new, {changed} changed	Categorii importate: {n} noi, {changed} modificate
-	Categories imported: {n} new, {changed} changed, {skipped} left out (their keyword is another category's here)	Categorii importate: {n} noi, {changed} modificate, {skipped} omise (cuvântul lor cheie aparține aici altei categorii)
+	Categories imported: {n} new, {changed} changed	Categorii importate. Noi: {n}, modificate: {changed}
+	Categories imported: {n} new, {changed} changed, {skipped} left out (their keyword is another category's here)	Categorii importate. Noi: {n}, modificate: {changed}, omise: {skipped} (cuvântul lor cheie aparține aici altei categorii)
 	Categories saved in {file}: {n}	Categorii salvate în {file}: {n}
 	Each category is kept with the mail on the server as a keyword, which other mail programs see too.	Fiecare categorie este păstrată împreună cu mailul pe server ca cuvânt cheie, pe care îl văd și alte programe de mail.
 	Edit category	Modifică categoria
@@ -2042,7 +2042,6 @@ count	occurrences	apariții
 	What AI agents did	Ce au făcut agenții AI
 	{n} more waiting	Încă {n} în așteptare
 	Looked, changed nothing	A consultat, nu a modificat nimic
-	Ran	Rulat
 	You didn't allow it	Nu ai permis
 	Didn't run: {why}	Nu a rulat: {why}
 	Let AI agents ask to run commands	Permite agenților AI să ceară rularea de comenzi
@@ -3109,3 +3108,85 @@ count	occurrences	apariții
 	A feed you no longer follow	Un flux pe care nu îl mai urmărești
 	An address made for you alone, as a paid podcast's, is in it too.	Conține și adresele create doar pentru tine, cum ar fi cea a unui podcast plătit.
 	Its sign-in from the browser goes to {server}	Conectarea din browser merge la {server}
+	Ran, you allowed it	Rulat, cu permisiunea dvs.
+	Ran without asking you	Rulat fără să vă întrebe
+	Kept for 30 days on this computer, without the text they wrote or read	Păstrat 30 de zile pe acest computer, fără textul pe care l-au scris sau citit
+	Since MailCraft started, {when}	De la pornirea MailCraft, {when}
+	{when}, with MailCraft closed	{when}, cu MailCraft închis
+	Your organisation set this account up for you.	Organizația dvs. a configurat acest cont pentru dvs.
+	Move to another heading	Mută sub alt antet
+	Redo (Ctrl+Y)	Refacere (Ctrl+Y)
+	Ctrl+Z	Ctrl+Z
+	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	Pe {date}, {name} a scris:
+	One line above the original in replies	Un singur rând deasupra originalului în răspunsuri
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	Răspunsurile spun când a fost trimis mesajul și cine l-a scris, în loc de De la, Trimis, Către și Subiect.
+	Mark the original in replies	Marchează originalul în răspunsuri
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	Originalul are o linie în stânga. Apăsați Enter în el pentru a scrie între paragrafe.
+	Turn off reminders	Dezactivează mementourile
+	Turn on reminders	Activează mementourile
+	Send a copy of every message to me	Trimite-mi o copie a fiecărui mesaj
+	Each message you send also goes to the address it's from, in Bcc	Fiecare mesaj trimis ajunge și la adresa de la care pleacă, în Bcc
+	Keep replies with the message they answer	Păstrează răspunsurile cu mesajul la care răspund
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Răspunsul la un mesaj dintr-unul din dosarele dvs. merge în acel dosar, nu în Elemente trimise. Răspunsurile la mesajele din Inbox rămân în Elemente trimise.
+	Save draft as PDF	Salvează ciorna ca PDF
+	Hide empty calendars and contacts on this computer	Ascunde calendarele și persoanele de contact goale de pe acest computer
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Un cont al cărui server nu păstrează calendar sau persoane de contact le afișează pe ale sale când conțin ceva sau dacă niciun cont nu le păstrează pe un server.
+	Add an address book…	Adăugați o agendă de adrese…
+	Copy to another account…	Copiază în alt cont…
+	Copy folder to another account	Copiază folderul în alt cont
+	Stop copying a folder	Oprește copierea unui folder
+	Copy “{folder}” to	Copiază „{folder}” în
+	Copying {folder} to {account}	Se copiază {folder} în {account}
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 afișează mesajele copiate acolo ca ciorne, și în Outlook.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Se copiază și folderele din el, iar totul rămâne și aici. Mesajele care sunt deja acolo nu se copiază de două ori.
+	Calendar, People, Tasks or Notes in a window	Calendar, Persoane, Sarcini sau Note într-o fereastră
+	“{agent}”, an AI agent, wants to: {command}	Agentul AI „{agent}” dorește: {command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft nu a dat acces aplicației MailCraft. Dacă pagina spunea că este necesară aprobarea administratorului, administratorul organizației trebuie să aprobe mai întâi MailCraft.
+	Sign-in needed	Este necesară autentificarea
+	{email}: the directory can't be searched: {error}	{email}: nu se poate căuta în director: {error}
+	1 task	1 sarcină
+	1 note	1 notă
+	Saved 1 attachment in {folder}	1 atașament salvat în {folder}
+	Kept for 1 day	Zile de păstrare: 1
+	Kept for 1 day, or until deleted from Deleted Items	Zile de păstrare: 1 sau până la ștergerea din Elemente șterse
+	1 item in 1 folder	Elemente: 1, foldere: 1
+	{items} items in 1 folder	Elemente: {items}, foldere: 1
+	1 item in {folders} folders	Elemente: 1, foldere: {folders}
+	1 message in 1 folder ({time})	Mesaje: 1, foldere: 1 ({time})
+	{messages} messages in 1 folder ({time})	Mesaje: {messages}, foldere: 1 ({time})
+	1 message in {folders} folders ({time})	Mesaje: 1, foldere: {folders} ({time})
+	1 message couldn't be read	Mesaje care nu au putut fi citite: 1
+	1 message couldn't be put back together	Mesaje care nu au putut fi recompuse: 1
+	1 message couldn't be saved	Mesaje care nu au putut fi salvate: 1
+	1 folder's list couldn't be saved (its mail is kept, unlisted)	Foldere ale căror liste nu au putut fi salvate (mailurile lor sunt păstrate, dar nelistate): 1
+	1 attachment couldn't be read	Atașamente care nu au putut fi citite: 1
+	1 attachment was too big to bring in	Atașamente prea mari pentru a fi importate: 1
+	1 attachment was only a link to a file elsewhere	Atașamente care erau doar linkuri către fișiere din altă parte: 1
+	1 attached message couldn't be read	Mesaje atașate care nu au putut fi citite: 1
+	1 attached message lost some of its files	Mesaje atașate care și-au pierdut unele fișiere: 1
+	1 message was attached too deep inside others	Mesaje atașate prea adânc în interiorul altora: 1
+	1 recipient had no address	Destinatari fără adresă: 1
+	1 message text couldn't be converted	Mesaje al căror text nu a putut fi convertit: 1
+	1 message text was in a character set MailCraft can't read	Mesaje al căror text era într-un set de caractere pe care MailCraft nu îl poate citi: 1
+	1 folder couldn't be read	Foldere care nu au putut fi citite: 1
+	1 folder was nested too deep	Foldere imbricate prea adânc: 1
+	1 folder of a kind MailCraft has no place for	Foldere de un tip pentru care MailCraft nu are loc: 1
+	1 item in such a folder	Elemente în acele foldere: 1
+	1 contact, calendar item, task or note couldn't be read	Contacte, elemente de calendar, sarcini sau note care nu au putut fi citite: 1
+	1 item couldn't be used (such as an empty note)	Elemente care nu au putut fi folosite (cum ar fi o notă goală): 1
+	1 item for another reason	Elemente din alte motive: 1
+	Every minute	În fiecare minut
+	Every day, old mail is archived by each folder's settings.	În fiecare zi, mailurile vechi sunt arhivate conform setărilor fiecărui folder.
+	Still reading 1 message…	Se mai citesc mesaje: 1…
+	1 message so far	Mesaje până acum: 1
+	1 second after it's shown	1 s după ce este afișat
+	Mail is deleted from the POP server 1 day after it's downloaded	E-mailurile sunt șterse de pe serverul POP la o zi după descărcare
+	Files and links come from the mail on this computer: 1 of these messages isn't downloaded.	Fișierele și linkurile provin din mailurile de pe acest computer; mesaje de aici care nu sunt descărcate: 1.
+	Group of 1 person	Persoane în grup: 1
+	… and 1 more character	… și încă un caracter
+	{done} of 1 subtask done	Subsarcini finalizate: {done} din 1
+	1 unread	Necitite: 1
+	1 overdue	Întârziate: 1
+	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Reguli importate: {n}; 1 dezactivată, deoarece contul ei nu este pe acest computer
+	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Categorii importate. Noi: {n}, modificate: {changed}, omise: 1 (cuvântul ei cheie aparține aici altei categorii)

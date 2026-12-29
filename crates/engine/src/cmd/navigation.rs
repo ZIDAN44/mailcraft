@@ -101,6 +101,15 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         }).on_shown_account()
         .params(r#"{"folder": string, "parent"?: string (empty or absent: top level), "account"?: string}"#)
         .when(has_account),
+        CommandSpec::new("folder.copyTo", "Copy folder to another account", "Folder pane › folder menu", |s, v| {
+            let some = |k| p::str(v, k).filter(|x| !x.is_empty());
+            s.copy_folder(p::req_str(v, "account")?, some("folder"), p::req_str(v, "to")?, some("parent"))
+        })
+        .params(r#"{"account": string (one whose mail is on this computer alone), "folder"?: string (with the folders in it; absent: all of the account's, in a folder named after it), "to": string (the account it goes to), "parent"?: string (a folder there; absent: top level)} (a copy, a few messages at a time; what's there already isn't copied twice, so again goes on where it stopped)"#)
+        .asks()
+        .when(has_account),
+        CommandSpec::new("folder.stopCopy", "Stop copying a folder", "Activity", |s, _| s.stop_copying_folder())
+            .params("{}"),
         CommandSpec::new("folder.order", "Put folder in place", "Folder pane (dragged)", |s, v| {
             let account = shown_param(s, v)?;
             let folder = p::req_str(v, "folder")?.to_string();

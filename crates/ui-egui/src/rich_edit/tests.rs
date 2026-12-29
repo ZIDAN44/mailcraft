@@ -159,23 +159,23 @@ fn a_look_with_nothing_selected_is_no_undo_step() {
     assert!(typing.bold && typing.italic && typing.underline && typing.strike && typing.size == Some(14), "{typing:?}");
     assert_eq!((typing.color, typing.highlight, typing.link), (Some(COLORS[0]), Some(HIGHLIGHTS[0]), None));
     // The first Undo takes out what was typed.
-    undo(&mut ed, &mut c, &ctx, false);
+    step(&mut ed, &mut c, &ctx, false);
     assert_eq!(c.body, "Hello");
     // A look picked with nothing selected leaves Redo as it was.
     for op in looks {
         apply(&mut ed, &mut c, op);
     }
-    undo(&mut ed, &mut c, &ctx, true);
+    step(&mut ed, &mut c, &ctx, true);
     assert_eq!(c.body, "Hello world");
     // A list with nothing selected is an undo step, as is a look on a selection.
     apply(&mut ed, &mut c, Op::Bullets);
     assert_eq!(c.styles.para(0).list, List::Bullet);
-    undo(&mut ed, &mut c, &ctx, false);
+    step(&mut ed, &mut c, &ctx, false);
     assert_eq!(c.styles.para(0).list, List::None);
     ed.sel = 0..5;
     apply(&mut ed, &mut c, Op::Bold);
     assert!(c.styles.style(0).bold);
-    undo(&mut ed, &mut c, &ctx, false);
+    step(&mut ed, &mut c, &ctx, false);
     assert!(!c.styles.style(0).bold);
     assert_eq!(c.body, "Hello world");
 }
@@ -220,13 +220,13 @@ fn measure_undo_with_a_long_message() {
     let last = (c.body.clone(), c.styles.clone());
     let t = std::time::Instant::now();
     for _ in 0..200 {
-        undo(&mut ed, &mut c, &ctx, false);
+        step(&mut ed, &mut c, &ctx, false);
     }
     let back = t.elapsed();
     let first = c.body.clone();
     let t = std::time::Instant::now();
     for _ in 0..200 {
-        undo(&mut ed, &mut c, &ctx, true);
+        step(&mut ed, &mut c, &ctx, true);
     }
     let forward = t.elapsed();
     assert_eq!((&c.body, &c.styles), (&last.0, &last.1));
@@ -260,7 +260,7 @@ fn undo_steps_come_back_as_they_were() {
     let mut rand = numbers(0x9E37_79B9_7F4A_7C15);
     let mut history = undo::History::default();
     let mut whole: Vec<undo::Snap> = Vec::new();
-    let mut s = undo::Snap { text: "Hello".into(), styles: Styles::plain("Hello"), quote: None, cursor: 0 };
+    let mut s = undo::Snap { text: "Hello".into(), styles: Styles::plain("Hello"), quote: None, cursor: 0, made: 0 };
     let pieces = ["a", "é", "東京", "🙂", "\n", "x\ny", "", "naïve café "];
     let (mut undos, mut trimmed) = (0, false);
     for _ in 0..3_000 {
@@ -317,7 +317,7 @@ fn undo_steps_come_back_as_they_were() {
 #[test]
 fn undo_keeps_to_its_room() {
     let mut history = undo::History::default();
-    let step = |k: usize| undo::Snap { text: ["a", "b"][k % 2].repeat((3 << 20) + k), styles: Styles::default(), quote: None, cursor: k };
+    let step = |k: usize| undo::Snap { text: ["a", "b"][k % 2].repeat((3 << 20) + k), styles: Styles::default(), quote: None, cursor: k, made: 0 };
     for k in 0..30 {
         history.push(step(k));
         assert!(history.bytes() <= undo::UNDO_BYTES, "{} bytes after {k}", history.bytes());

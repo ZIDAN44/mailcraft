@@ -13,6 +13,9 @@ use crate::progress;
 
 /// The sentence for `n` items left out for `reason`.
 pub(crate) fn skip_line(reason: SkipReason, n: u64) -> String {
+    if n == 1 {
+        return one_skipped(reason);
+    }
     match reason {
         SkipReason::MessageUnreadable => tf!("{n} messages couldn't be read", n = n),
         SkipReason::MessageNotRebuilt => tf!("{n} messages couldn't be put back together", n = n),
@@ -35,6 +38,33 @@ pub(crate) fn skip_line(reason: SkipReason, n: u64) -> String {
         SkipReason::ItemNotUsable => tf!("{n} items couldn't be used (such as an empty note)", n = n),
         SkipReason::StoppedEarly => tf!("The file is damaged: reading stopped early ({n})", n = n),
         SkipReason::Other => tf!("{n} items for other reasons", n = n),
+    }
+}
+
+/// [`skip_line`] for one item left out.
+fn one_skipped(reason: SkipReason) -> String {
+    match reason {
+        SkipReason::MessageUnreadable => tl!("1 message couldn't be read").to_string(),
+        SkipReason::MessageNotRebuilt => tl!("1 message couldn't be put back together").to_string(),
+        SkipReason::NotWritten => tl!("1 message couldn't be saved").to_string(),
+        SkipReason::ListsUnwritten => tl!("1 folder's list couldn't be saved (its mail is kept, unlisted)").to_string(),
+        SkipReason::AttachmentUnreadable => tl!("1 attachment couldn't be read").to_string(),
+        SkipReason::AttachmentTooBig => tl!("1 attachment was too big to bring in").to_string(),
+        SkipReason::AttachmentLink => tl!("1 attachment was only a link to a file elsewhere").to_string(),
+        SkipReason::AttachedMessageUnreadable => tl!("1 attached message couldn't be read").to_string(),
+        SkipReason::AttachedMessageFilesLeftOut => tl!("1 attached message lost some of its files").to_string(),
+        SkipReason::EmbeddedTooDeep => tl!("1 message was attached too deep inside others").to_string(),
+        SkipReason::RecipientWithoutAddress => tl!("1 recipient had no address").to_string(),
+        SkipReason::BodyNotConverted => tl!("1 message text couldn't be converted").to_string(),
+        SkipReason::CharsetUnsupported => tl!("1 message text was in a character set MailCraft can't read").to_string(),
+        SkipReason::FolderUnreadable => tl!("1 folder couldn't be read").to_string(),
+        SkipReason::FolderTooDeep => tl!("1 folder was nested too deep").to_string(),
+        SkipReason::FolderLeftOut => tl!("1 folder of a kind MailCraft has no place for").to_string(),
+        SkipReason::ItemInFolderLeftOut => tl!("1 item in such a folder").to_string(),
+        SkipReason::ItemUnreadable => tl!("1 contact, calendar item, task or note couldn't be read").to_string(),
+        SkipReason::ItemNotUsable => tl!("1 item couldn't be used (such as an empty note)").to_string(),
+        SkipReason::StoppedEarly => tf!("The file is damaged: reading stopped early ({n})", n = 1),
+        SkipReason::Other => tl!("1 item for another reason").to_string(),
     }
 }
 
@@ -176,7 +206,12 @@ fn open_data_file(ui: &mut Ui, path: &str, s: &Session, t: &Tokens, acts: &mut V
         None => tl!("Counting items…").to_string(),
         Some(f) if f.error.is_some() => String::new(),
         Some(f) => {
-            let items = tf!("{items} items in {folders} folders", items = f.messages.saturating_add(f.pim_items), folders = f.folders);
+            let items = match (f.messages.saturating_add(f.pim_items), f.folders) {
+                (1, 1) => tl!("1 item in 1 folder").to_string(),
+                (items, 1) => tf!("{items} items in 1 folder", items = items),
+                (1, folders) => tf!("1 item in {folders} folders", folders = folders),
+                (items, folders) => tf!("{items} items in {folders} folders", items = items, folders = folders),
+            };
             if f.size > 0 { format!("{}   ·   {items}", widgets::human_bytes(f.size)) } else { items }
         }
     };
@@ -342,16 +377,14 @@ fn import_done(ui: &mut Ui, account: &str, report: &ImportReport, s: &Session, t
         file_name(&report.file).to_string()
     };
     title(ui, t, &tf!("Imported {file}", file = file));
-    say(
-        ui,
-        tf!(
-            "{messages} messages in {folders} folders ({time})",
-            messages = report.messages,
-            folders = report.folders,
-            time = duration(report.elapsed_ms)
-        ),
-        t.text,
-    );
+    let time = duration(report.elapsed_ms);
+    let brought = match (report.messages, report.folders) {
+        (1, 1) => tf!("1 message in 1 folder ({time})", time = time),
+        (messages, 1) => tf!("{messages} messages in 1 folder ({time})", messages = messages, time = time),
+        (1, folders) => tf!("1 message in {folders} folders ({time})", folders = folders, time = time),
+        (messages, folders) => tf!("{messages} messages in {folders} folders ({time})", messages = messages, folders = folders, time = time),
+    };
+    say(ui, brought, t.text);
     if report.contacts > 0 {
         say(ui, tf!("Contacts: {n}", n = report.contacts), t.dim);
     }

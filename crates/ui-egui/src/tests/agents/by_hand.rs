@@ -137,7 +137,7 @@ fn events_are_deleted_from_their_forms() {
 
     let p = json!({"account": "sample", "summary": "Mix", "start": start, "attendees": "sam@studio.example"});
     let uid = a.session.run("event.create", &p).unwrap()["uid"].as_str().unwrap().to_string();
-    a.ui.dialog = Some(Dialog::CancelMeeting(crate::pim_dialogs::CancelForm::new("sample", &uid, "Mix", None)));
+    a.ui.dialog = Some(Dialog::CancelMeeting(crate::pim_dialogs::CancelForm::new("sample", None, &uid, "Mix", None)));
     answer(&ctx, &mut a, "Send cancellation");
     assert!(a.ui.dialog.is_none() && a.session.find_event(&uid).is_none(), "{:?}", a.ui.dialog);
 }

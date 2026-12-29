@@ -2057,7 +2057,6 @@ count	occurrences	wystąpieniach
 	What AI agents did	Co zrobili agenci AI
 	{n} more waiting	Czeka jeszcze: {n}
 	Looked, changed nothing	Odczytano, nic nie zmieniono
-	Ran	Wykonano
 	You didn't allow it	Nie zezwolono
 	Didn't run: {why}	Nie wykonano: {why}
 	Let AI agents ask to run commands	Pozwól agentom AI prosić o uruchamianie poleceń
@@ -3123,3 +3122,85 @@ count	occurrences	wystąpieniach
 	A feed you no longer follow	Kanał, którego już nie obserwujesz
 	An address made for you alone, as a paid podcast's, is in it too.	Jest w niej także adres utworzony tylko dla Ciebie, na przykład płatnego podcastu.
 	Its sign-in from the browser goes to {server}	Logowanie z przeglądarki trafia do {server}
+	Ran, you allowed it	Wykonano za Twoją zgodą
+	Ran without asking you	Wykonano bez pytania
+	Kept for 30 days on this computer, without the text they wrote or read	Przechowywane przez 30 dni na tym komputerze, bez tekstu, który napisały lub przeczytały
+	Since MailCraft started, {when}	Od uruchomienia programu MailCraft, {when}
+	{when}, with MailCraft closed	{when}, przy zamkniętym programie MailCraft
+	Your organisation set this account up for you.	Twoja organizacja skonfigurowała to konto dla Ciebie.
+	Move to another heading	Przenieś pod inny nagłówek
+	Redo (Ctrl+Y)	Ponów (Ctrl+Y)
+	Ctrl+Z	Ctrl+Z
+	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	Dnia {date} {name} pisze:
+	One line above the original in replies	Jeden wiersz nad oryginałem w odpowiedziach
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	Odpowiedzi podają, kiedy wysłano wiadomość i kto ją napisał, zamiast pól Od, Wysłano, Do i Temat.
+	Mark the original in replies	Oznaczaj oryginał w odpowiedziach
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	Oryginał ma linię po lewej stronie. Naciśnij w nim Enter, aby pisać między akapitami.
+	Turn off reminders	Wyłącz przypomnienia
+	Turn on reminders	Włącz przypomnienia
+	Send a copy of every message to me	Wysyłaj mi kopię każdej wiadomości
+	Each message you send also goes to the address it's from, in Bcc	Każda wysyłana wiadomość trafia też, w polu UDW, na adres, z którego wychodzi
+	Keep replies with the message they answer	Przechowuj odpowiedzi razem z wiadomością, której dotyczą
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Odpowiedź na wiadomość z jednego z Twoich folderów trafia do tego folderu, a nie do folderu Wysłane. Odpowiedzi na wiadomości ze Skrzynki odbiorczej zostają w folderze Wysłane.
+	Save draft as PDF	Zapisz wersję roboczą jako PDF
+	Hide empty calendars and contacts on this computer	Ukryj puste kalendarze i kontakty na tym komputerze
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Konto, którego serwer nie przechowuje kalendarza ani kontaktów, pokazuje własne, gdy coś w nich jest lub gdy żadne konto nie przechowuje ich na serwerze.
+	Add an address book…	Dodaj książkę adresową…
+	Copy to another account…	Kopiuj na inne konto…
+	Copy folder to another account	Kopiuj folder na inne konto
+	Stop copying a folder	Zatrzymaj kopiowanie folderu
+	Copy “{folder}” to	Kopiuj „{folder}” do
+	Copying {folder} to {account}	Kopiowanie {folder} do {account}
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 pokazuje skopiowaną tam pocztę jako wersje robocze, także w programie Outlook.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Kopiowane są też foldery w środku, a wszystko zostaje również tutaj. Wiadomości, które już tam są, nie są kopiowane drugi raz.
+	Calendar, People, Tasks or Notes in a window	Kalendarz, Osoby, Zadania lub Notatki w oknie
+	“{agent}”, an AI agent, wants to: {command}	Agent AI „{agent}” chce: {command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft nie dał programowi MailCraft dostępu. Jeśli na stronie była informacja, że potrzebna jest zgoda administratora, administrator organizacji musi najpierw zatwierdzić MailCraft.
+	Sign-in needed	Wymagane logowanie
+	{email}: the directory can't be searched: {error}	{email}: nie można przeszukiwać katalogu: {error}
+	1 task	1 zadanie
+	1 note	1 notatka
+	Saved 1 attachment in {folder}	Zapisano 1 załącznik w folderze {folder}
+	Kept for 1 day	Dni przechowywania: 1
+	Kept for 1 day, or until deleted from Deleted Items	Dni przechowywania: 1 lub do usunięcia z Kosza
+	1 item in 1 folder	Elementy: 1, foldery: 1
+	{items} items in 1 folder	Elementy: {items}, foldery: 1
+	1 item in {folders} folders	Elementy: 1, foldery: {folders}
+	1 message in 1 folder ({time})	Wiadomości: 1, foldery: 1 ({time})
+	{messages} messages in 1 folder ({time})	Wiadomości: {messages}, foldery: 1 ({time})
+	1 message in {folders} folders ({time})	Wiadomości: 1, foldery: {folders} ({time})
+	1 message couldn't be read	Nie udało się odczytać wiadomości: 1
+	1 message couldn't be put back together	Nie udało się ponownie złożyć wiadomości: 1
+	1 message couldn't be saved	Nie udało się zapisać wiadomości: 1
+	1 folder's list couldn't be saved (its mail is kept, unlisted)	Nie udało się zapisać list folderów: 1 (ich poczta jest zachowana, ale poza listą)
+	1 attachment couldn't be read	Nie udało się odczytać załączników: 1
+	1 attachment was too big to bring in	Załączniki zbyt duże, by je przenieść: 1
+	1 attachment was only a link to a file elsewhere	Załączniki będące tylko łączami do plików w innym miejscu: 1
+	1 attached message couldn't be read	Nie udało się odczytać załączonych wiadomości: 1
+	1 attached message lost some of its files	Załączone wiadomości, które utraciły część plików: 1
+	1 message was attached too deep inside others	Wiadomości załączone zbyt głęboko w innych: 1
+	1 recipient had no address	Adresaci bez adresu: 1
+	1 message text couldn't be converted	Nie udało się przekonwertować tekstu wiadomości: 1
+	1 message text was in a character set MailCraft can't read	Teksty wiadomości w zestawie znaków, którego MailCraft nie odczytuje: 1
+	1 folder couldn't be read	Nie udało się odczytać folderów: 1
+	1 folder was nested too deep	Foldery zagnieżdżone zbyt głęboko: 1
+	1 folder of a kind MailCraft has no place for	Foldery rodzaju, dla którego MailCraft nie ma miejsca: 1
+	1 item in such a folder	Elementy w tych folderach: 1
+	1 contact, calendar item, task or note couldn't be read	Nie udało się odczytać kontaktów, elementów kalendarza, zadań lub notatek: 1
+	1 item couldn't be used (such as an empty note)	Elementy, których nie można użyć (np. pusta notatka): 1
+	1 item for another reason	Elementy pominięte z innych powodów: 1
+	Every minute	Co minutę
+	Every day, old mail is archived by each folder's settings.	Stara poczta jest archiwizowana codziennie według ustawień każdego folderu.
+	Still reading 1 message…	Trwa odczytywanie wiadomości: 1…
+	1 message so far	Do tej pory wiadomości: 1
+	1 second after it's shown	1 s po wyświetleniu
+	Mail is deleted from the POP server 1 day after it's downloaded	Poczta jest usuwana z serwera POP 1 dzień po pobraniu
+	Files and links come from the mail on this computer: 1 of these messages isn't downloaded.	Załączniki i linki pochodzą z poczty na tym komputerze: wiadomości niepobrane: 1.
+	Group of 1 person	Grupa: 1 osoba
+	… and 1 more character	… i jeszcze 1 znak
+	{done} of 1 subtask done	Ukończono {done} z 1 podzadania
+	1 unread	Nieprzeczytane: 1
+	1 overdue	Zaległe: 1
+	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Zaimportowane reguły: {n} (wyłączone: 1, ponieważ jej konta nie ma na tym komputerze)
+	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Zaimportowano kategorie: nowe: {n}, zmienione: {changed}, pominięte: 1 (jej słowo kluczowe należy tu do innej kategorii)

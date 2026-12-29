@@ -51,14 +51,14 @@ fn only_the_same_message_counts_as_there() {
     let mut pool = computer("once-alike", serve_tcp(&st), 1);
     let alike = String::from_utf8_lossy(RAW).replace("<rule@", "<other-rule1@");
     st.lock().unwrap().add_raw("Archive", alike.into_bytes());
-    let mut copy = |once| {
-        pool.submit(Job::FileCopies { account: "a1".into(), folder: "Archive".into(), mail: vec![(key(1), Flags::default())], moved: false, once });
+    let mut copy = |unless| {
+        pool.submit(Job::FileCopies { account: "a1".into(), folder: "Archive".into(), mail: vec![(key(1), Flags::default())], moved: false, unless });
         until(&pool, "copied", |e| matches!(e, Event::CopiesFiled { .. }));
         st.lock().unwrap().mailbox("Archive").unwrap().msgs.len()
     };
-    assert_eq!(copy(true), 2);
-    assert_eq!(copy(true), 2, "there already");
-    assert_eq!(copy(false), 3, "by hand: as asked");
+    assert_eq!(copy(1), 2);
+    assert_eq!(copy(1), 2, "there already");
+    assert_eq!(copy(0), 3, "by hand: as asked");
 }
 
 /// Two computers that order the two copies differently (one over IMAP, the other over JMAP) each
@@ -70,7 +70,7 @@ fn a_copy_is_put_back_when_both_were_taken_out() {
     let mut pool = computer("once-both", serve_tcp(&st), 1);
     let (hold, putting) = crate::fake::Hold::on("APPEND");
     st.lock().unwrap().hold_on = Some(hold);
-    pool.submit(Job::FileCopies { account: "a1".into(), folder: "Archive".into(), mail: vec![(key(1), Flags::default())], moved: false, once: true });
+    pool.submit(Job::FileCopies { account: "a1".into(), folder: "Archive".into(), mail: vec![(key(1), Flags::default())], moved: false, unless: 1 });
     putting.came();
     let (hold, taking_out) = crate::fake::Hold::on("UID EXPUNGE");
     {
@@ -122,7 +122,7 @@ fn a_copy_made_before_the_connection_went_is_done() {
     let (hold, looking) = crate::fake::Hold::on("SELECT \"Archive\"");
     st.lock().unwrap().hold_on = Some(hold);
     let mail = (1..=2).map(|n| (key(n), Flags::default())).collect();
-    pool.submit(Job::FileCopies { account: "a1".into(), folder: "Archive".into(), mail, moved: false, once: true });
+    pool.submit(Job::FileCopies { account: "a1".into(), folder: "Archive".into(), mail, moved: false, unless: 1 });
     looking.came();
     looking.go(crate::fake::LetGo::AnswerThenHangUp);
     let seen = until(&pool, "copied", |e| matches!(e, Event::CopiesFiled { .. }));
@@ -136,8 +136,49 @@ fn a_copy_made_before_the_connection_went_is_done() {
     assert_eq!(st.lock().unwrap().mailbox("Archive").unwrap().msgs.len(), 1);
 }
 
+/// Found in review of #583: the second message of one Message-ID of a folder being copied is put
+/// beside the first, and stays; copied again after a stop, it isn't put a third time, however
+/// little of the folder is known here.
+#[test]
+fn a_second_message_of_one_id_is_put_once() {
+    use crate::fakes::{fake_ews, fake_graph, fake_jmap};
+    let twice = |account: &dyn Fn() -> AccountConfig, password: &str, there: &dyn Fn() -> usize, kind: &str| {
+        for (unless, left) in [(1, 1), (2, 2), (1, 2), (2, 2)] {
+            assert_eq!(copy_unless(account(), password, "INBOX", unless), [], "{kind}");
+            assert_eq!(there(), left, "{kind}, unless {unless}");
+        }
+    };
+    let st = State::new();
+    let port = serve_tcp(&st);
+    let before = st.lock().unwrap().mailbox("INBOX").unwrap().msgs.len();
+    let account = || AccountConfig { smtp: no_smtp(), ..imap_account("i1", port) };
+    twice(&account, "pw", &|| st.lock().unwrap().mailbox("INBOX").unwrap().msgs.len() - before, "IMAP");
+
+    let mut d = fake_ews::Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = fake_ews::serve(d);
+    let there = || server.data.lock().unwrap().items.iter().filter(|i| i.folder == inbox).count();
+    twice(&|| fake_ews::account("e1", &server.url), fake_ews::PASSWORD, &there, "EWS");
+
+    let mut d = fake_graph::Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.folder("Drafts", None, Some("drafts"));
+    let server = fake_graph::serve(d);
+    twice(&|| fake_graph::account("g1", &server.base), fake_graph::TOKEN, &|| server.data.lock().unwrap().messages.len(), "Graph");
+
+    let mut d = fake_jmap::Data::default();
+    d.mailbox("Inbox", None, Some("inbox"));
+    let server = fake_jmap::serve(d);
+    twice(&|| fake_jmap::account("j1", &server.base), fake_jmap::PASSWORD, &|| server.data.lock().unwrap().emails.len(), "JMAP");
+}
+
 /// The rule's copy of message 1 put in `folder`: the ones that couldn't be.
 fn rule_copy(account: AccountConfig, password: &str, folder: &str) -> Vec<(MessageKey, String)> {
+    copy_unless(account, password, folder, 1)
+}
+
+/// Message 1 put in `folder` unless it has that many of it: the ones that couldn't be.
+fn copy_unless(account: AccountConfig, password: &str, folder: &str, unless: usize) -> Vec<(MessageKey, String)> {
     let id = account.id.clone();
     // Tests run at once: a folder for each call.
     static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -148,7 +189,7 @@ fn rule_copy(account: AccountConfig, password: &str, folder: &str) -> Vec<(Messa
     pool.opts.prefetch = 0;
     pool.submit(Job::Start { account, password: Some(Secret(password.into())) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
-    pool.submit(Job::FileCopies { account: id, folder: folder.into(), mail: vec![(key(1), Flags::default())], moved: false, once: true });
+    pool.submit(Job::FileCopies { account: id, folder: folder.into(), mail: vec![(key(1), Flags::default())], moved: false, unless });
     let seen = until(&pool, "copied", |e| matches!(e, Event::CopiesFiled { .. }));
     let Some(Event::CopiesFiled { done, failed, .. }) = seen.last().cloned() else { panic!() };
     assert_eq!(done.len() + failed.len(), 1);
@@ -226,7 +267,7 @@ fn copied_at_once(pools: [Pool; 2], folder: &str, messages: u32) {
         std::thread::spawn(move || {
             let mail = (1..=messages).map(|n| (key(n), Flags::default())).collect();
             start.wait();
-            pool.submit(Job::FileCopies { account: "a1".into(), folder, mail, moved: false, once: true });
+            pool.submit(Job::FileCopies { account: "a1".into(), folder, mail, moved: false, unless: 1 });
             let seen = until(&pool, "copied", |e| matches!(e, Event::CopiesFiled { .. }));
             let Some(Event::CopiesFiled { done, failed, .. }) = seen.last() else { panic!() };
             assert_eq!((done.len(), failed.len()), (messages as usize, 0), "{failed:?}");

@@ -322,7 +322,7 @@ pub(super) fn new_mail(s: &mut Session, v: &Value) -> CmdResult {
 pub(super) fn delete(s: &mut Session, v: &Value) -> CmdResult {
     // One in its own window is the Outbox's or not by itself, whatever folder is shown.
     let window = s.window_acted_on().cloned();
-    if window.as_ref().map_or(s.view == View::Outbox && s.search.is_none(), |k| k.folder == crate::session::OUTBOX) {
+    if window.as_ref().map_or(s.view == View::Outbox && s.search.is_none() && !s.acts_elsewhere(), |k| k.folder == crate::session::OUTBOX) {
         return s.delete_outbox_selection();
     }
     // A conversation's row stands for the whole conversation (issue #170); put back as it was
@@ -369,8 +369,8 @@ fn row_action(s: &mut Session, v: &Value) -> CmdResult {
     let gone = matches!(action, crate::RowAction::Delete | crate::RowAction::Archive) && done.is_ok() && key.folder != crate::session::OUTBOX;
     let kept = |k: &mailcraft_model::MessageKey| !gone || *k != key;
     s.selection = before.selection.into_iter().filter(&kept).collect();
-    s.focus = before.focus.filter(&kept);
-    s.anchor = before.anchor.filter(&kept);
+    s.focus = before.focus.filter(kept);
+    s.anchor = before.anchor.filter(kept);
     if before.reading.as_ref().is_none_or(|r| kept(&r.key)) {
         s.reading = before.reading;
         s.show_outbox_again();
@@ -393,14 +393,14 @@ impl Session {
         // The Outbox's are gone with nothing to undo (found in the twenty-first review).
         let outbox = deleted.iter().any(|k| k.folder == crate::session::OUTBOX);
         p::bool(v, "permanent").unwrap_or(false)
-            || (s.view_role() == Some(FolderRole::Trash) && s.search.is_none())
+            || (s.view_role() == Some(FolderRole::Trash) && s.search.is_none() && deleted.iter().all(|k| s.listed(k)))
             || deleted.iter().any(in_trash)
             || outbox
     }
 }
 
 fn delete_selection(s: &mut Session, v: &Value) -> CmdResult {
-    let in_trash = s.view_role() == Some(FolderRole::Trash) && s.search.is_none() && s.window_acted_on().is_none();
+    let in_trash = s.view_role() == Some(FolderRole::Trash) && s.search.is_none() && s.window_acted_on().is_none() && !s.acts_elsewhere();
     // The Deleted Items each would go to: in the online archive, the archive's own.
     let all_in_trash = s.selected_shared().iter().all(|m| s.in_deleted_items(&m.key));
     if p::bool(v, "permanent").unwrap_or(false) || in_trash || all_in_trash {

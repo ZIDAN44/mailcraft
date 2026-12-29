@@ -21,9 +21,12 @@ use craft_control::Effect;
 use craft_control::agents::find_window;
 use craft_control::client::{CallError, Connection, Request, Waits};
 use craft_mcp_server::{Info, Server, Tools, text_result};
+use mailcraft_engine::agents::record;
 use mailcraft_engine::store::Store;
 use mailcraft_engine::{Prefs, Session};
 use serde_json::{Value, json};
+
+use client::{AgentName, Hears};
 
 const INFO: Info = Info { name: "mailcraft", title: "MailCraft", version: env!("CARGO_PKG_VERSION"), max_line: 4 << 20 };
 
@@ -68,6 +71,20 @@ fn agents_prefs(root: &Path) -> Result<Prefs, String> {
     }
 }
 
+/// Note a read with MailCraft closed beside what agents did in its window (issue #553), while the
+/// data folder is this call's alone. One that can't be written fails nothing: it was only read.
+fn note(store: &Store, now: i64, agent: &str, tool: &str, args: &Value, read: &Result<Value, String>) {
+    let noted = store.load_doc_at_most::<record::Record>(record::DOC, record::DOC_MAX).and_then(|mut r| {
+        let outcome = read.as_ref().map_or_else(|e| record::Outcome::Failed(e.clone()), |_| record::Outcome::Read);
+        let line = record::Line { at: now, agent: agent.into(), what: tool.into(), params: record::params_kept(args), outcome };
+        r.note((now, true), line, mailcraft_engine::agents::AGENT_TOOLS.iter().any(|t| t.name == tool));
+        store.save_doc(record::DOC, &r)
+    });
+    if let Err(e) = noted {
+        eprintln!("what this read couldn't be noted: {e}");
+    }
+}
+
 /// The tools only the open window has.
 const WINDOW_TOOLS: [&str; 4] = ["execute_command", "list_commands", "inspect", "screenshot"];
 
@@ -84,11 +101,13 @@ struct MailTools {
     window: Option<WindowLink>,
     /// The organisation's profile (issue #245), read once: its locks hold here too.
     organisation: mailcraft_engine::policy::Organisation,
+    /// The name the client gave itself as it connected ([`Hears`]).
+    agent: AgentName,
 }
 
 impl MailTools {
     fn new(root: PathBuf, files: PathBuf) -> MailTools {
-        MailTools { root, files, window: None, organisation: mailcraft_engine::policy::Organisation::default() }
+        MailTools { root, files, window: None, organisation: mailcraft_engine::policy::Organisation::default(), agent: AgentName::default() }
     }
 
     /// The MailCraft that has this data folder open and lets agents in now, if one does: its
@@ -142,6 +161,7 @@ impl MailTools {
             return Err(NOT_LET_IN.into());
         }
         let read = s.agent_read(tool, args);
+        note(&store, s.clock.now, &self.agent.borrow(), tool, args, &read);
         // The session and the store close here: the files are MailCraft's again.
         drop((s, store));
         read
@@ -184,6 +204,7 @@ impl MailTools {
 
     fn run(&mut self, name: &str, args: &Value) -> Result<Value, String> {
         let text = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+        let agent = self.agent.borrow().clone();
         let Some(w) = self.find_window()? else {
             if WINDOW_TOOLS.contains(&name) {
                 return Err(format!("{name} needs MailCraft's window: open MailCraft and let AI agents in there (File › Options › AI agents)"));
@@ -193,25 +214,27 @@ impl MailTools {
         match name {
             "execute_command" => {
                 let params = args.get("params").cloned().unwrap_or_else(|| json!({}));
-                Self::ask_window(w, "engine.execute", json!({"command": text("command"), "params": params}))
+                Self::ask_window(w, "engine.execute", json!({"command": text("command"), "params": params, "agent": agent}))
             }
-            "list_commands" => Self::ask_window(w, "engine.commands", json!({"search": text("search")})),
-            "inspect" => Self::ask_window(w, "ui.inspect", json!({})),
-            "screenshot" => Self::ask_window(w, "ui.screenshot", json!({})),
-            tool => Self::ask_window(w, "agents.read", json!({"tool": tool, "args": args})),
+            "list_commands" => Self::ask_window(w, "engine.commands", json!({"search": text("search"), "agent": agent})),
+            "inspect" => Self::ask_window(w, "ui.inspect", json!({"agent": agent})),
+            "screenshot" => Self::ask_window(w, "ui.screenshot", json!({"agent": agent})),
+            tool => Self::ask_window(w, "agents.read", json!({"tool": tool, "args": args, "agent": agent})),
         }
     }
 }
 
 impl Tools for MailTools {
     fn instructions(&self) -> String {
-        "MailCraft is the user's mail, calendar, tasks and people. Read with list_accounts, list_messages, search_mail, \
-         read_message, list_events, list_tasks, find_people and everything_with: they change nothing (a message read isn't \
-         marked read). With MailCraft open and AI agents let in (File › Options › AI agents), list_commands lists what it \
+        format!(
+            "MailCraft is the user's mail, calendar, tasks and people. Read with list_accounts, list_messages, search_mail, \
+         read_message, read_messages, list_events, list_tasks, find_people and everything_with: they change nothing (a message read isn't \
+         marked read). {} With MailCraft open and AI agents let in (File › Options › AI agents), list_commands lists what it \
          can do, and execute_command runs one where the user lets agents ask to run commands: MailCraft asks the user in \
          its window first, so a command may wait for their answer, and Deny is an answer to respect. inspect says what its \
-         window shows, screenshot shows it. Accounts the user keeps from agents are left out of everything."
-            .into()
+         window shows, screenshot shows it. Accounts the user keeps from agents are left out of everything.",
+            mailcraft_engine::agents::OTHERS_WORDS
+        )
     }
 
     fn list(&mut self) -> Vec<Value> {
@@ -221,10 +244,12 @@ impl Tools for MailTools {
                    "annotations": {"title": title, "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}})
         };
         let none = json!({"type": "object", "properties": {}, "additionalProperties": false});
+        // What they answer holds others' words too: the message open, its subject, its picture.
+        let others = |desc: &str| format!("{desc} {}", mailcraft_engine::agents::OTHERS_WORDS);
         tools.push(json!({
             "name": "execute_command",
             "title": "Run a MailCraft command",
-            "description": "Run one of MailCraft's commands (list_commands has them, each with its params) in its open window: sending, replying, moving, flagging, answering an invitation, making an event or a task… The user is asked in MailCraft's window first, unless they always allow that command: the call waits for their answer.",
+            "description": others("Run one of MailCraft's commands (list_commands has them, each with its params) in its open window: sending, replying, moving, flagging, answering an invitation, making an event or a task… The user is asked in MailCraft's window first, unless they always allow that command: the call waits for their answer."),
             "inputSchema": {"type": "object", "properties": {
                 "command": {"type": "string", "description": "The command's id (`mail.flag`, `event.create`…)."},
                 "params": {"type": "object", "description": "Its params, as list_commands describes them."}
@@ -240,10 +265,10 @@ impl Tools for MailTools {
         tools.push(read(
             "inspect",
             "What MailCraft shows",
-            "What MailCraft's window shows now: Mail, Calendar, People, Tasks or Notes, the folder, the search, what's selected and open, the message being written, a dialog, and the commands waiting for the user.",
+            &others("What MailCraft's window shows now: Mail, Calendar, People, Tasks or Notes, the folder, the search, what's selected and open, the message being written, a dialog, and the commands waiting for the user."),
             none.clone(),
         ));
-        tools.push(read("screenshot", "Picture of MailCraft", "A picture of MailCraft's window as it is now (PNG).", none));
+        tools.push(read("screenshot", "Picture of MailCraft", &others("A picture of MailCraft's window as it is now (PNG)."), none));
         tools
     }
 
@@ -266,13 +291,15 @@ impl Tools for MailTools {
 pub(crate) fn serve(root: PathBuf, files: PathBuf) -> Result<(), String> {
     let mut tools = MailTools::new(root, files);
     tools.organisation = crate::organisation();
+    let agent = tools.agent.clone();
     let mut server = Server::new(INFO, tools);
-    let stdin = std::io::stdin();
+    let stdin = Hears::new(std::io::stdin().lock(), agent);
     let stdout = std::io::stdout();
-    let served = server.serve(stdin.lock(), stdout.lock());
+    let served = server.serve(stdin, stdout.lock());
     let _ = std::io::stdout().flush();
     served.map_err(|e| e.to_string())
 }
 
+mod client;
 #[cfg(test)]
 mod tests;

@@ -67,6 +67,12 @@ Each account's worker repeats these stages:
   where it has IDLE without NOTIFY (Zimbra), the worker leaves IDLE every 2 minutes and asks each
   other folder's `STATUS`, syncing those that changed. On servers without IDLE it checks every
   2 minutes. Every 15 minutes it runs a full sync.
+- **Know new mail over a restart.** The newest message seen in the Inbox is kept with the
+  account's mail (`arrived.json`), with the arrivals whose text is still to be looked through for
+  an invitation, so mail that came while MailCraft was closed is taken as new at the next start.
+  An account whose mail stays on the server keeps those numbers and the Inbox's name, and nothing of
+  the messages; one that does over JMAP, Microsoft Graph or Exchange keeps none, as its messages
+  are numbered afresh at each start.
 - **Handle failures.**
   - A lost connection is retried after a growing pause, from 5 seconds up to 5 minutes.
   - If the server refuses the password, MailCraft asks the user for it (`NeedsPassword`).
@@ -98,7 +104,8 @@ Mail that can't go right away waits in the **Outbox** (`<account>/outbox/`) and 
 - MailCraft builds each message with `mail-builder`. The message has no Bcc header.
 - It sends over SMTP on port 465 (TLS from the start) or 587 (STARTTLS).
 - It files a copy in **Sent Items** with `APPEND (\Seen)`. Gmail files its own copy, so MailCraft
-  doesn't.
+  doesn't for an account that reads Gmail's folders over IMAP. One that only sends through Gmail
+  (its mail comes in with POP, or from another server) gets a copy as any other.
 - A reply sets `In-Reply-To` and `References`. The original message gets the `\Answered` or
   `$Forwarded` flag.
 - A message waits in the Outbox when MailCraft is offline, the server times out or SMTP answers
@@ -140,11 +147,18 @@ messages with strings get stable numbers in their place, used as UIDs under UIDV
     that stopped on the way goes on from there at the next sync (from the start after MailCraft
     was closed). A delta query can't say a flag's reminder (Microsoft 365 refuses its `$expand`,
     #503): the flagged messages of a round are asked for theirs through `$batch`.
+  - Mail's categories (`exchange/categories.rs`, EWS's too) are kept by name on the server and by
+    keyword here: the engine tells the workers its list (`Job::Categories`), by which each side's
+    are named. A folder's categories from before they were synced go up once, before its first
+    sync that reads them (`State::categorized`). The server's own list (Outlook's Color
+    Categories) is read with each full sync, and each name comes into MailCraft's list once.
   - The Inbox is read every 2 minutes, and between the folders of a full sync that takes
     longer.
   - Calendars and contacts are mapped to MailCraft's PIM model. Microsoft To Do task lists and
     their tasks are read and written through the `/todo` endpoints, with the delegated
-    `Tasks.ReadWrite` permission.
+    `Tasks.ReadWrite` permission. What To Do does with a task's days and repeat, which Graph's
+    docs don't say, is in `graph_pim/tasks/days.rs`: a task changed here is read first, and its
+    days and repeat are sent only when they differ from those there.
 - **EWS** (`crates/net/src/exchange/ews.rs`), Exchange Web Services, serves on-premises Exchange
   2010 SP2 and later.
   - It signs in with NTLMv2 (Windows sign-in) or Basic, and finds the server with Autodiscover.
@@ -221,7 +235,7 @@ A feed followed (RSS, Atom or JSON Feed) is read by `crates/net/src/protocols/we
   to the file they choose or to a temporary one to open, 4 GB at most and eight at once; a program
   is saved, never opened from MailCraft. It goes on when the item or its feed is removed, and
   Activity lists it, with **Stop**. Nothing of one stopped, by the user or by MailCraft closing,
-  is left. On Windows it's marked as from the internet before it takes its name.
+  is left. On Windows and macOS it's marked as from the internet before it takes its name.
 - Rules made for the feeds, or for one of them, mark, flag, pin, categorise or delete an item; those
   that move or copy aren't for them. They stay when the last feed goes, for those followed next:
   the feeds' account has an id (`feeds-1`) no mail account ever takes. **Focused** isn't for them, on

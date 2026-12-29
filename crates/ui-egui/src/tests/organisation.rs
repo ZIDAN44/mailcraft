@@ -128,3 +128,86 @@ fn without_a_profile_nothing_says_one() {
     let texts = page(&ctx, &mut a, crate::backstage::Page::Options);
     assert!(!texts.iter().any(|t| t.contains("Set by your organisation")));
 }
+
+/// Issue #478: the person's account, preset by their organisation, is offered as MailCraft
+/// starts with its password alone left to type; closed, it's still what Add account opens with.
+#[test]
+fn a_preset_account_asks_for_its_password() {
+    let (mut a, _) = app("org-preset");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let servers = json!({"contoso.example": {"imap": "mail.contoso.example", "smtp": "mail.contoso.example:587"}, "lab.example": {"ews": "https://ex.lab.example/EWS/Exchange.asmx"}});
+    let profile = |address: &str| org(json!({"accounts": {"preset": {"address": address, "name": "Zoe Park"}, "servers": servers.clone()}}));
+    a.set_organisation(profile("zoe@contoso.example"), None);
+    for _ in 0..4 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    frame(&ctx, &mut a, vec![Event::Text("secret".into())]);
+    frame(&ctx, &mut a, vec![]);
+    let form = |a: &MailApp| if let Some(crate::Dialog::AddAccount(f)) = &a.ui.dialog { Some(f.clone()) } else { None };
+    let f = form(&a).expect("offered");
+    assert_eq!((f.email.as_str(), f.name.as_str(), f.password.as_str()), ("zoe@contoso.example", "Zoe Park", "secret"));
+    assert_eq!((f.imap_host.as_str(), f.smtp_port.as_str()), ("mail.contoso.example", "587"), "its servers, found by itself");
+    assert!(drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 900.0)).iter().any(|t| t.contains("Your organisation set this account up")));
+    // An address cleared by the person stays so.
+    if let Some(crate::Dialog::AddAccount(f)) = &mut a.ui.dialog {
+        f.email.clear();
+    }
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(form(&a).unwrap().email, "");
+    a.ui.dialog = None;
+    a.set_organisation(profile("zoe@contoso.example"), None);
+    assert!(a.ui.dialog.is_none(), "offered once");
+    a.act(Action::Dialog(crate::Dialog::add_account()));
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(form(&a).unwrap().email, "zoe@contoso.example");
+    // Another kind of server is the form's too.
+    a.ui.dialog = None;
+    a.set_organisation(profile("zoe@lab.example"), None);
+    let f = form(&a).unwrap();
+    assert!(f.kind == crate::AccountKind::Ews && f.ews_url.contains("ex.lab.example"), "{f:?}");
+    // Another address typed is no longer the organisation's account, nor on its server.
+    let size = super::windows::layout::SIZE.with(std::cell::Cell::get);
+    let at = super::drawn_text(&ctx, &mut a, size).iter().find(|d| d.text == "zoe@lab.example").map(|d| d.rect.center()).unwrap();
+    super::click(&ctx, &mut a, at);
+    frame(&ctx, &mut a, vec![Event::Text("x".into())]);
+    let f = form(&a).unwrap();
+    assert!(f.email.contains('x') && f.kind == crate::AccountKind::Imap && f.ews_url.is_empty(), "{f:?}");
+    assert!(!drawn_strings(&ctx, &mut a, size).iter().any(|t| t.contains("Your organisation set this account up")));
+    // The browser: nobody is signed in to the computer.
+    a.ui.dialog = None;
+    a.session.jmap_only = true;
+    a.act(Action::Dialog(crate::Dialog::add_account()));
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(form(&a).unwrap().email, "");
+}
+
+/// Issues #479 and #245: File › Info shows what the organisation knows of the person in the
+/// details' places, held where its signature is locked, and what a portable copy's file can't set.
+#[test]
+fn file_info_shows_what_the_organisation_knows() {
+    let (mut a, _) = app("org-known");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let size = egui::vec2(1280.0, 8000.0);
+    let _tall = super::windows::layout::Dressed::new(size, "");
+    for locked in [false, true] {
+        let v = json!({"signature": {"text": "{title}", "locked": locked}, "details": {"title": "Editor"},
+                       "accounts": {"preset": {"address": "zoe@contoso.example", "locked": true}}});
+        a.set_organisation(org(v), None);
+        a.ui.dialog = None;
+        let texts = page(&ctx, &mut a, crate::backstage::Page::Info);
+        assert!(texts.iter().any(|t| t == "Editor") && texts.iter().any(|t| t == "zoe@contoso.example"), "{texts:?}");
+        // The card's labels start under one another.
+        let drawn = super::drawn_text(&ctx, &mut a, size);
+        let left = |label: &str| drawn.iter().filter(|d| d.text == label).map(|d| d.rect.left()).fold(f32::MAX, f32::min);
+        assert!((left("Read from") - left("Your details for its signature")).abs() < 1.0, "{drawn:?}");
+        let nodes = super::named(&ctx, &mut a, size);
+        let title = nodes.iter().find(|n| n.label.as_deref() == Some("Job title") && n.role != egui::accesskit::Role::Label).unwrap();
+        assert_eq!(title.disabled, locked);
+    }
+    let beside = json!({"disclaimer": {"text": "Confidential"}});
+    a.set_organisation(Organisation::from_sources(vec![("policies.json".into(), beside, false)]), None);
+    let texts = page(&ctx, &mut a, crate::backstage::Page::Info);
+    assert!(texts.iter().any(|t| t.contains("disclaimer: not taken from beside a portable copy")), "{texts:?}");
+}

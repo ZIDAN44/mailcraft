@@ -388,6 +388,36 @@ fn an_agent_sees_the_feeds_only_as_the_user_lets_it() {
     assert_eq!(s.feeds().len(), 1);
 }
 
+/// An agent's `keys` name an item with another folder shown: what isn't for an item is refused
+/// there too, and it goes nowhere but to Deleted Items; what is for one is done.
+#[test]
+fn an_agents_keys_name_an_item_as_the_feeds_let_it() {
+    let (mut s, _) = following("feeds-agents-keys", vec![item("a", "One", 30)]);
+    s.run("options.agents", &json!({"on": true})).unwrap();
+    s.run("options.agentsRun", &json!({"on": true})).unwrap();
+    let mine = s.accounts[0].config.id.clone();
+    view(&mut s, "Harbour News");
+    let key = s.list[0].key.clone();
+    let own = s.folder_state(&mine, "Sent").messages[0].key.clone();
+    s.run("folder.open", &json!({"account": mine, "folder": "INBOX"})).unwrap();
+    let keys = json!([key.to_id()]);
+    for (id, v) in [
+        ("mail.archive", json!({"keys": keys})),
+        ("mail.junk", json!({"keys": keys})),
+        ("mail.move", json!({"keys": keys, "folder": "INBOX"})),
+        ("mail.move", json!({"keys": [own.to_id()], "account": key.account, "folder": "Harbour News"})),
+        ("mail.copy", json!({"keys": [own.to_id()], "account": key.account, "folder": "Harbour News"})),
+    ] {
+        assert!(s.run_for_agent(id, &v).is_err(), "{id}");
+    }
+    s.run_for_agent("mail.flag", &json!({"keys": keys, "on": true})).unwrap();
+    let kept = s.folder_state(&key.account, &key.folder).messages.clone();
+    assert!(kept.len() == 1 && kept[0].flags.flagged, "{kept:?}");
+    s.run_for_agent("mail.delete", &json!({"keys": keys})).unwrap();
+    assert!(view(&mut s, "Harbour News").is_empty());
+    assert_eq!(view(&mut s, "Deleted Items"), ["One"]);
+}
+
 /// A command that names no account is for the one on screen: the feeds' when it's theirs, and
 /// never the user's mailbox behind it.
 #[test]

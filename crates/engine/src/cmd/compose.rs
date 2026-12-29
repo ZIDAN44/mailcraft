@@ -130,6 +130,15 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .when(has_compose)
             // As `compose.expandGroup`.
             .agents_free_when(own_message, OWN),
+        CommandSpec::new("compose.exportPdf", "Save draft as PDF", "Message › More actions › Print", |s, v| {
+            let path = p::req_str(v, "path")?;
+            let bytes = s.compose_pdf()?;
+            std::fs::write(path, &bytes).map_err(|e| CmdError::Failed(format!("{path}: {e}")))?;
+            Ok(json!({"saved": path, "bytes": bytes.len()}))
+        })
+        .params(r#"{"path": string}"#)
+        .when(has_compose)
+        .asks(),
         CommandSpec::new("compose.saveDraft", "Save draft", "Message", |s, _| s.save_draft()).agents_free_when(own_message, OWN).key("Mod+S").when(has_compose),
         // What the user wrote, thrown away by an AI agent, asks: nothing undoes it (found in review).
         CommandSpec::new("compose.discard", "Discard", "Message", discard).when(has_compose).agents_free_when(own_message, OWN),
@@ -746,6 +755,8 @@ pub(super) fn save_message(s: &mut Session, v: &Value) -> CmdResult {
     let path = p::req_str(v, "path")?;
     let raw = s.message_source()?;
     std::fs::write(path, &raw).map_err(|e| CmdError::Failed(format!("{path}: {e}")))?;
+    // It holds the attachments as they were sent, for whichever mail app opens it.
+    mark_from_internet(std::path::Path::new(path), &raw);
     Ok(json!({"saved": path, "bytes": raw.len()}))
 }
 

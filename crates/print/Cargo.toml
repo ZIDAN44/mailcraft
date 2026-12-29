@@ -11,6 +11,7 @@ description = "MailCraft print and export: a message laid out on pages as a PDF 
 workspace = true
 
 [dependencies]
+mailcraft-model = { workspace = true }
 # Reads the font it embeds (glyphs, widths, metrics): the maintained successor to ttf-parser, and
 # the version the UI uses, so it's built once.
 skrifa = "0.50"

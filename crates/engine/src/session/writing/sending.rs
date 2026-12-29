@@ -102,3 +102,17 @@ impl Session {
 pub(super) fn no_recipient(d: &mime::Draft) -> bool {
     d.recipients().is_empty()
 }
+
+impl Session {
+    /// The address `c` goes from in `d`'s Bcc, when the user has a copy of all they send sent to
+    /// them (issue #497), unless it goes there already.
+    pub(super) fn bcc_myself(&self, c: &Compose, d: &mut mime::Draft) {
+        if !self.prefs.bcc_myself || no_recipient(d) {
+            return;
+        }
+        let Some(me) = self.account(&c.account).map(|a| a.config.sender(&c.from)).filter(|a| !a.email.trim().is_empty()) else { return };
+        if !d.recipients().iter().any(|r| r.trim().eq_ignore_ascii_case(me.email.trim())) {
+            d.bcc.push(me);
+        }
+    }
+}

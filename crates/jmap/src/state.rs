@@ -27,6 +27,14 @@ pub struct State {
     /// folder id: asked again at the folder's next sync, as no delta round says them again.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub reminders_left: BTreeMap<String, BTreeSet<String>>,
+    /// The folders (their ids) whose categories are the server's (issue #568): a folder synced by
+    /// a version that kept them here alone has its own sent there first.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub categorized: BTreeSet<String>,
+    /// Categories put on messages here before the server kept them that it won't take (a mailbox
+    /// only to be read), by the message's number: they stay on this computer.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub categories_here: BTreeMap<u32, BTreeSet<String>>,
     /// First delta rounds of whole folders that stopped on the way (issue #499), by folder id:
     /// gone on with on this run, begun again on the next.
     #[serde(skip)]

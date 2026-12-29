@@ -14,14 +14,13 @@ mod accounts;
 mod signature;
 
 pub use accounts::{ENCRYPTION_REQUIRED, NO_EXCEPTIONS};
-pub use signature::DETAILS;
 
 /// Said of a setting the organisation locked.
 pub const BY_ORGANISATION: &str = "Set by your organisation";
 
 /// The settings an organisation may set: every one MailCraft has but the person's own state
 /// (what's open, folded, ordered or searched lately, and what names their accounts' folders).
-pub const ORG_SETTINGS: [&str; 109] = [
+pub const ORG_SETTINGS: [&str; 114] = [
     "updates",
     "readingPane",
     "conversations",
@@ -74,6 +73,11 @@ pub const ORG_SETTINGS: [&str; 109] = [
     "composeHtml",
     "signatureLine",
     "attachmentReminder",
+    "replyOneLine",
+    "replyQuoted",
+    "bccMyself",
+    "repliesInFolder",
+    "hideEmptyLocal",
     "textSize",
     "closeToTray",
     "startInTray",

@@ -141,6 +141,21 @@ const WORDS: &[&str] = &[
     "prílohe",
     "prílohu",
     "prikladám",
+    // Croatian
+    "privitak",
+    "privitka",
+    "privitku",
+    "privitkom",
+    "privitke",
+    "privici",
+    "privitci",
+    "privicima",
+    "privitcima",
+    "prilažem",
+    "prilažemo",
+    "u prilogu",
+    "priložena datoteka",
+    "priloženi dokument",
     // Turkish
     "ekte",
     "ekteki",
@@ -258,6 +273,9 @@ mod tests {
         assert_eq!(says_attached("Fakturan bifogas."), Some("bifogas"));
         assert_eq!(says_attached("Filen har bifogats."), Some("bifogats"));
         assert_eq!(says_attached("Fakturan bifogades."), Some("bifogades"));
+        assert_eq!(says_attached("Račun je u privitku."), Some("privitku"));
+        assert_eq!(says_attached("U prilogu šaljem račun."), Some("U prilogu"));
+        assert_eq!(says_attached("Vidi privitke."), Some("privitke"));
         assert_eq!(says_attached("请查收附件"), Some("附件"));
         assert_eq!(says_attached("ملف مرفق"), Some("مرفق"));
         assert_eq!(says_attached("Te adjunto el informe."), Some("Te adjunto"));

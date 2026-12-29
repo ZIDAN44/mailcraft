@@ -132,6 +132,21 @@ impl Worker {
         read().inspect_err(|e| log::warn!("{id}: the folders gone from the server keep their cache for now: {e}")).ok()
     }
 
+    /// The server's list of categories (Exchange, Microsoft 365), for the window's: read before
+    /// the mail that's in them. An account without one, or that won't say, has its mail's named.
+    fn read_categories(&self) {
+        let list = match &self.conn {
+            Some(Conn::Graph(c)) => c.category_list(),
+            Some(Conn::Ews(c)) => c.category_list(),
+            _ => return,
+        };
+        match list {
+            Ok(list) if !list.is_empty() => self.sink.emit(Event::CategoriesRead { account: self.id(), list }),
+            Ok(_) => {}
+            Err(e) => log::info!("{}: the server's list of categories couldn't be read: {e}", self.id()),
+        }
+    }
+
     /// The folder list, then every folder (Inbox first), staying responsive to opened messages.
     pub(crate) fn sync_all(&mut self, rx: &Receiver<Job>) {
         let began = Instant::now();
@@ -139,6 +154,7 @@ impl Worker {
         if !self.relist() {
             return;
         }
+        self.read_categories();
         // Exchange: told from now on which folders change, for the looks between full syncs (a
         // change during this one is read again at the next look, which costs little).
         self.watch_from_now();

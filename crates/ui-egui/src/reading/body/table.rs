@@ -4,6 +4,7 @@
 use super::*;
 
 mod measure;
+mod spans;
 #[cfg(test)]
 pub(crate) use measure::measured;
 pub(crate) use measure::{Fit, Held, PictureWidth, fonts_stamp, measured_with};
@@ -26,6 +27,9 @@ pub(crate) struct Rows<'a> {
     /// The table's values rather than a page's columns ([`values_in_grid`]): its rows don't
     /// stack.
     pub(super) values: bool,
+    /// Its cells go one under the other, whatever its rows have room for: those of a table with
+    /// cells spanning rows do all together ([`spans`]).
+    pub(super) stacked: bool,
 }
 
 impl Body<'_> {
@@ -35,8 +39,9 @@ impl Body<'_> {
     /// bottom, as its `valign` says. Heights are those the
     /// cells' content took the frame before (egui lays out once), so a row settles a frame on.
     pub(crate) fn row(&mut self, st: &mut UiState, ui: &mut Ui, row: &[mime::layout::Cell], rows: Rows) {
-        let Rows { columns, content, width, page, room, depth, values } = rows;
+        let Rows { columns, content, width, page, room, depth, values, stacked } = rows;
         let (widths, stack) = cell_widths(row, columns, content, width, room.spacing, values);
+        let stack = stack || stacked;
         let heights_id = ui.next_auto_id().with("cell-heights");
         let known: Vec<f32> = ui.ctx().data(|d| d.get_temp(heights_id)).unwrap_or_default();
         // Each cell's padding: its own, else its table's.
@@ -47,58 +52,10 @@ impl Body<'_> {
         let (row_h, offsets) = if stack { (0.0, vec![0.0; row.len()]) } else { row_heights(&outer, &asked, &valigns) };
         let cell = |this: &mut Self, st: &mut UiState, ui: &mut Ui, i: usize, w: f32| -> f32 {
             let (Some(c), Some(pad)) = (row.get(i), pads.get(i).copied()) else { return 0.0 };
-            let bg = theme::box_color(c.background, page, &st.tokens);
-            let fill = bg.map_or(Color32::TRANSPARENT, |b| Color32::from_rgb(b[0], b[1], b[2]));
-            let behind = c.background_image.as_deref().and_then(|src| this.background(st, ui.ctx(), src));
             // As tall as the row (or as it asks, stacked), its content where it says.
             let tall = if stack { asked.get(i).copied().unwrap_or(0.0) } else { row_h };
             let down = offsets.get(i).copied().unwrap_or(0.0);
-            let mut content = 0.0;
-            let mut draw = |ui: &mut Ui, w: f32| {
-                ui.allocate_ui_with_layout(vec2(w, 0.0), egui::Layout::top_down(Align::Min), |ui| {
-                    ui.set_width(w);
-                    // Its colour (and picture) drawn under its content once its size is known, with its
-                    // corners as round as it says.
-                    let framed = egui::Frame::new().inner_margin(room_margin(pad)).show(ui, |ui| {
-                        let slot = ui.painter().add(egui::Shape::Noop);
-                        let inner = (w - pad[1] - pad[3]).max(1.0);
-                        ui.set_width(inner);
-                        ui.set_min_height((tall - pad[0] - pad[2]).max(0.0));
-                        ui.add_space(down);
-                        let top = ui.cursor().top();
-                        this.blocks(st, ui, &c.blocks, inner, bg.unwrap_or(page), c.align, depth + 1);
-                        content = (ui.cursor().top() - top).max(0.0);
-                        slot
-                    });
-                    let rect = framed.response.rect;
-                    ui.painter().set(framed.inner, backdrop(rect, c.radius, fill, behind.as_ref()));
-                    side_lines(ui, rect, &c.borders, page, &st.tokens);
-                    // Boxes placed over it; the cell grows to hold any that reach past its end.
-                    let mut bottom = rect.bottom();
-                    for o in &c.overlays {
-                        bottom = bottom.max(this.overlay(st, ui, o, rect, bg.unwrap_or(page), depth));
-                    }
-                    if bottom > rect.bottom() {
-                        ui.add_space(bottom - rect.bottom());
-                    }
-                });
-            };
-            // The room it keeps beside it, outside its line and colour (#445).
-            let [right, left] = c.beside.map(f32::from);
-            if right + left > 0.0 {
-                let left = left.min((w - 1.0).max(0.0));
-                let right = right.min((w - 1.0 - left).max(0.0));
-                ui.allocate_ui_with_layout(vec2(w, 0.0), egui::Layout::left_to_right(Align::Min), |ui| {
-                    ui.spacing_mut().item_spacing.x = 0.0;
-                    ui.set_width(w);
-                    ui.add_space(left);
-                    draw(ui, w - left - right);
-                    ui.add_space(right);
-                });
-            } else {
-                draw(ui, w);
-            }
-            content
+            this.cell(st, ui, c, Boxed { width: w, tall, down, pad }, page, depth)
         };
         let mut took = vec![0.0; row.len()];
         // Copied a row to a line and a cell to a tab, side by side or stacked (#393).
@@ -135,6 +92,70 @@ impl Body<'_> {
             ui.ctx().request_repaint();
         }
     }
+
+    /// A cell in the box it's given: how tall its content came out.
+    fn cell(&mut self, st: &mut UiState, ui: &mut Ui, c: &mime::layout::Cell, at: Boxed, page: [u8; 3], depth: usize) -> f32 {
+        let Boxed { width: w, tall, down, pad } = at;
+        let bg = theme::box_color(c.background, page, &st.tokens);
+        let fill = bg.map_or(Color32::TRANSPARENT, |b| Color32::from_rgb(b[0], b[1], b[2]));
+        let behind = c.background_image.as_deref().and_then(|src| self.background(st, ui.ctx(), src));
+        let mut content = 0.0;
+        let mut draw = |ui: &mut Ui, w: f32| {
+            ui.allocate_ui_with_layout(vec2(w, 0.0), egui::Layout::top_down(Align::Min), |ui| {
+                ui.set_width(w);
+                // Its colour (and picture) drawn under its content once its size is known, with its
+                // corners as round as it says.
+                let framed = egui::Frame::new().inner_margin(room_margin(pad)).show(ui, |ui| {
+                    let slot = ui.painter().add(egui::Shape::Noop);
+                    let inner = (w - pad[1] - pad[3]).max(1.0);
+                    ui.set_width(inner);
+                    ui.set_min_height((tall - pad[0] - pad[2]).max(0.0));
+                    ui.add_space(down);
+                    let top = ui.cursor().top();
+                    self.blocks(st, ui, &c.blocks, inner, bg.unwrap_or(page), c.align, depth + 1);
+                    content = (ui.cursor().top() - top).max(0.0);
+                    slot
+                });
+                let rect = framed.response.rect;
+                ui.painter().set(framed.inner, backdrop(rect, c.radius, fill, behind.as_ref()));
+                side_lines(ui, rect, &c.borders, page, &st.tokens);
+                // Boxes placed over it; the cell grows to hold any that reach past its end.
+                let mut bottom = rect.bottom();
+                for o in &c.overlays {
+                    bottom = bottom.max(self.overlay(st, ui, o, rect, bg.unwrap_or(page), depth));
+                }
+                if bottom > rect.bottom() {
+                    ui.add_space(bottom - rect.bottom());
+                }
+            });
+        };
+        // The room it keeps beside it, outside its line and colour (#445).
+        let [right, left] = c.beside.map(f32::from);
+        if right + left > 0.0 {
+            let left = left.min((w - 1.0).max(0.0));
+            let right = right.min((w - 1.0 - left).max(0.0));
+            ui.allocate_ui_with_layout(vec2(w, 0.0), egui::Layout::left_to_right(Align::Min), |ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                ui.set_width(w);
+                ui.add_space(left);
+                draw(ui, w - left - right);
+                ui.add_space(right);
+            });
+        } else {
+            draw(ui, w);
+        }
+        content
+    }
+}
+
+/// The box a cell is drawn in: how wide and how tall at least, how far down it its content starts,
+/// and the room inside it (top, right, bottom, left).
+#[derive(Clone, Copy)]
+struct Boxed {
+    width: f32,
+    tall: f32,
+    down: f32,
+    pad: [f32; 4],
 }
 
 /// A line's colour on `page`: its own where it can be told from the page, else one that can.
@@ -217,7 +238,7 @@ pub(crate) fn sideways(table: &mime::layout::Table, whole: Option<Fit>, width: f
 
 /// Rows of two cells or more, one under another.
 fn is_grid(table: &mime::layout::Table) -> bool {
-    table.rows.len() > 1 && table.rows.iter().all(|r| r.len() > 1)
+    table.rows.len() > 1 && spans::side_by_side(&table.rows)
 }
 
 /// Whether `table` is a grid of values: side by side they mean something, one under the other
@@ -469,11 +490,9 @@ pub(crate) struct ColumnAsks {
 /// lined up elsewhere).
 pub(crate) fn column_widths(rows: &[Vec<mime::layout::Cell>]) -> Vec<Option<ColumnAsks>> {
     let mut out: Vec<Option<ColumnAsks>> = Vec::new();
-    for row in rows {
-        let mut col = 0usize;
-        for c in row {
-            let span = usize::from(c.span.max(1));
-            if span == 1 && col < MAX_COLUMNS {
+    for (row, places) in rows.iter().zip(mime::layout::places(rows)) {
+        for (c, col) in row.iter().zip(places) {
+            if c.span <= 1 && col < MAX_COLUMNS {
                 if out.len() <= col {
                     out.resize(col + 1, None);
                 }
@@ -483,7 +502,6 @@ pub(crate) fn column_widths(rows: &[Vec<mime::layout::Cell>]) -> Vec<Option<Colu
                     *slot = Some(ColumnAsks { width: w, beside: f32::from(c.beside[0]) + f32::from(c.beside[1]) });
                 }
             }
-            col = col.saturating_add(span);
         }
     }
     out

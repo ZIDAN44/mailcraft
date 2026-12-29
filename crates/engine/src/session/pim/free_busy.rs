@@ -155,7 +155,7 @@ impl Session {
                 self.free_busy.assisting = None;
             }
         }
-        if self.module != Module::Calendar {
+        if self.module != Module::Calendar && !self.module_windows.contains(&Module::Calendar) {
             return;
         }
         let wanted = self.free_busy_wanted();
@@ -291,14 +291,15 @@ impl Session {
         })
     }
 
-    /// The free/busy times of the calendars shown that have only those, overlapping
-    /// `[from, to)`, as agenda items (their subject when shared; [`AgendaItem::busy_only`]).
-    pub(crate) fn free_busy_items(&self, from: i64, to: i64, out: &mut Vec<AgendaItem>) {
+    /// The free/busy times known of the calendars `keep` takes (an account's id, a calendar's)
+    /// that have only those, overlapping `[from, to)`, as agenda items (their subject when
+    /// shared; [`AgendaItem::busy_only`]).
+    pub(crate) fn free_busy_items(&self, from: i64, to: i64, keep: impl Fn(&str, &str) -> bool, out: &mut Vec<AgendaItem>) {
         // An AI agent's command sees none of an account kept from agents (found in the eighth
         // review: their subjects and places went into its calendar's PDF).
         for (account, p) in self.pim.iter().filter(|(a, _)| self.reaches(a)) {
             let Some(acc) = self.account(account) else { continue };
-            for cal in p.calendars.iter().filter(|c| c.free_busy && self.calendar_shown(account, &c.id)) {
+            for cal in p.calendars.iter().filter(|c| c.free_busy && keep(account, &c.id)) {
                 let Some(email) = shared_calendar_owner(&cal.id) else { continue };
                 let Some(k) = self.free_busy.known.get(&(account.clone(), email.to_string())) else { continue };
                 for b in k.busy.iter().filter(|b| b.start < to && b.end.max(b.start.saturating_add(1)) > from) {

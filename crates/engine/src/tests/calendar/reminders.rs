@@ -204,3 +204,19 @@ fn acknowledging_an_alarm_keeps_the_rest() {
     ical::acknowledge(&mut none, NOW);
     assert!(none.extra.is_empty() && ical::acknowledged(&none).is_none());
 }
+
+/// Issue #567: a calendar's reminders are turned off on their own (every appointment of several
+/// shared calendars reminded), and on again; a calendar that never reminds says so.
+#[test]
+fn a_calendars_reminders_can_be_turned_off() {
+    let (mut s, id) = account_with("reminders-off", vec![with_reminder("a", "/a", false)], false);
+    s.clock.now = NOW + 3600 - 60;
+    assert_eq!(due(&s).len(), 1);
+    s.run("calendar.reminders", &json!({"account": id, "calendar": CAL, "on": false})).unwrap();
+    assert!(due(&s).is_empty() && s.calendar_shown(&id, CAL), "still shown");
+    s.run("calendar.reminders", &json!({"account": id, "calendar": "Calendar"})).unwrap();
+    assert_eq!(due(&s).len(), 1);
+    s.pim.get_mut(&id).unwrap().calendars.push(CalendarInfo { id: "shared:ben@studio.test".into(), name: "Ben".into(), ..Default::default() });
+    assert!(s.run("calendar.reminders", &json!({"account": id, "calendar": "Ben", "on": true})).is_err());
+    assert!(s.run("calendar.reminders", &json!({"account": id, "calendar": "Nope"})).is_err());
+}

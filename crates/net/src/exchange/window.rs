@@ -11,6 +11,7 @@ use mailcraft_mime as mime;
 use mailcraft_model::{Flags, MessageKey, SharedSummary, Summary, SyncProgress, sort_newest_first};
 use mailcraft_store::{FolderState, Store};
 
+use super::categories::Categories;
 use crate::jmap::{State, VALIDITY};
 use crate::sync::{AheadFailures, Midway, SyncOptions, SyncReport, fill_from_source, if_kept};
 use crate::{NetError, Result};
@@ -26,6 +27,10 @@ pub(crate) trait Window {
     fn still_in_folder(&self, id: &str, ids: &[String]) -> Result<Vec<(String, Flags)>>;
     /// The flags kept here, with what the server says of them put on (each transport says some).
     fn merged(&self, kept: &Flags, server: &Flags) -> Flags;
+    /// What's known of categories, by which the server's are named here.
+    fn categories(&self) -> &Categories;
+    /// Put the category marked `keyword` on these messages, or take it off.
+    fn categorize(&self, ids: &[String], keyword: &str, on: bool) -> Result<()>;
     /// The `missing` ones' headers; `listed`: what the listing said.
     fn headers_of(&self, missing: &[String], listed: Vec<Self::Item>) -> Result<Vec<Self::Item>>;
     fn id_of(item: &Self::Item) -> Option<&str>;
@@ -195,6 +200,7 @@ pub(crate) fn apply_listing<W: Window>(
     for (found, f) in c.still_in_folder(&id, &extra)? {
         wanted.insert(st.number(&found), f);
     }
+    wanted.values_mut().for_each(|f| c.categories().settle(f));
     // What leaves: all but the window, or what the server said went (and the finds it no longer
     // has there).
     let gone_numbers: Option<HashSet<u32>> = gone_ids.map(|ids| {
@@ -212,10 +218,17 @@ pub(crate) fn apply_listing<W: Window>(
         Ok(())
     })?;
     report.removed = gone.len();
+    gone.iter().for_each(|m| {
+        st.categories_here.remove(&m.key.uid);
+    });
     fs.messages = kept;
     for m in &mut fs.messages {
         if let Some(f) = wanted.get(&m.key.uid) {
-            let next = c.merged(&m.flags, f);
+            let mut next = c.merged(&m.flags, f);
+            // Categories the server wouldn't take, while they're on it here.
+            for k in st.categories_here.get(&m.key.uid).into_iter().flatten().filter(|k| m.flags.has(k)) {
+                next.set_keyword(k, true);
+            }
             if next != m.flags {
                 SharedSummary::make_mut(m).flags = next;
                 report.changed += 1;
@@ -232,7 +245,9 @@ pub(crate) fn apply_listing<W: Window>(
         if !have.insert(key.uid) {
             continue;
         }
-        fs.messages.push(W::summary(&it, key).into());
+        let mut m = W::summary(&it, key);
+        c.categories().settle(&mut m.flags);
+        fs.messages.push(m.into());
         report.new += 1;
     }
     sort_newest_first(&mut fs.messages);

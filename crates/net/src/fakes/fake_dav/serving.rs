@@ -30,7 +30,7 @@ pub(super) struct Request {
 /// An answer: its status line's code and text, its headers, its body.
 pub(super) type Reply = (&'static str, Vec<(&'static str, String)>, String);
 
-fn reply(status: &'static str) -> Reply {
+pub(super) fn reply(status: &'static str) -> Reply {
     (status, Vec::new(), String::new())
 }
 
@@ -143,6 +143,10 @@ impl Data {
         if (body.contains("getctag") || body.contains("sync-token")) && self.broken_tag.as_deref().is_some_and(|b| b.starts_with(path)) {
             return reply("500 Internal Server Error");
         }
+        #[cfg(test)]
+        if path.starts_with("/caldav/v2/") {
+            return self.google(path, body);
+        }
         match path {
             // Who the user is, asked alone of their calendars' home (as MailCraft finds the outbox).
             "/dav/cal/" if body.contains("current-user-principal") && !body.contains("resourcetype") => found(multistatus(&[response(
@@ -187,6 +191,7 @@ impl Data {
             )])),
             "/dav/principals/me/" => {
                 let props = "<c:calendar-home-set><d:href>/dav/cal/</d:href></c:calendar-home-set><card:addressbook-home-set><d:href>/dav/card/</d:href></card:addressbook-home-set>";
+                let props = if self.contacts_only { &props[props.find("<card:").unwrap()..] } else { props };
                 found(multistatus(&[response("/dav/principals/me/", props)]))
             }
             "/dav/cal/" | "/dav/card/" => {
@@ -271,7 +276,7 @@ impl Data {
         }
         // (An item at SOGo's kind of address is in a folder of its own.)
         let sogo = p.trim_end_matches('/') == format!("{CAL}SOGo");
-        if !sogo && p != CAL && p != BOOK && p != TASKS && !(p == HOME && self.home) {
+        if !sogo && p != CAL && p != BOOK && p != TASKS && !(p == HOME && self.home) && !self.at_google(p) {
             return reply("404 Not Found");
         }
         let field = if p == BOOK { "card:address-data" } else { "c:calendar-data" };

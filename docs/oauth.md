@@ -135,6 +135,10 @@ OAuth token, which goes to Google's servers alone. An account signed in before M
 these permissions, or that granted only some of them, is told so, and signing in again grants
 them; its calendars and contacts are then looked for at once.
 
+Every calendar Google gives the account over CalDAV is synced: its own, those shared with it and
+those it subscribes to. One that's missing isn't chosen to sync: tick it on Google's page for that,
+<https://www.google.com/calendar/syncselect>, and it's there at the next sync.
+
 A client that is **External** and not verified works too, with Google's warning (choose
 **Advanced**, then **Go to MailCraft**) and its limit of 100 users.
 

@@ -415,11 +415,10 @@ pub const GOOGLE_PEOPLE_API: &str = "https://people.googleapis.com/v1";
 /// Google OAuth2 scopes for Calendar & Contacts only (explicitly excludes Gmail).
 pub const GOOGLE_PIM_SCOPE: &str = "https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/contacts";
 
-/// Whether the outgoing server at `smtp_host` files a copy of what it sends in Sent itself, as
-/// Gmail's do: Google's own domains and their servers only, never a host that merely ends in
-/// the same letters (`smtp.notgmail.com`).
-pub fn files_sent_mail_itself(smtp_host: &str) -> bool {
-    let h = smtp_host.trim().trim_end_matches('.').to_ascii_lowercase();
+/// Whether `host` is one of Gmail's mail servers: Google's own domains and their servers only,
+/// never a host that merely ends in the same letters (`smtp.notgmail.com`).
+fn gmails_own_server(host: &str) -> bool {
+    let h = host.trim().trim_end_matches('.').to_ascii_lowercase();
     ["gmail.com", "googlemail.com"].iter().any(|d| lookalike::is_under(&h, d))
 }
 
@@ -458,6 +457,12 @@ pub const MICROSOFT_IMAP_CLOSED: &str = "Microsoft signed you in, but its mail s
 /// #403). The error starts with this, Microsoft's own words after it, so the window can offer
 /// Microsoft Graph, which sends without SMTP.
 pub const MICROSOFT_SMTP_CLOSED: &str = "Microsoft won't take mail to send from this account over SMTP: its organisation has turned that off";
+
+/// Why a sign-in with Microsoft came back refused, for an account that may be an organisation's
+/// (issue #582): its people meet **Need admin approval** there, and going back from it was said to
+/// be a sign-in they had cancelled. The error starts with this, so it can be translated.
+pub const MICROSOFT_ACCESS_REFUSED: &str =
+    "Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.";
 
 /// Where Google's mail servers' app passwords are made.
 pub const GOOGLE_APP_PASSWORDS: &str = "https://myaccount.google.com/apppasswords";
@@ -582,6 +587,13 @@ impl AccountConfig {
         !self.is_local() && !self.is_api() && self.pop.is_none()
     }
 
+    /// Whether Gmail files what the account sends in the Sent it shows: its mail goes out through
+    /// Gmail's server and comes from Gmail's over IMAP. With POP, or an IMAP server elsewhere,
+    /// Gmail's own Sent is never seen here (issue #581: Sent Items had none of the mail sent).
+    pub fn gmail_files_sent(&self) -> bool {
+        self.is_imap() && gmails_own_server(&self.smtp.host) && gmails_own_server(&self.imap.host)
+    }
+
     /// Whether the account works through a web API (JMAP, Graph or EWS) rather than IMAP and
     /// SMTP.
     pub fn is_api(&self) -> bool {
@@ -635,12 +647,18 @@ mod tests {
     /// and its account's sent mail kept nowhere.
     #[test]
     fn only_gmails_own_servers_file_sent_mail_themselves() {
+        let at = |host: &str| ServerConfig { host: host.into(), port: 1, security: Security::Tls };
+        let files = |smtp: &str| AccountConfig { smtp: at(smtp), imap: at("imap.gmail.com"), ..Default::default() }.gmail_files_sent();
         for h in ["smtp.gmail.com", "SMTP.Gmail.COM", " smtp.googlemail.com ", "smtp.gmail.com.", "gmail.com"] {
-            assert!(files_sent_mail_itself(h), "{h}");
+            assert!(files(h), "{h}");
         }
         for h in ["smtp.notgmail.com", "mail.xgmail.com", "gmail.com.example", "smtp.googlemail.co", "", "."] {
-            assert!(!files_sent_mail_itself(h), "{h}");
+            assert!(!files(h), "{h}");
         }
+        // Issue #581: only where the account's folders are Gmail's.
+        let gmail = AccountConfig { smtp: at("smtp.gmail.com"), imap: at("imap.gmail.com"), ..Default::default() };
+        assert!(!AccountConfig { pop: Some(at("pop.gmail.com")), ..gmail.clone() }.gmail_files_sent());
+        assert!(!AccountConfig { imap: at("imap.studio.example"), ..gmail }.gmail_files_sent());
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! The window (`MailApp`), in parts: each continues `impl MailApp` with what it draws or does.
 
 mod actions;
-mod agents;
+pub(crate) mod agents;
 mod alt_code;
 mod bodies;
 pub(crate) mod boot;
@@ -24,7 +24,7 @@ pub(crate) use data_files::{compacting, importing};
 use files::dropped;
 
 pub use actions::{Action, PrintWhat};
-pub use agents::{AGENTS_OFF, AgentAnswer, AgentLogLine, AgentOutcome, Agents};
+pub use agents::{AGENTS_OFF, AgentAnswer, Agents};
 pub use alt_code::alt_codes;
 pub(crate) use bodies::Bodies;
 pub use boot::BootCard;
@@ -42,9 +42,9 @@ pub use state::{PaneSizes, SettingsTrouble, UiState};
 #[cfg(not(target_arch = "wasm32"))]
 pub use windows::SharedApp;
 #[cfg(test)]
-pub(crate) use windows::{Draw, item_viewport, work_area};
+pub(crate) use windows::{Draw, item_viewport, module_viewport, work_area};
+pub(crate) use windows::{MainWindow, ModuleView, at_zoom, forget_open, opening, track_place, window_title};
 pub use windows::{Monitors, WindowPlace, after_open, set_monitors};
-pub(crate) use windows::{at_zoom, forget_open, opening, track_place, window_title};
 
 pub struct MailApp {
     pub session: Session,

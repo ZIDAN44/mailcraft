@@ -5,16 +5,17 @@
 
 use super::*;
 
+mod anywhere;
 mod beside;
 mod changed;
 mod free;
 mod given;
 mod later;
-mod names;
 mod occurrences;
 mod params;
 mod paths;
 mod place;
+mod reading;
 mod rows;
 
 /// What the window shows, and whether each Inbox message is read: what reading must not change.

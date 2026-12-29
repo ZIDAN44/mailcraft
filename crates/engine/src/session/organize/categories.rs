@@ -197,6 +197,7 @@ impl Session {
             None => old.keyword.clone(),
         };
         let color = color.map_or(old.color, |c| c % 8);
+        let english = self.english_too().into_iter().find(|e| e.keyword == old.keyword).map(|e| e.name);
         // As it was, should the rules not follow: nothing is changed halfway.
         let (categories, quick_steps) = (self.prefs.categories.clone(), self.prefs.quick_steps.clone());
         if let Some(c) = self.prefs.categories.get_mut(at) {
@@ -237,6 +238,10 @@ impl Session {
                 }
                 followed += in_rules;
             }
+            for was in std::iter::once(&old.name).chain(&english) {
+                self.not_brought_again(was);
+            }
+            self.rename_on_servers(&old, english.as_deref(), &keyword);
         }
         self.categories_renamed();
         Ok(serde_json::json!({ "name": new_name, "keyword": keyword, "color": color, "followed": followed }))
@@ -246,12 +251,24 @@ impl Session {
     /// show it as a category not in the list.
     pub fn remove_category(&mut self, name: &str) -> CmdResult {
         let before = self.prefs.categories.len();
+        let keyword = self.category(name).map(|c| c.keyword.clone());
+        let english = self.english_too().into_iter().find(|e| Some(&e.keyword) == keyword.as_ref());
         self.prefs.categories.retain(|c| !c.name.eq_ignore_ascii_case(name.trim()));
         if self.prefs.categories.len() == before {
             return Err(CmdError::Params(format!("no category called {name}")));
         }
+        self.not_brought_again(name);
+        if let Some(e) = english {
+            self.not_brought_again(&e.name);
+        }
         self.categories_renamed();
         Ok(serde_json::json!({ "removed": name }))
+    }
+
+    /// A category deleted or renamed: it's in the servers' own lists still under this name,
+    /// having gone there from here, and would come back from them.
+    fn not_brought_again(&mut self, name: &str) {
+        self.prefs.categories_brought.insert(name.trim().to_lowercase());
     }
 
     /// The categories' names changed (one made, renamed or forgotten, a keyword named anew):
@@ -260,6 +277,87 @@ impl Session {
         if self.prefs.arrange == Arrange::Categories {
             self.refresh_list();
         }
+    }
+
+    /// Mail in the category `old`, renamed, has its new name on the servers that keep categories
+    /// by name (Exchange, Microsoft 365), where the old one would no longer be the category's: a
+    /// default one's (`$label2`), whose keyword isn't made from its name. One whose is stays so
+    /// under either name. `english`: the English name mail may have it by too.
+    fn rename_on_servers(&mut self, old: &Category, english: Option<&str>, keyword: &str) {
+        let made = mailcraft_model::keyword_for(&old.name);
+        if made.eq_ignore_ascii_case(keyword) {
+            return;
+        }
+        // The list as it is now before the changes: they're named by it.
+        self.tell_categories();
+        let accounts: Vec<(String, Vec<String>)> = self
+            .accounts
+            .iter()
+            .filter(|a| keeps_names(a))
+            .map(|a| (a.config.id.clone(), a.folders.iter().filter(|f| f.selectable).map(|f| f.path.clone()).collect()))
+            .collect();
+        for (account, folders) in accounts {
+            for folder in folders {
+                let here = self.folder_state(&account, &folder);
+                let keys: Vec<MessageKey> = here.messages.iter().filter(|m| m.flags.has(&old.keyword)).map(|m| m.key.clone()).collect();
+                if keys.is_empty() {
+                    continue;
+                }
+                for was in std::iter::once(made.clone()).chain(english.map(mailcraft_model::keyword_for)) {
+                    self.apply_op(&account, Op::SetKeyword { keys: keys.clone(), keyword: was, on: false });
+                }
+                self.apply_op(&account, Op::SetKeyword { keys, keyword: keyword.to_string(), on: true });
+            }
+        }
+    }
+
+    /// A server's own list of categories (Outlook's, issue #568) put in the user's, each once: one
+    /// here by its name keeps its colour, one deleted here stays deleted.
+    pub(crate) fn categories_read(&mut self, list: Vec<Category>) {
+        let mut added = false;
+        let english = self.english_too();
+        for c in list {
+            // (Sent there by MailCraft itself, before the window's language was chosen.)
+            if english.iter().any(|e| e.name.eq_ignore_ascii_case(c.name.trim())) {
+                continue;
+            }
+            if checked_name(&c.name, NAME_MAX, "a category").is_err() || !self.prefs.categories_brought.insert(c.name.trim().to_lowercase()) {
+                continue;
+            }
+            if self.category(&c.name).is_none() && self.prefs.categories.len() < CATEGORIES_MAX {
+                added |= self.add_category(&c.name, Some(c.color), None).is_ok();
+            }
+        }
+        if added {
+            self.categories_renamed();
+        }
+    }
+
+    /// A default category named in the window's language is the one of its English name too: mail
+    /// put in it before the language was chosen has that on the server. Those names, as categories.
+    fn english_too(&self) -> Vec<Category> {
+        let list = &self.prefs.categories;
+        let named = self.mail_words.categories.iter().zip(mailcraft_model::organize::default_categories());
+        named
+            .filter(|(word, english)| list.iter().any(|c| c.keyword == english.keyword && c.name == word.trim()))
+            .map(|(_, english)| english)
+            .filter(|english| self.category(&english.name).is_none())
+            .collect()
+    }
+
+    /// The category list for the servers that keep mail's by name (Exchange, Microsoft 365),
+    /// ahead of anything queued, when it isn't as they last had it.
+    pub(crate) fn tell_categories(&mut self) {
+        if !self.accounts.iter().any(keeps_names) {
+            return;
+        }
+        let mut list = self.prefs.categories.clone();
+        list.extend(self.english_too());
+        if self.told_categories.as_ref() == Some(&list) {
+            return;
+        }
+        self.told_categories = Some(list.clone());
+        self.jobs.insert(0, Job::Categories { list });
     }
 
     /// The category list as a file another computer (or a colleague) can import: each
@@ -299,4 +397,9 @@ impl Session {
         }
         Ok(serde_json::json!({ "added": added, "changed": changed, "skipped": skipped, "categories": self.prefs.categories.len() }))
     }
+}
+
+/// Whether an account's server keeps mail's categories by their names (Exchange, Microsoft 365).
+fn keeps_names(a: &AccountState) -> bool {
+    a.config.graph.is_some() || a.config.ews.is_some()
 }

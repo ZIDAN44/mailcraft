@@ -573,7 +573,7 @@ impl Session {
     /// read (else it's refused, saying which), its subject is trimmed and replies go where its
     /// address has them go unless it says; kept, it may be unfinished: only the addresses that
     /// read go, its subject as written, with its Bcc and the message it answers or forwards.
-    pub(super) fn draft_of(&self, c: &Compose, kept: bool) -> Result<mime::Draft, CmdError> {
+    pub(crate) fn draft_of(&self, c: &Compose, kept: bool) -> Result<mime::Draft, CmdError> {
         let parse = |field: &str, s: &str| {
             if kept {
                 Ok(addr::parse_valid(s))
@@ -611,7 +611,7 @@ impl Session {
         })
     }
 
-    pub(super) fn compose_bytes(&mut self, c: &Compose, d: &mime::Draft) -> Result<(Vec<u8>, String), CmdError> {
+    pub(crate) fn compose_bytes(&mut self, c: &Compose, d: &mime::Draft) -> Result<(Vec<u8>, String), CmdError> {
         let (raw, email, _) = self.compose_bytes_with_id(c, d)?;
         Ok((raw, email))
     }
@@ -732,6 +732,7 @@ impl Session {
                 if let Some(email) = self.account(&c.account).map(|a| a.config.email.clone()) {
                     self.add_disclaimer(&email, &mut d);
                 }
+                self.bcc_myself(c, &mut d);
                 // The files' and pictures' bytes as they are, the rest as JSON without them: as
                 // JSON, each byte is a number of up to four characters, a 25 MB file 100 MB
                 // written out on the window's thread, twice (found in review).
@@ -756,6 +757,7 @@ impl Session {
         if sending::no_recipient(&d) {
             return Err(CmdError::Params("add at least one recipient".into()));
         }
+        self.bcc_myself(c, &mut d);
         // Where the photos were taken stays with the sender (the draft keeps them as attached).
         if !self.prefs.keep_photo_location {
             for a in &mut d.attachments {

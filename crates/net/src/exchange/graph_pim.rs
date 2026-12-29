@@ -488,8 +488,9 @@ fn change(c: &Client, e: &StoredEvent, body: &Value, me: Option<&[&str]>) -> Res
     Ok((v, answer))
 }
 
-/// Sync an account's calendars, contacts and tasks with Exchange Online.
-pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
+/// Sync an account's calendars, contacts and tasks with Exchange Online; `zone` is the
+/// computer's, whose days tasks start and are due on.
+pub fn sync(c: &Client, pim: &Pim, now: i64, zone: Zone) -> Result<DavSync> {
     let mut out = DavSync { caldav_home: Some("graph".into()), carddav_home: Some("graph".into()), checked: now, ..Default::default() };
     // The calendars.
     let cals = c.all("/me/calendars?$top=100&$select=id,name,canEdit,hexColor", 200)?;
@@ -657,8 +658,8 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
     let task_lists = tasks::lists(c, pim, &mut out);
     if let Some(lists) = &task_lists {
         tasks::push_deletions(c, pim, &mut out);
-        tasks::push(c, pim, lists, &mut out);
-        tasks::read(c, pim, lists, &mut out);
+        tasks::push(c, pim, lists, zone, &mut out);
+        tasks::read(c, pim, lists, zone, &mut out);
         out.task_lists = Some(lists.clone());
     }
     mailcraft_model::pim::separate_shared_uids(&mut out.events);

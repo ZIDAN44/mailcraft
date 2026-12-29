@@ -144,6 +144,13 @@ impl Session {
         Some(self.as_written(key, self.body_raw(key)?).0)
     }
 
+    /// Whether the open message `key` reads as the cache keeps it: not a file's or the Outbox's,
+    /// which aren't there, nor one signed or encrypted, whose files are inside it.
+    pub fn reads_as_cached(&self, key: &MessageKey) -> bool {
+        let protected = self.reading.as_ref().is_some_and(|r| r.key == *key && r.security.is_some());
+        key.account != crate::session::OPENED_FILE && key.folder != crate::session::OUTBOX && !protected
+    }
+
     /// `raw` (message `key`) with its protection taken off as far as it can be (an encryption
     /// not decrypted yet stays), and whether a signature and an encryption were.
     pub(crate) fn as_written(&self, key: &MessageKey, raw: Vec<u8>) -> (Vec<u8>, bool, bool) {

@@ -66,7 +66,7 @@ fn a_calendar_shared_for_its_times_alone_is_listed_as_that() {
     let server = serve(d);
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
     let pim = Pim { shared: vec!["ben@contoso.example".into(), "cleo@contoso.example".into()], ..Default::default() };
-    let sync = crate::graph_pim::sync(&c, &pim, 1_792_000_000).unwrap();
+    let sync = crate::graph_pim::sync(&c, &pim, 1_792_000_000, Zone::UTC).unwrap();
     assert!(sync.errors.is_empty(), "{:?}", sync.errors);
     let cals = sync.calendars.unwrap();
     let find = |e: &str| cals.iter().find(|x| x.id == shared_calendar_id(e)).unwrap();

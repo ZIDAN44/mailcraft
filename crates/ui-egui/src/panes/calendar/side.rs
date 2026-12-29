@@ -294,6 +294,14 @@ fn calendar_row(s: &Session, t: &Tokens, ui: &mut Ui, rows: &Rows<'_>, c: &Calen
                 ui.close();
             }
         }
+        // An alert for every event of a calendar others fill is a lot to answer (issue #567).
+        if Session::can_remind(&c.id) {
+            let on = s.calendar_reminds(&account, &c.id);
+            if ui.button(if on { tl!("Turn off reminders") } else { tl!("Turn on reminders") }).clicked() {
+                acts.push(Action::Run("calendar.reminders", json!({"account": account, "calendar": id, "on": !on})));
+                ui.close();
+            }
+        }
         // Which are listed here (issue #496): an account can have more than are ever shown.
         if shared.is_none() && crate::dialogs::can_choose(s, &a.config.id) && ui.button(tl!("Choose calendars…")).clicked() {
             acts.push(Action::Dialog(Dialog::ChooseCalendars { account: a.config.id.clone() }));

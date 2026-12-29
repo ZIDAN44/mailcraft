@@ -1396,8 +1396,8 @@ month	May	mayo
 	Another signature has that name.	Otra firma ya tiene ese nombre.
 	Add to the list	Añadir a la lista
 	All categories…	Todas las categorías…
-	Categories imported: {n} new, {changed} changed	Categorías importadas: {n} nuevas, {changed} cambiadas
-	Categories imported: {n} new, {changed} changed, {skipped} left out (their keyword is another category's here)	Categorías importadas: {n} nuevas, {changed} cambiadas, {skipped} omitidas (su palabra clave es de otra categoría aquí)
+	Categories imported: {n} new, {changed} changed	Categorías importadas. Nuevas: {n}, cambiadas: {changed}
+	Categories imported: {n} new, {changed} changed, {skipped} left out (their keyword is another category's here)	Categorías importadas. Nuevas: {n}, cambiadas: {changed}, omitidas: {skipped} (su palabra clave es de otra categoría aquí)
 	Categories saved in {file}: {n}	Categorías guardadas en {file}: {n}
 	Each category is kept with the mail on the server as a keyword, which other mail programs see too.	Cada categoría se guarda con el correo en el servidor como palabra clave, que también ven otros programas de correo.
 	Edit category	Editar categoría
@@ -2044,7 +2044,6 @@ count	occurrences	repeticiones
 	What AI agents did	Lo que hicieron los agentes de IA
 	{n} more waiting	{n} más en espera
 	Looked, changed nothing	Consultó, sin cambiar nada
-	Ran	Ejecutado
 	You didn't allow it	No lo permitiste
 	Didn't run: {why}	No se ejecutó: {why}
 	Let AI agents ask to run commands	Permitir que los agentes de IA pidan ejecutar comandos
@@ -3110,3 +3109,85 @@ count	occurrences	repeticiones
 	A feed you no longer follow	Una fuente que ya no sigues
 	An address made for you alone, as a paid podcast's, is in it too.	También incluye las direcciones creadas solo para ti, como la de un pódcast de pago.
 	Its sign-in from the browser goes to {server}	Su inicio de sesión del navegador va a {server}
+	Ran, you allowed it	Ejecutado, usted lo permitió
+	Ran without asking you	Ejecutado sin preguntarle
+	Kept for 30 days on this computer, without the text they wrote or read	Se guarda 30 días en este equipo, sin el texto que escribieron o leyeron
+	Since MailCraft started, {when}	Desde que se inició MailCraft, {when}
+	{when}, with MailCraft closed	{when}, con MailCraft cerrado
+	Your organisation set this account up for you.	Su organización ha configurado esta cuenta para usted.
+	Move to another heading	Mover a otro encabezado
+	Redo (Ctrl+Y)	Rehacer (Ctrl+Y)
+	Ctrl+Z	Ctrl+Z
+	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	El {date}, {name} escribió:
+	One line above the original in replies	Una línea sobre el original en las respuestas
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	Las respuestas indican cuándo se envió el mensaje y quién lo escribió, en lugar de De, Enviado, Para y Asunto.
+	Mark the original in replies	Marcar el original en las respuestas
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	El original tiene una línea a la izquierda. Pulse Entrar en él para escribir entre sus párrafos.
+	Turn off reminders	Desactivar avisos
+	Turn on reminders	Activar avisos
+	Send a copy of every message to me	Enviarme una copia de cada mensaje
+	Each message you send also goes to the address it's from, in Bcc	Cada mensaje que envíe va también a la dirección desde la que sale, en CCO
+	Keep replies with the message they answer	Guardar las respuestas con el mensaje que contestan
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	La respuesta a un mensaje de una de sus carpetas se guarda en esa carpeta, no en Elementos enviados. Las respuestas al correo de la Bandeja de entrada se quedan en Elementos enviados.
+	Save draft as PDF	Guardar borrador como PDF
+	Hide empty calendars and contacts on this computer	Ocultar calendarios y contactos vacíos de este equipo
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Una cuenta cuyo servidor no guarda calendario ni contactos muestra los suyos cuando hay algo en ellos, o si ninguna cuenta los guarda en un servidor.
+	Add an address book…	Agregar una libreta de direcciones…
+	Copy to another account…	Copiar a otra cuenta…
+	Copy folder to another account	Copiar la carpeta a otra cuenta
+	Stop copying a folder	Detener la copia de una carpeta
+	Copy “{folder}” to	Copiar «{folder}» a
+	Copying {folder} to {account}	Copiando {folder} a {account}
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 muestra el correo copiado allí como borradores, también en Outlook.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	También se copian las carpetas que contiene, y todo sigue aquí. Los mensajes que ya están allí no se copian dos veces.
+	Calendar, People, Tasks or Notes in a window	Calendario, Personas, Tareas o Notas en una ventana
+	“{agent}”, an AI agent, wants to: {command}	El agente de IA «{agent}» quiere: {command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft no dio acceso a MailCraft. Si su página decía que se necesita la aprobación del administrador, el administrador de tu organización debe aprobar MailCraft primero.
+	Sign-in needed	Es necesario iniciar sesión
+	{email}: the directory can't be searched: {error}	{email}: no se puede buscar en el directorio: {error}
+	1 task	1 tarea
+	1 note	1 nota
+	Saved 1 attachment in {folder}	Se guardó 1 archivo adjunto en {folder}
+	Kept for 1 day	Se conserva 1 día
+	Kept for 1 day, or until deleted from Deleted Items	Se conserva 1 día, o hasta que se elimine de Elementos eliminados
+	1 item in 1 folder	1 elemento en 1 carpeta
+	{items} items in 1 folder	{items} elementos en 1 carpeta
+	1 item in {folders} folders	1 elemento en {folders} carpetas
+	1 message in 1 folder ({time})	1 mensaje en 1 carpeta ({time})
+	{messages} messages in 1 folder ({time})	{messages} mensajes en 1 carpeta ({time})
+	1 message in {folders} folders ({time})	1 mensaje en {folders} carpetas ({time})
+	1 message couldn't be read	No se pudo leer 1 mensaje
+	1 message couldn't be put back together	No se pudo reconstruir 1 mensaje
+	1 message couldn't be saved	No se pudo guardar 1 mensaje
+	1 folder's list couldn't be saved (its mail is kept, unlisted)	No se pudo guardar la lista de 1 carpeta (su correo se conserva, sin listar)
+	1 attachment couldn't be read	No se pudo leer 1 archivo adjunto
+	1 attachment was too big to bring in	1 archivo adjunto era demasiado grande para importarlo
+	1 attachment was only a link to a file elsewhere	1 archivo adjunto solo era un vínculo a un archivo de otro lugar
+	1 attached message couldn't be read	No se pudo leer 1 mensaje adjunto
+	1 attached message lost some of its files	1 mensaje adjunto perdió algunos de sus archivos
+	1 message was attached too deep inside others	1 mensaje estaba adjunto a demasiada profundidad dentro de otros
+	1 recipient had no address	1 destinatario no tenía dirección
+	1 message text couldn't be converted	No se pudo convertir el texto de 1 mensaje
+	1 message text was in a character set MailCraft can't read	El texto de 1 mensaje estaba en un juego de caracteres que MailCraft no sabe leer
+	1 folder couldn't be read	No se pudo leer 1 carpeta
+	1 folder was nested too deep	1 carpeta estaba anidada a demasiada profundidad
+	1 folder of a kind MailCraft has no place for	1 carpeta de un tipo para el que MailCraft no tiene lugar
+	1 item in such a folder	1 elemento en una carpeta de ese tipo
+	1 contact, calendar item, task or note couldn't be read	No se pudo leer 1 contacto, elemento de calendario, tarea o nota
+	1 item couldn't be used (such as an empty note)	No se pudo usar 1 elemento (como una nota vacía)
+	1 item for another reason	1 elemento por otro motivo
+	Every minute	Cada minuto
+	Every day, old mail is archived by each folder's settings.	Cada día, el correo antiguo se archiva según la configuración de cada carpeta.
+	Still reading 1 message…	Aún se lee 1 mensaje…
+	1 message so far	1 mensaje hasta ahora
+	1 second after it's shown	1 segundo después de mostrarse
+	Mail is deleted from the POP server 1 day after it's downloaded	El correo se elimina del servidor POP 1 día después de descargarse
+	Files and links come from the mail on this computer: 1 of these messages isn't downloaded.	Los datos adjuntos y los vínculos proceden del correo de este equipo: 1 de estos mensajes no está descargado.
+	Group of 1 person	Grupo de 1 persona
+	… and 1 more character	… y 1 carácter más
+	{done} of 1 subtask done	{done} de 1 subtarea hecha
+	1 unread	1 sin leer
+	1 overdue	1 vencida
+	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Reglas importadas: {n}; 1 desactivada, porque su cuenta no está en este equipo
+	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Categorías importadas. Nuevas: {n}, cambiadas: {changed}, omitidas: 1 (su palabra clave es de otra categoría aquí)

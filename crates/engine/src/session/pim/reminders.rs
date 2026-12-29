@@ -44,29 +44,33 @@ impl Session {
     pub fn due_reminders(&self, now: i64) -> Vec<DueReminder> {
         let ahead = ical::REMINDER_MAX_MINUTES * 60;
         let mine = self.my_addresses();
-        let mut out = Vec::new();
+        let mut out: Vec<DueReminder> = Vec::new();
+        // One in two calendars that both remind (issue #569) reminds once.
+        let mut said: std::collections::HashSet<String> = std::collections::HashSet::new();
         for (account, p) in &self.pim {
             if self.account(account).is_none() {
                 continue;
             }
-            // Not others' calendars, nor ones subscribed to (a holiday list's alarms are its own).
-            let own = |c: &&mailcraft_model::pim::CalendarInfo| {
-                mailcraft_model::pim::shared_calendar_owner(&c.id).is_none() && !mailcraft_model::pim::is_web_calendar(&c.id)
-            };
-            // Nor those left out of the list of calendars (issue #496).
-            for cal in p.calendars.iter().filter(own).filter(|c| self.calendar_listed(account, &c.id)) {
+            // Not those left out of the list of calendars (issue #496).
+            for cal in p.calendars.iter().filter(|c| self.calendar_reminds(account, &c.id) && self.calendar_listed(account, &c.id)) {
                 // Only the series with a reminder somewhere (an exception may have its own).
                 let with: std::collections::BTreeSet<&str> = p
                     .events
                     .iter()
+                    .chain(&p.twins)
                     .filter(|e| e.calendar == cal.id && ical::reminder_minutes(&e.event).is_some())
                     .map(|e| e.event.uid.as_str())
                     .collect();
                 if with.is_empty() {
                     continue;
                 }
-                let events: Vec<&CalEvent> =
-                    p.events.iter().filter(|e| e.calendar == cal.id && with.contains(e.event.uid.as_str())).map(|e| &e.event).collect();
+                let events: Vec<&CalEvent> = p
+                    .events
+                    .iter()
+                    .chain(&p.twins)
+                    .filter(|e| e.calendar == cal.id && with.contains(e.event.uid.as_str()))
+                    .map(|e| &e.event)
+                    .collect();
                 for o in ical::occurrences(&events, now - REMINDER_KEPT_AFTER_END - 86_400, now + ahead + 86_400) {
                     let Some(e) = events.get(o.event) else { continue };
                     let minutes = ical::reminders_minutes(e);
@@ -92,6 +96,9 @@ impl Session {
                         }
                     };
                     if due > now || end.max(start) < now - REMINDER_KEPT_AFTER_END {
+                        continue;
+                    }
+                    if !said.insert(key.clone()) {
                         continue;
                     }
                     out.push(DueReminder {
@@ -120,6 +127,35 @@ impl Session {
         out.dedup_by(|a, b| a.key == b.key);
         out.truncate(REMINDERS_MAX);
         out
+    }
+
+    /// Whether a calendar's events remind here: not others' calendars, nor ones subscribed to (a
+    /// holiday list's alarms are its own), nor one told not to (issue #567).
+    pub fn calendar_reminds(&self, account: &str, calendar: &str) -> bool {
+        Session::can_remind(calendar) && !self.prefs.silent_calendars.contains(&Session::calendar_key(account, calendar))
+    }
+
+    /// Whether a calendar's events can remind here at all.
+    pub fn can_remind(calendar: &str) -> bool {
+        mailcraft_model::pim::shared_calendar_owner(calendar).is_none() && !mailcraft_model::pim::is_web_calendar(calendar)
+    }
+
+    /// Have a calendar's events remind here, or not (`on`; `None`: the other way). Kept on this
+    /// computer: the reminders in a calendar shared by others are theirs too.
+    pub fn set_calendar_reminds(&mut self, account: &str, named: &str, on: Option<bool>) -> CmdResult {
+        let found = self.pim.get(account).map(|p| super::calendar_named(p, named)).transpose()?.flatten().map(|c| c.id.clone());
+        let id = found.ok_or_else(|| CmdError::Params(format!("no calendar `{named}` in `{account}`")))?;
+        if !Session::can_remind(&id) {
+            return Err(CmdError::Params(format!("`{named}` never reminds: it's someone else's, or subscribed to by its link")));
+        }
+        let on = on.unwrap_or(!self.calendar_reminds(account, &id));
+        let key = Session::calendar_key(account, &id);
+        if on {
+            self.prefs.silent_calendars.remove(&key);
+        } else {
+            self.prefs.silent_calendars.insert(key);
+        }
+        Ok(serde_json::json!({"account": account, "calendar": id, "on": on}))
     }
 
     /// Dismiss reminders: the one named by `key`, or every one due at `now` (`None`).

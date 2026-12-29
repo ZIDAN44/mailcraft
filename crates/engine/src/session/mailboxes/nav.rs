@@ -47,6 +47,9 @@ pub(crate) struct ListNav {
     /// How many times the list's conversations were worked out (for tests).
     #[cfg(test)]
     threadings: AtomicU64,
+    /// How many times the whole list was looked through for one key (for tests).
+    #[cfg(test)]
+    scans: AtomicU64,
     /// Summaries copied out of the list ([`Session::selected`]): what's drawn each frame should
     /// copy none (a select-all copied every message, three times a frame).
     clones: AtomicU64,
@@ -180,6 +183,12 @@ impl ListNav {
     pub(crate) fn threadings(&self) -> u64 {
         self.threadings.load(Ordering::Relaxed)
     }
+
+    /// How many times the whole list was looked through for one key.
+    #[cfg(test)]
+    pub(crate) fn scans(&self) -> u64 {
+        self.scans.load(Ordering::Relaxed)
+    }
 }
 
 /// Each message's conversation, by its place in a list of `len`: an index into `threads`.
@@ -211,7 +220,19 @@ impl Session {
         {
             return Some(i);
         }
+        #[cfg(test)]
+        self.nav.scans.fetch_add(1, Ordering::Relaxed);
         self.list.iter().position(|m| &m.key == key)
+    }
+
+    /// [`Session::index_of`], but for an AI agent a key the list's index doesn't have is taken as
+    /// not there ([`Session::listed`]): its commands name mail of other folders by the thousand,
+    /// and each was looked for over the whole list shown, several times.
+    pub(super) fn place_of(&self, key: &MessageKey) -> Option<usize> {
+        if self.for_agent.get() && !self.listed(key) {
+            return None;
+        }
+        self.index_of(key)
     }
 
     /// Whether a message is in the list: [`Session::index_of`], but a key the list's index
@@ -243,7 +264,7 @@ impl Session {
     }
 
     pub fn summary(&self, key: &MessageKey) -> Option<&Summary> {
-        self.index_of(key).and_then(|i| self.list.get(i)).or_else(|| self.unlisted_in_window(key)).map(|m| &**m)
+        self.place_of(key).and_then(|i| self.list.get(i)).or_else(|| self.unlisted_in_window(key)).map(|m| &**m)
     }
 
     /// A message by its key, in the list or not: in its folder as it's kept, or, where that
@@ -270,6 +291,13 @@ impl Session {
     /// command on all of a big folder's mail doesn't copy each one's addresses and preview
     /// just to read its key and marks.
     pub fn selected_shared(&self) -> Vec<SharedSummary> {
+        // An AI agent's command's: each where it was found, once, in the order named, in the list
+        // shown or not. Read / Unread follows the first, and the user may open its folder meanwhile.
+        if self.for_agent.get() {
+            let mut seen = HashSet::new();
+            let found = |k: &MessageKey| self.place_of(k).and_then(|i| self.list.get(i)).or_else(|| self.unlisted_in_window(k));
+            return self.selection.iter().filter(|k| seen.insert(*k)).filter_map(found).cloned().collect();
+        }
         // A message acted on in its own window, which the list needn't have.
         if let [key] = self.selection.as_slice()
             && self.index_of(key).is_none()
@@ -294,7 +322,7 @@ impl Session {
 
     /// The selected message highest in the list.
     pub fn first_selected(&self) -> Option<&Summary> {
-        let highest = self.selection.iter().filter_map(|k| self.index_of(k)).min().and_then(|i| self.list.get(i));
+        let highest = self.selection.iter().filter_map(|k| self.place_of(k)).min().and_then(|i| self.list.get(i));
         highest.or_else(|| self.selection.first().and_then(|k| self.unlisted_in_window(k))).map(|m| &**m)
     }
 
@@ -420,7 +448,7 @@ impl Session {
     /// The message row a message is on: its own, or its conversation's (one read from the
     /// conversation shown above it in the reading pane has no row of its own).
     pub(crate) fn msg_row_of(&self, key: &MessageKey) -> Option<usize> {
-        let i = self.index_of(key)?;
+        let i = self.place_of(key)?;
         if self.nav.len == self.list.len() && self.nav.hashes.get(i) == Some(&key_hash(key)) {
             let p = *self.nav.msg_pos_of_list.get(i)?;
             return if p == NO_ROW { None } else { usize::try_from(p).ok() };

@@ -216,6 +216,8 @@ fn a_month_in_a_date_and_a_weekday_heading() {
     assert_eq!(crate::i18n::heading(tl!("Monday")), "Понедельник");
     lang("sk");
     assert_eq!(crate::calendar::long_date(dec17), "štvrtok 17. decembra 2026");
+    lang("hr");
+    assert_eq!(crate::calendar::long_date(dec17), "četvrtak, 17. prosinca 2026.");
     lang("tr");
     assert_eq!(crate::i18n::heading("ikindi"), "İkindi");
     for code in ["fr", "es", "nl", "pt-br", "it"] {

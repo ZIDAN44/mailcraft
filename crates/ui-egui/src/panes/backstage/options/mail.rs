@@ -85,6 +85,7 @@ pub(super) fn reading(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Actio
                 let said = |shown: bool, secs: u32| match (shown, secs) {
                     (false, _) => tl!("When I choose another message").to_string(),
                     (true, 0) => tl!("As soon as it's shown").to_string(),
+                    (true, 1) => tl!("1 second after it's shown").to_string(),
                     (true, n) => tf!("{n} seconds after it's shown", n = n),
                 };
                 let mut choices: Vec<(bool, u32)> = vec![(true, 0), (true, 5), (true, 15), (false, secs)];
@@ -193,6 +194,33 @@ fn writing(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
             },
             acts,
         );
+        // Issues #575 and #572: what a reply has over and beside the original.
+        switch_row(
+            s,
+            ui,
+            t,
+            false,
+            Switch {
+                label: tl!("One line above the original in replies"),
+                about: Some(tl!("Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.")),
+                on: s.prefs.reply_one_line,
+                cmd: "options.replyOneLine",
+            },
+            acts,
+        );
+        switch_row(
+            s,
+            ui,
+            t,
+            false,
+            Switch {
+                label: tl!("Mark the original in replies"),
+                about: Some(tl!("The original has a line at its left. Press Enter in it to write between its paragraphs.")),
+                on: s.prefs.reply_quoted,
+                cmd: "options.replyQuoted",
+            },
+            acts,
+        );
         // Issue #406: held before sending when the text says a file goes and none does.
         switch_row(
             s,
@@ -204,6 +232,35 @@ fn writing(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
                 about: Some(tl!("A message that says something is attached, such as “see attached”, asks before it's sent with nothing attached.")),
                 on: s.prefs.attachment_reminder,
                 cmd: "options.attachmentReminder",
+            },
+            acts,
+        );
+        // Issue #497, and discussion 565.
+        switch_row(
+            s,
+            ui,
+            t,
+            false,
+            Switch {
+                label: tl!("Send a copy of every message to me"),
+                about: Some(tl!("Each message you send also goes to the address it's from, in Bcc")),
+                on: s.prefs.bcc_myself,
+                cmd: "options.bccMyself",
+            },
+            acts,
+        );
+        switch_row(
+            s,
+            ui,
+            t,
+            false,
+            Switch {
+                label: tl!("Keep replies with the message they answer"),
+                about: Some(tl!(
+                    "A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items."
+                )),
+                on: s.prefs.replies_in_folder,
+                cmd: "options.repliesInFolder",
             },
             acts,
         );
@@ -377,7 +434,11 @@ pub(super) fn checking(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Acti
         for (i, c) in checked.iter().enumerate() {
             setting_by(s, "account.checkEvery", ui, t, i == 0, &c.email, None, |ui| {
                 let now = c.check_every.unwrap_or(0);
-                let word = |m: u32| if m == 0 { tl!("Automatically").to_string() } else { tf!("Every {n} minutes", n = m) };
+                let word = |m: u32| match m {
+                    0 => tl!("Automatically").to_string(),
+                    1 => tl!("Every minute").to_string(),
+                    m => tf!("Every {n} minutes", n = m),
+                };
                 // Only when asked (issue #104): Send / Receive on the account.
                 let shown = if c.check_by_hand { tl!("Only when I ask").to_string() } else { word(now) };
                 let r = egui::ComboBox::from_id_salt(("check-every", c.id.as_str()))

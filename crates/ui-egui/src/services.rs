@@ -193,6 +193,9 @@ pub trait Services: Sendable {
     fn keep_frame(&mut self) {}
     /// MailCraft's own title bar is about to maximize or restore the window, in this frame.
     fn before_zoom(&mut self) {}
+    /// As each window draws: the title bars the system draws are to be dark or light, where winit
+    /// alone doesn't see to it (Windows, issue #561).
+    fn title_bars(&mut self, _dark: bool) {}
     /// Where the system's cursor is on the screen, in physical pixels, while a pen or a finger
     /// drags the window by MailCraft's own title bar (Windows): the window follows it where it
     /// follows the pen. `None`: not known.

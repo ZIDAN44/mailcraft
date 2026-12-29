@@ -220,3 +220,79 @@ fn a_task_opens_the_message_it_came_from() {
         .to_string();
     assert_eq!(x.find_task(&uid).unwrap().task.message_id(), None);
 }
+
+/// A task dragged to another heading takes what it stands for, and nothing else of it changes.
+#[test]
+fn a_task_moved_to_another_heading_takes_what_it_stands_for() {
+    let mut s = sample_session("tasks-regroup");
+    let made = |s: &mut Session, v: Value| s.run("task.create", &v).unwrap()["uid"].as_str().unwrap().to_string();
+    let by = |s: &mut Session, by: &str| drop(s.run("task.arrange", &json!({"by": by})).unwrap());
+    let go = |s: &mut Session, uid: &str, from: Option<&str>, to: &str| s.run("task.regroup", &json!({"uid": uid, "from": from, "group": to}));
+    let task = |s: &Session, uid: &str| s.find_task(uid).unwrap().task;
+    let today = mailcraft_model::dates::today(&s.clock);
+    let day = |d: i64| {
+        let (y, m, d) = mailcraft_model::dates::civil_from_days(d);
+        format!("{y:04}-{m:02}-{d:02}")
+    };
+    let uid =
+        made(&mut s, json!({"title": "Lights", "notes": "n", "start": day(today + 18), "due": day(today + 20), "categories": ["Work", "Important"]}));
+    by(&mut s, "status");
+    go(&mut s, &uid, Some("notStarted"), "inProgress").unwrap();
+    assert_eq!(task(&s, &uid).status, mailcraft_model::pim::TaskStatus::InProgress);
+    go(&mut s, &uid, None, "completed").unwrap();
+    assert!(task(&s, &uid).is_done());
+    go(&mut s, &uid, Some("completed"), "waiting").unwrap();
+    let t = task(&s, &uid);
+    assert!(t.status == mailcraft_model::pim::TaskStatus::Waiting && t.percent == 0 && t.completed.is_none(), "{t:?}");
+
+    by(&mut s, "priority");
+    go(&mut s, &uid, Some("normal"), "high").unwrap();
+    assert_eq!(task(&s, &uid).priority, mailcraft_model::pim::TaskPriority::High);
+
+    // From one category's heading to another's: the third stays.
+    by(&mut s, "categories");
+    made(&mut s, json!({"title": "Other", "categories": ["Personal"]}));
+    go(&mut s, &uid, Some("category:work"), "category:personal").unwrap();
+    assert_eq!(task(&s, &uid).categories, ["Important", "Personal"]);
+    go(&mut s, &uid, Some("category:important"), "category:personal").unwrap();
+    assert_eq!(task(&s, &uid).categories, ["Personal"], "once");
+    go(&mut s, &uid, Some("category:personal"), "no category").unwrap();
+    assert!(task(&s, &uid).categories.is_empty());
+    assert!(go(&mut s, &uid, None, "category:nobody's").is_err());
+    // From Completed to No category: out of every one.
+    s.run("task.update", &json!({"uid": uid, "categories": ["Work", "Important"], "status": "completed"})).unwrap();
+    go(&mut s, &uid, Some("completed"), "no category").unwrap();
+    let t = task(&s, &uid);
+    assert!(t.categories.is_empty() && !t.is_done(), "{t:?}");
+
+    // Its due day, the start still before it, as long as it was.
+    by(&mut s, "due");
+    for (to, want) in [("Today", today), ("Tomorrow", today + 1)] {
+        go(&mut s, &uid, Some("Later"), to).unwrap();
+        let t = task(&s, &uid);
+        assert_eq!((t.due_day(), t.start.map(|x| x / 86_400)), (Some(want), Some(today - 2)), "{to}");
+        assert!(under(&lines(&s), to).contains(&"Lights"), "{to}");
+    }
+    go(&mut s, &uid, Some("Tomorrow"), "Next week").unwrap();
+    assert!(under(&lines(&s), "Next week").contains(&"Lights"), "{:?}", lines(&s));
+    // An agent's question says what goes: the day it had, and nothing where nothing does.
+    let said = s.text_replaced("task.regroup", &json!({"uid": uid, "from": "Next week", "group": "No date"}));
+    assert_eq!(said.iter().map(|r| (r.field.as_str(), r.now.as_str())).collect::<Vec<_>>(), [("due", "")], "{said:?}");
+    assert!(s.text_replaced("task.regroup", &json!({"uid": uid, "group": "nonsense"})).is_empty());
+    for no in ["Overdue", "Later", "nonsense", ""] {
+        assert!(go(&mut s, &uid, None, no).is_err(), "{no}: no one day");
+    }
+    go(&mut s, &uid, None, "completed").unwrap();
+    go(&mut s, &uid, Some("completed"), "No date").unwrap();
+    let t = task(&s, &uid);
+    assert!(!t.is_done() && t.due.is_none() && t.notes == "n" && t.title == "Lights", "{t:?}");
+
+    // A repeating one done goes on to its next time.
+    let daily = made(&mut s, json!({"title": "Daily", "due": day(today), "repeat": "FREQ=DAILY"}));
+    go(&mut s, &daily, Some("Today"), "completed").unwrap();
+    assert_eq!(task(&s, &daily).due_day(), Some(today + 1));
+    // Its own heading, and an arrangement with none, change nothing.
+    assert_eq!(go(&mut s, &daily, Some("Tomorrow"), "Tomorrow").unwrap()["changed"], json!(false));
+    by(&mut s, "title");
+    assert_eq!(go(&mut s, &daily, None, "Today").unwrap()["changed"], json!(false));
+}

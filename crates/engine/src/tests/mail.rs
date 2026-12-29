@@ -66,6 +66,12 @@ fn open_marks_read_and_shows_text_and_attachments() {
         let zone = std::fs::read_to_string(format!("{}:Zone.Identifier", doc.display())).unwrap();
         assert!(zone.contains("ZoneId=3"), "{zone}");
     }
+    // macOS' own mark on whatever is saved, for Gatekeeper to look at it.
+    #[cfg(target_os = "macos")]
+    {
+        let mark = std::process::Command::new("/usr/bin/xattr").args(["-p", "com.apple.quarantine"]).arg(&out).output().unwrap();
+        assert!(String::from_utf8_lossy(&mark.stdout).contains(";MailCraft;"), "{mark:?}");
+    }
     // Saved to be opened by another app: never something that runs code.
     let exe = s.store.as_ref().unwrap().root().join("colour-key.png.exe");
     let refused = s.run("attachment.save", &json!({"index": 0, "path": exe.to_string_lossy(), "open": true}));

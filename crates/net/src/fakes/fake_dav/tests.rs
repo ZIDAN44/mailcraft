@@ -325,6 +325,25 @@ fn an_address_given_by_hand_finds_the_home() {
     assert!(matches!(sync(&Dav::new(USER, "nope"), &at, &pim, 100, Zone::UTC), Err(crate::NetError::Auth(_))));
 }
 
+/// Issue #558: one address given for calendars and contacts, at a server of contacts alone: its
+/// contacts are read, and nothing is said of the calendars it was never going to have.
+#[test]
+fn a_server_of_contacts_alone_is_nothing_amiss() {
+    let server = serve();
+    server.data.lock().unwrap().contacts_only = true;
+    let at = Where { caldav: Some(&server.base), carddav: Some(&server.base), ..AT };
+    let mut pim = Pim::default();
+    pim.ensure_defaults();
+    let out = sync(&Dav::new(USER, PASSWORD), &at, &pim, 100, Zone::UTC).unwrap();
+    assert_eq!(out.carddav_home, Some(format!("{}/dav/card/", server.base)));
+    assert!(out.caldav_home.is_none() && out.books.as_ref().is_some_and(|b| b.len() == 1), "{:?}", out.books);
+    assert!(out.errors.is_empty(), "{:?}", out.errors);
+    // An address for the calendars alone that holds none is said, as before.
+    let wrong = format!("{}/nothing/", server.base);
+    let out = sync(&Dav::new(USER, PASSWORD), &Where { caldav: Some(&wrong), ..at }, &pim, 100, Zone::UTC).unwrap();
+    assert!(out.errors.iter().any(|e| e.contains("no calendars")), "{:?}", out.errors);
+}
+
 /// From the review: nothing goes to a server other than the one the homes are on (items
 /// left from an old calendar server aren't sent there with this one's password); a server
 /// that can't be reached isn't taken for one with nothing there; plain http goes nowhere but

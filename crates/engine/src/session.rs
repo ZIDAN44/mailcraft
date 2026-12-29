@@ -27,7 +27,7 @@ mod mailboxes;
 mod opening;
 mod organisation;
 pub(crate) use organisation::NO_EXCEPTIONS;
-pub use organisation::{BY_ORGANISATION, DETAILS, ORG_SETTINGS, camel};
+pub use organisation::{BY_ORGANISATION, ORG_SETTINGS, camel};
 mod organize;
 mod photos;
 mod prefs;
@@ -51,7 +51,7 @@ use changing::keys_by_account;
 pub(crate) use changing::{DraftFollowUp, MOVED_IN_MAX, MovedIn, ReplyWatch, sound_drafts, sound_watches};
 #[cfg(test)]
 pub(crate) use opening::source_lines;
-pub use opening::{AlreadyThere, BodyWork, PreparedBody, SOURCE_SHOWN, SourceView, Toward, brings_events, event_numbers};
+pub use opening::{AlreadyThere, BodyWork, KEYS_ANYWHERE, PreparedBody, SOURCE_SHOWN, SourceView, Toward, brings_events, event_numbers};
 pub use photos::card_photo;
 pub use searching::{
     IndexPass, PersonActivity, PersonFile, PersonLink, PersonMeeting, PersonPeer, PersonThread, SearchProgress, SearchScope, SearchStats, SearchWork,
@@ -72,7 +72,7 @@ pub(crate) use writing::{ROWS_READ, TEMPLATE_TEXT_MAX, TEMPLATES_MAX};
 // The message list's arrangement and rows, named here as before.
 #[cfg(test)]
 pub(crate) use mailboxes::arrange_list;
-pub use mailboxes::{ARRANGE_HEADINGS, Arrange, ListFilter, PINNED_HEADING, ROW_ACTIONS_MAX, Row, RowAction};
+pub use mailboxes::{ARRANGE_HEADINGS, Arrange, FolderCopying, ListFilter, PINNED_HEADING, ROW_ACTIONS_MAX, Row, RowAction};
 // Organizing mail's own parts, named here as before.
 pub use opening::SenderMarks;
 pub use organize::{junk, quick_steps, search_folders, server_rules};
@@ -359,6 +359,9 @@ pub struct Session {
     chosen: Vec<opening::Chosen>,
     /// The messages whose own windows are acted on ([`Session::stand_in`]), the last one now.
     stood_in: Vec<opening::StoodIn>,
+    /// Mail an AI agent's command names that the list shown hasn't, found in its folders
+    /// ([`Session::found_elsewhere`]): while it runs.
+    named_elsewhere: HashMap<MessageKey, SharedSummary>,
     /// The heading of the list the arrows stopped on, while no message has the focus, and which of
     /// those that say the same ([`Session::on_heading`]).
     pub(crate) heading: Option<(Row, usize)>,
@@ -435,6 +438,8 @@ pub struct Session {
     /// Messages sent that wait in the Outbox to be undone (Undo Send), as they were written.
     pub(crate) undo_holds: Vec<writing::UndoHold>,
     pub(crate) jobs: Vec<Job>,
+    /// The list of categories as the servers that keep mail's by name were told it.
+    told_categories: Option<Vec<mailcraft_model::organize::Category>>,
     pub(crate) cache: HashMap<(String, String), FolderState>,
     /// The cached folders, the least recently used first.
     pub(crate) cache_order: Vec<(String, String)>,
@@ -526,6 +531,8 @@ pub struct Session {
     pub(crate) work_requests: u64,
     /// Mail moved or copied into a folder on this computer, waiting for its source (issue #82).
     pub(crate) transfers: Vec<mailboxes::Transfer>,
+    /// A folder being copied into another account (issue #583), one at a time.
+    pub(crate) folder_copy: Option<mailboxes::FolderCopy>,
     /// Messages rules are copying, each moved once its copies are there when a rule moves it too
     /// (issue #494); and those as last saved.
     pub(crate) rule_copies: Vec<organize::RuleCopy>,
@@ -538,6 +545,8 @@ pub struct Session {
     pub(crate) auto_archiving: accounts::AutoArchiving,
     /// Mail that arrived and may hold an invitation, waiting for its body (issue #20).
     pub(crate) arrived_invites: Vec<MessageKey>,
+    /// What of it is kept from one start to the next, and what was asked for.
+    pub(crate) arriving: mailboxes::Arriving,
     /// Messages whose key changed, until the window has followed them
     /// ([`Session::take_replaced`]).
     pub(crate) replaced: Vec<Rekeyed>,
@@ -621,6 +630,10 @@ pub struct Session {
     pub(crate) docs_unread: HashSet<&'static str>,
     /// Mail, Calendar, People, Tasks or Notes.
     pub module: pim::Module,
+    /// The modules open in windows of their own (issue #577), and the one asked for again, whose
+    /// window is to come forward.
+    pub module_windows: Vec<pim::Module>,
+    pub module_raised: Option<pim::Module>,
     pub cal_mode: pim::CalMode,
     /// The local day the calendar shows (`None`: today).
     pub cal_day: Option<i64>,
@@ -689,7 +702,7 @@ impl Session {
         // it names its own).
         let named = params.get("account").and_then(Value::as_str).map(str::to_string).or_else(|| self.event_account.clone());
         let was = std::mem::replace(&mut self.event_account, named);
-        let result = self.run_command(id, params);
+        let result = self.on_copy_shown(params).and_then(|()| self.run_command(id, params));
         self.event_account = was;
         // A file handed over for it that it didn't take (refused before it looked for it).
         self.drop_handed(params);
@@ -718,15 +731,20 @@ impl Session {
         {
             let listed = given.as_array().map(Vec::as_slice).unwrap_or_default();
             let keys: Vec<MessageKey> = listed.iter().filter_map(Value::as_str).filter_map(MessageKey::from_id).collect();
-            if keys.is_empty() || keys.len() != listed.len() || keys.iter().any(|k| self.index_of(k).is_none()) {
+            // An AI agent's may name mail of any folder it reads, for the commands that take it so
+            // ([`KEYS_ANYWHERE`]): found in its folder, the window as it was.
+            let anywhere = self.for_agent.get() && KEYS_ANYWHERE.contains(&id);
+            if keys.is_empty() || keys.len() != listed.len() || (!anywhere && keys.iter().any(|k| self.index_of(k).is_none())) {
                 return Err(CmdError::Params("`keys`: messages in the list shown (its folder opened first: folder.open)".into()));
             }
             // An AI agent's acts on those, and what the user selected stays selected (found in
             // the twenty-eighth review: the agent's messages were left selected, and what the
             // user did next was done to them).
             if self.for_agent.get() {
+                self.named_elsewhere = if anywhere { self.found_elsewhere(id, params, &keys)? } else { HashMap::new() };
                 let users = self.choose_instead(keys);
                 let result = self.run_spec(spec, id, params);
+                self.elsewhere_over();
                 let users = self.chosen_before(users);
                 self.give_back_selection(users);
                 return result;
@@ -791,6 +809,7 @@ impl Session {
 
     /// Jobs for the network layer, oldest first.
     pub fn take_jobs(&mut self) -> Vec<Job> {
+        self.tell_categories();
         let jobs = std::mem::take(&mut self.jobs);
         // As the organisation allows them (issue #245); without its rules, as they are.
         if !self.org.require_encryption && !self.org.no_certificate_exceptions {

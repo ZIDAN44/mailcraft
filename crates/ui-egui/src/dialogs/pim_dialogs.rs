@@ -244,6 +244,8 @@ impl EventForm {
                 .iter()
                 .position(|c| c.0 == current && default.as_ref() == Some(&c.1))
                 .or_else(|| calendars.iter().position(|c| c.0 == current))
+                // The account's isn't listed (issue #496): the first other account's own.
+                .or_else(|| calendars.iter().position(|c| s.pim.get(&c.0).and_then(|p| p.default_calendar()).is_some_and(|d| d.id == c.1)))
                 .unwrap_or(0),
             calendars,
             date: local_date(start, s),
@@ -422,6 +424,17 @@ impl EventForm {
     /// What Save sends: a guest's own part alone (issue #429), the rest left as its organizer
     /// has it; else the whole form ([`EventForm::params`]).
     pub(crate) fn save_params(&self) -> Value {
+        let mut p = self.changed_params();
+        // The copy opened, of an event in two calendars (issue #569).
+        if self.uid.is_some()
+            && let Some(c) = &self.calendar_was
+        {
+            p["shownIn"] = json!(c);
+        }
+        p
+    }
+
+    fn changed_params(&self) -> Value {
         if self.is_guest() {
             let mut p = json!({
                 "account": self.account,

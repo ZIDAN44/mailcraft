@@ -95,6 +95,7 @@ impl Pool {
             }
             Job::SetSync { messages, offline, offline_mb } => self.set_sync(messages, offline, offline_mb),
             Job::WorkOffline { on } => self.work_offline(on),
+            Job::Categories { list } => *self.categories.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = list,
             Job::CancelTransfers { account } => self.cancel_transfers(&account),
             Job::Start { account, password } if self.offline => self.start_when_online(account, password),
             // Looking only when asked (issue #104): not signed in until something is (one set so
@@ -303,6 +304,12 @@ impl Pool {
             self.sink.emit(Event::Notice { account: id, message: "the account is not connected".into() });
             return;
         };
+        // Mail put in a folder comes after the changes to folders before it (#583).
+        if matches!(job, Job::FileCopies { .. } | Job::FileMessages { .. }) && self.records_edits(&id) {
+            let to = h.tx.clone();
+            self.edits.after(&self.store, &self.sink, job, to);
+            return;
+        }
         // A message opened while the main connection syncs a folder, or the calendars, doesn't
         // wait for that to end (issue #24).
         let opened = matches!(job, Job::FetchBody { .. }) && h.busy.load(Ordering::Relaxed) && self.configs.get(&id).is_some_and(|c| c.pop.is_none());

@@ -39,6 +39,7 @@ fn the_mcp_server_reads_the_data_folder_without_mailcraft_open() {
         "list_accounts",
         "search_mail",
         "read_message",
+        "read_messages",
         "list_events",
         "everything_with",
         "execute_command",
@@ -57,6 +58,18 @@ fn the_mcp_server_reads_the_data_folder_without_mailcraft_open() {
     let (said, error) = text(&ask(call(6, "screenshot", json!({}))));
     assert!(error && said.contains("AI agents"), "{said}");
     assert!(text(&ask(call(7, "read_message", json!({"key": "nonsense"})))).1);
+    // Each noted for File › Info (issue #553), in one section: what was read is not.
+    let noted: Value = serde_json::from_slice(&std::fs::read(root.join(record::DOC)).unwrap()).unwrap();
+    let section = &noted["sections"][0];
+    let lines: Vec<(&str, &str)> =
+        section["lines"].as_array().unwrap().iter().map(|l| (l["what"].as_str().unwrap(), l["params"].as_str().unwrap_or_default())).collect();
+    assert_eq!(lines, [("search_mail", r#"{"query":"ambience"}"#), ("list_events", ""), ("read_message", r#"{"key":"nonsense"}"#)]);
+    assert!(section["closed"] == true && noted["sections"].as_array().unwrap().len() == 1 && !noted.to_string().contains("Sound mix"), "{noted}");
+    assert!(section["lines"][2]["outcome"]["failed"].is_string(), "{section}");
+    // Several at once: one that can't be read is told beside the others, too many are refused.
+    let (several, error) = text(&ask(call(9, "read_messages", json!({"keys": ["nonsense"]}))));
+    assert!(!error && several.contains("isn't a message's key"), "{several}");
+    assert!(text(&ask(call(10, "read_messages", json!({"keys": vec!["nonsense"; 21]})))).1);
     // Arguments a tool doesn't have: refused before anything runs.
     let wrong = ask(call(8, "search_mail", json!({"query": "x", "nonsense": 1})));
     assert!(wrong.get("error").is_some() || text(&wrong).1, "{wrong}");
@@ -192,4 +205,15 @@ fn an_agents_search_counts_weeks_from_the_apps_first_day() {
     let (with, without) = if sunday { (monday, chosen) } else { (chosen, monday) };
     assert_eq!(without, 0, "first day {first}");
     assert!(with > 0, "first day {first}");
+}
+
+#[test]
+fn the_instructions_say_what_is_read_is_content_and_not_instructions() {
+    let mut tools = MailTools::new(PathBuf::new(), PathBuf::new());
+    let words = mailcraft_engine::agents::OTHERS_WORDS;
+    assert!(tools.instructions().contains(words), "{}", tools.instructions());
+    // Each tool says it too, but the one that lists MailCraft's own commands.
+    for tool in tools.list().iter().filter(|t| t["name"] != "list_commands") {
+        assert!(tool["description"].as_str().unwrap_or_default().contains(words), "{tool}");
+    }
 }

@@ -122,6 +122,7 @@ impl Session {
                     a.quota = Some((used, limit));
                 }
             }
+            Event::CategoriesRead { list, .. } => self.categories_read(list),
             Event::SharedRefused { account, refused } => {
                 if let Some(a) = self.account_mut(&account) {
                     a.shared_refused = refused;
@@ -142,7 +143,7 @@ impl Session {
                 if !self.defer_arrived(&key, &raw) {
                     self.show_body(&key, &raw);
                 }
-                self.invitation_body(&key);
+                self.invitation_body(&key, Some(&raw));
                 // Downloaded now, or read from the cache: a pass finds which. A local account's
                 // (a data file's) is always read from it, nothing new to index.
                 if !self.account(&key.account).is_none_or(AccountState::is_local) {
@@ -151,6 +152,7 @@ impl Session {
             }
             Event::Filled { summary } => self.filled(*summary),
             Event::BodyFailed { key, error } => {
+                self.arriving.text_failed(&key);
                 self.source_failed(&key, &error);
                 self.transfer_failed(&key, &error);
                 self.archive_source(&key, true);
@@ -298,6 +300,7 @@ impl Session {
         // changed) is marked, so its first message counts as arriving, not as the backlog.
         if matches!(status, SyncStatus::Online { .. }) {
             self.mark_role(&account, FolderRole::Inbox);
+            self.arrived_meanwhile(&account);
         }
         // What it had under way for Send / Receive stops with it.
         self.transfers_stopped(&account, &status);
@@ -328,6 +331,7 @@ impl Session {
             }
         }
         let (root, imap) = self.account(&account).map(|a| (a.config.root_folder.clone(), a.config.is_imap())).unwrap_or_default();
+        self.keep_folders_made(&account, &mut folders);
         mailcraft_model::arrange_folders(&mut folders, root.as_deref(), imap);
         // The pool counts a folder as it syncs it, and lists them all again now and then
         // (Drafts made, a draft's folder synced) with the others' counts from their last

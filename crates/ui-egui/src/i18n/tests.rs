@@ -133,6 +133,9 @@ fn tags_templates_and_dates() {
     assert_eq!(lang_from_tag("sv").map(Lang::code), Some("sv"));
     assert_eq!(lang_from_tag("sv-SE").map(Lang::code), Some("sv"));
     assert_eq!(lang_from_tag("sv_SE.UTF-8").map(Lang::code), Some("sv"));
+    assert_eq!(lang_from_tag("hr").map(Lang::code), Some("hr"));
+    assert_eq!(lang_from_tag("hr-HR").map(Lang::code), Some("hr"));
+    assert_eq!(lang_from_tag("hr_HR.UTF-8").map(Lang::code), Some("hr"));
     assert_eq!(lang_from_tag("de-AT").map(Lang::code), Some("de"));
     assert_eq!(lang_from_tag("C"), Some(Lang::EN));
     assert_eq!(lang_from_tag("xx"), None);
@@ -159,6 +162,11 @@ fn tags_templates_and_dates() {
     assert_eq!(number(25_000), "25\u{a0}000", "Swedish groups thousands with non-breaking spaces");
     assert_eq!(date("Sat 14 Nov"), "lör 14 nov");
     assert_eq!((t("Archive"), tc("folder", "Archive")), ("Arkivera", "Arkiv"), "the command, then the folder");
+    set_current(Lang::from_code("hr").unwrap_or(Lang::EN));
+    assert_eq!(number(25_000), "25.000", "Croatian groups thousands with dots");
+    assert_eq!(date("Sat 14 Nov"), "sub 14 stu");
+    assert_eq!((t("January"), crate::calendar::date_month_name(1)), ("Siječanj", "siječnja"), "a month alone, then in a date");
+    assert_eq!((t("Archive"), tc("folder", "Archive")), ("Arhiviraj", "Arhiva"), "the command, then the folder");
     set_current(Lang::EN);
     assert_eq!(date("Wed 21:51"), "Wed 21:51");
 }
@@ -269,6 +277,7 @@ fn the_language_list_reads_in_order() {
         "Deutsch",
         "Español",
         "Français",
+        "Hrvatski",
         "Italiano",
         "Magyar",
         "Nederlands",
@@ -547,4 +556,86 @@ fn right_to_left_translations_read_from_the_right() {
         assert!(seen.starts_with('.') && seen.ends_with("Ctrl+Enter"), "{seen}");
     });
     out.textures_delta.clear();
+}
+
+/// A count of several has words for one too ("1 task", not "1 tasks"): the same text with 1 and
+/// the thing in the singular, for the code to use when there's one. The others are never of one,
+/// or say one in words of their own.
+#[test]
+fn a_count_of_several_has_words_for_one() {
+    const NOUNS: [(&str, &str); 24] = [
+        ("accounts", "account"),
+        ("attachments", "attachment"),
+        ("characters", "character"),
+        ("contacts", "contact"),
+        ("days", "day"),
+        ("events", "event"),
+        ("files", "file"),
+        ("folders", "folder"),
+        ("hours", "hour"),
+        ("items", "item"),
+        ("messages", "message"),
+        ("minutes", "minute"),
+        ("months", "month"),
+        ("notes", "note"),
+        ("pages", "page"),
+        ("people", "person"),
+        ("recipients", "recipient"),
+        ("reminders", "reminder"),
+        ("seconds", "second"),
+        ("subtasks", "subtask"),
+        ("tasks", "task"),
+        ("weeks", "week"),
+        // The same in English, not in other languages ("1 non lu", "2 non lus").
+        ("overdue", "overdue"),
+        ("unread", "unread"),
+    ];
+    // Shown for two or more alone, or with one said another way ("Every day", "New message").
+    const APART: [&str; 14] = [
+        "Clashes with {n} events on your calendar",
+        "Every {days} days, old mail is archived by each folder's settings.",
+        "Every {n} minutes",
+        "Sending {count} messages · {n} s",
+        "The first {shown} of {total} pages: open it to read the rest.",
+        "These {n} messages will be deleted for good. This can't be undone.",
+        "{done} of {total} data files",
+        "{n} messages are being written. They're kept in Drafts if you save them.",
+        "{n} messages are being written. They're kept in Drafts if you save them; those to be encrypted on this computer, and in Drafts only encrypted.",
+        "{n} messages in this conversation",
+        "{n} messages selected",
+        "{n} messages",
+        "{n} new messages",
+        "{n} people who may not know each other will all see each other's addresses.",
+    ];
+    // A text's last word, as one or several alike.
+    let end = |s: &str| {
+        let last = s.rsplit(' ').next().unwrap_or("").trim_matches(|c: char| !c.is_alphabetic()).to_string();
+        NOUNS.iter().find(|(many, _)| *many == last).map_or(last.trim_end_matches('s').to_string(), |(_, one)| (*one).to_string())
+    };
+    let strings = interface_strings();
+    let mut counts = 0;
+    for s in &strings {
+        for (close, _) in s.match_indices("} ") {
+            let Some(open) = s[..close].rfind('{') else { continue };
+            let words: Vec<&str> = s[close + 2..].split(' ').take(2).map(|w| w.trim_matches(|c: char| !c.is_alphabetic())).collect();
+            let Some((at, one)) = words.iter().enumerate().find_map(|(i, w)| NOUNS.iter().find(|(many, _)| many == w).map(|(_, one)| (i, *one)))
+            else {
+                continue;
+            };
+            counts += 1;
+            if APART.contains(&s.as_str()) {
+                continue;
+            }
+            let start = format!("{}1 {}{one}", &s[..open], if at == 1 { format!("{} ", words[0]) } else { String::new() });
+            assert!(strings.iter().any(|o| o.starts_with(&start) && end(o) == end(s)), "{s:?} for one: \"{start}…\"");
+        }
+    }
+    assert!(counts > 40, "{counts} counts found");
+    // English says "1 unread" and "2 unread" alike; these don't.
+    for (lang, one, many) in [("fr", "1 non lu", "{n} non lus"), ("pt-br", "1 não lido", "{n} não lidos"), ("da", "1 ulæst", "{n} ulæste")] {
+        let catalog = Lang::from_code(lang).unwrap().0.catalog();
+        assert_eq!((catalog.get("1 unread").map(String::as_str), catalog.get("{n} unread").map(String::as_str)), (Some(one), Some(many)), "{lang}");
+    }
+    let gone: Vec<&&str> = APART.iter().filter(|s| !strings.contains(**s)).collect();
+    assert!(gone.is_empty(), "no longer in the interface: {gone:?}");
 }

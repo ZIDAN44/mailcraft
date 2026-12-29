@@ -185,11 +185,39 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             r#"{"on"?: bool (a signature put in starts with the `-- ` line; off, it goes in without one, as Outlook puts it)}"#
         ),
         toggle!(
+            "options.replyOneLine",
+            "One line above the original in replies",
+            "File › Options › Mail",
+            reply_one_line,
+            r#"{"on"?: bool (a reply has "On …, Zoe wrote:" over the original, not From, Sent, To and Subject)}"#
+        ),
+        toggle!(
+            "options.replyQuoted",
+            "Mark the original in replies",
+            "File › Options › Mail",
+            reply_quoted,
+            r#"{"on"?: bool (the original in a reply has a line at its left, `> ` in plain text)}"#
+        ),
+        toggle!(
             "options.attachmentReminder",
             "Remind me of attachments I mention",
             "File › Options › Mail",
             attachment_reminder,
             r#"{"on"?: bool (on, a message that says something is attached but has nothing attached is held by compose.send, {"check": [{"kind": "noAttachment", ...}]})}"#
+        ),
+        toggle!(
+            "options.bccMyself",
+            "Send a copy of every message to me",
+            "File › Options › Mail",
+            bcc_myself,
+            r#"{"on"?: bool (every message sent, replies and forwards too, goes to the address it's from in Bcc, unless it's there already)}"#
+        ),
+        toggle!(
+            "options.repliesInFolder",
+            "Keep replies with the message they answer",
+            "File › Options › Mail",
+            replies_in_folder,
+            r#"{"on"?: bool (a reply sent is moved from Sent to the folder of the message it answers, unless that's in the Inbox)}"#
         ),
         CommandSpec::new("spelling.addWord", "Add to dictionary", "Message editor › Spelling", |s, v| {
             let word = p::req_str(v, "word")?;
@@ -442,9 +470,17 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 s.prefs.unlisted_calendars.insert(key);
             }
             s.pim_revision = s.pim_revision.wrapping_add(1);
+            let listed = s.calendar_listed(&account, &calendar);
             Ok(json!({"account": account, "calendar": calendar, "listed": listed}))
         })
         .params(r#"{"account": string, "calendar": string (id or name), "listed"?: bool (default true; false leaves it out of the side pane and the views, the server's as it was)}"#),
+        toggle!(
+            "calendar.hideEmpty",
+            "Hide empty calendars and contacts on this computer",
+            "File › Options › Calendar",
+            hide_empty_local,
+            r#"{"on"?: bool (an account's calendar and address book on this computer aren't listed while empty, when another account keeps its own on a server)}"#
+        ),
         CommandSpec::new("calendar.color", "Colour", "Calendar › Calendars", |s, v| {
             let color = match v.get("color") {
                 None | Some(serde_json::Value::Null) => None,

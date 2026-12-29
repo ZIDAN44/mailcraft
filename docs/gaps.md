@@ -186,16 +186,23 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   its day, and stays when the day is changed here, but can't be set or changed here. MailCraft
   makes a task list (**New task list…** in Tasks), but doesn't rename or delete one, nor sync
   checklist items in Microsoft To Do. Subtasks made elsewhere show under their task and keep it
-  when changed here, but a subtask isn't made here, nor moved under another task. A task's files
-  (`ATTACH`) are kept as they are, not shown. A task made from a message in an Exchange account
-  doesn't link to it, as one in a CalDAV task list does.
+  when changed here, but a subtask isn't made here, nor moved under another task. There is no board
+  nor timeline of tasks (Outlook's Tasks has neither): the list arranged by status, with tasks
+  dragged between its headings, is what there is. A task's files
+  (`ATTACH`) are kept as they are, not shown. In Microsoft To Do a repeating task made,
+  moved or done here starts on the day it's due, and one moved to a day its repeat hasn't (a
+  Friday, for every Monday and Wednesday) goes to the next it has. To Do gives a
+  day back as a time in UTC alone: one set 11 hours behind UTC (American Samoa) is a day late on
+  a computer elsewhere, as that's New Zealand's summer midnight too. A task made from a message
+  in an Exchange account doesn't link to it, as one in a CalDAV task list does.
 - **Workaround:** Rename or delete a task list, set due times, make subtasks and see a task's
   files or Microsoft To Do's checklist items in the server's own web page (Nextcloud's Tasks,
   Microsoft To Do) or in Thunderbird.
 - **Cause:** Tasks are kept by day, as Outlook's are. A collection is taken for a task list only
   when it says it takes `VTODO`s: one that says nothing (SOGo's calendars' `.ics` and `.xml`
   views) isn't, so tasks don't go where they'd be lost. Outlook has no subtasks to follow, and
-  Microsoft To Do's checklist items aren't separate task resources; Exchange keeps a task's
+  Microsoft To Do's checklist items aren't separate task resources, and it counts a repeat from
+  the start day, moving the due day; Exchange keeps a task's
   message as a file in it: Exchange's tasks are written field by field, files aside.
 
 ### 14. Everything with one person: what isn't done yet
@@ -507,6 +514,24 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Cause:** A row is laid out as one table, as wide as its colour and its width: boxes narrower
   than it need the room left over kept beside, between or after them
   (`crates/mime/src/layout/box_row.rs`).
+
+### 38. Scrolling a message reached with F6
+
+- **Impact:** **F6** into the reading pane puts the keyboard on its first button, so the arrows go
+  from control to control there; they scroll the message once it's clicked into (#559).
+- **Workaround:** A message opened in a window of its own scrolls at once; or keys of your own for
+  `reading.scrollDown` and `reading.scrollUp` (`docs/keyboard.md`).
+- **Cause:** The message's text takes the keyboard from **F6** only when a screen reader reads it
+  (`crates/ui-egui/src/app/keys/panes.rs`).
+
+### 39. Categories on Exchange and Microsoft 365: what isn't done yet
+
+- **Impact:** A category made in MailCraft shows without a colour in Outlook on an Exchange server
+  (EWS); on Microsoft 365 it gets the nearest of Outlook's. A category renamed or given another
+  colour in MailCraft keeps its old ones in Outlook's list, and so does one deleted.
+- **Workaround:** Change the list in Outlook (**Categorize** > **All Categories**) too.
+- **Cause:** Exchange keeps the list as one document of Outlook's, which MailCraft reads and
+  doesn't write; Microsoft Graph can't rename a category.
 
 ## Not planned
 

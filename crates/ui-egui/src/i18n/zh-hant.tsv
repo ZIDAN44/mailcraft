@@ -2052,7 +2052,6 @@ count	occurrences	次
 	What AI agents did	AI 代理做過的事
 	{n} more waiting	還有 {n} 個在等待
 	Looked, changed nothing	已檢視，未做變更
-	Ran	已執行
 	You didn't allow it	你未允許
 	Didn't run: {why}	未執行：{why}
 	Let AI agents ask to run commands	允許 AI 代理程式要求執行命令
@@ -3118,3 +3117,85 @@ count	occurrences	次
 	A feed you no longer follow	您已不再追蹤的摘要
 	An address made for you alone, as a paid podcast's, is in it too.	其中也包含專為您建立的位址，例如付費 Podcast 的位址。
 	Its sign-in from the browser goes to {server}	瀏覽器中的登入資訊會傳送到 {server}
+	Ran, you allowed it	已執行，經你允許
+	Ran without asking you	未詢問你即已執行
+	Kept for 30 days on this computer, without the text they wrote or read	在此電腦上保留 30 天，不含其寫入或讀取的文字
+	Since MailCraft started, {when}	自 MailCraft 啟動以來，{when}
+	{when}, with MailCraft closed	{when}，MailCraft 已關閉
+	Your organisation set this account up for you.	您的組織已為您設定好此帳戶。
+	Move to another heading	移至其他標題
+	Redo (Ctrl+Y)	取消復原 (Ctrl+Y)
+	Ctrl+Z	Ctrl+Z
+	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	{name} 於 {date} 寫道：
+	One line above the original in replies	回覆時原始郵件上方只顯示一行
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	回覆會註明郵件的傳送時間和作者，而不顯示寄件者、傳送時間、收件者和主旨。
+	Mark the original in replies	回覆時標記原始郵件
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	原始郵件左側有一條線。在其中按 Enter 可在段落之間書寫。
+	Turn off reminders	關閉提醒
+	Turn on reminders	開啟提醒
+	Send a copy of every message to me	將每封郵件的副本傳送給我
+	Each message you send also goes to the address it's from, in Bcc	您傳送的每封郵件也會以密件副本方式寄到其寄件地址
+	Keep replies with the message they answer	將回覆與所回覆的郵件放在一起
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	對您某個資料夾中郵件的回覆會放入該資料夾，而不是「寄件備份」。對收件匣中郵件的回覆仍留在「寄件備份」。
+	Save draft as PDF	將草稿另存為 PDF
+	Hide empty calendars and contacts on this computer	隱藏此電腦上的空白行事曆與連絡人
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	如果帳戶的伺服器不儲存行事曆或連絡人，則當其中有內容，或沒有任何帳戶將其儲存在伺服器上時，才會列出該帳戶自己的行事曆和連絡人。
+	Add an address book…	新增通訊錄…
+	Copy to another account…	複製到其他帳戶…
+	Copy folder to another account	將資料夾複製到其他帳戶
+	Stop copying a folder	停止複製資料夾
+	Copy “{folder}” to	將「{folder}」複製到
+	Copying {folder} to {account}	正在將 {folder} 複製到 {account}
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	複製到 Microsoft 365 的郵件會顯示為草稿，在 Outlook 中也是如此。
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	其中的資料夾也會一併複製，這裡的內容保持不變。已在那裡的郵件不會重複複製。
+	Calendar, People, Tasks or Notes in a window	在視窗中開啟行事曆、連絡人、任務或附註
+	“{agent}”, an AI agent, wants to: {command}	AI 代理程式「{agent}」想要：{command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft 未授予 MailCraft 存取權。如果其頁面顯示需要系統管理員核准，則須先由貴組織的系統管理員核准 MailCraft。
+	Sign-in needed	需要登入
+	{email}: the directory can't be searched: {error}	{email}：無法搜尋目錄：{error}
+	1 task	1 個任務
+	1 note	1 則便箋
+	Saved 1 attachment in {folder}	已將 1 個附件儲存到 {folder}
+	Kept for 1 day	保留 1 天
+	Kept for 1 day, or until deleted from Deleted Items	保留 1 天，或直到從「刪除的郵件」中刪除
+	1 item in 1 folder	1 個資料夾中的 1 個項目
+	{items} items in 1 folder	1 個資料夾中的 {items} 個項目
+	1 item in {folders} folders	{folders} 個資料夾中的 1 個項目
+	1 message in 1 folder ({time})	1 個資料夾中的 1 封郵件 ({time})
+	{messages} messages in 1 folder ({time})	1 個資料夾中的 {messages} 封郵件 ({time})
+	1 message in {folders} folders ({time})	{folders} 個資料夾中的 1 封郵件 ({time})
+	1 message couldn't be read	1 封郵件無法讀取
+	1 message couldn't be put back together	1 封郵件無法重新組合
+	1 message couldn't be saved	1 封郵件無法儲存
+	1 folder's list couldn't be saved (its mail is kept, unlisted)	1 個資料夾的清單無法儲存 (其郵件已保留，但未列出)
+	1 attachment couldn't be read	1 個附件無法讀取
+	1 attachment was too big to bring in	1 個附件太大，無法匯入
+	1 attachment was only a link to a file elsewhere	1 個附件只是指向別處檔案的連結
+	1 attached message couldn't be read	1 封附加的郵件無法讀取
+	1 attached message lost some of its files	1 封附加的郵件遺失了部分檔案
+	1 message was attached too deep inside others	1 封郵件在其他郵件中附加得太深
+	1 recipient had no address	1 個收件者沒有地址
+	1 message text couldn't be converted	1 封郵件的內文無法轉換
+	1 message text was in a character set MailCraft can't read	1 封郵件的內文使用了 MailCraft 無法讀取的字元集
+	1 folder couldn't be read	1 個資料夾無法讀取
+	1 folder was nested too deep	1 個資料夾巢狀過深
+	1 folder of a kind MailCraft has no place for	1 個 MailCraft 無處安放的資料夾
+	1 item in such a folder	這些資料夾中的 1 個項目
+	1 contact, calendar item, task or note couldn't be read	1 個連絡人、行事曆項目、工作或便箋無法讀取
+	1 item couldn't be used (such as an empty note)	1 個項目無法使用 (例如空白便箋)
+	1 item for another reason	1 個項目，因其他原因
+	Every minute	每分鐘
+	Every day, old mail is archived by each folder's settings.	每天依各資料夾的設定封存舊郵件。
+	Still reading 1 message…	仍在讀取 1 封郵件…
+	1 message so far	目前已處理 1 封
+	1 second after it's shown	顯示 1 秒後
+	Mail is deleted from the POP server 1 day after it's downloaded	郵件在下載 1 天後從 POP 伺服器刪除
+	Files and links come from the mail on this computer: 1 of these messages isn't downloaded.	附件和連結來自這台電腦上的郵件：其中 1 封郵件尚未下載。
+	Group of 1 person	1 人的群組
+	… and 1 more character	……還有 1 個字元
+	{done} of 1 subtask done	已完成 {done}/1 個子任務
+	1 unread	1 封未讀
+	1 overdue	1 個已逾期
+	Rules imported: {n} (1 turned off, as its account isn't on this computer)	已匯入 {n} 條規則；1 條因其帳戶不在此電腦上而關閉
+	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	已匯入類別：新增 {n} 個，變更 {changed} 個，略過 1 個（其關鍵字在此處屬於另一個類別）

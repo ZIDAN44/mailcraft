@@ -188,6 +188,7 @@ fn a_task_with_occurrences_of_its_own_is_left_as_it_is() {
     ] {
         assert!(s.run(cmd, &params).is_err(), "{cmd} {params}");
     }
+    assert!(s.task_regrouped("weekly", None, "completed").is_err(), "nor shown as taken where it's dragged");
     let t = stored(&s, &id, "weekly");
     assert_eq!((t.task.title.as_str(), t.dirty, t.list.as_str()), ("Water the plants", false, TASKS));
 }

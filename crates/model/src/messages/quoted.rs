@@ -71,6 +71,7 @@ const NAMES: &[(Field, &[&str])] = &[
             "Elküldve",
             "Gönderildi",
             "Odoslané",
+            "Poslano",
             "Trimis",
             "送信日時",
             "보낸 날짜",
@@ -98,6 +99,7 @@ const NAMES: &[(Field, &[&str])] = &[
             "Címzett",
             "Kime",
             "Komu",
+            "Za",
             "Către",
             "宛先",
             "받는 사람",
@@ -121,6 +123,7 @@ const NAMES: &[(Field, &[&str])] = &[
             "Másolatot kap",
             "Bilgi",
             "Kópia",
+            "Kopija",
             "참조",
             "抄送",
             "副本",
@@ -154,6 +157,31 @@ const NAMES: &[(Field, &[&str])] = &[
             "נושא",
         ],
     ),
+];
+
+/// The one line over the original in each language MailCraft writes it in, but English's (which
+/// other programs write too, told by its end).
+const WROTE: &[&str] = &[
+    "في {date}، كتب {name}:",
+    "Den {date} skrev {name}:",
+    "Am {date} schrieb {name}:",
+    "El {date}, {name} escribió:",
+    "Le {date}, {name} a écrit :",
+    "בתאריך {date}, מאת {name}:",
+    "Dana {date} {name} piše:",
+    "{name} ezt írta ({date}):",
+    "Il {date}, {name} ha scritto:",
+    "{date}、{name}さんが書きました：",
+    "{date}에 {name}님이 작성:",
+    "Op {date} schreef {name}:",
+    "Dnia {date} {name} pisze:",
+    "Em {date}, {name} escreveu:",
+    "Pe {date}, {name} a scris:",
+    "{date}, {name} пишет:",
+    "Dňa {date} {name} píše:",
+    "{date} tarihinde {name} şunu yazdı:",
+    "{name} 于 {date} 写道：",
+    "{name} 於 {date} 寫道：",
 ];
 
 /// The marks of direction a right-to-left line may start with before its label.
@@ -210,9 +238,26 @@ pub(crate) fn quote_starts(line: &str) -> bool {
 }
 
 /// A "… wrote:" line, which may head a quote, or be the writer's own ("Ana wrote: …").
-pub(crate) fn says_wrote(line: &str) -> bool {
-    let lower = line.trim().to_ascii_lowercase();
-    lower.ends_with("wrote:") && lower.len() < 200
+pub fn says_wrote(line: &str) -> bool {
+    let line = line.trim();
+    if line.chars().count() >= 200 {
+        return false;
+    }
+    line.to_ascii_lowercase().ends_with("wrote:") || WROTE.iter().any(|t| filled(line, t))
+}
+
+/// Whether `line` is `template` with something in place of each `{…}`.
+fn filled(line: &str, template: &str) -> bool {
+    let mut words = template.split('{').map(|p| p.split_once('}').map_or(p, |(_, after)| after));
+    let Some(mut rest) = words.next().and_then(|first| line.strip_prefix(first)) else { return false };
+    let words: Vec<&str> = words.collect();
+    for (i, word) in words.iter().enumerate() {
+        let at = if i + 1 == words.len() { rest.strip_suffix(word).map(str::len) } else { rest.find(word) };
+        // Something stands there, and a date has a figure in it.
+        let Some(at) = at.filter(|at| *at > 0) else { return false };
+        rest = rest.get(at + word.len()..).unwrap_or("");
+    }
+    line.chars().any(char::is_numeric)
 }
 
 #[cfg(test)]
@@ -235,12 +280,29 @@ mod tests {
             ["Skickat: x", "Till: x", "Kopia: x", "Ämne: x", "ämne: x"].map(|l| label(l).map(|(f, _)| f)),
             [Some(Field::Sent), Some(Field::To), Some(Field::Cc), Some(Field::Subject), Some(Field::Subject)]
         );
+        assert_eq!(
+            ["Od: x", "Poslano: x", "Za: x", "Kopija: x", "Predmet: x"].map(|l| label(l).map(|(f, _)| f)),
+            [Some(Field::From), Some(Field::Sent), Some(Field::To), Some(Field::Cc), Some(Field::Subject)],
+            "Croatian"
+        );
         assert_eq!(label("件名：Mix"), Some((Field::Subject, "件名：".len())), "a full-width colon");
         assert_eq!(label("CC: a@x"), Some((Field::Cc, 3)));
         assert_eq!(label("\u{200f}מאת: זואי"), Some((Field::From, "\u{200f}מאת:".len())), "after a direction mark");
         assert_eq!(label("Data: x"), Some((Field::Date, 5)), "Italian's Da is a word of its own");
         assert_eq!(label("An: x").map(|(f, _)| f), Some(Field::To));
         assert_eq!(label("Asunto: x").map(|(f, _)| f), Some(Field::Subject), "not Italian's A");
+    }
+
+    #[test]
+    fn the_one_line_over_a_quote() {
+        for line in
+            ["On Monday, Zoe wrote:", "Am Mi 14.10.2026 12:00 schrieb Zoe Park:", "Zoe 于 2026-10-14 12:00 写道：", "Le 14/10/2026, Zoe a écrit :"]
+        {
+            assert!(says_wrote(line), "{line}");
+        }
+        for line in ["", "Am Montag schrieb ich Zoe.", "Am schrieb :", "Den er god:", "Am 14. schrieb :"] {
+            assert!(!says_wrote(line), "{line}");
+        }
     }
 
     #[test]

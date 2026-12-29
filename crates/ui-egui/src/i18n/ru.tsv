@@ -2057,7 +2057,6 @@ count	occurrences	повторений
 	What AI agents did	Что сделали ИИ-агенты
 	{n} more waiting	Ещё ждут: {n}
 	Looked, changed nothing	Просмотрено, ничего не изменено
-	Ran	Выполнено
 	You didn't allow it	Вы не разрешили
 	Didn't run: {why}	Не выполнено: {why}
 	Let AI agents ask to run commands	Разрешить ИИ-агентам просить выполнить команды
@@ -3123,3 +3122,85 @@ count	occurrences	повторений
 	A feed you no longer follow	Канал, который вы больше не читаете
 	An address made for you alone, as a paid podcast's, is in it too.	В него попадут и адреса, созданные только для вас, например платного подкаста.
 	Its sign-in from the browser goes to {server}	Вход, выполненный в браузере, отправляется на {server}
+	Ran, you allowed it	Выполнено с вашего разрешения
+	Ran without asking you	Выполнено без вопроса
+	Kept for 30 days on this computer, without the text they wrote or read	Хранится 30 дней на этом компьютере, без текста, который они написали или прочитали
+	Since MailCraft started, {when}	С запуска MailCraft, {when}
+	{when}, with MailCraft closed	{when}, MailCraft закрыт
+	Your organisation set this account up for you.	Ваша организация настроила для вас эту учётную запись.
+	Move to another heading	Переместить под другой заголовок
+	Redo (Ctrl+Y)	Повторить (Ctrl+Y)
+	Ctrl+Z	Ctrl+Z
+	Ctrl+Y	Ctrl+Y
+	On {date}, {name} wrote:	{date}, {name} пишет:
+	One line above the original in replies	Одна строка над исходным сообщением в ответах
+	Replies say when the message was sent and who wrote it, in place of From, Sent, To and Subject.	В ответах указано, когда отправлено сообщение и кто его написал, вместо полей От, Отправлено, Кому и Тема.
+	Mark the original in replies	Отмечать исходное сообщение в ответах
+	The original has a line at its left. Press Enter in it to write between its paragraphs.	Слева от исходного сообщения проведена линия. Нажмите в нём Enter, чтобы писать между абзацами.
+	Turn off reminders	Отключить напоминания
+	Turn on reminders	Включить напоминания
+	Send a copy of every message to me	Отправлять мне копию каждого письма
+	Each message you send also goes to the address it's from, in Bcc	Каждое отправленное письмо приходит и на адрес, с которого оно отправлено, скрытой копией
+	Keep replies with the message they answer	Хранить ответы вместе с письмом, на которое они отвечают
+	A reply to a message in one of your folders goes in that folder, not in Sent Items. Replies to mail in the Inbox stay in Sent Items.	Ответ на письмо из вашей папки сохраняется в этой папке, а не в папке «Отправленные». Ответы на письма из папки «Входящие» остаются в папке «Отправленные».
+	Save draft as PDF	Сохранить черновик как PDF
+	Hide empty calendars and contacts on this computer	Скрывать пустые календари и контакты на этом компьютере
+	An account whose server keeps no calendar or contacts lists its own once something is in them, or if no account keeps them on a server.	Учётная запись, сервер которой не хранит календарь и контакты, показывает свои, когда в них что-то есть или когда ни одна учётная запись не хранит их на сервере.
+	Add an address book…	Добавить адресную книгу…
+	Copy to another account…	Копировать в другую учётную запись…
+	Copy folder to another account	Копировать папку в другую учётную запись
+	Stop copying a folder	Остановить копирование папки
+	Copy “{folder}” to	Копировать «{folder}» в
+	Copying {folder} to {account}	Копирование {folder} в {account}
+	Microsoft 365 shows mail copied there as drafts, in Outlook too.	Microsoft 365 показывает скопированные туда письма как черновики, в том числе в Outlook.
+	The folders in it are copied too, and stay here. Messages already there aren't copied twice.	Вложенные папки тоже копируются, а здесь всё остаётся. Сообщения, которые там уже есть, не копируются повторно.
+	Calendar, People, Tasks or Notes in a window	Календарь, люди, задачи или заметки в отдельном окне
+	“{agent}”, an AI agent, wants to: {command}	ИИ-агент «{agent}» хочет: {command}
+	Microsoft didn't give MailCraft access. If its page said Need admin approval, your organisation's administrator has to approve MailCraft first.	Microsoft не предоставила MailCraft доступ. Если на странице говорилось, что нужно одобрение администратора, администратор вашей организации должен сначала одобрить MailCraft.
+	Sign-in needed	Нужно войти
+	{email}: the directory can't be searched: {error}	{email}: поиск в каталоге невозможен: {error}
+	1 task	1 задача
+	1 note	1 заметка
+	Saved 1 attachment in {folder}	1 вложение сохранено в {folder}
+	Kept for 1 day	Хранится 1 дн.
+	Kept for 1 day, or until deleted from Deleted Items	Хранится 1 дн. или до удаления из папки «Удаленные»
+	1 item in 1 folder	Элементов: 1, папок: 1
+	{items} items in 1 folder	Элементов: {items}, папок: 1
+	1 item in {folders} folders	Элементов: 1, папок: {folders}
+	1 message in 1 folder ({time})	Сообщений: 1, папок: 1 ({time})
+	{messages} messages in 1 folder ({time})	Сообщений: {messages}, папок: 1 ({time})
+	1 message in {folders} folders ({time})	Сообщений: 1, папок: {folders} ({time})
+	1 message couldn't be read	Не удалось прочитать сообщения: 1
+	1 message couldn't be put back together	Не удалось собрать сообщения заново: 1
+	1 message couldn't be saved	Не удалось сохранить сообщения: 1
+	1 folder's list couldn't be saved (its mail is kept, unlisted)	Не удалось сохранить списки папок: 1 (их почта сохранена, но не показана в списке)
+	1 attachment couldn't be read	Не удалось прочитать вложения: 1
+	1 attachment was too big to bring in	Слишком большие вложения: 1
+	1 attachment was only a link to a file elsewhere	Вложения, которые были лишь ссылками на файлы в другом месте: 1
+	1 attached message couldn't be read	Не удалось прочитать вложенные сообщения: 1
+	1 attached message lost some of its files	Вложенные сообщения, потерявшие часть файлов: 1
+	1 message was attached too deep inside others	Сообщения, вложенные слишком глубоко в другие: 1
+	1 recipient had no address	Получатели без адреса: 1
+	1 message text couldn't be converted	Не удалось преобразовать текст сообщений: 1
+	1 message text was in a character set MailCraft can't read	Текст сообщений в кодировке, которую MailCraft не читает: 1
+	1 folder couldn't be read	Не удалось прочитать папки: 1
+	1 folder was nested too deep	Слишком глубоко вложенные папки: 1
+	1 folder of a kind MailCraft has no place for	Папки того вида, которому нет места в MailCraft: 1
+	1 item in such a folder	Элементы в этих папках: 1
+	1 contact, calendar item, task or note couldn't be read	Не удалось прочитать контакты, элементы календаря, задачи или заметки: 1
+	1 item couldn't be used (such as an empty note)	Непригодные элементы (например, пустая заметка): 1
+	1 item for another reason	Элементы по другим причинам: 1
+	Every minute	Каждую минуту
+	Every day, old mail is archived by each folder's settings.	Каждый день старая почта архивируется по параметрам каждой папки.
+	Still reading 1 message…	Ещё читается сообщений: 1…
+	1 message so far	Пока сообщений: 1
+	1 second after it's shown	Через 1 с после показа
+	Mail is deleted from the POP server 1 day after it's downloaded	Почта удаляется с сервера POP через 1 дн. после загрузки
+	Files and links come from the mail on this computer: 1 of these messages isn't downloaded.	Вложения и ссылки взяты из почты на этом компьютере: не загружено сообщений: 1.
+	Group of 1 person	Группа: 1 чел.
+	… and 1 more character	… и ещё 1 символ
+	{done} of 1 subtask done	Выполнено подзадач: {done} из 1
+	1 unread	Непрочитанных: 1
+	1 overdue	Просрочено: 1
+	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Импортировано правил: {n}; выключено: 1, так как его учётной записи нет на этом компьютере
+	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Категории импортированы: новых {n}, изменено {changed}, пропущено 1 (её ключевое слово здесь у другой категории)

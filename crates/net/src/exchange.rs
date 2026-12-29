@@ -2,6 +2,7 @@
 //! Microsoft Graph; mail, and calendars and contacts.
 
 pub(crate) mod answers;
+pub(crate) mod categories;
 pub mod ews;
 pub(crate) mod ews_pim;
 pub mod graph;

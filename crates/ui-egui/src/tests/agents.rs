@@ -6,6 +6,7 @@
 use super::*;
 use crate::AgentAnswer;
 
+mod asking;
 mod binding;
 mod by_hand;
 mod changed;
@@ -42,10 +43,11 @@ fn agents_wait_for_the_user_before_running_a_command() {
     let AgentAnswer::Now(Ok(view)) = a.agent_request("ui.inspect", &json!({})) else { panic!("inspected") };
     assert_eq!((&view["item"], &view["dialog"]), (&json!("Contact"), &json!(null)), "{view}");
     a.ui.item = None;
-    assert!(a.agent_may_picture().is_ok());
+    assert!(a.agent_may_picture(&json!({"agent": "painter"})).is_ok());
+    assert!(a.agents_log().any(|l| l.agent == "painter"), "whose picture it was");
     // Read only until the user lets agents ask to run commands: refused at once, nothing asked.
     let AgentAnswer::Now(Err(e)) = a.agent_request("engine.execute", &json!({"command": "view.calendar"})) else { panic!("refused") };
-    assert!(e.contains("read only") && !a.agents_asking(), "{e}");
+    assert!(e.contains("read only") && !a.agents_waiting(), "{e}");
     a.run("options.agentsRun", json!({"on": true}));
     // A command, with a dialog open: asked about beside it, the dialog left as it was.
     a.ui.dialog = Some(Dialog::new_event(&a.session, Some(NOW + 86_400)));
@@ -103,12 +105,12 @@ fn agents_wait_for_the_user_before_running_a_command() {
     a.run("options.agentsAccount", json!({"account": "sample", "on": false}));
     let AgentAnswer::Now(Ok(view)) = a.agent_request("ui.inspect", &json!({})) else { panic!("inspected") };
     assert!(view["view"].is_null() && view["listed"] == 0 && view["accounts"].as_array().is_some_and(Vec::is_empty), "{view}");
-    assert!(a.agent_may_picture().unwrap_err().contains("kept from AI agents"));
+    assert!(a.agent_may_picture(&json!({})).unwrap_err().contains("kept from AI agents"));
     a.run("options.agentsAccount", json!({"account": "sample", "on": true}));
     // Turned off: whatever waits is refused.
     let AgentAnswer::Asking(_) = a.agent_request("engine.execute", &json!({"command": "view.calendar"})) else { panic!("asked") };
     a.agents_refuse_all(crate::AGENTS_OFF);
-    assert!(!a.agents_asking() && a.agent_decisions().first().is_some_and(|(_, r)| r.is_err()));
+    assert!(!a.agents_waiting() && a.agent_decisions().first().is_some_and(|(_, r)| r.is_err()));
 }
 
 #[test]
@@ -118,6 +120,12 @@ fn what_agents_did_is_in_file_info_and_the_setting_in_options() {
     ctx.enable_accesskit();
     a.run("options.agents", json!({"on": true}));
     let _ = a.agent_request("agents.read", &json!({"tool": "find_people", "args": {"query": "zo"}}));
+    // Several messages at once are one read, whatever one of them says.
+    let AgentAnswer::Now(Ok(several)) = a.agent_request("agents.read", &json!({"tool": "read_messages", "args": {"keys": ["nonsense"]}})) else {
+        panic!("read at once")
+    };
+    assert!(several["messages"][0]["error"].is_string(), "{several}");
+    assert!(a.agents_log().any(|l| l.what == "read_messages" && l.outcome == mailcraft_engine::agents::record::Outcome::Read));
     // What the window shows is a read too, and noted as one.
     let _ = a.agent_request("ui.inspect", &json!({}));
     let _ = a.agent_request("agents.read", &json!({"tool": "no_such_tool"}));
@@ -126,10 +134,49 @@ fn what_agents_did_is_in_file_info_and_the_setting_in_options() {
         frame(&ctx, &mut a, vec![]);
     }
     let texts = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 4000.0));
-    for want in ["What AI agents did", "find_people", "inspect", "Looked, changed nothing", "no_such_tool"] {
+    for want in ["What AI agents did", "find_people", "read_messages", "inspect", "Looked, changed nothing", "no_such_tool"] {
         assert!(texts.iter().any(|t| t == want), "{want}: {texts:?}");
     }
     assert!(texts.iter().any(|t| t.starts_with("Didn't run: ")), "{texts:?}");
+    // Started again (issue #553): what they did then is there, closed until it's clicked; a start
+    // none did anything in is left out, and what's written has no text of theirs.
+    a.run("options.agentsRun", json!({"on": true}));
+    let AgentAnswer::Asking(ticket) =
+        a.agent_request("engine.execute", &json!({"command": "note.create", "params": {"account": "sample", "text": "gone fishing"}}))
+    else {
+        panic!("asked")
+    };
+    a.agent_decide(ticket, false, false);
+    let kept = serde_json::to_string(a.agents_record_changed().unwrap()).unwrap();
+    assert!(a.agents_record_changed().is_none(), "written once");
+    assert!(kept.contains("(12 characters)") && !kept.contains("fishing"), "{kept}");
+    // Too old, it goes from the disk as MailCraft starts, whatever agents do then; and what was
+    // noted with MailCraft closed has its hidden characters marked.
+    a.session.clock.now += 40 * 86_400;
+    a.agents_record_kept(serde_json::from_str(&kept).unwrap());
+    assert!(a.agents_record_changed().is_some_and(|r| r.sections.is_empty()));
+    a.session.clock.now -= 37 * 86_400;
+    let closed = json!({"sections": [{"started": NOW, "closed": true, "lines": [{"at": NOW, "what": "search_mail", "params": "{\"query\":\"a\u{202e}b\"}", "outcome": "read"}]}]});
+    a.agents_record_kept(serde_json::from_value(closed).unwrap());
+    assert!(a.agents_log().all(|l| !l.params.contains('\u{202e}')) && a.agents_log().count() == 1);
+    a.agents_record_kept(serde_json::from_str(&kept).unwrap());
+    let info = |a: &mut MailApp| {
+        frame(&ctx, a, vec![]);
+        drawn_strings(&ctx, a, egui::vec2(1280.0, 4000.0))
+    };
+    let then = crate::i18n::date(&mailcraft_engine::model::dates::when_text(NOW, &a.session.clock)).to_string();
+    let texts = info(&mut a);
+    assert!(texts.contains(&then) && !texts.iter().any(|t| t == "find_people" || t.starts_with("Since MailCraft")), "{then}: {texts:?}");
+    let _ = a.agent_request("ui.inspect", &json!({}));
+    let texts = info(&mut a);
+    assert!(texts.iter().any(|t| t.starts_with("Since MailCraft started, ")) && !texts.iter().any(|t| t == "find_people"), "{texts:?}");
+    let _tall = super::windows::layout::Dressed::new(egui::vec2(1280.0, 8000.0), "");
+    click_named(&ctx, &mut a, &then);
+    let texts = info(&mut a);
+    for want in ["find_people", r#"{"query":"zo"}"#, "note.create", "You didn't allow it"] {
+        assert!(texts.iter().any(|t| t == want), "{want}: {texts:?}");
+    }
+    drop(_tall);
     // The commands run without asking: each by its name, its id under it, and Forget (in a
     // window tall enough for the end of Options).
     let _tall = super::windows::layout::Dressed::new(egui::vec2(1280.0, 8000.0), "");
@@ -188,7 +235,7 @@ fn what_agents_asked_runs_only_as_things_are_now() {
     // Taken back by the agent: gone, unanswered, never run.
     a.run("options.agentsRun", json!({"on": true}));
     let t = asked(&mut a, "view.calendar");
-    assert!(a.agent_withdraw(t) && !a.agents_asking());
+    assert!(a.agent_withdraw(t) && !a.agents_waiting());
     a.agent_decide(t, true, false);
     assert!(a.agent_decisions().is_empty());
     assert_eq!(a.session.module, mailcraft_engine::Module::Mail);

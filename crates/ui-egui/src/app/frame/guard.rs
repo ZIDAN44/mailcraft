@@ -184,6 +184,8 @@ impl MailApp {
             log::error!("giving the main window its message back panicked too");
         }
         self.ui.dialog = None;
+        // The main window's own, a module's window having stood in for it.
+        self.main_window_back();
         self.session.notice(
             tl!("Something went wrong in the window, and what it was doing was stopped. MailCraft goes on; the log says where it happened."),
             true,

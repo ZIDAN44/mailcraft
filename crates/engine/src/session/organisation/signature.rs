@@ -14,10 +14,10 @@ use mailcraft_model::{DirectoryPerson, Signature};
 use serde_json::{Value, json};
 
 use super::*;
-use crate::policy::SignatureRule;
+use crate::policy::{DETAILS, SignatureRule};
 
-/// The person's details a signature takes, in the order File › Info asks for them.
-pub const DETAILS: [&str; 7] = ["name", "title", "department", "phone", "mobile", "office", "company"];
+mod lines;
+
 /// The longest a detail is kept.
 const DETAIL_MAX: usize = 200;
 
@@ -26,8 +26,8 @@ fn escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
-/// `template` with each `{detail}` filled from `values` (escaped for HTML when `html`). In
-/// text, a line whose details are all missing goes: no "Phone: " with nothing after it.
+/// `template` with each `{detail}` filled from `values` (escaped for HTML when `html`). A line
+/// whose details are all missing goes: no "Phone: " with nothing after it.
 pub fn fill(template: &str, values: &BTreeMap<String, String>, html: bool) -> String {
     let put = |line: &str| -> (String, bool, bool) {
         let mut out = String::with_capacity(line.len());
@@ -54,7 +54,7 @@ pub fn fill(template: &str, values: &BTreeMap<String, String>, html: bool) -> St
         (out, asked, given)
     };
     if html {
-        return put(template).0;
+        return lines::fill_html(template, put);
     }
     template
         .lines()
@@ -66,20 +66,39 @@ pub fn fill(template: &str, values: &BTreeMap<String, String>, html: bool) -> St
         .join("\n")
 }
 
+/// Whether signature `rule` takes the detail `key`.
+fn made_of(rule: &SignatureRule, key: &str) -> bool {
+    let named = format!("{{{key}}}");
+    rule.text.contains(&named) || rule.html.contains(&named)
+}
+
 impl Session {
-    /// An account's details as a signature takes them: theirs, with its own name and address
-    /// where they gave none.
-    fn details_of(c: &AccountConfig) -> BTreeMap<String, String> {
+    /// An account's details as a signature takes them: theirs, those the organisation knows
+    /// (issue #479) where they gave none, or over theirs where the signature is locked; and the
+    /// account's own name and address.
+    fn details_of(&self, c: &AccountConfig, rule: &SignatureRule) -> BTreeMap<String, String> {
         let mut d = c.details.clone();
+        for (k, v) in &self.organisation.top.details {
+            if rule.locked || !d.contains_key(k) {
+                d.insert(k.clone(), v.clone());
+            }
+        }
         d.entry("name".into()).or_insert_with(|| c.name.clone());
         d.insert("email".into(), c.email.clone());
         d
     }
 
+    /// What the organisation says of the person for the signature of `c`'s account: `key` of
+    /// [`DETAILS`], and whether theirs can't take its place.
+    pub fn org_detail(&self, c: &AccountConfig, key: &str) -> Option<(&str, bool)> {
+        let locked = self.organisation.signature_for(&c.email)?.locked;
+        self.organisation.top.details.get(key).map(|v| (v.as_str(), locked))
+    }
+
     /// The organisation's signature for account `c`, filled in, and its rule.
     pub fn org_signature(&self, c: &AccountConfig) -> Option<(Signature, SignatureRule)> {
         let rule = self.organisation.signature_for(&c.email)?.clone();
-        let details = Self::details_of(c);
+        let details = self.details_of(c, &rule);
         let text = fill(&rule.text, &details, false);
         let html = fill(&rule.html, &details, true);
         let mut v = json!({"signature": text});
@@ -101,7 +120,12 @@ impl Session {
         let Some((sig, rule)) = self.org_signature(c) else { return false };
         // Its template is what's kept, not its filled-in text: an unlocked one the person
         // changed or removed stays so when their details or name change.
-        let made = format!("{}\n{}", rule.text, rule.html);
+        // The organisation's own details it names are part of what it gives: another title, and it's
+        // put in again.
+        let mut made = format!("{}\n{}", rule.text, rule.html);
+        for (k, v) in self.organisation.top.details.iter().filter(|(k, _)| made_of(&rule, k)) {
+            made.push_str(&format!("\n{k}={v}"));
+        }
         let there = c.signature_named(&rule.name).cloned();
         let due = rule.locked && there.as_ref() != Some(&sig) || !rule.locked && c.org_signature != made;
         let refill = !rule.locked
@@ -203,7 +227,8 @@ impl Session {
         let mut changed = false;
         let said = [&me.name, &me.title, &me.department, &me.phone, &me.mobile, &me.office, &me.company];
         for (key, v) in DETAILS.into_iter().zip(said) {
-            if !v.trim().is_empty() && !c.details.contains_key(key) {
+            // The organisation's own go before a directory's.
+            if !v.trim().is_empty() && !c.details.contains_key(key) && !self.organisation.top.details.contains_key(key) {
                 c.details.insert(key.into(), v.trim().chars().filter(|ch| !ch.is_control()).take(DETAIL_MAX).collect());
                 changed = true;
             }
@@ -226,13 +251,11 @@ impl Session {
         for a in self.accounts.iter().filter(|a| matches!(a.status, SyncStatus::Online { .. })) {
             let c = &a.config;
             let Some(rule) = self.organisation.signature_for(&c.email) else { continue };
-            if directory.contains(&c.id) && !c.details.contains_key("title") {
+            let given = &self.organisation.top.details;
+            if directory.contains(&c.id) && !c.details.contains_key("title") && !given.contains_key("title") {
                 asks.push((c.id.clone(), c.email.clone()));
             }
-            let missing = |key: &str| {
-                let named = format!("{{{key}}}");
-                !c.details.contains_key(key) && (rule.text.contains(&named) || rule.html.contains(&named))
-            };
+            let missing = |key: &str| !c.details.contains_key(key) && !given.contains_key(key) && made_of(rule, key);
             if DETAILS.into_iter().any(missing) {
                 asks.extend(ldap.iter().map(|d| (d.clone(), c.email.clone())));
             }

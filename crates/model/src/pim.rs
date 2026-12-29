@@ -311,6 +311,15 @@ pub struct Pim {
     pub calendars: Vec<CalendarInfo>,
     #[serde(default)]
     pub events: Vec<StoredEvent>,
+    /// Other copies of `events`, in others of the server's calendars (a holiday list put in two,
+    /// issue #569): shown in theirs, and no more; what's done to the event is done to the copy
+    /// in `events`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub twins: Vec<StoredEvent>,
+    /// The calendars were read since `twins` came in: before, those copies weren't kept, and a
+    /// calendar that hasn't changed isn't read again.
+    #[serde(default)]
+    pub twins_read: bool,
     #[serde(default)]
     pub books: Vec<BookInfo>,
     #[serde(default)]
@@ -572,6 +581,10 @@ pub struct DavSync {
     /// when it names none; `None`: not asked this time, what was known stays.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_calendar: Option<String>,
+    /// The calendar that's the user's before any other, the server's own ones among them
+    /// (Google's, issue #546): a meeting in it and in others under one uid is this one's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own_calendar: Option<String>,
     /// Asking for it failed: what was known is forgotten, so it's asked again at the next sync,
     /// though the calendars are the same then (they changed this time, or it was never known).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
