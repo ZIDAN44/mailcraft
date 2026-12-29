@@ -482,15 +482,19 @@ fn apply_css(n: &mut Node, sheet: &crate::css::Sheet, chain: &mut Vec<crate::css
     }
     for k in &mut n.kids {
         let Kid::El(kid) = k else { continue };
-        // A row written right in its table is in a `<tbody>` to a selector, as in a browser.
-        let grouped = kid.tag == "tr" && n.tag == "table";
-        if grouped {
-            chain.push(crate::css::El { tag: "tbody".into(), ..Default::default() });
-        }
+        // What's around it to a selector and isn't written, as in a browser: a row right in its
+        // table is in a `<tbody>`.
+        let implied: &[&str] = match (n.tag.as_str(), kid.tag.as_str()) {
+            ("table", "tr") => &["tbody"],
+            (parent, tag) if sheet.reads_all() => unwritten(parent, tag),
+            _ => &[],
+        };
+        chain.extend(implied.iter().map(|tag| crate::css::El { tag: (*tag).into(), ..Default::default() }));
         chain.push(crate::css::El {
             tag: kid.tag.clone(),
             id: kid.attr("id").map(str::to_string),
             classes: kid.attr("class").map(|c| c.split_whitespace().take(16).map(str::to_string).collect()).unwrap_or_default(),
+            met: sheet.met(|name| kid.attr(name)),
         });
         if !sheet.is_empty() {
             let matched = sheet.matching(chain);
@@ -503,7 +507,7 @@ fn apply_css(n: &mut Node, sheet: &crate::css::Sheet, chain: &mut Vec<crate::css
                 for d in matched.iter().filter(|d| !d.important) {
                     set(&d.prop, &d.value, &mut style);
                 }
-                for d in crate::css::declarations(kid.attr("style").unwrap_or("")) {
+                for d in sheet.own(kid.attr("style").unwrap_or("")) {
                     set(&d.prop, &d.value, &mut style);
                 }
                 for d in matched.iter().filter(|d| d.important) {
@@ -518,10 +522,19 @@ fn apply_css(n: &mut Node, sheet: &crate::css::Sheet, chain: &mut Vec<crate::css
             }
         }
         apply_css(kid, sheet, chain, depth + 1);
-        chain.pop();
-        if grouped {
-            chain.pop();
-        }
+        chain.truncate(chain.len().saturating_sub(1 + implied.len()));
+    }
+}
+
+/// The page's own elements around a `tag` right in `parent`, where a message leaves them out:
+/// `body .note` is for a message with no `<body>` too.
+fn unwritten(parent: &str, tag: &str) -> &'static [&'static str] {
+    match (parent, tag) {
+        ("#root", "html") | ("html", "head" | "body") => &[],
+        ("#root", "head" | "body") => &["html"],
+        ("#root", _) => &["html", "body"],
+        ("html", _) => &["body"],
+        _ => &[],
     }
 }
 

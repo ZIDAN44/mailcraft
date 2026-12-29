@@ -13,6 +13,10 @@ use std::collections::HashMap;
 
 use mailcraft_model::work::scanned;
 
+mod seen;
+pub(crate) use seen::Hides;
+pub(crate) use seen::declarations as declarations_read;
+
 /// CSS read at most, in bytes.
 const MAX_CSS: usize = 256 * 1024;
 /// Rules kept at most.
@@ -28,6 +32,8 @@ struct Compound {
     classes: Vec<String>,
     /// Right inside the part before it (`a > b`), not only somewhere in it.
     child: bool,
+    /// Conditions on its attributes, by their place in the sheet's.
+    conditions: Vec<usize>,
 }
 
 #[derive(Clone, Debug)]
@@ -54,6 +60,8 @@ pub(crate) struct El {
     pub tag: String,
     pub id: Option<String>,
     pub classes: Vec<String>,
+    /// Which of the sheet's conditions its attributes meet ([`Sheet::met`]).
+    pub met: Vec<usize>,
 }
 
 /// The rules of a message's style sheets, indexed by what their last part needs.
@@ -64,6 +72,12 @@ pub(crate) struct Sheet {
     by_class: HashMap<String, Vec<usize>>,
     by_tag: HashMap<String, Vec<usize>>,
     any: Vec<usize>,
+    /// Read as [`Sheet::parse_all`] does, and whether declarations could hide something.
+    all: Option<Hides>,
+    /// What its rules ask of an element's attributes: only as [`Sheet::parse_all`] reads.
+    conditions: Vec<seen::Condition>,
+    /// What each rule not read that could hide something needs a message to have.
+    unread: Vec<seen::Needs>,
 }
 
 /// `text` without `/* … */` comments.
@@ -83,29 +97,28 @@ fn without_comments(text: &str) -> String {
 
 /// A declaration block's declarations (`color: red; font-size: 12px !important`).
 pub(crate) fn declarations(block: &str) -> Vec<Decl> {
-    block
-        .split(';')
-        .filter_map(|d| {
-            let (k, v) = d.split_once(':')?;
-            let prop = k.trim().to_ascii_lowercase();
-            if prop.is_empty() || !prop.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
-                return None;
-            }
-            let v = v.trim();
-            let lower = v.to_ascii_lowercase();
-            // `!important`, a space after the `!` or not (`! important`, as CSS reads it too).
-            let bang = lower.rfind('!').filter(|i| lower.get(i + 1..).is_some_and(|r| r.trim() == "important"));
-            let (value, important) = match bang {
-                Some(i) => (v.get(..i).unwrap_or(v).trim(), true),
-                None => (v, false),
-            };
-            // Nothing that could close the attribute it goes into, or run.
-            if value.is_empty() || value.contains(['"', '<', '>', '{', '}']) || lower.contains("expression(") || lower.contains("javascript:") {
-                return None;
-            }
-            Some(Decl { prop, value: value.to_string(), important })
-        })
-        .collect()
+    block.split(';').filter_map(|d| d.split_once(':').and_then(|(k, v)| declaration(k, v))).collect()
+}
+
+/// One of them, `None` when it isn't one to use.
+fn declaration(prop: &str, value: &str) -> Option<Decl> {
+    let prop = prop.trim().to_ascii_lowercase();
+    if prop.is_empty() || !prop.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+        return None;
+    }
+    let v = value.trim();
+    let lower = v.to_ascii_lowercase();
+    // `!important`, a space after the `!` or not (`! important`, as CSS reads it too).
+    let bang = lower.rfind('!').filter(|i| lower.get(i + 1..).is_some_and(|r| r.trim() == "important"));
+    let (value, important) = match bang {
+        Some(i) => (v.get(..i).unwrap_or(v).trim(), true),
+        None => (v, false),
+    };
+    // Nothing that could close the attribute it goes into, or run.
+    if value.is_empty() || value.contains(['"', '<', '>', '{', '}']) || lower.contains("expression(") || lower.contains("javascript:") {
+        return None;
+    }
+    Some(Decl { prop, value: value.to_string(), important })
 }
 
 /// The value `decls` (a style's, [`declarations`]) give `prop` (lower case), as CSS picks it: the
@@ -127,8 +140,9 @@ pub(crate) fn hex(c: [u8; 3]) -> String {
     format!("#{r:02x}{g:02x}{b:02x}")
 }
 
-/// One selector (`table.report td`), or `None` when it uses what isn't supported.
-fn selector(text: &str) -> Option<Vec<Compound>> {
+/// One selector (`table.report td`), or `None` when it uses what isn't supported. `named`: what
+/// a character stands for, past itself ([`Sheet::selector_all`]).
+fn selector(text: &str, named: impl Fn(char) -> Option<seen::Named>) -> Option<Vec<Compound>> {
     let text = text.trim();
     if text.is_empty() || text.contains([':', '[', '+', '~', '(', '\\', '"', '\'']) {
         return None;
@@ -163,6 +177,17 @@ fn selector(text: &str) -> Option<Vec<Compound>> {
             Some(())
         };
         for ch in word.chars() {
+            match named(ch) {
+                Some(seen::Named::Condition(n)) => {
+                    c.conditions.push(n);
+                    continue;
+                }
+                Some(seen::Named::Char(ch)) => {
+                    piece.push(ch);
+                    continue;
+                }
+                None => {}
+            }
             match ch {
                 '.' | '#' => {
                     flush(kind, &mut piece, &mut c)?;
@@ -183,6 +208,7 @@ impl Compound {
         self.tag.as_deref().is_none_or(|t| e.tag.eq_ignore_ascii_case(t))
             && self.id.as_deref().is_none_or(|id| e.id.as_deref().is_some_and(|x| x.eq_ignore_ascii_case(id)))
             && self.classes.iter().all(|c| e.classes.iter().any(|x| x.eq_ignore_ascii_case(c)))
+            && self.conditions.iter().all(|c| e.met.contains(c))
     }
 }
 
@@ -235,15 +261,23 @@ fn wide_screen(head: &str) -> bool {
 impl Sheet {
     /// The rules in a message's style sheets (their text, one after another).
     pub(crate) fn parse(css: &str) -> Sheet {
+        Sheet::parsed(css, None)
+    }
+
+    fn parsed(css: &str, all: Option<Hides>) -> Sheet {
+        let whole = css.len();
         // Cut at a character's edge at or before the cap (cut inside one, all of it was lost).
         let mut end = css.len().min(MAX_CSS);
         while !css.is_char_boundary(end) {
             end = end.saturating_sub(1);
         }
         let css = css.get(..end).unwrap_or("");
-        let css = without_comments(css).replace("<!--", " ").replace("-->", " ");
-        let mut sheet = Sheet::default();
+        let css = if all.is_some() { seen::without_comments(css) } else { without_comments(css) }.replace("<!--", " ").replace("-->", " ");
+        let mut sheet = Sheet { all, ..Sheet::default() };
         sheet.read(&css, 0);
+        if whole > end || sheet.rules.len() >= MAX_RULES {
+            sheet.leave_rest();
+        }
         sheet
     }
 
@@ -279,7 +313,10 @@ impl Sheet {
                     _ => {}
                 }
             }
-            let Some(close) = scanned(block, close).map(|i| open + i) else { break };
+            let Some(close) = scanned(block, close).map(|i| open + i) else {
+                self.leave_rest();
+                break;
+            };
             let body = rest.get(open + 1..close).unwrap_or("");
             rest = rest.get(close + 1..).unwrap_or("");
             if head.starts_with('@') && nested < 2 && wide_screen(head) {
@@ -287,18 +324,24 @@ impl Sheet {
                 continue;
             }
             if head.starts_with('@') || body.contains('{') {
+                self.leave_block(head, body);
                 continue;
             }
-            let decls = declarations(body);
+            let decls = if self.all.is_some() { seen::declarations(body) } else { declarations(body) };
             if decls.is_empty() {
                 continue;
             }
+            let hides = self.all.is_some_and(|hides| hides(&decls));
             for sel in head.split(',') {
-                let Some(parts) = selector(sel) else { continue };
+                let parts = if self.all.is_some() { self.selector_all(sel) } else { selector(sel, |_| None) };
+                let Some(parts) = parts else {
+                    self.leave_rule(sel, hides);
+                    continue;
+                };
                 let specificity = parts.iter().fold((0u16, 0u16, 0u16), |(a, b, c), p| {
                     (
                         a.saturating_add(u16::from(p.id.is_some())),
-                        b.saturating_add(u16::try_from(p.classes.len()).unwrap_or(u16::MAX)),
+                        b.saturating_add(u16::try_from(p.classes.len() + p.conditions.len()).unwrap_or(u16::MAX)),
                         c.saturating_add(u16::from(p.tag.is_some())),
                     )
                 });
@@ -377,7 +420,7 @@ mod tests {
     use super::*;
 
     fn el(tag: &str, classes: &[&str]) -> El {
-        El { tag: tag.into(), id: None, classes: classes.iter().map(|c| c.to_string()).collect() }
+        El { tag: tag.into(), classes: classes.iter().map(|c| c.to_string()).collect(), ..El::default() }
     }
 
     fn props(sheet: &Sheet, chain: &[El]) -> Vec<String> {
@@ -435,7 +478,7 @@ mod tests {
         assert_eq!(props(&sheet, &[el("table", &[]), el("td", &["title"])]), ["color:#111", "background-color:#888", "color:#fff", "font-size:20px"]);
         assert_eq!(props(&sheet, &[el("table", &["report"]), el("tr", &[]), el("td", &["odd"])]), ["color:#111", "background-color:#f0f0f0"]);
         assert_eq!(props(&sheet, &[el("table", &[]), el("td", &["odd"])]), ["color:#111"], "not inside a .report table");
-        assert_eq!(props(&sheet, &[El { tag: "div".into(), id: Some("TOP".into()), classes: vec![] }]), ["color:red"]);
+        assert_eq!(props(&sheet, &[El { tag: "div".into(), id: Some("TOP".into()), ..El::default() }]), ["color:red"]);
         assert_eq!(props(&sheet, &[el("div", &["dark"]), el("p", &[])]), ["color:white"]);
         assert!(props(&sheet, &[el("div", &["dark"]), el("div", &[]), el("p", &[])]).is_empty(), "a child, not any descendant");
         assert!(props(&sheet, &[el("a", &[])]).is_empty(), "pseudo-classes and @media are left out");
@@ -520,7 +563,7 @@ mod tests {
         }
         let many = ".c{color:red}".repeat(10_000);
         assert_eq!(Sheet::parse(&many).rules.len(), MAX_RULES);
-        assert!(selector(&"a ".repeat(20)).is_none(), "too long a selector");
+        assert!(selector(&"a ".repeat(20), |_| None).is_none(), "too long a selector");
         assert_eq!(declarations("color: red !important; x"), vec![Decl { prop: "color".into(), value: "red".into(), important: true }]);
     }
 }

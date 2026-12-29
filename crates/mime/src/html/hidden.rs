@@ -173,6 +173,13 @@ fn declared(decls: &[crate::css::Decl], prop: &str) -> Option<String> {
     crate::css::pick(decls, prop).map(|v| v.to_ascii_lowercase().split_whitespace().collect())
 }
 
+/// The declarations of an opening tag's `style`, its references read as a browser reads them
+/// (`&#100;isplay:none`).
+fn style_of(tag: &str) -> Vec<crate::css::Decl> {
+    let Some(style) = crate::html::tag_attr(tag, "style") else { return Vec::new() };
+    crate::css::declarations_read(&crate::html::decode_refs(style, crate::html::Refs::Value))
+}
+
 /// Whether an opening tag's element hides all it holds (`mso_hide`: hidden from Outlook counts).
 fn hides(tag: &str, name: &str, mso_hide: bool) -> bool {
     // `hidden` as an attribute of its own: looked for with the quoted values left out.
@@ -187,22 +194,63 @@ fn hides(tag: &str, name: &str, mso_hide: bool) -> bool {
         }
     }
     let bare_hidden = names.split(|c: char| c.is_whitespace() || c == '/').skip(1).any(|a| a == "hidden" || a.starts_with("hidden="));
-    let Some(style) = crate::html::tag_attr(tag, "style") else { return bare_hidden };
-    let decls = crate::css::declarations(style);
+    let decls = style_of(tag);
     let value = |prop: &str| declared(&decls, prop);
+    if name == "img" && dot(tag, value) {
+        return true;
+    }
     let display = value("display");
     // `hidden` is a `display: none` any other takes the place of.
     display.as_deref().map_or(bare_hidden, |v| v == "none")
-        || (mso_hide && crate::html::mso_hidden(style))
-        || value("opacity").and_then(|v| v.trim_end_matches('%').parse::<f32>().ok()).is_some_and(|n| n < 0.05)
+        || (mso_hide && value("mso-hide").is_some_and(|v| v == "all"))
+        || faint(value)
         || off_page(value)
         || (value("overflow").is_some_and(|v| v == "hidden") && no_room(name, display.is_some(), value))
 }
 
+/// Whether declarations could hide the words of what they're for, by themselves or with others: in
+/// a rule that isn't read ([`crate::css::Sheet::unsure`]).
+pub(crate) fn could_hide(decls: &[crate::css::Decl]) -> bool {
+    let value = |prop: &str| declared(decls, prop);
+    let is = |prop: &str, those: &[&str]| value(prop).is_some_and(|v| those.contains(&v.as_str()));
+    is("display", &["none"])
+        || is("visibility", &["hidden", "collapse"])
+        || is("mso-hide", &["all"])
+        || faint(value)
+        || tiny(decls) == Some(true)
+        || ["text-indent", "left", "top"].iter().any(|p| far(p, value))
+        || ["height", "max-height", "width", "max-width"]
+            .iter()
+            .any(|p| value(p).is_some_and(|v| v == "0%" || crate::layout::length_px(&v).is_some_and(|n| n < 2.0)))
+}
+
+/// Whether an element is see-through.
+fn faint(value: impl Fn(&str) -> Option<String>) -> bool {
+    let share = |v: String| match v.strip_suffix('%') {
+        Some(share) => share.parse::<f32>().ok().map(|n| n / 100.0),
+        None => v.parse::<f32>().ok(),
+    };
+    value("opacity").and_then(share).is_some_and(|n| n < 0.05)
+}
+
+/// Whether a picture is too small to see (what counts who opened a message), by its style's size,
+/// or its attributes' where that sets none.
+fn dot(tag: &str, value: impl Fn(&str) -> Option<String>) -> bool {
+    let least = |v: &str| crate::layout::length_px(v).is_some_and(|n| n <= 2.0);
+    let own =
+        |side: &str| crate::html::tag_attr(tag, side).is_some_and(|v| v.trim().trim_end_matches("px").trim().parse::<f32>().is_ok_and(|n| n <= 2.0));
+    let tiny = |side: &str| value(&format!("max-{side}")).is_some_and(|v| least(&v)) || value(side).map_or_else(|| own(side), |v| least(&v));
+    tiny("width") && tiny("height")
+}
+
 /// Whether an element's own place puts its text off the page: `left: -9999px`.
 fn off_page(value: impl Fn(&str) -> Option<String>) -> bool {
-    let far = |prop: &str| value(prop).and_then(|v| crate::layout::length_px(v.strip_prefix('-')?)).is_some_and(|px| px >= OFF_PAGE);
-    far("text-indent") || (value("position").is_some_and(|v| v != "static") && (far("left") || far("top")))
+    far("text-indent", &value) || (value("position").is_some_and(|v| v != "static") && (far("left", &value) || far("top", &value)))
+}
+
+/// Whether `prop` moves text as far left or up as off the page.
+fn far(prop: &str, value: impl Fn(&str) -> Option<String>) -> bool {
+    value(prop).and_then(|v| crate::layout::length_px(v.strip_prefix('-')?)).is_some_and(|px| px >= OFF_PAGE)
 }
 
 /// Whether an element's own size leaves its text no room (its overflow hidden): under two pixels
@@ -236,8 +284,7 @@ fn no_room(name: &str, displayed: bool, value: impl Fn(&str) -> Option<String>) 
 /// Whether an opening tag's own `visibility` hides what it holds or shows it; `None` when it says
 /// nothing of it.
 fn invisible(tag: &str) -> Option<bool> {
-    let decls = crate::css::declarations(crate::html::tag_attr(tag, "style")?);
-    match declared(&decls, "visibility")?.as_str() {
+    match declared(&style_of(tag), "visibility")?.as_str() {
         "hidden" | "collapse" => Some(true),
         "visible" | "initial" => Some(false),
         _ => None,
@@ -247,7 +294,15 @@ fn invisible(tag: &str) -> Option<bool> {
 /// Whether an opening tag's own `font-size` makes its text too small to see; `None` when it sets
 /// none it can be told from.
 fn tiny_text(tag: &str) -> Option<bool> {
-    let v = crate::css::style_value(crate::html::tag_attr(tag, "style")?, "font-size")?.to_ascii_lowercase();
+    tiny(&style_of(tag))
+}
+
+/// [`tiny_text`], of its declarations.
+fn tiny(decls: &[crate::css::Decl]) -> Option<bool> {
+    // The size in `font: 0/0 a`, when there's no other.
+    let short =
+        || crate::css::pick(decls, "font")?.split_whitespace().find(|w| w.starts_with(|c: char| c.is_ascii_digit() || c == '.'))?.split('/').next();
+    let v = crate::css::pick(decls, "font-size").or_else(short)?.to_ascii_lowercase();
     let v = v.trim();
     if v.trim_end_matches(|c: char| c.is_ascii_alphabetic() || c == '%').parse::<f32>().is_ok_and(|n| n <= 0.0) {
         return Some(true);

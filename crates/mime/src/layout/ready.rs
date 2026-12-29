@@ -14,6 +14,7 @@
 //! out (found in review: a megabyte table with it anywhere took twice as long to read).
 
 use std::borrow::Cow;
+use std::collections::HashSet;
 
 use super::*;
 use crate::html::OutlookCopy;
@@ -64,8 +65,10 @@ pub(crate) struct Seen {
     pub(crate) sure: bool,
 }
 
-/// What can hide text, in a style or as an attribute: with none of it, all of a message is seen.
-const HIDERS: &[&str] = &["hidden", "display", "visibility", "opacity", "font-size", "mso-hide"];
+/// What can hide text: a style sheet or an element's `style`, whatever they say (they can be
+/// written so that no property's name is in them: `&#100;isplay:none`), an attribute, or a
+/// picture's size. With none of it, all is seen.
+const HIDERS: &[&str] = &["style", "hidden", "<img"];
 
 /// The message as [`ready`] reads its text, without the text it hides from its reader (issue
 /// #255), whatever hides it: a style sheet's rule as an element's own style.
@@ -89,7 +92,7 @@ fn read_seen(html: &str, outlook: Option<&OutlookCopy>, hide: bool) -> Option<Se
     let (outlooks, nests, own) = outlook.map_or((false, false, false), |c| (c.tables, c.nests, c.own));
     let lower = html.to_ascii_lowercase();
     let styles = sets_styles(&lower);
-    if !(styles || outlooks || nests || HIDERS.iter().any(|h| lower.contains(h))) {
+    if !(outlooks || nests || HIDERS.iter().any(|h| lower.contains(h))) {
         return Some(Seen { text: as_it_came(html), hidden: 0, sure: true });
     }
     let long = |s: &str| s.len() > crate::WRITTEN_MAX && s.chars().count() > crate::WRITTEN_MAX;
@@ -101,10 +104,15 @@ fn read_seen(html: &str, outlook: Option<&OutlookCopy>, hide: bool) -> Option<Se
         if copy && tables_nested(&root) > MAX_COPY_TABLES {
             return None;
         }
+        let mut sure = true;
         if styles {
             let mut text = String::new();
             style_text(&root, &mut text, 0);
-            apply_css(&mut root, &crate::css::Sheet::parse(&text), &mut Vec::new(), 0);
+            let sheet = crate::css::Sheet::parse_all(&text, crate::html::hidden::could_hide);
+            let mut names = HashSet::new();
+            each_name(&root, &mut names, 0);
+            sure = !sheet.unsure(&names);
+            apply_css(&mut root, &sheet, &mut Vec::new(), 0);
         }
         let mut out = String::with_capacity(html.len() + html.len() / 4);
         write_as(&Kid::El(root), &mut out, How { leave_hidden: hide && own, styles: true, ..How::text(outlooks) });
@@ -112,9 +120,24 @@ fn read_seen(html: &str, outlook: Option<&OutlookCopy>, hide: bool) -> Option<Se
             return None;
         }
         let (text, hidden) = crate::html::hidden::without_hidden(&out, hide && !own);
-        Some(Seen { text, hidden, sure: true })
+        Some(Seen { text, hidden, sure })
     });
     done.ok().flatten()
+}
+
+/// The tags, `.class`es and `#id`s of the elements under `n`, in lower case.
+fn each_name(n: &Node, names: &mut HashSet<String>, depth: usize) {
+    if depth > MAX_OPEN {
+        return;
+    }
+    names.insert(n.tag.to_ascii_lowercase());
+    names.extend(n.attr("id").map(|id| format!("#{}", id.to_ascii_lowercase())));
+    names.extend(n.attr("class").unwrap_or("").split_whitespace().map(|c| format!(".{}", c.to_ascii_lowercase())));
+    for k in &n.kids {
+        if let Kid::El(kid) = k {
+            each_name(kid, names, depth + 1);
+        }
+    }
 }
 
 /// `html` to show as it came, read without its tree: without the marks a size is given with,
