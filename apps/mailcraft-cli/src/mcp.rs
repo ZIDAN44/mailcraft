@@ -26,6 +26,7 @@ use mailcraft_engine::store::Store;
 use mailcraft_engine::{Prefs, Session};
 use serde_json::{Value, json};
 
+use ahead::{Ahead, Client};
 use client::{AgentName, Hears};
 
 const INFO: Info = Info { name: "mailcraft", title: "MailCraft", version: env!("CARGO_PKG_VERSION"), max_line: 4 << 20 };
@@ -33,6 +34,8 @@ const INFO: Info = Info { name: "mailcraft", title: "MailCraft", version: env!("
 /// How long a command waits for the user's answer in the window: a minute past the ten minutes
 /// the window waits for it, so the window's own answer (refused, unanswered) comes back.
 const ANSWER_WAIT: Duration = Duration::from_secs(660);
+/// How often the window is asked for a command's answer meanwhile, and the client looked at.
+const ANSWER_POLL: Duration = Duration::from_millis(250);
 /// How long one reading goes on here: then it ends with what it has, and says what it left. An
 /// agent waits a minute or so for an answer.
 const READ_FOR: Duration = Duration::from_secs(20);
@@ -45,6 +48,11 @@ const OPEN_POLL: Duration = Duration::from_millis(100);
 /// Said when MailCraft's settings don't let agents in.
 const NOT_LET_IN: &str =
     "MailCraft doesn't let AI agents in: the user turns that on in MailCraft, File › Options › AI agents › Let AI agents use MailCraft";
+
+/// Said when the window went away with a call.
+const STOPPED: &str = "MailCraft stopped answering during this call (it closed, or AI agents were turned off), after running it or not: look before trying a change again";
+/// Said when the client no longer waited for a command: to no one, as a rule.
+const TAKEN_BACK: &str = "the call was cancelled before the user answered: the question was taken back";
 
 fn app() -> craft_control::auth::App {
     craft_control::auth::App {
@@ -106,11 +114,20 @@ struct MailTools {
     organisation: mailcraft_engine::policy::Organisation,
     /// The name the client gave itself as it connected ([`Hears`]).
     agent: AgentName,
+    /// Whether it still waits for the call that's on ([`Ahead`]).
+    client: Client,
 }
 
 impl MailTools {
     fn new(root: PathBuf, files: PathBuf) -> MailTools {
-        MailTools { root, files, window: None, organisation: mailcraft_engine::policy::Organisation::default(), agent: AgentName::default() }
+        MailTools {
+            root,
+            files,
+            window: None,
+            organisation: mailcraft_engine::policy::Organisation::default(),
+            agent: AgentName::default(),
+            client: Client::default(),
+        }
     }
 
     /// The MailCraft that has this data folder open and lets agents in now, if one does: its
@@ -122,11 +139,40 @@ impl MailTools {
         };
         let key = (w.port, w.token.clone(), w.pid);
         if self.window.as_ref().is_none_or(|l| l.key != key) {
-            let mut connection = Connection::new(app(), &w.addr(), Some(&w.token)).with_document("mailbox");
-            connection.set_waits(Waits { pending: ANSWER_WAIT, ..Waits::default() });
+            let connection = Connection::new(app(), &w.addr(), Some(&w.token)).with_document("mailbox");
             self.window = Some(WindowLink { key, connection });
         }
         Ok(self.window.as_mut().map(|l| &mut l.connection))
+    }
+
+    /// Run a command in the open window, which asks the user first. A client that takes its call
+    /// back, or closes, while they're asked has the question taken back too.
+    fn run_in_window(c: &mut Connection, params: Value, client: &Client) -> Result<Value, String> {
+        if client.cancelled() {
+            return Err(TAKEN_BACK.into());
+        }
+        c.set_waits(Waits { pending: Duration::ZERO, settle: ANSWER_POLL, poll: ANSWER_POLL });
+        let began = Instant::now();
+        let mut said = Self::ask_window(c, "engine.execute", params);
+        while c.has_outstanding() {
+            if client.gone() {
+                let done = c.cancel(json!({})).ok().and_then(|r| r.get("reply").cloned());
+                c.disconnect();
+                // Answered just then: its answer.
+                return done.map_or_else(|| Err(TAKEN_BACK.into()), |r| c.outcome(&r).map_err(|e| e.message().to_string()));
+            }
+            if began.elapsed() >= ANSWER_WAIT {
+                return said;
+            }
+            let mut asked = c.pending();
+            if asked.get("done").and_then(Value::as_bool) == Some(true) {
+                return c.outcome(&asked["reply"].take()).map_err(|e| e.message().to_string());
+            }
+            if !c.has_outstanding() {
+                said = Err(STOPPED.into());
+            }
+        }
+        said
     }
 
     /// Ask the open window `method` with `params`.
@@ -142,7 +188,7 @@ impl MailTools {
         c.call(request).map_err(|e| match e {
             // The library's own words name a way of starting a Craft app that MailCraft doesn't have.
             CallError::NotRunning(_) => "MailCraft closed, or stopped letting AI agents in, before this call: nothing ran".into(),
-            CallError::Lost(_) => "MailCraft stopped answering during this call (it closed, or AI agents were turned off), after running it or not: look before trying a change again".into(),
+            CallError::Lost(_) => STOPPED.into(),
             other => other.message().to_string(),
         })
     }
@@ -209,16 +255,18 @@ impl MailTools {
     fn run(&mut self, name: &str, args: &Value) -> Result<Value, String> {
         let text = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
         let agent = self.agent.borrow().clone();
+        let client = self.client.clone();
         let Some(w) = self.find_window()? else {
             if WINDOW_TOOLS.contains(&name) {
                 return Err(format!("{name} needs MailCraft's window: open MailCraft and let AI agents in there (File › Options › AI agents)"));
             }
             return self.here(name, args);
         };
+        w.set_waits(Waits { pending: ANSWER_WAIT, ..Waits::default() });
         match name {
             "execute_command" => {
                 let params = args.get("params").cloned().unwrap_or_else(|| json!({}));
-                Self::ask_window(w, "engine.execute", json!({"command": text("command"), "params": params, "agent": agent}))
+                Self::run_in_window(w, json!({"command": text("command"), "params": params, "agent": agent}), &client)
             }
             "list_commands" => {
                 Self::ask_window(w, "engine.commands", json!({"search": text("search"), "offset": args.get("offset"), "agent": agent}))
@@ -297,15 +345,17 @@ impl Tools for MailTools {
 pub(crate) fn serve(root: PathBuf, files: PathBuf) -> Result<(), String> {
     let mut tools = MailTools::new(root, files);
     tools.organisation = crate::organisation();
-    let agent = tools.agent.clone();
+    let (agent, client) = (tools.agent.clone(), tools.client.clone());
     let mut server = Server::new(INFO, tools);
-    let stdin = Hears::new(std::io::stdin().lock(), agent);
+    let ahead = Ahead::of(std::io::stdin(), client.clone()).map_err(|e| e.to_string())?;
+    let stdin = Hears::new(ahead, agent, client);
     let stdout = std::io::stdout();
     let served = server.serve(stdin, stdout.lock());
     let _ = std::io::stdout().flush();
     served.map_err(|e| e.to_string())
 }
 
+mod ahead;
 mod client;
 #[cfg(test)]
 mod tests;

@@ -163,7 +163,8 @@ among the accounts it sees, as do its Undo (your change in a kept account is lef
 undo), the reminders it lists, dismisses or snoozes, and the calendars it closes, unsubscribes
 from or refreshes. Send with no message being written is refused at once.
 A command that may no longer run by the time you answer (agents not let ask any more, an account
-kept meanwhile) isn't run, nor one the agent took back.
+kept meanwhile) isn't run, nor one the agent took back; the question of an agent that takes its
+call back (`notifications/cancelled`), or closes, goes from your screen.
 
 An agent's command is asked about, every time, unless MailCraft lists it as safe and you let the
 safe ones run: with **Always allow** in a command's question, for that one, or with **Run safe
