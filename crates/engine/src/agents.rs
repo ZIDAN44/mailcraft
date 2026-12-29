@@ -159,7 +159,7 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
         name: "list_events",
         title: "Calendar",
         description: concat!(
-            "The events in the user's calendars from one day to another (each occurrence of a series on its own): title, start and end, place, whether it's all day, the user's answer to a meeting, its organizer and guests, and its calendar (its name, and its id as `calendarId`). Default: today and the six days after. `total` says how many there are; `limit` and `offset` page through them. ",
+            "The events in the user's calendars from one day to another (each occurrence of a series on its own): title, start and end, place, whether it's all day, the user's answer to a meeting, its organizer and guests, and its calendar (its name, and its id as `calendarId`). Default: today and the six days after. `total` says how many there are; `limit` and `offset` page through them. A colleague's calendar shared for its free/busy times alone has them only for the weeks MailCraft showed it: `timesNotKnown` lists those whose times these days aren't known, or not all, or were asked for over an hour ago (`known`: from when to when, and `asOf`). Someone listed there isn't free for having no events. ",
             others!()
         ),
         schema: || {

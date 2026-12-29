@@ -26,6 +26,7 @@ pub use free_time::FREE_LENGTHS;
 #[cfg(test)]
 pub(crate) use free_time::{NONE_YET, NOT_COME, UNKNOWN_FREE};
 mod groups;
+pub(crate) use free_busy::TimesUnknown;
 pub use free_busy::{FreeBusyKept, FreeBusyState, GuestTimes};
 pub mod invite;
 mod local;

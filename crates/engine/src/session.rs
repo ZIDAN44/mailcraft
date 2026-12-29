@@ -84,6 +84,7 @@ pub use prefs::{
     dictionary_word, offline_count, offline_mb, text_size_step,
 };
 pub mod pim;
+pub(crate) use pim::TimesUnknown;
 pub use pim::invite;
 
 /// One account and what the session knows about it.

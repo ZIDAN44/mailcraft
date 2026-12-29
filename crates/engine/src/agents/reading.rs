@@ -194,7 +194,13 @@ impl Session {
                 v
             })
             .collect();
-        Ok(json!({"from": from, "to": to, "total": total, "events": events}))
+        let mut answer = json!({"from": from, "to": to, "total": total, "events": events});
+        let unknown: Vec<Value> =
+            self.free_busy_unknown(from, to).into_iter().filter(|u| self.agent_sees(&u.account)).map(times_unknown_json).collect();
+        if !unknown.is_empty() {
+            answer["timesNotKnown"] = json!(unknown);
+        }
+        Ok(answer)
     }
 
     fn agent_tasks(&self, args: &Value) -> Value {
@@ -219,4 +225,16 @@ impl Session {
             .collect();
         json!(tasks)
     }
+}
+
+/// A colleague's calendar some of whose times aren't known, as `list_events` says it.
+fn times_unknown_json(u: crate::session::TimesUnknown) -> Value {
+    let mut v = json!({"account": u.account, "calendar": u.name, "calendarId": u.calendar, "person": u.person});
+    if let Some((from, to, at)) = u.known {
+        v["known"] = json!({"from": from, "to": to, "asOf": at});
+    }
+    if let Some(why) = u.error {
+        v["why"] = json!(why);
+    }
+    v
 }
