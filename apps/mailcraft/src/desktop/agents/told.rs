@@ -115,6 +115,26 @@ fn an_agent_whose_command_ran_is_told_so_as_the_channel_stops() {
     assert!(told.message().starts_with("it was run"), "{told}");
 }
 
+/// Allowed after nine minutes and more, a command runs, and its server's answer comes past the ten
+/// a question is up for: it was told then that the user hadn't answered, and that nothing ran.
+#[test]
+fn a_command_that_ran_isnt_said_to_be_unanswered() {
+    let mut w = Window::new("late");
+    let agent = w.awaits_a_server();
+    w.channel.withdraw_stale(&mut w.app, Instant::now() + ASK_WAIT);
+    assert!(w.app.agents_settling() && w.channel.asking.len() == 1, "its answer is still to come");
+    // As the server doesn't answer within a minute.
+    w.app.agents_refuse_all("the end");
+    w.channel.follow(&mut w.app, &w.ctx);
+    let told = agent.join().unwrap().0.unwrap_err();
+    assert!(told.message().starts_with("it was run"), "{told}");
+    // One the user didn't answer is told so.
+    let agent = w.runs("task.create", json!({"title": "one"}));
+    w.asked();
+    w.channel.withdraw_stale(&mut w.app, Instant::now() + ASK_WAIT);
+    assert!(!w.app.agents_waiting() && agent.join().unwrap().0.unwrap_err().message().contains("nothing ran"));
+}
+
 /// Taken back while the user is asked, a command won't run, and that's what the agent is told;
 /// taken back once it ran, that it can't be. It was told each time that nothing was applied.
 #[test]

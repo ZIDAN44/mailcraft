@@ -211,7 +211,7 @@ impl Channel {
             _ => {}
         }
         self.answer_decided(app);
-        self.withdraw_stale(app);
+        self.withdraw_stale(app, Instant::now());
         for (client, req) in self.asked(app) {
             // One the agent cancelled on its way here isn't run (the channel answered it).
             if req.ticket.is_cancelled() {
@@ -289,13 +289,14 @@ impl Channel {
     }
 
     /// The commands asked about that may no longer run are taken back from the window: those
-    /// the agent cancelled (`control.cancel`), and those unanswered for [`ASK_WAIT`].
-    fn withdraw_stale(&mut self, app: &mut MailApp) {
+    /// the agent cancelled (`control.cancel`), and those unanswered for [`ASK_WAIT`]. One the
+    /// user allowed ran, and is told what its server answers, however long after that is.
+    fn withdraw_stale(&mut self, app: &mut MailApp, now: Instant) {
         let mut kept = Vec::with_capacity(self.asking.len());
         for w in self.asking.drain(..) {
             if w.request.ticket.is_cancelled() {
                 app.agent_withdraw(w.ticket);
-            } else if w.since.elapsed() >= ASK_WAIT {
+            } else if now.duration_since(w.since) >= ASK_WAIT && !app.agent_ran(w.ticket) {
                 app.agent_withdraw(w.ticket);
                 reply(&w.request, Err("the user didn't answer within ten minutes: nothing ran".into()));
             } else {

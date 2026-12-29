@@ -71,6 +71,11 @@ impl MailApp {
         }
     }
 
+    /// Whether the command asked for under `ticket` ran already, its server's answer awaited.
+    pub fn agent_ran(&self, ticket: u64) -> bool {
+        self.ui.agents.settling.iter().any(|s| s.ticket == ticket)
+    }
+
     /// Whether answers are awaited from servers for agents.
     pub fn agents_settling(&self) -> bool {
         !self.ui.agents.settling.is_empty()
