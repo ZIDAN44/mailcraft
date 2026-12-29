@@ -5,6 +5,9 @@
 
 use mailcraft_model::work::scanned;
 
+mod selectors;
+pub(crate) use selectors::without_slow_sheets;
+
 /// Tables open one in another past which HTML is read flat.
 const MAX_TABLES: usize = 48;
 /// Boxes (`div`, `blockquote`) open one in another past which HTML is read flat.
