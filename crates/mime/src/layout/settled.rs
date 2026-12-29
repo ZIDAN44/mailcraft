@@ -107,6 +107,8 @@ impl Nesting {
                 "a" | "nobr" | "button" | "form" | "option" => within(&[tag], &[]),
                 "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => heading(parent),
                 "col" => parent != "colgroup",
+                // (It ends the one it's in, not being in a cell: the rows after it are in none.)
+                "table" => matches!(parent, "table" | "tbody" | "thead" | "tfoot" | "tr"),
                 "tbody" | "thead" | "tfoot" | "caption" | "colgroup" => parent != "table",
                 "tr" => !matches!(parent, "table" | "tbody" | "thead" | "tfoot"),
                 "td" | "th" => !matches!(parent, "table" | "tbody" | "thead" | "tfoot" | "tr"),
@@ -154,11 +156,11 @@ pub(super) struct Family {
 /// Whether what's shown under `n` can be hidden in a browser, by an element it ends elsewhere
 /// than here: one that hides what's in it, by its own style or by a rule of `sheet`; or one in
 /// something hidden, which can show what's in it again; or by a cell or a row out of any table,
-/// which is no element to a browser. `hidden`: `n` is in one that hides.
-pub(super) fn crossed_hides(n: &Node, sheet: Option<&crate::css::Sheet>, hidden: bool, depth: usize) -> bool {
+/// which is no element to a browser (`stray`: `n` is one). `hidden`: `n` is in one that hides.
+pub(super) fn crossed_hides(n: &Node, sheet: Option<&crate::css::Sheet>, hidden: bool, stray: bool, depth: usize) -> bool {
     let part = |tag: &str| matches!(tag, "tr" | "td" | "th" | "tbody" | "thead" | "tfoot" | "caption");
     // (One in such a row is none either.)
-    let astray = !(part(&n.tag) || n.tag == "table") || (part(&n.tag) && n.crossed);
+    let astray = !(part(&n.tag) || n.tag == "table") || n.crossed || stray;
     let hides = |n: &Node| {
         n.attr("hidden").is_some() || n.attr("style").is_some_and(|s| crate::html::hidden::could_hide(&crate::css::hiding_declarations(s)))
     };
@@ -166,8 +168,9 @@ pub(super) fn crossed_hides(n: &Node, sheet: Option<&crate::css::Sheet>, hidden:
         && n.kids.iter().any(|k| {
             let Kid::El(n) = k else { return false };
             let hidden = hidden || hides(n);
-            let crossed = n.crossed || (astray && part(&n.tag));
-            (crossed && (hidden || sheet.is_some_and(|s| s.may_hide_in(&element(n, true))))) || crossed_hides(n, sheet, hidden, depth + 1)
+            let stray = astray && part(&n.tag);
+            let crossed = n.crossed || stray;
+            (crossed && (hidden || sheet.is_some_and(|s| s.may_hide_in(&element(n, true))))) || crossed_hides(n, sheet, hidden, stray, depth + 1)
         })
 }
 

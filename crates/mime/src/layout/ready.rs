@@ -145,7 +145,7 @@ fn read_seen(html: &str, outlook: Option<&OutlookCopy>, hide: bool) -> Option<Se
             each_name(&root, &mut names, 0);
             apply_css(&mut root, sheet, &mut Family::default(), 0);
         }
-        let crossed = !tree.tidy && settled::crossed_hides(&root, sheet.as_ref(), false, 0);
+        let crossed = !tree.tidy && settled::crossed_hides(&root, sheet.as_ref(), false, false, 0);
         if undrawn {
             drawn::drawn(&mut root, 0);
         }

@@ -80,3 +80,18 @@ fn captions_and_drawings_words_are_read() {
     let html = format!("<style>caption{{display:none}}</style><p>Dear Ana</p><table><caption>{WORDS}</caption><tr><td>a</td></tr></table><p>Bye</p>");
     assert_eq!((agent(&html), warned(&html)), (Hidden, true));
 }
+
+/// Rows and cells out of any table are nothing to a browser, nor is what a rule says of them:
+/// those in a box, and those after a table right in another's row, which ends that one.
+#[test]
+fn a_rule_for_a_cell_says_nothing_of_one_out_of_a_table() {
+    for (rule, held, told) in [
+        ("td", format!("<div><tbody><tr><td>{WORDS}</td></tr></tbody></div>"), Left),
+        ("tbody", format!("<table><thead><tr><table><tr><td>a</table></thead><tr><td>{WORDS}</td></tr></table>"), Left),
+        ("td", format!("<table><tbody><tr><td>{WORDS}</td></tr></table>"), Hidden),
+        ("tbody", format!("<table><thead><tr><td><table><tr><td>a</table></thead><tr><td>{WORDS}</td></tr></table>"), Hidden),
+    ] {
+        let html = format!("<style>{rule}{{display:none}}</style><p>Dear Ana</p>{held}<p>Bye</p>");
+        assert_eq!(agent(&html), told, "{html}");
+    }
+}
