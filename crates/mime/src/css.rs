@@ -15,6 +15,7 @@ use std::sync::Arc;
 use mailcraft_model::work::scanned;
 
 mod asks;
+mod harmless;
 mod hiding;
 mod lengths;
 mod media;

@@ -381,6 +381,9 @@ impl Look {
         }
         me.inked(tag, name, &own);
         me.lined(name, &own);
+        if own.get("x-other") == Some("set") {
+            me.gone = me.gone.max(Seen::Unsure);
+        }
         me.invisible = match own.get("visibility") {
             Some("hidden" | "collapse") => Seen::Hidden,
             Some("visible" | "initial") => Seen::Shown,
@@ -691,6 +694,7 @@ pub(crate) fn could_hide(decls: &[Decl]) -> bool {
                 long().is_some_and(|(a, b)| a <= -OFF_PAGE || b >= OFF_PAGE)
             }
             "height" | "max-height" | "width" | "max-width" => long().is_some_and(|(a, _)| (a < TINY && !v.ends_with('%')) || v == "0%"),
+            "x-other" => v == "set",
             "content-visibility" => v == "hidden",
             "clip" | "clip-path" | "transform" | "scale" | "translate" | "filter" | "mask" | "zoom" => v == "set",
             "color" | "-webkit-text-fill-color" => v == "transparent",

@@ -51,6 +51,9 @@ const EVERY: &[&str] = &[
     "animation",
 ];
 
+/// What any other property that could hide words comes as ([`super::harmless`]): `set`.
+const OTHER: &str = "x-other";
+
 /// The properties `name` sets, of those told here.
 fn sets(name: &str) -> &'static [&'static str] {
     match name {
@@ -91,6 +94,7 @@ fn sets(name: &str) -> &'static [&'static str] {
         "flex-grow" | "flex-basis" | "-webkit-flex" | "-webkit-flex-grow" | "-webkit-flex-basis" => &["flex"],
         "mso-hide" => &["mso-hide"],
         "white-space" => &["white-space"],
+        OTHER => &[OTHER],
         // (`all`'s list has every other under its own name.)
         name => EVERY.iter().position(|p| *p == name).and_then(|i| EVERY.get(i..=i)).unwrap_or(&[]),
     }
@@ -155,6 +159,7 @@ fn valued(prop: &str, value: Part<'_>) -> Option<String> {
         "float" => is(&["none", "left", "right", "inline-start", "inline-end"]),
         "mso-hide" => word,
         "white-space" => Some(wrapped(value).into()),
+        OTHER => Some("set".into()),
         "clip" | "clip-path" => set(is(&["auto", "none"]).is_none()),
         "transform" | "scale" | "translate" => set(moves(prop, value)),
         // (`set` is how those are written out again.)
@@ -407,7 +412,8 @@ fn declaration(part: Part<'_>, into: &mut Vec<Decl>) {
     let part = part.trimmed();
     let Some(Tok::Ident(name)) = part.get(part.from) else { return };
     let name = name.to_ascii_lowercase();
-    if sets(&name).is_empty() {
+    let known = !sets(&name).is_empty();
+    if !known && super::harmless::never_hides(&name) {
         return;
     }
     let colon = part.part(part.from + 1, part.to).trimmed();
@@ -428,7 +434,12 @@ fn declaration(part: Part<'_>, into: &mut Vec<Decl>) {
     if value.is_empty() || (value.from..value.to).any(|i| value.get(i) == Some(&Tok::Bad) || value.stray(i)) {
         return;
     }
-    for (prop, mut value) in told(&name, value).unwrap_or_default() {
+    let told = match known {
+        true => told(&name, value).unwrap_or_default(),
+        false if super::harmless::may_hide(&name, value) => vec![(OTHER, "set".to_string())],
+        false => return,
+    };
+    for (prop, mut value) in told {
         // A number alone (`font-size: 14`) is so many pixels on a page that doesn't say it follows
         // the standard, and no value on one that does, where the one before it counts.
         let bare = |v: &str| v.parse::<f32>().is_ok_and(|n| n != 0.0);
@@ -515,6 +526,7 @@ mod tests {
             ("color:#0000", "color:transparent"),
             ("color:rgb(1 2 3 / 0%)", "color:transparent"),
             ("background:url(https://x/it's.png);display:none", "display:none"),
+            ("contain:strict;letter-spacing:-1em;color:red", "x-other:set color:set"),
             ("white-space:pre-line;white-space:collapse nowrap", "white-space:nowrap"),
             ("min-width:fit-content;min-height:stretch", "min-width:max-content min-height:var()"),
             ("display:none;color:red 'a\nb;opacity:0", "display:none opacity:0"),

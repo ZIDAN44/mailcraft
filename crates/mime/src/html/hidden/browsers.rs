@@ -357,7 +357,7 @@ fn the_declaration_that_counts_counts() {
     ] {
         assert_eq!(agent(&format!("<p>Dear Ana</p>{}<p>Bye</p>", html.replace("{}", WORDS))), told, "{html}");
     }
-    let junk: String = (0..400).map(|n| format!("x{n}:y;")).collect();
+    let junk: String = (0..400).map(|n| format!("border-x{n}:y;")).collect();
     for html in [
         page(&format!("<style>.x{{display:none!important;{junk}}}</style>")),
         page(&format!("<style>.x{{display:none;{junk}}}</style>")),
@@ -472,7 +472,7 @@ fn many_selectors_for_one_block_cost_one() {
 /// element's own style: what's after it hides, for the agent and for the reader told of it.
 #[test]
 fn a_semicolon_in_a_value_ends_nothing() {
-    let values = ["content:';'", "background:url(data:image/png;base64,AA)", "quotes:'a;b'", "b:(;)", "b:[;]", "content:'\\';'"];
+    let values = ["content:';'", "background:url(data:image/png;base64,AA)", "quotes:'a;b'", "src:(;)", "src:[;]", "content:'\\';'"];
     for value in values {
         let style = format!("{value};display:none");
         for html in [
@@ -488,7 +488,7 @@ fn a_semicolon_in_a_value_ends_nothing() {
         assert!(agent(&html) == Seen && !warned(&html), "{html}");
     }
     // What's never closed holds all that follows in a browser, and nothing in the window.
-    for value in ["font-family:'Arial", "b:url(x"] {
+    for value in ["font-family:'Arial", "src:url(x"] {
         for html in [
             page(&format!("<style>.x{{{value};display:none}}</style>")),
             styled(&format!("{};display:none", value.replace('\'', "&#39;"))),

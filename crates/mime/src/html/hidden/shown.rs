@@ -97,6 +97,25 @@ fn faint_and_tiny_words_are_told_of() {
     all(&cases, styled);
 }
 
+/// What isn't known to hide nothing.
+#[test]
+fn what_could_hide_in_a_way_not_told_is_said_to() {
+    let cases = [
+        ("contain:strict", Unsure),
+        ("rotate:x 90deg", Unsure),
+        ("letter-spacing:-1em", Unsure),
+        ("font-size-adjust:0", Unsure),
+        ("something-new:1", Unsure),
+        ("letter-spacing:-.5px;-webkit-font-smoothing:antialiased;mso-line-height-rule:exactly;border-radius:3px", Seen),
+    ];
+    for (style, told) in cases {
+        for html in [styled(style), page(&format!("<style>.x{{{style}}}</style>")), page(&format!("<style>@supports (a:b){{.x{{{style}}}}}</style>"))]
+        {
+            assert_eq!((agent(&html), warned(&html)), (told, false), "{html}");
+        }
+    }
+}
+
 /// Elements whose words are shown when something opens them, or not at all.
 #[test]
 fn elements_that_show_nothing_are_told_of() {
