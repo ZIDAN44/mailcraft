@@ -136,12 +136,14 @@ impl MailTools {
 
     /// Ask the open window `method` with `params` on `c`, and wait `patience` for the answer: the
     /// user's for a command, or mail being read. A client that takes its call back meanwhile has it
-    /// taken back from the window too; one that closed, a command alone that hasn't run yet: a
-    /// script that pipes its calls in has closed its side, and reads on.
+    /// taken back from the window too. For one that closed (a script that pipes its calls in has,
+    /// and reads on) a command that hasn't run yet is asked for again as for no one: it runs when
+    /// the user always allows it, and puts up no question.
     fn ask_window(mut c: Connection, method: &str, mut params: Value, client: &Client, patience: Duration) -> Result<Value, String> {
         let changes = method == "engine.execute";
         // Nothing is asked of the user for a client that may be gone.
-        if changes && client.closed() {
+        let mut unattended = changes && client.closed();
+        if unattended {
             params["unattended"] = json!(true);
         }
         c.set_waits(Waits { pending: Duration::ZERO, settle: ANSWER_POLL, poll: ANSWER_POLL });
@@ -152,23 +154,34 @@ impl MailTools {
         };
         let effect = if changes { Effect::Changes } else { Effect::ReadsOnly };
         // A change is never sent twice: the window may have run it.
-        let said = c.call(Request { method: method.into(), params, what, effect, once: changes }).map_err(|e| match e {
-            // The library's own words name a way of starting a Craft app that MailCraft doesn't have.
-            CallError::NotRunning(_) => "MailCraft closed, or stopped letting AI agents in, before this call: nothing ran".into(),
-            CallError::Lost(_) => STOPPED.into(),
-            other => other.message().to_string(),
-        });
+        let asks = |c: &mut Connection, params: Value| {
+            c.call(Request { method: method.into(), params, what: what.clone(), effect, once: changes }).map_err(|e| match e {
+                // The library's own words name a way of starting a Craft app that MailCraft doesn't have.
+                CallError::NotRunning(_) => "MailCraft closed, or stopped letting AI agents in, before this call: nothing ran".into(),
+                CallError::Lost(_) => STOPPED.into(),
+                other => other.message().to_string(),
+            })
+        };
+        let mut said = asks(&mut c, params.clone());
         // Run already as it was to be taken back: its answer is waited for.
         let mut ran = false;
         while c.has_outstanding() {
             let cancelled = client.cancelled();
             let late = began.elapsed() >= patience;
-            if cancelled || late || (changes && !ran && client.gone()) {
+            if cancelled || late || (changes && !ran && !unattended && client.gone()) {
                 match c.cancel(json!({})) {
                     // Answered just then: its answer.
                     Ok(mut r) if r.get("reply").is_some() => return answer(&c, r["reply"].take()),
-                    Ok(_) if cancelled || !late => return Err(TAKEN_BACK.into()),
-                    Ok(_) => return Err(NO_ANSWER.into()),
+                    Ok(_) if cancelled => return Err(TAKEN_BACK.into()),
+                    Ok(_) if late => return Err(NO_ANSWER.into()),
+                    // The window says it won't run: once more, as for no one.
+                    Ok(r) if r.get("cancelled").is_some_and(|id| !id.is_null()) => {
+                        unattended = true;
+                        params["unattended"] = json!(true);
+                        said = asks(&mut c, params.clone());
+                        continue;
+                    }
+                    Ok(_) => return Err(TAKEN_BACK.into()),
                     Err(CallError::Lost(_) | CallError::NotRunning(_)) => return Err(STOPPED.into()),
                     // It can't be: the command ran.
                     Err(_) if cancelled || late => return Err(RAN_ALREADY.into()),

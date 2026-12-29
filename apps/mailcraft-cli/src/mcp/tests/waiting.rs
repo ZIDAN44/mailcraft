@@ -152,19 +152,40 @@ fn a_command_that_ran_is_answered_after_the_client_closed() {
         assert_eq!(request.params["unattended"], true);
         std::thread::sleep(Duration::from_millis(2600));
         answers(&request, "the server's rules");
-        // Asked about by a window that hadn't heard: taken back.
+        // A window too busy to look for longer than a client is waited for: it runs all the same.
         let request = asked.recv_timeout(PATIENCE).unwrap();
-        let end = Instant::now() + PATIENCE;
-        while !request.ticket.is_cancelled() {
-            assert!(Instant::now() < end, "its question stays");
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        assert_eq!(request.params["unattended"], true);
+        std::thread::sleep(Duration::from_millis(2600));
+        assert!(request.ticket.take(), "it isn't taken back");
+        answers(&request, "flagged");
     });
     let client = at(1);
     sends(&client, "\n");
     assert_eq!(flag(connect(), &client), Ok(json!("the server's rules")));
-    assert_eq!(flag(connect(), &client), Err(TAKEN_BACK.into()));
+    assert_eq!(flag(connect(), &client), Ok(json!("flagged")));
     user.join().unwrap();
+}
+
+/// Asked for before its client closed, and not run yet once it's gone: its question is taken back,
+/// and it's asked for once more as for no one, to run if the user always allows it.
+#[test]
+fn a_command_is_asked_for_again_for_no_one_once_its_client_is_gone() {
+    let (connect, asked, _stop) = window();
+    let client = at(1);
+    let closes = client.clone();
+    let user = std::thread::spawn(move || {
+        let first = asked.recv_timeout(PATIENCE).unwrap();
+        assert!(first.params.get("unattended").is_none());
+        sends(&closes, "\n");
+        let again = asked.recv_timeout(PATIENCE).unwrap();
+        assert!(first.ticket.is_cancelled() && !first.ticket.take(), "its question goes, and it won't run");
+        assert_eq!(again.params["unattended"], true);
+        assert!(again.ticket.take(), "it runs");
+        answers(&again, "flagged");
+        asked
+    });
+    assert_eq!(flag(connect(), &client), Ok(json!("flagged")));
+    assert!(user.join().unwrap().try_recv().is_err(), "asked for no third time");
 }
 
 /// A command that ran by the time its call is taken back isn't said not to have.
