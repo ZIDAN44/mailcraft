@@ -6,6 +6,8 @@
 //! stays): Allow, Always allow (that command, from then on), or Deny. What agents asked, and what
 //! came of it, is listed in File › Info.
 
+use std::sync::Arc;
+
 use serde_json::{Value, json};
 
 use crate::*;
@@ -68,6 +70,30 @@ pub struct AgentAsk {
     pub held_from: Option<f64>,
     /// The name the agent gives itself, as it's shown; empty when it gave none.
     pub by: String,
+    begins: AgentBegins,
+}
+
+/// Said just before a command is run, by whoever carries its request: false when the agent took
+/// it back meanwhile, and it isn't run. From then on it can't be taken back, and an agent that
+/// tries is told it runs, not that nothing did.
+#[derive(Clone, Default)]
+pub struct AgentBegins(Option<Arc<dyn Fn() -> bool + Send + Sync>>);
+
+impl AgentBegins {
+    pub fn new(begins: impl Fn() -> bool + Send + Sync + 'static) -> AgentBegins {
+        AgentBegins(Some(Arc::new(begins)))
+    }
+
+    fn now(&self) -> Result<(), String> {
+        let runs = self.0.as_ref().is_none_or(|b| b());
+        if runs { Ok(()) } else { Err("the agent took it back: nothing ran".into()) }
+    }
+}
+
+impl std::fmt::Debug for AgentBegins {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("AgentBegins")
+    }
 }
 
 /// What agents asked of the window, and what's waiting.
@@ -76,6 +102,8 @@ pub struct Agents {
     pub(crate) asks: Vec<AgentAsk>,
     /// The agent whose request is being answered, by the name it gives itself.
     by: String,
+    /// What's said as its command is run.
+    begins: AgentBegins,
     decided: Vec<(u64, Result<Value, String>)>,
     pub(crate) noted: noted::Noted,
     next: u64,
@@ -103,6 +131,15 @@ const ALLOW_HOLD: f64 = 1.0;
 pub const AGENTS_OFF: &str = "AI agents are turned off in MailCraft: File › Options › AI agents › Let AI agents use MailCraft";
 
 impl MailApp {
+    /// [`MailApp::agent_request`], `begins` said just before a command is run: at once, or as the
+    /// user allows it.
+    pub fn agent_request_until(&mut self, method: &str, params: &Value, begins: AgentBegins) -> AgentAnswer {
+        self.ui.agents.begins = begins;
+        let answer = self.agent_request(method, params);
+        self.ui.agents.begins = AgentBegins::default();
+        answer
+    }
+
     /// Answer a request an agent sent the window: `method` with `params`, as the control channel
     /// has them.
     pub fn agent_request(&mut self, method: &str, params: &Value) -> AgentAnswer {
@@ -124,7 +161,10 @@ impl MailApp {
                 self.agent_log("inspect", &Value::Null, Outcome::Read);
                 AgentAnswer::Now(Ok(self.agent_inspect()))
             }
-            "engine.execute" => self.agent_execute(&text("command"), params.get("params").cloned().unwrap_or_else(|| json!({}))),
+            "engine.execute" => {
+                let attended = params.get("unattended").and_then(Value::as_bool) != Some(true);
+                self.agent_execute(&text("command"), params.get("params").cloned().unwrap_or_else(|| json!({})), attended)
+            }
             other => AgentAnswer::Now(Err(format!("unknown method `{other}`"))),
         }
     }
@@ -159,12 +199,14 @@ impl MailApp {
 
     /// A command an agent asks to run: at once when the user always allows it
     /// ([`MailApp::agent_runs_unasked`]), else asked about. On the agent's own message, where
-    /// it's one on the message being written.
-    fn agent_execute(&mut self, command: &str, params: Value) -> AgentAnswer {
-        self.in_agents_turn(command, |app| app.agent_asks_or_runs(command, params))
+    /// it's one on the message being written. Not `attended`, the agent has closed its side and
+    /// only reads what's left (a script's calls, piped in): what runs unasked runs, and nothing
+    /// is asked for one that may be gone.
+    fn agent_execute(&mut self, command: &str, params: Value, attended: bool) -> AgentAnswer {
+        self.in_agents_turn(command, |app| app.agent_asks_or_runs(command, params, attended))
     }
 
-    fn agent_asks_or_runs(&mut self, command: &str, params: Value) -> AgentAnswer {
+    fn agent_asks_or_runs(&mut self, command: &str, params: Value, attended: bool) -> AgentAnswer {
         if !params.is_object() {
             return AgentAnswer::Now(Err("a command's params are an object".into()));
         }
@@ -184,6 +226,9 @@ impl MailApp {
             Err(e) => return AgentAnswer::Now(Err(e)),
         };
         if self.agent_runs_unasked(command, Some(&params)) {
+            if let Err(e) = self.ui.agents.begins.now() {
+                return AgentAnswer::Now(Err(e));
+            }
             let ran = self.agent_run(command, &params, Outcome::Unasked);
             if awaits_server(command, &ran) {
                 let ticket = self.agent_ticket();
@@ -191,6 +236,11 @@ impl MailApp {
                 return AgentAnswer::Asking(ticket);
             }
             return AgentAnswer::Now(ran);
+        }
+        if !attended {
+            return AgentAnswer::Now(Err(format!(
+                "`{command}` waits for the user's answer, and the agent closed its side before it was asked: nothing ran (keep the agent's side open until it's answered)"
+            )));
         }
         if self.ui.agents.asks.len() >= ASKS_MAX {
             return AgentAnswer::Now(Err("too many commands are waiting for the user's answer".into()));
@@ -214,6 +264,7 @@ impl MailApp {
             changed: false,
             held_from: None,
             by: self.ui.agents.by.clone(),
+            begins: self.ui.agents.begins.clone(),
         };
         self.ui.agents.asks.push(ask);
         AgentAnswer::Asking(ticket)

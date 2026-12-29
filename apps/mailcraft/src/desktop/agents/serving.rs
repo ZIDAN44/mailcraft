@@ -3,21 +3,40 @@
 //! takes back what it still asks the user for it ([`super::Channel`]). `craft-control`'s own
 //! listener hands every connection's requests over as one, and tells no one that a client left.
 
+use std::cell::Cell;
 use std::io::Write;
 use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use craft_control::ControlRequest;
-use craft_control::server::{Hub, MAX_CONNECTIONS};
+use craft_control::server::{Hub, MAX_CONNECTIONS, Waits};
+
+/// How long the agents that wait for an answer have to come for it once the channel stops: they
+/// ask a few times a second.
+pub(super) const LAST_ANSWERS: Duration = Duration::from_secs(1);
 
 /// An agent's connection: its number, and what it asks. The receiver is disconnected once the
 /// connection ended.
 pub(super) struct Client {
     pub(super) id: u64,
     pub(super) requests: Receiver<ControlRequest>,
+}
+
+thread_local! {
+    /// On a connection's own thread: the connection, until it asks something with the token
+    /// shown, and who's told of it then. Told of as it was accepted, everything that knocked on
+    /// the port without a token was one more for the window to look through, and to draw for.
+    static UNHEARD: Cell<Option<(Client, Sender<Client>)>> = const { Cell::new(None) };
+}
+
+/// The connection whose thread this is asked something: the window has it from now on.
+fn heard() {
+    if let Some((client, to)) = UNHEARD.take() {
+        let _ = to.send(client);
+    }
 }
 
 /// The connections open now, to close them when the listener stops.
@@ -42,6 +61,11 @@ impl Open {
         }
     }
 
+    /// Whether one of `ids` is still open.
+    fn any(&self, ids: &[u64]) -> bool {
+        self.streams().iter().any(|(n, _)| ids.contains(n))
+    }
+
     fn close_all(&self) {
         for (_, stream) in self.streams().drain(..) {
             let _ = stream.shutdown(Shutdown::Both);
@@ -59,12 +83,25 @@ pub(super) struct Serving {
 
 impl Serving {
     /// Serve `listener` (on loopback) for whoever shows `token`, on threads of its own, at most
-    /// [`MAX_CONNECTIONS`] at once; `wake` has the window look when a connection ended.
-    pub(super) fn start(listener: TcpListener, hub: Hub, token: String, wake: impl Fn() + Send + Sync + 'static) -> std::io::Result<Serving> {
+    /// [`MAX_CONNECTIONS`] at once; `wake` has the window look when something is asked, and when a
+    /// connection that asked something ended.
+    pub(super) fn start(
+        listener: TcpListener,
+        token: String,
+        waits: Waits,
+        wake: impl Fn() + Clone + Send + Sync + 'static,
+    ) -> std::io::Result<Serving> {
         let addr = listener.local_addr()?;
         if !addr.ip().is_loopback() {
             return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "agents are let in on loopback only"));
         }
+        let look = wake.clone();
+        // (Woken on the connection's own thread, its request handed over.)
+        let asked = move || {
+            heard();
+            look();
+        };
+        let hub = Hub::new(super::Mail, asked, super::MAX_LINE).with_waits(waits);
         let open = Arc::new(Open::default());
         let (clients_tx, clients) = channel();
         let (closed_tx, closed) = channel::<()>();
@@ -94,22 +131,24 @@ impl Serving {
                     }
                     streams.push((id, copy));
                 }
-                // Stopped while this one was being accepted: it's closed with the rest.
+                // Stopped while this one was being accepted: closed, and the rest once they had
+                // their answers.
                 if shared.stopped.load(Ordering::SeqCst) {
-                    shared.close_all();
+                    shared.close(id);
                     break;
                 }
                 let (tx, requests) = channel();
-                if clients_tx.send(Client { id, requests }).is_err() {
-                    break;
-                }
+                let unheard = (Client { id, requests }, clients_tx.clone());
                 let (served, ended) = (Arc::clone(&served), Arc::clone(&shared));
                 let thread = std::thread::Builder::new().name("agents-client".into()).spawn(move || {
                     let (hub, token, wake) = &*served;
-                    // Not patient: a command alone may wait for a person (`Summary::long`).
+                    UNHEARD.set(Some(unheard));
+                    // Not patient: each method says how long it's held for (`Summary::long`).
                     hub.serve(stream, token, tx, false);
                     ended.close(id);
-                    wake();
+                    if UNHEARD.take().is_none() {
+                        wake();
+                    }
                 });
                 if thread.is_err() {
                     shared.streams().retain(|(i, _)| *i != id);
@@ -123,14 +162,31 @@ impl Serving {
         self.addr.port()
     }
 
-    /// Stop listening, and end every connection. Returns once the port is closed (at most a couple
-    /// of seconds): answers just given go out meanwhile.
-    pub(super) fn stop(self) {
-        self.open.stopped.store(true, Ordering::SeqCst);
-        // The listener waits for a connection: one of our own has it look.
-        let _ = TcpStream::connect_timeout(&self.addr, Duration::from_secs(1));
-        let _ = self.closed.recv_timeout(Duration::from_secs(2));
-        self.open.close_all();
+    /// Stop listening, and end every connection once those that wait for an answer (`waits`, by
+    /// their numbers, each given it already) came for it and left, or [`LAST_ANSWERS`] later.
+    /// Nothing more is asked on them: what they'd ask it of is gone. On a thread of its own; what's
+    /// returned ends when it's done.
+    pub(super) fn stop(self, waits: Vec<u64>) -> Receiver<()> {
+        let Serving { addr, open, closed, clients } = self;
+        drop(clients);
+        open.stopped.store(true, Ordering::SeqCst);
+        let (done_tx, done) = channel();
+        let ending = Arc::clone(&open);
+        let thread = std::thread::Builder::new().name("agents-stop".into()).spawn(move || {
+            let _done: Sender<()> = done_tx;
+            let until = Instant::now() + LAST_ANSWERS;
+            // The listener waits for a connection: one of our own has it look.
+            let _ = TcpStream::connect_timeout(&addr, Duration::from_secs(1));
+            while Instant::now() < until && ending.any(&waits) {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            let _ = closed.recv_timeout(Duration::from_secs(2));
+            ending.close_all();
+        });
+        if thread.is_err() {
+            open.close_all();
+        }
+        done
     }
 }
 
@@ -144,11 +200,14 @@ mod tests {
     #[test]
     fn a_connection_ended_here_ends_whatever_was_started_meanwhile() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let hub = Hub::new(super::super::Mail, || {}, 1 << 20);
-        let serving = Serving::start(listener, hub, "the token".into(), || {}).unwrap();
+        let serving = Serving::start(listener, "the token".into(), Waits::default(), || {}).unwrap();
         let mut agent = TcpStream::connect(serving.addr).unwrap();
         // Served by now, its socket's copies made.
-        let _client = serving.clients.recv_timeout(Duration::from_secs(10)).unwrap();
+        let end = Instant::now() + Duration::from_secs(10);
+        while serving.open.streams().is_empty() {
+            assert!(Instant::now() < end, "not served");
+            std::thread::sleep(Duration::from_millis(5));
+        }
         std::thread::sleep(Duration::from_millis(200));
         let waits = std::process::Stdio::piped();
         let mut program = std::process::Command::new("cmd").args(["/C", "pause"]).stdin(waits).stdout(std::process::Stdio::null()).spawn().unwrap();
@@ -167,6 +226,6 @@ mod tests {
         let _ = program.kill();
         let _ = program.wait();
         assert!(ended, "still open");
-        serving.stop();
+        drop(serving.stop(Vec::new()));
     }
 }

@@ -101,8 +101,8 @@ impl MailApp {
                 return;
             }
             // As things are now, not as they were when it asked.
-            match ready.and_then(|()| self.agent_gate(&ask.command, &ask.params)) {
-                Ok(_) => {
+            match ready.and_then(|()| self.agent_gate(&ask.command, &ask.params)).and_then(|_| ask.begins.now()) {
+                Ok(()) => {
                     if always {
                         let _ = self.session.run("options.agentsAlways", &json!({"allow": ask.command}));
                     }

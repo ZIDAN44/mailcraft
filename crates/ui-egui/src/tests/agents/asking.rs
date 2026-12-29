@@ -202,3 +202,49 @@ fn a_long_questions_words_keep_clear_of_its_scroll_bar() {
     assert!(bar.left() - text.ink.right() >= 4.0, "{:?} against {bar:?}", text.ink);
     assert!(w.size.x - bar.right() <= 24.0, "at the window's edge: {bar:?} in {:?}", w.size);
 }
+
+/// Found in the review of #255: the calls an agent had sent before it closed put up a question
+/// each for a moment, with no one there for the answer. One that runs unasked still runs (a
+/// script's calls, piped in).
+#[test]
+fn a_question_for_an_agent_that_has_closed_never_comes_up() {
+    let (mut a, _) = app("agents-unattended");
+    a.run("options.agents", json!({"on": true}));
+    a.run("options.agentsRun", json!({"on": true}));
+    let runs = |a: &mut MailApp| a.agent_request("engine.execute", &json!({"command": "view.calendar", "params": {}, "unattended": true}));
+    let answer = runs(&mut a);
+    assert!(matches!(&answer, AgentAnswer::Now(Err(e)) if e.contains("nothing ran")), "{answer:?}");
+    assert!(!a.agents_waiting());
+    a.run("options.agentsAlways", json!({"allow": "view.calendar"}));
+    assert!(matches!(runs(&mut a), AgentAnswer::Now(Ok(_))));
+    assert_eq!(a.session.module, mailcraft_engine::Module::Calendar);
+}
+
+/// A command is said to begin just before it runs, never as it's asked about, and one taken back
+/// by then isn't run: allowed or needing no question. One that's asked about isn't begun yet, so
+/// it can still be taken back.
+#[test]
+fn a_command_taken_back_as_its_allowed_isnt_run() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let (mut a, _) = app("agents-begins");
+    a.run("options.agents", json!({"on": true}));
+    a.run("options.agentsRun", json!({"on": true}));
+    let begun = std::sync::Arc::new(AtomicUsize::new(0));
+    let ask = |a: &mut MailApp, wanted: bool| {
+        let n = begun.clone();
+        let begins = crate::AgentBegins::new(move || n.fetch_add(1, Ordering::AcqRel) < usize::MAX && wanted);
+        a.agent_request_until("engine.execute", &json!({"command": "view.calendar"}), begins)
+    };
+    let AgentAnswer::Asking(ticket) = ask(&mut a, false) else { panic!("asked") };
+    assert_eq!(begun.load(Ordering::Acquire), 0, "asked about, not begun");
+    a.agent_decide(ticket, true, true);
+    let decided = a.agent_decisions();
+    assert!(matches!(decided.as_slice(), [(t, Err(e))] if *t == ticket && e.contains("nothing ran")), "{decided:?}");
+    assert_eq!((begun.load(Ordering::Acquire), a.session.module), (1, mailcraft_engine::Module::Mail));
+    assert!(a.session.prefs.agents_always.is_empty(), "nor always allowed by it");
+    a.run("options.agentsAlways", json!({"allow": "view.calendar"}));
+    assert!(matches!(ask(&mut a, false), AgentAnswer::Now(Err(_))));
+    assert_eq!(a.session.module, mailcraft_engine::Module::Mail);
+    assert!(matches!(ask(&mut a, true), AgentAnswer::Now(Ok(_))));
+    assert_eq!(a.session.module, mailcraft_engine::Module::Calendar);
+}
