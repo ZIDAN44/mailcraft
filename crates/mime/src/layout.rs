@@ -30,7 +30,7 @@ pub use flat::{cell_text, flatten, text_blocks};
 pub(crate) use parse::void;
 use parse::{parse, parse_as};
 use ready::{How, write_as};
-pub(crate) use ready::{Ready, ready, sized_html};
+pub(crate) use ready::{Ready, ready, seen, sized_html};
 pub use row_spans::{places, spans_rows};
 pub use write::to_html;
 

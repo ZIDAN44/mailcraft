@@ -58,6 +58,7 @@ use attachments::{attached, fields, files_of, has_real_attachments, header_raw, 
 use files::attachment_name;
 pub use files::disguises;
 pub use files::{harmless_to_open, mime_from_name, runs_code, sanitize_filename, title_filename, title_filename_as, video_extension};
+pub use html::SeenText;
 use html::hidden::hidden_text_where;
 pub use html::hidden::{HIDDEN_WORDS_MIN, hidden_text};
 use html::*;
@@ -494,7 +495,33 @@ pub fn parse(raw: &[u8]) -> Option<Parsed> {
         _ => (Vec::new(), Vec::new(), Vec::new()),
     };
     let (text, had_html) = shown_text(&m, real_html, &tnef_body, html.as_deref(), standing_in.as_deref(), ready.as_ref());
-    let attachments = attached.into_iter().map(|a| a.info).collect();
+    Some(Parsed {
+        text,
+        had_html,
+        rich,
+        layout,
+        images,
+        hidden_words: hidden.as_ref().map_or(0, |(_, n)| *n),
+        hidden_text: hidden.map(|(t, _)| t).unwrap_or_default(),
+        trackers: tracking,
+        ..headers_of(&m, attached)
+    })
+}
+
+/// A message for an AI agent to read: its header and files as [`parse`] gives them, without its
+/// text, rich text, layout, pictures and trackers; and its text as its reader sees it.
+pub fn parse_seen(raw: &[u8]) -> Option<(Parsed, SeenText)> {
+    let raw = &*readable_headers(raw);
+    let m = MessageParser::default().parse(raw)?;
+    let real_html = m.html_body().any(|p| is_html(&p));
+    let (attached, tnef_body) = attached(&m);
+    let (html, standing_in) = html_bodies(&m, real_html, &tnef_body);
+    let seen = html::seen_text(&m, real_html, &tnef_body, html.as_deref(), standing_in.as_deref());
+    Some((Parsed { had_html: html.is_some(), ..headers_of(&m, attached) }, seen))
+}
+
+/// What a message's header says, and its files; the rest empty.
+fn headers_of(m: &Message<'_>, attached: Vec<attachments::Attached<'_>>) -> Parsed {
     // A mailing list's way out: its web page when it gives one (issue #272: opened as a link,
     // asking there), else the first it gives (a mail address).
     let ways: Vec<String> = m
@@ -506,31 +533,24 @@ pub fn parse(raw: &[u8]) -> Option<Parsed> {
         .find(|w| w.to_ascii_lowercase().starts_with("https://") || w.to_ascii_lowercase().starts_with("http://"))
         .or(ways.first())
         .cloned();
-    Some(Parsed {
-        subject: fields::subject(&m),
-        from: addrs(fields::from(&m)).into_iter().next().unwrap_or_default(),
+    Parsed {
+        subject: fields::subject(m),
+        from: addrs(fields::from(m)).into_iter().next().unwrap_or_default(),
         reply_to: addrs(m.reply_to()),
         to: addrs(m.to()),
         cc: addrs(m.cc()),
         bcc: addrs(m.bcc()),
-        date: fields::date(&m).unwrap_or(0),
+        date: fields::date(m).unwrap_or(0),
         message_id: m.message_id().map(norm_id).unwrap_or_default(),
         in_reply_to: ids(m.in_reply_to()).into_iter().next().unwrap_or_default(),
         references: ids(m.references()),
-        text,
-        had_html,
-        rich,
-        layout,
-        images,
-        attachments,
-        hidden_words: hidden.as_ref().map_or(0, |(_, n)| *n),
-        hidden_text: hidden.map(|(t, _)| t).unwrap_or_default(),
-        trackers: tracking,
+        attachments: attached.into_iter().map(|a| a.info).collect(),
         unsubscribe,
-        bulk: is_bulk(&m),
-        sender_check: fields::checked_sender(&m),
-        reaction: reaction_of(&m),
-    })
+        bulk: is_bulk(m),
+        sender_check: fields::checked_sender(m),
+        reaction: reaction_of(m),
+        ..Parsed::default()
+    }
 }
 
 /// A message's words for search: its text (HTML as text) and its files' names, as one text

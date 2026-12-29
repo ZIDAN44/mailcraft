@@ -213,7 +213,8 @@ impl Session {
     /// [`Session::person_activity`] from the accounts `keep` says alone: their mail and meetings,
     /// the rest as if there were no others (AI agents', with accounts kept from them). What it
     /// takes of the session, the mail still to be read. An agent's (`for_agent`) reads every
-    /// message's body there's time for, not the newest alone.
+    /// message's body there's time for, not the newest alone, without what each hides from its
+    /// reader.
     pub(crate) fn person_work(&self, email: &str, keep: &dyn Fn(&str) -> bool, for_agent: bool) -> PersonWork {
         let email = email.trim().to_lowercase();
         let mut out = PersonActivity { email: email.clone(), ..Default::default() };
@@ -370,7 +371,13 @@ impl PersonWork {
                 out.not_downloaded += 1;
                 continue;
             };
-            let Some(parsed) = mailcraft_mime::parse(&raw) else { continue };
+            // An agent's without what a message hides from its reader.
+            let read = if for_agent {
+                mailcraft_mime::parse_seen(&raw).map(|(p, seen)| mailcraft_mime::Parsed { text: seen.text, ..p })
+            } else {
+                mailcraft_mime::parse(&raw)
+            };
+            let Some(parsed) = read else { continue };
             let from_them = is_them(&m.from.email);
             for a in parsed.attachments.iter().filter(|a| !a.inline) {
                 if out.files.len() < FILES_MAX {

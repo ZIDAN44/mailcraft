@@ -176,10 +176,10 @@ impl Reading {
             return Ok(v);
         };
         // One a parser trips on is told beside the others.
-        let parsed = catch_unwind(AssertUnwindSafe(|| mailcraft_mime::parse(&raw))).ok().flatten();
-        let m = parsed.ok_or("the message couldn't be read")?;
-        let mut body: String = m.text.chars().take(TEXT_MAX).collect();
-        if m.text.chars().nth(TEXT_MAX).is_some() {
+        let parsed = catch_unwind(AssertUnwindSafe(|| mailcraft_mime::parse_seen(&raw))).ok().flatten();
+        let (m, seen) = parsed.ok_or("the message couldn't be read")?;
+        let mut body: String = seen.text.chars().take(TEXT_MAX).collect();
+        if seen.text.chars().nth(TEXT_MAX).is_some() {
             body.push_str("\n[…]");
         }
         let mut answer = json!({
@@ -201,8 +201,14 @@ impl Reading {
             "unread": summary.is_some_and(|s| !s.flags.seen),
         });
         // Said how many, never which: what's hidden is what an attack on an agent is written in.
-        if m.hidden_words > 0 {
-            answer["hiddenWords"] = json!(m.hidden_words);
+        if seen.hidden_words > 0 {
+            answer["hiddenWords"] = json!(seen.hidden_words);
+        }
+        if seen.unsure {
+            answer["hiddenUnsure"] = json!(true);
+        }
+        if seen.not_shown {
+            answer["textNotShown"] = json!(true);
         }
         Ok(answer)
     }

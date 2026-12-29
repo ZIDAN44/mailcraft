@@ -37,6 +37,45 @@ pub(crate) fn html_bodies<'m>(m: &'m Message<'m>, real_html: bool, tnef: &'m Tne
     }
 }
 
+/// What a message says to its reader, for an AI agent to read ([`crate::parse_seen`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SeenText {
+    pub text: String,
+    /// The words of its HTML left out, hidden from the reader.
+    pub hidden_words: usize,
+    /// The HTML was too big to tell all it hides: some of it can be in `text`.
+    pub unsure: bool,
+    /// The HTML, which is what the reader is shown, has no words (a picture alone, or all of
+    /// them hidden): the text is that of the message's plain text version, which they aren't
+    /// shown.
+    pub not_shown: bool,
+}
+
+/// The text of a message as its reader sees it: that of its HTML, when it has any, as that's what
+/// is shown (its plain text version can say anything, unseen), without what the HTML hides.
+pub(crate) fn seen_text(m: &Message<'_>, real_html: bool, tnef: &TnefBody, html: Option<&str>, standing_in: Option<&str>) -> SeenText {
+    let mut seen = SeenText::default();
+    if let Some(h) = html {
+        let h = crate::capped(h, crate::HTML_MAX);
+        let read = crate::layout::seen(h, &outlook_copy(h));
+        (seen.hidden_words, seen.unsure) = (read.hidden, !read.sure);
+        seen.text = html_to_text_within(&read.text, crate::WRITTEN_MAX, false);
+        if !seen.text.trim().is_empty() {
+            return seen;
+        }
+    }
+    // Its text parts, never the HTML again: what that hides would come with it.
+    let plain = plain_body(m).filter(|_| !m.text_body().next().is_some_and(|p| crate::is_html(&p)));
+    match html {
+        Some(_) => {
+            seen.text = plain.map(|t| tidy_text(&t)).unwrap_or_default();
+            seen.not_shown = !seen.text.trim().is_empty();
+        }
+        None => seen.text = shown_text(m, real_html, tnef, None, standing_in, None).0,
+    }
+    seen
+}
+
 /// The text a message shows, and whether it had HTML: its text parts, or its HTML body's text as
 /// it's shown (`ready`: Outlook's copy, without what's hidden from Outlook), or what stands in for
 /// one as it came; a `winmail.dat`'s plain text when there's none.

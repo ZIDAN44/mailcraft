@@ -53,6 +53,70 @@ pub(crate) fn ready(raw: &str, copy: &OutlookCopy) -> Ready {
     read(raw, None, hide).unwrap_or_else(|| marked(as_it_came(raw), raw, None, false, hide))
 }
 
+/// A message's HTML without what it hides from its reader ([`seen`]).
+pub(crate) struct Seen {
+    /// What its text is read from, as [`Ready::text`].
+    pub(crate) text: String,
+    /// The words left out of it.
+    pub(crate) hidden: usize,
+    /// All that could hide something was read: not in a message too big for its style sheets to
+    /// be.
+    pub(crate) sure: bool,
+}
+
+/// What can hide text, in a style or as an attribute: with none of it, all of a message is seen.
+const HIDERS: &[&str] = &["hidden", "display", "visibility", "opacity", "font-size", "mso-hide"];
+
+/// The message as [`ready`] reads its text, without the text it hides from its reader (issue
+/// #255), whatever hides it: a style sheet's rule as an element's own style.
+pub(crate) fn seen(raw: &str, copy: &OutlookCopy) -> Seen {
+    let otherwise = matches!(copy.html, Cow::Owned(_));
+    if otherwise && let Some(s) = read_seen(&copy.html, Some(copy), true) {
+        return s;
+    }
+    let hide = !otherwise;
+    read_seen(raw, None, hide).unwrap_or_else(|| {
+        let (text, hidden) = crate::html::hidden::without_hidden(&as_it_came(raw), hide);
+        Seen { text, hidden, sure: false }
+    })
+}
+
+/// [`seen`] for `html`, as [`read`] reads it.
+fn read_seen(html: &str, outlook: Option<&OutlookCopy>, hide: bool) -> Option<Seen> {
+    let copy = outlook.is_some();
+    // What's hidden from Outlook is left out: silently in a message that gives Outlook a copy of
+    // its own, where it's the copy for the others, and as anything hidden in another.
+    let (outlooks, nests, own) = outlook.map_or((false, false, false), |c| (c.tables, c.nests, c.own));
+    let lower = html.to_ascii_lowercase();
+    let styles = sets_styles(&lower);
+    if !(styles || outlooks || nests || HIDERS.iter().any(|h| lower.contains(h))) {
+        return Some(Seen { text: as_it_came(html), hidden: 0, sure: true });
+    }
+    let long = |s: &str| s.len() > crate::WRITTEN_MAX && s.chars().count() > crate::WRITTEN_MAX;
+    if long(html) {
+        return None;
+    }
+    let done = std::panic::catch_unwind(|| {
+        let mut root = parse_as(html, copy)?.root;
+        if copy && tables_nested(&root) > MAX_COPY_TABLES {
+            return None;
+        }
+        if styles {
+            let mut text = String::new();
+            style_text(&root, &mut text, 0);
+            apply_css(&mut root, &crate::css::Sheet::parse(&text), &mut Vec::new(), 0);
+        }
+        let mut out = String::with_capacity(html.len() + html.len() / 4);
+        write_as(&Kid::El(root), &mut out, How { leave_hidden: hide && own, styles: true, ..How::text(outlooks) });
+        if long(&out) {
+            return None;
+        }
+        let (text, hidden) = crate::html::hidden::without_hidden(&out, hide && !own);
+        Some(Seen { text, hidden, sure: true })
+    });
+    done.ok().flatten()
+}
+
 /// `html` to show as it came, read without its tree: without the marks a size is given with,
 /// which only [`sized_html`] writes (written by a sender, one set the size of the text after it).
 fn as_it_came(html: &str) -> String {

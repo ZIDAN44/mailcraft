@@ -224,10 +224,13 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   not downloaded yet is listed without its text, and a search says how many it couldn't look in.
   The times of a colleague who shares only when they're free or busy are there for the weeks
   **Calendar** showed since MailCraft opened; for other days `list_events` says they aren't known.
+  Words a message hides from its reader are left out of what agents read, but not those it only
+  makes hard to see, in the colour of what's behind them.
 - **Workaround:** Open MailCraft for an agent to run commands; open a folder to download its
   mail, and show a colleague's weeks in **Calendar**.
 - **Cause:** Only the open window asks you about a command, so nothing runs while it's closed; and
-  what reads for an agent asks nothing of a server.
+  what reads for an agent asks nothing of a server. Colours are told apart where text is drawn, not
+  where it's read.
 - **Impact:** An organisation's profile can turn agents off, let them only read, or have every
   command asked about, but can't let them reach only some accounts (its own domain's): which
   accounts agents read is each person's choice.
