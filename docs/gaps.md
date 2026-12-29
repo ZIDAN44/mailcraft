@@ -228,13 +228,16 @@ Test builds update themselves ([how test builds update](updates.md)). These part
   `references`).
   Words a message hides from its reader are left out of what agents read, but not those it only
   makes hard to see, in the colour of what's behind them.
+  A command an agent asked about stays on your screen after the agent is closed, up to ten
+  minutes, and runs if you allow it, its answer told to no one.
 - **Workaround:** Open MailCraft for an agent to run commands; open a folder to download its
-  mail, and show a colleague's weeks in **Calendar**.
+  mail, and show a colleague's weeks in **Calendar**. Deny a command of an agent you closed.
 - **Cause:** Only the open window asks you about a command, so nothing runs while it's closed; and
   what reads for an agent asks nothing of a server. Colours are told apart where text is drawn, not
   where it's read. Microsoft 365 lists what a message answers only with all of its header, which
   makes a folder's list slow enough to fail, and refuses to give it alone beside a folder's changes;
-  a request for each message would slow every sync.
+  a request for each message would slow every sync. The channel agents come by, shared by the
+  Craft apps, doesn't notice a program that ends while it waits for an answer.
 - **Impact:** An organisation's profile can turn agents off, let them only read, or have every
   command asked about, but can't let them reach only some accounts (its own domain's): which
   accounts agents read is each person's choice.

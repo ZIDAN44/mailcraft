@@ -17,6 +17,11 @@ impl FolderAside {
         FolderAside { account, folder, had: Some(list) }
     }
 
+    /// Whether its list is still to be read: what time spent on it can be saved on.
+    pub(crate) fn to_read(&self) -> bool {
+        self.had.is_none()
+    }
+
     /// Its messages, read from `store` when they weren't had (waiting for its read marks still
     /// being written); `None` when they can't be read.
     pub(crate) fn list(&mut self, store: Option<&Store>) -> Option<Vec<SharedSummary>> {

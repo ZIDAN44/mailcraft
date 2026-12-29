@@ -27,43 +27,53 @@ pub enum AgentReading {
 /// Reading that takes longer than a frame may.
 pub struct AgentWork {
     run: Box<dyn FnOnce(GoOn<'_>) -> Answer + Send>,
-    /// The accounts kept from agents as it began.
+    of: Of,
+}
+
+/// What agents read as the work began.
+#[derive(Clone)]
+struct Of {
+    /// The accounts kept from them.
     kept: Vec<String>,
+    /// Those they read: mail of one removed since could be in it.
+    accounts: Vec<String>,
 }
 
 /// What the work came to.
 pub struct AgentWorked {
     answer: Option<Answer>,
-    kept: Vec<String>,
+    of: Of,
 }
 
 impl AgentWork {
     /// Do it, for as long as `go_on` says. A panic (hostile mail a parser trips on) fails this
     /// reading alone.
     pub fn run(self, go_on: GoOn<'_>) -> AgentWorked {
-        let AgentWork { run, kept } = self;
+        let AgentWork { run, of } = self;
         let answer = catch_unwind(AssertUnwindSafe(|| run(go_on))).ok();
         if answer.is_none() {
             log::error!("an AI agent's reading failed part-way");
             crate::session::PANICS_CAUGHT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
-        AgentWorked { answer, kept }
+        AgentWorked { answer, of }
     }
 }
 
 impl Session {
     /// `run` as an agent's work, seeing what agents see now.
     pub(super) fn agent_work(&self, run: impl FnOnce(GoOn<'_>) -> Answer + Send + 'static) -> AgentReading {
-        AgentReading::Work(AgentWork { run: Box::new(run), kept: self.prefs.agents_hidden.clone() })
+        let accounts = self.accounts.iter().map(|a| a.config.id.clone()).filter(|a| self.agent_sees(a)).collect();
+        AgentReading::Work(AgentWork { run: Box::new(run), of: Of { kept: self.prefs.agents_hidden.clone(), accounts } })
     }
 
-    /// The answer `worked` came to. An account kept from agents since it began could be in it:
-    /// then there's none, and it's asked again.
+    /// The answer `worked` came to. An account kept from agents, or removed, since it
+    /// began could be in it: then there's none, and it's asked again.
     pub fn agent_read_end(&mut self, worked: AgentWorked) -> Result<Value, String> {
-        if worked.kept != self.prefs.agents_hidden {
+        let AgentWorked { answer, of } = worked;
+        if of.kept != self.prefs.agents_hidden || !of.accounts.iter().all(|a| self.account(a).is_some()) {
             return Err("which accounts AI agents read changed meanwhile: ask again".into());
         }
-        worked.answer.ok_or("it couldn't be read: something in it stopped the reading")?(self)
+        answer.ok_or("it couldn't be read: something in it stopped the reading")?(self)
     }
 
     /// Run the agents' tool `tool` with `args`: what it read, or why it couldn't. An account kept

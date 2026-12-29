@@ -151,6 +151,9 @@ impl Channel {
     /// MailCraft closes: nothing listens any more, and what agents did last is written.
     pub(crate) fn close(&mut self, app: &mut MailApp) {
         self.stop();
+        // A reading under way ends, and lets go of the mail it reads: what a data file is
+        // compacted by as MailCraft closes waits for that.
+        app.agents_refuse_all("MailCraft closed");
         self.keep_record(app);
         if let Some(w) = &mut self.record {
             w.close();

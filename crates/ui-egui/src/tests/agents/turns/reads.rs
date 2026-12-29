@@ -109,6 +109,29 @@ fn a_reading_not_waited_for_ends() {
     assert!(e.contains("under way"), "{e}");
 }
 
+/// One cancelled while it waited for its turn isn't read: asked for and cancelled over and over,
+/// they'd have kept every other reading waiting.
+#[test]
+fn a_reading_cancelled_before_its_turn_is_never_read() {
+    let (mut a, work) = held("agents-reads-never");
+    let ctx = egui::Context::default();
+    let AgentAnswer::Now(Ok(accounts)) = ask(&mut a, "list_accounts", json!({})) else { panic!("read") };
+    assert!(accounts[0]["folders"].is_array());
+    let read = |a: &MailApp| a.session.store.as_ref().map(|s| s.reads());
+    let before = read(&a);
+    for _ in 0..20 {
+        let ticket = asked(&mut a, "search_mail", json!({"query": "zzqq"}));
+        a.agents_reads_begin(&ctx);
+        assert!(a.agent_withdraw(ticket));
+    }
+    run(&work);
+    assert_eq!(read(&a), before, "nothing read for no one");
+    let ticket = asked(&mut a, "search_mail", json!({"query": "zzqq"}));
+    a.agents_reads_begin(&ctx);
+    run(&work);
+    assert!(read(&a) > before && matches!(a.agent_decisions().as_slice(), [(t, Ok(_))] if *t == ticket));
+}
+
 /// Time runs from when its turn comes: past 20 seconds it's told to end with what it has, and one
 /// that doesn't end is answered without it.
 #[test]

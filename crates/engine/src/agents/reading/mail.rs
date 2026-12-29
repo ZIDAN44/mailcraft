@@ -24,9 +24,26 @@ const LINK_CHARS: usize = 2000;
 /// The most Message-IDs one search takes: those of a message's `references`, and its `inReplyTo`.
 const IDS_MAX: usize = REFERENCES_MAX + 1;
 
-/// A folder whose list couldn't be read, as an answer says it.
-fn unread_json(account: &str, folder: &str) -> Value {
-    json!({"account": account, "folder": folder, "why": "it couldn't be read"})
+/// Why a folder wasn't looked in: its list couldn't be read, or the time ran out before it.
+const UNREAD: &str = "it couldn't be read";
+const LATE: &str = "there wasn't time for it";
+
+/// `answer` with what wasn't searched, as many as there's room for, and how many more.
+fn say_not_searched(answer: &mut Value, all: Vec<Value>) {
+    let total = all.len();
+    if total == 0 {
+        return;
+    }
+    let said = in_room(all.into_iter(), &mut LIST_CHARS.clone(), true);
+    if said.len() < total {
+        answer["notSearchedLeftOut"] = json!(total.saturating_sub(said.len()));
+    }
+    answer["notSearched"] = json!(said);
+}
+
+/// A folder that wasn't looked in, as an answer says it.
+fn left_json((account, folder): &(String, String), why: &str) -> Value {
+    json!({"account": account, "folder": folder, "why": why})
 }
 
 fn page(args: &Value) -> Page {
@@ -113,17 +130,17 @@ impl Session {
                 "notDownloaded": found.not_downloaded,
             });
             let mut answer = with_next(answer, next);
-            let unread = found.unread.iter().map(|(account, folder)| unread_json(account, folder));
-            let not_searched: Vec<Value> = not_searched.iter().cloned().chain(unread).collect();
-            if !not_searched.is_empty() {
-                answer["notSearched"] = json!(not_searched);
+            if found.unfinished() {
+                answer["unfinished"] = json!(true);
             }
+            let unread = found.unread.iter().map(|at| left_json(at, UNREAD)).chain(found.late.iter().map(|at| left_json(at, LATE)));
+            say_not_searched(&mut answer, not_searched.iter().cloned().chain(unread).collect());
             if !found.not_understood.is_empty() {
                 answer["notUnderstood"] = json!(found.not_understood);
             }
             Ok(answer)
         };
-        match self.agent_search_begin(text(args, "query").unwrap_or_default(), folders)? {
+        match self.agent_search_begin(text(args, "query").unwrap_or_default(), folders, page.1 == 0)? {
             Ok(kept) => Ok(AgentReading::Read(answer(self, &kept))),
             Err(search) => Ok(self.agent_work(move |go_on| {
                 let found = search.run(go_on);
@@ -142,27 +159,32 @@ impl Session {
         if given.is_empty() || given.len() > IDS_MAX || given.len() != ids.as_array().map_or(0, Vec::len) {
             return Err(format!("`messageIds` is a list of 1 to {IDS_MAX} ids, as `messageId`, `inReplyTo` and `references` give them"));
         }
-        let ids: HashSet<String> = given.into_iter().map(norm_id).filter(|id| !id.is_empty()).collect();
+        // One that comes to nothing (`<>`) names no message, and is said not to be found.
+        let (ids, empty): (Vec<_>, Vec<_>) = given.into_iter().map(|id| (norm_id(id), id)).partition(|(id, _)| !id.is_empty());
+        let ids: HashSet<String> = ids.into_iter().map(|(id, _)| id).collect();
+        let empty: HashSet<String> = empty.into_iter().map(|(_, id)| id.to_string()).collect();
         let (folders, mut not_searched) = self.agent_scope(args)?;
         let (store, folders, page) = (self.store.clone(), self.folders_aside(folders), page(args));
-        Ok(self.agent_work(move |_| {
+        Ok(self.agent_work(move |go_on| {
             let mut found: Vec<SharedSummary> = Vec::new();
             for mut folder in folders {
+                if folder.to_read() && !go_on() {
+                    not_searched.push(left_json(&(folder.account, folder.folder), LATE));
+                    continue;
+                }
                 match folder.list(store.as_ref()) {
                     Some(list) => found.extend(list.into_iter().filter(|m| !m.flags.deleted && ids.contains(&norm_id(&m.message_id)))),
-                    None => not_searched.push(unread_json(&folder.account, &folder.folder)),
+                    None => not_searched.push(left_json(&(folder.account, folder.folder), UNREAD)),
                 }
             }
             newest_first(&mut found);
             let had: HashSet<String> = found.iter().map(|m| norm_id(&m.message_id)).collect();
-            let mut missing: Vec<String> = ids.into_iter().filter(|id| !had.contains(id)).collect();
+            let mut missing: Vec<String> = ids.into_iter().filter(|id| !had.contains(id)).chain(empty).collect();
             missing.sort_unstable();
             Box::new(move |s| {
                 let (messages, next) = s.agent_page(&found, page);
                 let mut answer = with_next(json!({"found": found.len(), "messages": messages, "notFound": missing}), next);
-                if !not_searched.is_empty() {
-                    answer["notSearched"] = json!(not_searched);
-                }
+                say_not_searched(&mut answer, not_searched);
                 Ok(answer)
             })
         }))
@@ -216,7 +238,8 @@ impl Session {
             .iter()
             .map(|f| json!({"name": name(&f.name), "size": f.size, "key": f.key.to_id(), "index": f.index, "date": f.date, "fromThem": f.from_them}));
         let links = p.links.iter().map(|l| json!({"url": cut(&l.url, LINK_CHARS), "key": l.key.to_id(), "date": l.date}));
-        let meetings = p.meetings.iter().map(|m| json!({"uid": cut(&m.uid, UID_CHARS), "title": name(&m.summary), "start": m.start, "theirs": m.theirs}));
+        let meetings =
+            p.meetings.iter().map(|m| json!({"uid": cut(&m.uid, UID_CHARS), "title": name(&m.summary), "start": m.start, "theirs": m.theirs}));
         let people = p.people.iter().map(|x| json!({"name": name(&x.name), "email": name(&x.email)}));
         // Each list its room, and what those leave is the conversations'.
         let mut room = TEXT_MAX;
@@ -261,15 +284,13 @@ impl Session {
             ("textsNotRead", p.not_read > 0, json!(p.not_read)),
             ("notDownloaded", p.not_downloaded > 0, json!(p.not_downloaded)),
             ("olderLeftOut", p.cut_short, json!(true)),
-            ("notSearched", !not_searched.is_empty() || !p.unread.is_empty(), {
-                let folders = p.unread.iter().map(|(account, folder)| unread_json(account, folder));
-                json!(not_searched.into_iter().chain(folders).collect::<Vec<_>>())
-            }),
         ] {
             if said {
                 answer[name] = is;
             }
         }
+        let folders = p.unread.iter().map(|at| left_json(at, UNREAD)).chain(p.late.iter().map(|at| left_json(at, LATE)));
+        say_not_searched(&mut answer, not_searched.into_iter().chain(folders).collect());
         answer
     }
 }

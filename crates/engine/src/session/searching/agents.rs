@@ -34,10 +34,28 @@ pub(crate) struct AgentFound {
     pub(crate) not_downloaded: usize,
     /// Folders (account, path) whose list couldn't be read.
     pub(crate) unread: Vec<(String, String)>,
+    /// Those there was no time for yet.
+    pub(crate) late: Vec<(String, String)>,
     /// What of the query couldn't be read, and was left out of it.
     pub(crate) not_understood: Vec<String>,
     /// The mail waiting for a reply, where the query asks.
     awaited: HashSet<MessageKey>,
+    /// Working that out, there not having been time for all of it, and the folders left (account,
+    /// path, whether it's a Sent one): nothing is searched before it's known.
+    awaiting: Option<(AwaitingScan, Vec<(String, String, bool)>)>,
+}
+
+impl AgentFound {
+    /// Whether there was no time for all of it: asked again, it goes on.
+    pub(crate) fn unfinished(&self) -> bool {
+        self.left_over() != (0, 0, 0)
+    }
+
+    /// How much there was no time for, what's done first before the rest: the less, the further
+    /// it got.
+    fn left_over(&self) -> (usize, usize, usize) {
+        (self.awaiting.as_ref().map_or(0, |(_, folders)| folders.len()), self.late.len(), self.left.len())
+    }
 }
 
 /// What a search was of: the same again is answered from what it found.
@@ -47,6 +65,9 @@ struct Of {
     folders: Vec<(String, String)>,
     /// The cached mail as it was.
     changes: u64,
+    /// The accounts agents see: which mail waits for a reply goes by theirs alone, and not by
+    /// one removed since.
+    accounts: Vec<String>,
 }
 
 /// The last search for agents.
@@ -88,21 +109,30 @@ impl Session {
     }
 
     /// Search `folders` (account, path) for `query`, as the search box does: what it found, when
-    /// that was asked just before and all of it was looked in, else the search to run.
-    pub(crate) fn agent_search_begin(&mut self, query: &str, folders: Vec<(String, String)>) -> Result<Result<Arc<AgentFound>, AgentSearch>, String> {
+    /// that was asked just before and all of it was looked in, else the search to run. Only the
+    /// `first` page goes on with what there wasn't time for: a text found late can belong before
+    /// the page asked for, which would give some twice and never that one.
+    pub(crate) fn agent_search_begin(
+        &mut self,
+        query: &str,
+        folders: Vec<(String, String)>,
+        first: bool,
+    ) -> Result<Result<Arc<AgentFound>, AgentSearch>, String> {
         let (query, not_understood) = self.agent_query(query)?;
-        let (of, now) = (Of { query, folders, changes: self.search_state.changes }, self.clock.now);
-        let kept = self.search_state.agents.take().filter(|k| k.of == of && now.saturating_sub(k.at) < KEPT_SECS);
+        let accounts = self.accounts.iter().map(|a| a.config.id.clone()).filter(|a| self.agent_sees(a)).collect();
+        let (of, now) = (Of { query, folders, changes: self.search_state.changes, accounts }, self.clock.now);
+        // (Left where it is until there's more: one that goes on can be given up, and another
+        // page asked for meanwhile.)
+        let kept = self.search_state.agents.as_ref().filter(|k| k.of == of && now.saturating_sub(k.at) < KEPT_SECS).map(|k| k.found.clone());
         let asked = asked(&of.query);
         let search = |of, at, folders, awaiting, found| AgentSearch { store: self.store.clone(), of, at, asked, folders, awaiting, found };
-        if let Some(k) = kept {
-            if k.found.left.is_empty() {
-                let found = k.found.clone();
-                self.search_state.agents = Some(k);
-                return Ok(Ok(found));
+        if let Some(kept) = kept {
+            if !first || !kept.unfinished() {
+                return Ok(Ok(kept));
             }
             // On from where its time ran out.
-            let mut found = AgentFound::clone(&k.found);
+            let mut found = AgentFound::clone(&kept);
+            let awaiting = found.awaiting.take().map(|(scan, folders)| (scan, self.with_sent(folders)));
             let mut by_folder: Vec<((String, String), Vec<SharedSummary>)> = of.folders.iter().map(|at| (at.clone(), Vec::new())).collect();
             let place: HashMap<&(String, String), usize> = of.folders.iter().enumerate().map(|(i, at)| (at, i)).collect();
             for m in std::mem::take(&mut found.left) {
@@ -111,22 +141,35 @@ impl Session {
                     list.push(m);
                 }
             }
-            let folders = by_folder.into_iter().filter(|(_, l)| !l.is_empty()).map(|((a, f), list)| FolderAside::of(a, f, list)).collect();
-            return Ok(Err(search(of, k.at, folders, None, found)));
+            let left = by_folder.into_iter().filter(|(_, l)| !l.is_empty()).map(|((a, f), list)| FolderAside::of(a, f, list));
+            let folders = left.chain(self.folders_aside(std::mem::take(&mut found.late))).collect();
+            // Kept from now on: one that takes many goes would never come to its end.
+            return Ok(Err(search(of, now, folders, awaiting, found)));
         }
         let awaiting = query_awaits(&of.query).then(|| {
             let mut scan = AwaitingScan::new(self);
             // Of an account kept from agents, not even an answer that came to it tells anything.
             let folders = std::mem::take(&mut scan.folders).into_iter().filter(|(a, ..)| self.agent_sees(a) && !self.compaction.exclusive(a));
-            let (at, sent): (Vec<_>, Vec<_>) = folders.map(|(a, f, sent)| ((a, f), sent)).unzip();
-            (scan, self.folders_aside(at).into_iter().zip(sent).collect())
+            (scan, self.with_sent(folders))
         });
         let folders = self.folders_aside(of.folders.iter().cloned());
         Ok(Err(search(of, now, folders, awaiting, AgentFound { not_understood, ..Default::default() })))
     }
 
-    /// Keep what a search for agents found, for its next page.
+    /// Folders for reading elsewhere, each with whether it's a Sent one.
+    fn with_sent(&self, folders: impl IntoIterator<Item = (String, String, bool)>) -> Vec<(FolderAside, bool)> {
+        let (at, sent): (Vec<_>, Vec<_>) = folders.into_iter().map(|(a, f, sent)| ((a, f), sent)).unzip();
+        self.folders_aside(at).into_iter().zip(sent).collect()
+    }
+
+    /// Keep what a search for agents found, for its next page: but where another of the same got
+    /// further meanwhile, whose pages are given.
     pub(crate) fn agent_search_end(&mut self, searched: AgentSearched) -> Arc<AgentFound> {
+        let further =
+            |k: &&KeptSearch| k.of == searched.of && searched.at.saturating_sub(k.at) < KEPT_SECS && k.found.left_over() < searched.found.left_over();
+        if let Some(kept) = self.search_state.agents.as_ref().filter(further) {
+            return kept.found.clone();
+        }
         let found = Arc::new(searched.found);
         self.search_state.agents = Some(KeptSearch { of: searched.of, at: searched.at, found: found.clone() });
         found
@@ -164,10 +207,20 @@ impl AgentSearch {
     pub(crate) fn run(mut self, go_on: &dyn Fn() -> bool) -> AgentSearched {
         let mut found = std::mem::take(&mut self.found);
         if let Some((mut scan, folders)) = self.awaiting.take() {
+            let mut left = Vec::new();
             for (mut folder, sent) in folders {
+                if folder.to_read() && !go_on() {
+                    left.push((folder.account, folder.folder, sent));
+                    continue;
+                }
                 for m in folder.list(self.store.as_ref()).unwrap_or_default() {
                     scan.take(&m, sent);
                 }
+            }
+            if !left.is_empty() {
+                found.late = self.folders.into_iter().map(|f| (f.account, f.folder)).collect();
+                found.awaiting = Some((scan, left));
+                return AgentSearched { of: self.of, at: self.at, found };
             }
             found.awaited = scan.finish();
         }
@@ -175,10 +228,15 @@ impl AgentSearch {
         let mut folders = std::mem::take(&mut self.folders).into_iter().peekable();
         while let Some(first) = folders.next() {
             // An account's folders together: its index is opened once.
-            let mut index = self.open(&first.account);
+            let mut index = if go_on() { self.open(&first.account) } else { None };
             let mut check = Vec::new();
             let mut next = Some(first);
             while let Some(mut folder) = next.take() {
+                if folder.to_read() && !go_on() {
+                    found.late.push((folder.account.clone(), folder.folder.clone()));
+                    next = folders.next_if(|f| f.account == folder.account);
+                    continue;
+                }
                 match folder.list(self.store.as_ref()) {
                     Some(list) => self.weigh(&folder.folder, list, index.as_ref(), &mut found, &mut check, &mut to_read),
                     None => found.unread.push((folder.account.clone(), folder.folder.clone())),

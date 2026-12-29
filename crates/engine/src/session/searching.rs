@@ -183,6 +183,7 @@ pub(crate) struct SearchState {
 
 /// Working out which of the user's messages wait for a reply ([`Session::awaiting_replies`]),
 /// a message at a time.
+#[derive(Clone)]
 pub(crate) struct AwaitingScan {
     mine: HashSet<String>,
     /// Each selectable folder still to read, and whether it's a Sent folder.

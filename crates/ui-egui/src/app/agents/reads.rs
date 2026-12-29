@@ -79,6 +79,11 @@ impl MailApp {
             let (ticket, began, ends, done, ctx) = (under.ticket, under.began.clone(), under.ends.clone(), reads.done.clone(), ctx.clone());
             let cancelled = ends.clone();
             let run = Box::new(move || {
+                // Nobody waits for it any more: asked for and cancelled over and over, they'd keep
+                // every other reading waiting.
+                if ends.load(Ordering::Acquire) {
+                    return;
+                }
                 began.store(true, Ordering::Release);
                 let worked = work.run(&|| !ends.load(Ordering::Acquire));
                 lock(&done).push((ticket, worked));

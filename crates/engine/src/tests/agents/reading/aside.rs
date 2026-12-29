@@ -99,6 +99,146 @@ fn a_search_stopped_part_way_goes_on_where_it_stopped() {
     assert_eq!((last, json!(read)), (0, whole["textsRead"].clone()), "none read twice");
 }
 
+/// Pages past the first go by what the first found: a text read since can belong before them, and
+/// they'd give some of it twice and never that one. The first goes on with the rest, for as long
+/// as it takes.
+#[test]
+fn the_pages_of_a_search_not_done_agree() {
+    let (mut s, truth) = big_mailbox(1_200);
+    let some = |n: usize| {
+        let left = Cell::new(n);
+        move || left.replace(left.get().saturating_sub(1)) > 0
+    };
+    let args = |offset: usize| json!({"query": big::RARE, "limit": 1, "offset": offset});
+    let first = s.agent_read_while("search_mail", &args(0), &some(600)).unwrap();
+    assert!(first["textsNotRead"].as_u64() > Some(0) && first["found"].as_u64() > Some(1), "{first}");
+    let before = reads(&s);
+    let next = s.agent_read("search_mail", &args(1)).unwrap();
+    assert_eq!((reads(&s), &next["found"], &next["textsNotRead"]), (before, &first["found"], &first["textsNotRead"]));
+    assert_ne!(next["messages"], first["messages"]);
+    // Four minutes between one go and the next: it isn't begun again from nothing.
+    let mut left = u64::MAX;
+    for n in 1..20 {
+        s.set_clock(NOW + 240 * n, 0);
+        let r = s.agent_read_while("search_mail", &args(0), &some(100)).unwrap();
+        let now = r["textsNotRead"].as_u64().unwrap();
+        assert!(now < left, "{now} of {left}");
+        left = now;
+        if left == 0 {
+            assert_eq!(r["found"], json!(truth.rare));
+            break;
+        }
+    }
+    assert_eq!(left, 0);
+}
+
+/// Out of time before every folder's list was read: those are said, and the same search goes on
+/// with them. What finds nothing more by being asked again says them too.
+#[test]
+fn folders_there_was_no_time_for_are_said() {
+    let (mut s, truth) = big_mailbox(400);
+    s.cache.clear();
+    let args = json!({"query": big::RARE});
+    let r = s.agent_read_while("search_mail", &args, &|| false).unwrap();
+    let late = r["notSearched"].as_array().unwrap().len();
+    assert!(late >= 3 && r["notSearched"][0]["why"].as_str().unwrap().contains("time"), "{r}");
+    assert_eq!((&r["textsNotRead"], &r["unfinished"]), (&json!(0), &json!(true)), "no text left, and not done");
+    let r = search(&mut s, args);
+    assert_eq!((&r["found"], r.get("notSearched"), &r["textsNotRead"]), (&json!(truth.rare), None, &json!(0)), "{r}");
+    assert!(r.get("unfinished").is_none(), "{r}");
+    for (tool, args) in [("search_mail", json!({"messageIds": ["a@b"]})), ("everything_with", json!({"email": "a@b.example"}))] {
+        s.cache.clear();
+        let r = s.agent_read_while(tool, &args, &|| false).unwrap();
+        assert_eq!(r["notSearched"].as_array().map(Vec::len), Some(late), "{tool}: {r}");
+    }
+}
+
+/// One that goes on and is given up, or is asked twice at once, loses nothing of what was found:
+/// the next goes on from there, and the pages are those of the one that got furthest.
+#[test]
+fn a_search_given_up_part_way_keeps_what_it_had() {
+    let (mut s, _) = big_mailbox(1_200);
+    let some = |n: usize| {
+        let left = Cell::new(n);
+        move || left.replace(left.get().saturating_sub(1)) > 0
+    };
+    let args = |offset: usize| json!({"query": big::RARE, "limit": 1, "offset": offset});
+    let first = s.agent_read_while("search_mail", &args(0), &some(600)).unwrap();
+    let mut begun = || match s.agent_read_begin("search_mail", &args(0)) {
+        AgentReading::Work(work) => work,
+        AgentReading::Read(r) => panic!("{r:?}"),
+    };
+    let (given_up, short, long) = (begun(), begun(), begun());
+    drop(given_up);
+    let next = s.agent_read("search_mail", &args(1)).unwrap();
+    assert_eq!((&next["found"], &next["textsNotRead"]), (&first["found"], &first["textsNotRead"]));
+    let long = s.agent_read_end(long.run(&some(200))).unwrap();
+    assert!(long["textsNotRead"].as_u64() < first["textsNotRead"].as_u64(), "{long}");
+    assert_eq!(s.agent_read_end(short.run(&some(20))).unwrap(), long, "the one that got further");
+    assert_eq!(s.agent_read("search_mail", &args(1)).unwrap()["textsNotRead"], long["textsNotRead"]);
+}
+
+/// Which mail waits for a reply takes every folder: working that out stops when asked, too, and
+/// goes on from there.
+#[test]
+fn working_out_what_waits_for_a_reply_goes_on() {
+    let mut s = sample_session("agents-awaiting-goes-on");
+    let args = json!({"query": "is:awaiting"});
+    let whole = search(&mut s, args.clone());
+    assert!(whole["found"].as_u64() > Some(0));
+    s.mail_changed();
+    let mut goes = 0;
+    loop {
+        s.cache.clear();
+        // (Time for a folder or two.)
+        let left = Cell::new(2usize);
+        let r = s.agent_read_while("search_mail", &args, &|| left.replace(left.get().saturating_sub(1)) > 0).unwrap();
+        goes += 1;
+        if r.get("unfinished").is_none() {
+            assert_eq!(r, whole);
+            break;
+        }
+        assert!(goes < 60, "{r}");
+    }
+    assert!(goes > 5, "{goes}");
+}
+
+/// What wasn't looked in is said within an answer's room, however many folders that is.
+#[test]
+fn many_folders_not_searched_are_counted() {
+    let mut s = sample_session("agents-many-late");
+    let folder = s.accounts[0].folders[0].clone();
+    s.accounts[0].folders.extend((0..3_000).map(|n| mailcraft_model::Folder { path: format!("{n:03000}"), ..folder.clone() }));
+    s.cache.clear();
+    for (tool, args) in [
+        ("search_mail", json!({"query": "the"})),
+        ("search_mail", json!({"messageIds": ["a@b"]})),
+        ("everything_with", json!({"email": "a@b.example"})),
+    ] {
+        let r = s.agent_read_while(tool, &args, &|| false).unwrap();
+        assert!(r.to_string().len() < 40_000 && r["notSearchedLeftOut"].as_u64() > Some(2_900), "{tool}: {}", r.to_string().len());
+    }
+}
+
+/// Which mail waits for a reply was worked out with an account's answers in it: kept from agents
+/// since, it's worked out again.
+#[test]
+fn a_search_kept_goes_with_the_accounts_agents_read() {
+    let mut s = sample_session("agents-kept-hidden");
+    let other = crate::AccountState { config: mailcraft_model::AccountConfig { id: "other".into(), ..Default::default() }, ..s.accounts[0].clone() };
+    s.accounts.push(other);
+    let args = json!({"query": "is:awaiting", "account": "sample"});
+    search(&mut s, args.clone());
+    assert!(matches!(s.agent_read_begin("search_mail", &args), AgentReading::Read(_)), "kept");
+    s.prefs.agents_hidden = vec!["other".into()];
+    assert!(matches!(s.agent_read_begin("search_mail", &args), AgentReading::Work(_)), "not the one the other had a part in");
+    // Removed since, the same.
+    s.prefs.agents_hidden.clear();
+    search(&mut s, args.clone());
+    s.accounts.retain(|a| a.config.id != "other");
+    assert!(matches!(s.agent_read_begin("search_mail", &args), AgentReading::Work(_)), "nor when it's gone");
+}
+
 /// What a query asks that can't be read is said; with nothing else in it, it was every message
 /// there is.
 #[test]
@@ -167,6 +307,13 @@ fn reading_runs_on_another_thread_and_whats_kept_since_isnt_told() {
     for (tool, _, worked) in worked {
         assert!(s.agent_read_end(worked).unwrap_err().contains("ask again"), "{tool}");
     }
+    // Removed meanwhile, its mail isn't told either.
+    s.prefs.agents_hidden.clear();
+    let worked = begun(&mut s);
+    s.run("account.remove", &json!({"account": "sample"})).unwrap();
+    for (tool, _, worked) in worked {
+        assert!(s.agent_read_end(worked).unwrap_err().contains("ask again"), "{tool}");
+    }
 }
 
 /// Twenty messages that each take long to read: once time's up, the rest are for another call.
@@ -212,10 +359,10 @@ fn everything_with_someone_says_what_it_leaves_out() {
     let r = s.agent_read("everything_with", &json!({"email": from})).unwrap();
     // The newest 300 alone were read, whatever time there was.
     assert!(r["messages"].as_u64() > Some(300) && r.get("textsNotRead").is_none(), "{}", r["textsNotRead"]);
-    let listed = r["conversations"].as_array().unwrap().len();
-    if listed == 100 {
-        assert!(r["leftOut"]["conversations"].as_u64() > Some(0), "{}", r["leftOut"]);
-    }
+    let listed = r["conversations"].as_array().unwrap();
+    let given: u64 = listed.iter().map(|t| t["messages"].as_array().unwrap().len() as u64 + t["messagesLeftOut"].as_u64().unwrap_or(0)).sum();
+    assert!(!listed.is_empty() && given < r["messages"].as_u64().unwrap(), "more than an answer has room for");
+    assert!(r["leftOut"]["conversations"].as_u64() > Some(0), "{}", r["leftOut"]);
     assert!(r["files"].as_array().unwrap().len() <= 200);
 }
 

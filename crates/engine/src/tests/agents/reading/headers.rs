@@ -115,4 +115,6 @@ fn messages_are_found_by_their_ids() {
     s.prefs.agents_hidden = vec!["sample".into()];
     let r = find(&mut s, json!({"messageIds": ["m1@soundlab.example"]})).unwrap();
     assert_eq!((&r["found"], &r["notFound"]), (&json!(0), &json!(["m1@soundlab.example"])), "as if it weren't there");
+    let r = s.agent_read("search_mail", &json!({"messageIds": ["<>", "gone@x.example"]})).unwrap();
+    assert_eq!(r["notFound"], json!(["<>", "gone@x.example"]), "one that names nothing is said too");
 }

@@ -109,6 +109,8 @@ pub struct PersonActivity {
     pub cut_short: bool,
     /// The folders (account, path) whose mail couldn't be read.
     pub unread: Vec<(String, String)>,
+    /// Those there was no time for.
+    pub late: Vec<(String, String)>,
     /// The text of the messages read and their files' names, for the search within them.
     pub texts: Arc<HashMap<MessageKey, IndexDoc>>,
 }
@@ -310,6 +312,10 @@ impl PersonWork {
         let mut seen_ids: HashSet<String> = HashSet::new();
         let mut mail: Vec<SharedSummary> = Vec::new();
         for mut folder in folders {
+            if folder.to_read() && !go_on() {
+                out.late.push((folder.account, folder.folder));
+                continue;
+            }
             let Some(list) = folder.list(store.as_ref()) else {
                 out.unread.push((folder.account.clone(), folder.folder.clone()));
                 continue;
