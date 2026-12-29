@@ -17,6 +17,7 @@ use crate::RichText;
 mod blocks;
 mod box_row;
 mod collapse;
+mod drawn;
 mod flat;
 mod node;
 mod parse;

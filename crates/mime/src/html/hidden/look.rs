@@ -361,7 +361,9 @@ impl Look {
                 self.folded = Seen::Unsure;
             }
             "details" => self.folded_outside = self.folded,
-            "title" | "datalist" | "select" | "video" | "audio" | "canvas" | "object" | "iframe" | "noembed" | "noframes" => {
+            // (In a drawing, or a formula, words can be anywhere, or nowhere.)
+            "title" | "datalist" | "select" | "video" | "audio" | "canvas" | "object" | "iframe" | "noembed" | "noframes" | "rp" | "meter"
+            | "progress" | "svg" | "text" | "annotation" | "annotation-xml" => {
                 self.folded = Seen::Unsure;
             }
             _ => {}

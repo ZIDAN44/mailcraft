@@ -119,7 +119,8 @@ fn read_seen(html: &str, outlook: Option<&OutlookCopy>, hide: bool) -> Option<Se
     let lower = html.to_ascii_lowercase();
     let styles = sets_styles(&lower);
     let titled = title_in_text(&lower);
-    if !(outlooks || nests || titled || HIDERS.iter().any(|h| lower.contains(h))) {
+    let undrawn = drawn::has_undrawn(&lower);
+    if !(outlooks || nests || titled || undrawn || HIDERS.iter().any(|h| lower.contains(h))) {
         return Some(Seen { text: as_it_came(html), hidden: 0, sure: true });
     }
     let long = |s: &str| s.len() > crate::WRITTEN_MAX && s.chars().count() > crate::WRITTEN_MAX;
@@ -145,6 +146,9 @@ fn read_seen(html: &str, outlook: Option<&OutlookCopy>, hide: bool) -> Option<Se
             apply_css(&mut root, sheet, &mut Family::default(), 0);
         }
         let crossed = !tree.tidy && settled::crossed_hides(&root, sheet.as_ref(), false, 0);
+        if undrawn {
+            drawn::drawn(&mut root, 0);
+        }
         let mut out = String::with_capacity(html.len() + html.len() / 4);
         write_as(&Kid::El(root), &mut out, How { leave_hidden: hide && own, styles: true, ..How::text(outlooks) });
         if long(&out) {
@@ -186,7 +190,8 @@ fn read(html: &str, outlook: Option<&OutlookCopy>, hide: bool) -> Option<Ready> 
     let (outlooks, nests) = outlook.map_or((false, false), |c| (c.tables, c.nests));
     let lower = html.to_ascii_lowercase();
     let styles = sets_styles(&lower);
-    if !(styles || outlooks || nests) {
+    let undrawn = drawn::has_undrawn(&lower);
+    if !(styles || outlooks || nests || undrawn) {
         return Some(marked(as_it_came(html), html, None, copy, hide));
     }
     // What's written from it is read up to a multiple of the cap on what's read; past it, it's
@@ -214,13 +219,14 @@ fn read(html: &str, outlook: Option<&OutlookCopy>, hide: bool) -> Option<Ready> 
             let sheet = crate::css::Sheet::parse(&text);
             apply_css(&mut root, &sheet, &mut Family::default(), 0);
         }
+        let undrawn = undrawn && drawn::drawn(&mut root, 0);
         let mut root = Kid::El(root);
         // The text written from the tree when Outlook's copy lays the message out with tables
         // (read as blocks), or the style sheet hides something from Outlook (only the tree knows
         // what): before titles are made headings (the text converter would mark them), and
         // without the styles, which the text converter doesn't read (found in review: written
         // into every element, they made a long newsletter's text longer than is read).
-        let text = (outlooks || sheet_hides).then(|| {
+        let text = (outlooks || sheet_hides || undrawn).then(|| {
             let mut out = String::with_capacity(html.len());
             write_as(&root, &mut out, How::text(outlooks));
             out
@@ -228,7 +234,7 @@ fn read(html: &str, outlook: Option<&OutlookCopy>, hide: bool) -> Option<Ready> 
         // Written from the tree when its styles are, or it reads otherwise than as it came; as it
         // came else, not written out a second time (found in review: every copy was, and a
         // newsletter of 4 MB took longer to read).
-        let styled = if styles || tree.reshaped {
+        let styled = if styles || tree.reshaped || undrawn {
             if let Kid::El(n) = &mut root
                 && styles
             {

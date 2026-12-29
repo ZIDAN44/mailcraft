@@ -3,6 +3,7 @@
 //! is never given as if it were seen.
 
 use super::browsers::*;
+use crate::*;
 
 /// Style sheets that aren't read where they are.
 #[test]
@@ -46,4 +47,36 @@ fn rules_for_some_windows_and_places_are_told() {
     // The window's own reading is by its own width.
     assert!(!warned(&page("<style media='(min-width:1025px)'>.x{display:none}</style>")));
     assert!(warned(&page("<style media='(max-width:1200px)'>.x{display:none}</style>")));
+}
+
+/// Words the text converter has no place for: in the window, its text and an agent's.
+#[test]
+fn captions_and_drawings_words_are_read() {
+    let read = |html: &str| {
+        let raw = message(html);
+        let (p, s) = (parse(&raw).unwrap(), parse_seen(&raw).unwrap().1);
+        let rich: String = p.rich.iter().flatten().map(|s| s.text.as_str()).collect::<Vec<_>>().join(" ");
+        (p.text, rich, s)
+    };
+    for (html, words, unsure) in [
+        ("<table><caption>Sales <b>by month</b></caption><tr><td>a</td><td>b</td></tr></table>", "Sales by month", false),
+        ("<table><tr><td>a<table><caption>Sales by month</caption><tr><td>x</td></tr></table></td></tr></table>", "Sales by month", false),
+        ("<style>td{color:red}</style><table><caption>Sales by month</caption><tr><td>a</td></tr></table>", "Sales by month", false),
+        ("<p>a <svg width=90><g><text x=1>Sales</text><text>by <tspan>month</tspan></text></g></svg> b</p>", "Sales by month", true),
+    ] {
+        let (text, rich, seen) = read(html);
+        for (what, got) in [("text", &text), ("rich", &rich), ("agent", &seen.text)] {
+            let got = got.replace('*', "");
+            let got = got.split_whitespace().collect::<Vec<_>>().join(" ");
+            assert!(got.contains(words), "{html}: {what} {got}");
+        }
+        assert_eq!(seen.unsure, unsure, "{html}");
+    }
+    // At the table's end when it's to be there, and hidden with it.
+    let (text, _, _) = read("<table><caption style=caption-side:bottom>Below</caption><tr><td>a</td><td>b</td></tr></table>");
+    assert!(text.find("Below") > text.find("a b"), "{text}");
+    let html = format!("<p>Dear Ana</p><table style=display:none><caption>{WORDS}</caption><tr><td>a</td></tr></table><p>Bye</p>");
+    assert_eq!((agent(&html), warned(&html)), (Hidden, true));
+    let html = format!("<style>caption{{display:none}}</style><p>Dear Ana</p><table><caption>{WORDS}</caption><tr><td>a</td></tr></table><p>Bye</p>");
+    assert_eq!((agent(&html), warned(&html)), (Hidden, true));
 }
