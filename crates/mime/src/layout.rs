@@ -423,6 +423,7 @@ pub fn inline_css(html: &str) -> String {
     let capped = crate::capped(html, crate::HTML_MAX);
     let done = std::panic::catch_unwind(|| {
         let mut root = parse(capped);
+        without_others_sheets(&mut root, false, 0);
         let mut text = String::new();
         style_text(&root, &mut text, 0);
         let sheet = crate::css::Sheet::parse(&text);
@@ -459,6 +460,21 @@ fn each_style(n: &Node, out: &mut String, depth: usize, each: &impl Fn(&Node, &m
     for k in &n.kids {
         if let Kid::El(e) = k {
             each_style(e, out, depth + 1, each);
+        }
+    }
+}
+
+/// Leaves out of `n` the style sheets that aren't for its page on a screen: one for another medium
+/// (`<style media="print">`, one for a phone's width), one a `<template>` holds.
+fn without_others_sheets(n: &mut Node, in_template: bool, depth: usize) {
+    if depth > MAX_OPEN {
+        return;
+    }
+    let others = |e: &Node| in_template || e.attr("media").is_some_and(|m| crate::css::for_screen(m) != crate::css::Is::Yes);
+    n.kids.retain(|k| !matches!(k, Kid::El(e) if e.tag == "style" && others(e)));
+    for k in &mut n.kids {
+        if let Kid::El(e) = k {
+            without_others_sheets(e, in_template || e.tag == "template", depth + 1);
         }
     }
 }

@@ -239,6 +239,14 @@ fn a_sheet_for_another_medium_is_none() {
         ("<style type='text/less'>.x{display:none}</style>".into(), Unsure),
     ] {
         assert_eq!(agent(&page(&head)), told, "{head}");
+        // The window shows what the agent is given, and the reader is told of the rest.
+        // (Its flowing text can't show again what a sheet hides, by whatever rule.)
+        if head.contains("media=screen") {
+            continue;
+        }
+        let read = parse(&message(&page(&head))).unwrap();
+        let shown: String = read.rich.iter().flatten().map(|s| s.text.as_str()).collect();
+        assert_eq!((shown.contains("secret"), read.hidden_words > 0), (matches!(told, Seen), !matches!(told, Seen)), "{head}");
     }
 }
 
