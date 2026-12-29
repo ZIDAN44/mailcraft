@@ -220,7 +220,7 @@ fn read(html: &str, outlook: Option<&OutlookCopy>, hide: bool) -> Option<Ready> 
             let mut text = String::new();
             style_text(&root, &mut text, 0);
             sheet_hides = hide && text.to_ascii_lowercase().contains("mso-hide");
-            let sheet = crate::css::Sheet::parse(&text);
+            let sheet = crate::css::Sheet::parse(&text).hiding_by(crate::html::hidden::could_hide);
             apply_css(&mut root, &sheet, &mut Family::default(), 0);
         }
         let undrawn = undrawn && drawn::drawn(&mut root, 0);

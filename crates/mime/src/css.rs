@@ -133,6 +133,11 @@ pub(crate) struct Sheet {
     moved: std::cell::Cell<bool>,
     /// The styles written so far, and what rules make together ([`Sheet::written`]).
     known: std::cell::RefCell<merged::Known>,
+    /// Its rules that hide something, for the elements past those there was time for
+    /// ([`Sheet::only_hiding`]).
+    only_hiding: std::cell::OnceCell<Option<Box<Sheet>>>,
+    /// Which those are ([`Sheet::hiding_by`]).
+    hides: Option<Hides>,
 }
 
 /// `text` without `/* … */` comments.

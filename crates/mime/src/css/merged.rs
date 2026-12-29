@@ -130,11 +130,52 @@ impl<'d> Style<'d> {
 }
 
 impl Sheet {
+    /// The sheet, with what says whether declarations could hide something: for the elements there
+    /// may be no time for all of its rules for.
+    pub(crate) fn hiding_by(self, hides: super::Hides) -> Sheet {
+        Sheet { hides: Some(hides), ..self }
+    }
+
+    /// What of its rules hides something, and what shows it again, for the elements there was no
+    /// time for all of them for: what's hidden there is still left out, and told of. `None` when
+    /// nothing is, of this one itself, and as it's read for an agent (which is told that not all
+    /// was read).
+    fn only_hiding(&self) -> Option<&Sheet> {
+        let made = self.only_hiding.get_or_init(|| {
+            let could_hide = self.hides?;
+            let hides = |d: &Decl| could_hide(&super::hiding_declarations(&format!("{}:{}", d.prop, d.value)));
+            // (Each block once, however many selectors it's for.)
+            let mut blocks: HashMap<*const Decl, Arc<[Decl]>> = HashMap::new();
+            let mut props = std::collections::HashSet::new();
+            for r in &self.rules {
+                if blocks.insert(r.decls.as_ptr(), Arc::new([])).is_none() {
+                    props.extend(r.decls.iter().filter(|d| hides(d)).map(|d| d.prop.as_str()));
+                }
+            }
+            for r in &self.rules {
+                if let Some(of) = blocks.get_mut(&r.decls.as_ptr()).filter(|of| of.is_empty()) {
+                    *of = r.decls.iter().filter(|d| props.contains(d.prop.as_str())).cloned().collect();
+                }
+            }
+            let mut sheet = Sheet { work: work::Work::little(), only_hiding: None.into(), ..Sheet::default() };
+            for r in &self.rules {
+                if let Some(decls) = blocks.get(&r.decls.as_ptr()).filter(|d| !d.is_empty()) {
+                    sheet.add(r.parts.clone(), decls.clone(), r.doubted);
+                }
+            }
+            Some(Box::new(sheet))
+        });
+        made.as_deref()
+    }
+
     /// The `style` of the last element of `chain` with the rules that apply to it in it, its
     /// `own` among them; `None` when none does.
     pub(crate) fn written(&self, chain: &[El], before: &[Vec<El>], own: &str) -> Option<Arc<str>> {
         if self.is_empty() {
             return None;
+        }
+        if self.work.over() {
+            return self.only_hiding()?.written(chain, before, own);
         }
         let matched = self.counted(self.matched(chain, before));
         if matched.is_empty() {
@@ -188,5 +229,41 @@ impl Sheet {
             known.insert(key, written.clone());
         }
         Some(written)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Found in review: a table of 700 rows out of Excel lost its colours after 5,918 cells: the
+    /// same style written again was counted as dear as one made anew.
+    #[test]
+    fn a_big_table_keeps_its_colours() {
+        let long: String = (0..16).map(|n| format!("mso-setting-{n}:General, as Excel writes;")).collect();
+        let sheet = Sheet::parse(&format!("td{{{long}}}.xl65{{color:red;font-weight:700}}"));
+        let cell = [El { tag: "td".into(), classes: vec!["xl65".into()], ..El::default() }];
+        let coloured = (0..20_000).filter(|_| sheet.written(&cell, &[], "border-left:none").is_some_and(|s| s.contains("color: red")));
+        assert_eq!(coloured.count(), 20_000);
+    }
+
+    /// Found in review: once a message's styles had taken all the time there is, what a rule hides
+    /// after that was shown in the window, and its notice didn't count it.
+    #[test]
+    fn whats_hidden_is_still_told_past_the_limit() {
+        let el = |tag: &str, class: &str| El { tag: tag.into(), classes: vec![class.into()], ..El::default() };
+        let css = "td{color:red;font-size:11pt}.x{DISPLAY:None;color:blue}.y{display:none}div.y{display:block}.z{visibility:hidden}.y{color:red}";
+        let sheet = Sheet::parse(css).hiding_by(|d| d.iter().any(|d| matches!(d.value.as_str(), "none" | "hidden")));
+        let of = |tag: &str, class: &str| sheet.written(&[el(tag, class)], &[], "margin:0").map(|s| s.to_string());
+        assert_eq!(of("td", "a").as_deref(), Some("color: red; font-size: 11pt; margin: 0"));
+        assert!(sheet.work.take(usize::MAX) && sheet.work.over());
+        assert_eq!(of("td", "a"), None);
+        assert_eq!(of("td", "x").as_deref(), Some("display: None; margin: 0"));
+        assert_eq!(of("td", "z").as_deref(), Some("visibility: hidden; margin: 0"));
+        // Shown again by another.
+        assert_eq!((of("p", "y").as_deref(), of("div", "y").as_deref()), (Some("display: none; margin: 0"), Some("display: block; margin: 0")));
+        // That has a limit of its own.
+        assert!(sheet.only_hiding().is_some_and(|s| s.work.take(usize::MAX) && s.only_hiding().is_none()));
+        assert_eq!(of("td", "x"), None);
     }
 }

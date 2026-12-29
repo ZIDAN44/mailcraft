@@ -427,7 +427,7 @@ pub fn inline_css(html: &str) -> String {
         without_others_sheets(&mut root, false, 0);
         let mut text = String::new();
         style_text(&root, &mut text, 0);
-        let sheet = crate::css::Sheet::parse(&text);
+        let sheet = crate::css::Sheet::parse(&text).hiding_by(crate::html::hidden::could_hide);
         apply_css(&mut root, &sheet, &mut Family::default(), 0);
         make_headings(&mut root, 0);
         let mut out = String::with_capacity(capped.len() + capped.len() / 4);

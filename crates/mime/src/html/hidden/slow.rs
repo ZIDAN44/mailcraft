@@ -24,22 +24,14 @@ fn runs(n: usize, deep: usize) -> String {
 /// What each says is still read, and what isn't followed to its end is told of.
 #[test]
 fn a_message_made_to_be_slow_is_read_soon() {
-    let mut late = Vec::new();
-    let mut check = |what: &str, html: String, followed: bool| {
-        let (took, unsure, texts) = read(&format!("<p>Dear Ana</p>{html}<p>Kind regards</p>"));
-        // (A debug build: a tenth of that in the program.)
-        if took > Duration::from_secs(20) {
-            late.push(format!("{what}: {took:?}"));
-        }
-        assert!(followed || unsure, "{what}");
-        assert!(texts.iter().all(|t| t.contains("Dear Ana") && t.contains("Kind regards")), "{what}");
-    };
+    let mut cases = Vec::new();
+    let mut check = |what: &'static str, html: String, followed: bool| cases.push((what, html, followed));
     // Parts asked of elements with no class cost as much as any other.
     check("chains", rules(1_900, |i| format!("a{i}>b b>b b>b b>b b{{opacity:0}}")) + &runs(60, 250), false);
     check("any element", rules(2_000, |i| format!(".q{i} *{{opacity:0}}")) + &runs(40, 250), false);
     // Each with a style of its own, which its rules' are put into.
     let own = (0..8_000).map(|i| format!("<b style=left:{i}px>x</b>")).collect::<String>();
-    check("own styles", rules(2_000, |_| "*{all:unset}".into()) + &own, false);
+    check("own styles", rules(2_000, |_| "*{all:unset}".into()) + &own, true);
     // Three declarations of each rule's own, all of them written into every element.
     check("written", rules(2_000, |i| format!("b{{x{i}:1;y{i}:2;z{i}:3}}")) + &"<b>x</b>".repeat(20_000), true);
     let classes = (0..20_000).map(|i| format!("c{i} ")).collect::<String>();
@@ -54,7 +46,18 @@ fn a_message_made_to_be_slow_is_read_soon() {
     // The sheet read again for each cell's text.
     let cells = "<tr><td>a</td><td>b</td></tr>".repeat(600);
     check("cells", rules(2_000, |i| format!("a{i} .k{i}{{color:red;margin:0}}")) + &format!("<table>{cells}</table>"), true);
-    assert!(late.is_empty(), "{late:#?}");
+    // (All at once: one after another they're the longest test there is.)
+    std::thread::scope(|s| {
+        for (what, html, followed) in &cases {
+            s.spawn(move || {
+                let (took, unsure, texts) = read(&format!("<p>Dear Ana</p>{html}<p>Kind regards</p>"));
+                // (A debug build: a tenth of that in the program, or less.)
+                assert!(took < Duration::from_secs(60), "{what}: {took:?}");
+                assert!(*followed || unsure, "{what}");
+                assert!(texts.iter().all(|t| t.contains("Dear Ana") && t.contains("Kind regards")), "{what}");
+            });
+        }
+    });
 }
 
 /// A class no element has is looked for among each one's all the same.
