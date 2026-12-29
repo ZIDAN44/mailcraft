@@ -246,6 +246,24 @@ fn what_reaches_back_onto_the_page_isnt_left_out() {
     }
 }
 
+/// Found in review: ordinary properties, each of which said that some words may be hidden.
+#[test]
+fn what_mail_is_laid_out_with_hides_nothing() {
+    for (css, told) in [
+        ("-webkit-overflow-scrolling:touch;-moz-tab-size:4;-webkit-padding-start:40px", Seen),
+        ("aspect-ratio:16/9", Seen),
+        ("aspect-ratio:600/400", Seen),
+        ("aspect-ratio:auto 2", Seen),
+        ("aspect-ratio:1000/1", Unsure),
+        ("container-type:inline-size;container-name:a", Seen),
+        ("container:a / size", Unsure),
+        ("container-type:size;overflow:hidden", Unsure),
+    ] {
+        let html = format!("<p>Dear Ana</p><div style='{css}'>{WORDS}</div><p>Bye</p>");
+        assert_eq!(agent(&html), told, "{html}");
+    }
+}
+
 /// Rows and cells out of any table are nothing to a browser, nor is what a rule says of them:
 /// those in a box, and those after a table right in another's row, which ends that one.
 #[test]

@@ -9,6 +9,8 @@ use super::tokens::{Part, Tok};
 const CLOSER: f32 = -2.0;
 /// Raised or lowered further than this, a word is out of its line.
 const RAISED: f32 = 100.0;
+/// So many times as wide as high, a box has no room for a line.
+const FLAT: f32 = 20.0;
 
 /// `name` as it is without a browser's own prefix.
 fn unprefixed(name: &str) -> &str {
@@ -45,7 +47,16 @@ pub(super) fn may_hide(name: &str, value: Part<'_>) -> bool {
         // A picture in place of what it's for.
         "content" => (value.from..value.to).any(|i| matches!(value.get(i), Some(Tok::Url | Tok::Function(_)))),
         "line-clamp" | "max-lines" | "font-size-adjust" | "text-security" | "offset-path" | "shape-outside" => !is(&["none"]),
-        "aspect-ratio" => !is(&["auto"]),
+        // (A box grows to what's in it, but for one as good as flat.)
+        "aspect-ratio" => match numbers(value).as_slice() {
+            [] => !is(&["auto"]),
+            [wide] => *wide > FLAT,
+            [wide, high, ..] => *wide > FLAT * high,
+        },
+        // As high as if it were empty.
+        "container" | "container-type" => {
+            (value.from..value.to).any(|i| matches!(value.get(i), Some(Tok::Ident(w)) if w.eq_ignore_ascii_case("size")))
+        }
         "mix-blend-mode" => !is(&["normal"]),
         "contain" => (value.from..value.to).any(|i| matches!(value.get(i), Some(Tok::Ident(w)) if !harmless_contained(w))),
         "text-wrap" | "text-wrap-mode" => {
@@ -55,6 +66,11 @@ pub(super) fn may_hide(name: &str, value: Part<'_>) -> bool {
         "rotate" => value.words().len() != 1,
         _ => true,
     }
+}
+
+/// The numbers in `value`.
+fn numbers(value: Part<'_>) -> Vec<f32> {
+    (value.from..value.to).filter_map(|i| if let Some(Tok::Num(n, _)) = value.get(i) { Some(*n) } else { None }).collect()
 }
 
 /// What browsers don't know, and read past: custom properties, the names of a program's own
@@ -154,6 +170,7 @@ fn harmless(name: &str) -> bool {
                 | "clear"
                 | "color-adjust"
                 | "color-scheme"
+                | "container-name"
                 | "cue"
                 | "cursor"
                 | "direction"
@@ -173,6 +190,7 @@ fn harmless(name: &str) -> bool {
                 | "order"
                 | "orphans"
                 | "osx-font-smoothing"
+                | "overflow-scrolling"
                 | "overflow-anchor"
                 | "overflow-wrap"
                 | "pitch"
@@ -185,6 +203,7 @@ fn harmless(name: &str) -> bool {
                 | "stress"
                 | "stroke"
                 | "stroke-width"
+                | "tab-size"
                 | "table-layout"
                 | "tap-highlight-color"
                 | "text-autospace"
