@@ -120,6 +120,12 @@ fn what_agents_did_is_in_file_info_and_the_setting_in_options() {
     ctx.enable_accesskit();
     a.run("options.agents", json!({"on": true}));
     let _ = a.agent_request("agents.read", &json!({"tool": "find_people", "args": {"query": "zo"}}));
+    // Several messages at once are one read, whatever one of them says.
+    let AgentAnswer::Now(Ok(several)) = a.agent_request("agents.read", &json!({"tool": "read_messages", "args": {"keys": ["nonsense"]}})) else {
+        panic!("read at once")
+    };
+    assert!(several["messages"][0]["error"].is_string(), "{several}");
+    assert!(a.agents_log().any(|l| l.what == "read_messages" && l.outcome == mailcraft_engine::agents::record::Outcome::Read));
     // What the window shows is a read too, and noted as one.
     let _ = a.agent_request("ui.inspect", &json!({}));
     let _ = a.agent_request("agents.read", &json!({"tool": "no_such_tool"}));
@@ -128,7 +134,7 @@ fn what_agents_did_is_in_file_info_and_the_setting_in_options() {
         frame(&ctx, &mut a, vec![]);
     }
     let texts = drawn_strings(&ctx, &mut a, egui::vec2(1280.0, 4000.0));
-    for want in ["What AI agents did", "find_people", "inspect", "Looked, changed nothing", "no_such_tool"] {
+    for want in ["What AI agents did", "find_people", "read_messages", "inspect", "Looked, changed nothing", "no_such_tool"] {
         assert!(texts.iter().any(|t| t == want), "{want}: {texts:?}");
     }
     assert!(texts.iter().any(|t| t.starts_with("Didn't run: ")), "{texts:?}");

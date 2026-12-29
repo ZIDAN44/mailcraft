@@ -1,5 +1,5 @@
 //! What AI agents read here (issue #255): the accounts and their folders, a folder's mail, a
-//! search of it, one message, the calendar, the tasks and the people, and everything with one
+//! search of it, one message or several, the calendar, the tasks and the people, and everything with one
 //! person (issue #178), each a tool of MailCraft's MCP server. Nothing of it changes anything:
 //! no message is marked read, the window's folder, search and reading pane stay as they are,
 //! and nothing is asked of a server. Changes go through the commands, which the window asks the
@@ -33,6 +33,10 @@ const EVENTS_MAX: usize = 1000;
 const TASKS_MAX: usize = 500;
 /// The most message ids of a conversation one message's answer lists (its last: the nearest).
 const REFERENCES_MAX: usize = 50;
+/// The most messages one `read_messages` call reads.
+const KEYS_MAX: usize = 20;
+/// The most characters its keys hold together: far more than twenty messages' take.
+const KEYS_CHARS_MAX: usize = 20_000;
 /// The longest a span of days asked for the calendar may be.
 const DAYS_MAX: i64 = 366;
 
@@ -108,7 +112,7 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
         name: "list_messages",
         title: "Messages in a folder",
         description: concat!(
-            "The messages in one folder, newest first: each one's key (to read it with read_message), date, sender, recipients, subject, the start of its text, and whether it's unread, flagged or has files. Reading them changes nothing. ",
+            "The messages in one folder, newest first: each one's key (to read it with read_message or read_messages), date, sender, recipients, subject, the start of its text, and whether it's unread, flagged or has files. Reading them changes nothing. ",
             others!()
         ),
         schema: || {
@@ -151,6 +155,20 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
             others!()
         ),
         schema: || object(json!({"key": {"type": "string", "description": "The message's key."}}), &["key"]),
+    },
+    AgentTool {
+        name: "read_messages",
+        title: "Read several messages",
+        description: concat!(
+            "Up to 20 messages by their keys (from list_messages or search_mail) in one call, each as read_message gives it, in the order asked and a key given twice once. One that can't be read comes as its key and an error, and the others are read all the same. Together they hold 100000 characters at most, but for the first, read whatever it holds: the keys left, once that's spent, are listed in notRead, for another call. None is marked read. ",
+            others!()
+        ),
+        schema: || {
+            object(
+                json!({"keys": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": KEYS_MAX, "description": "The messages' keys."}}),
+                &["keys"],
+            )
+        },
     },
     AgentTool {
         name: "list_events",
@@ -516,6 +534,7 @@ impl Session {
             "list_messages" => self.agent_messages(args),
             "search_mail" => self.agent_search(args),
             "read_message" => self.agent_message(args),
+            "read_messages" => self.agent_messages_read(args),
             "list_events" => self.agent_events(args),
             "list_tasks" => Ok(self.agent_tasks(args)),
             "find_people" => {
@@ -612,7 +631,56 @@ impl Session {
     }
 
     fn agent_message(&mut self, args: &Value) -> Result<Value, String> {
-        let id = text(args, "key").ok_or("say which message (its key)")?;
+        self.agent_message_of(text(args, "key").ok_or("say which message (its key)")?)
+    }
+
+    /// The messages `keys` name, in that order, each once (however its key is spelt) and as
+    /// [`Session::agent_message_of`] reads it: one that can't be read is its key and why, beside
+    /// the others. They hold [`TEXT_MAX`] characters between them, recipients, files' names and
+    /// what can't be read too (a message can have any number): the first message is read whatever
+    /// it holds, and from the first one that no longer fits, the keys left are `notRead`.
+    fn agent_messages_read(&mut self, args: &Value) -> Result<Value, String> {
+        let keys = args.get("keys").and_then(Value::as_array).filter(|k| !k.is_empty()).ok_or("say which messages (their keys)")?;
+        if keys.len() > KEYS_MAX {
+            return Err(format!("at most {KEYS_MAX} messages in one call, not {}", keys.len()));
+        }
+        // What can't be read and what's left say their keys again: of any length, so would the answer be.
+        if keys.iter().map(|k| k.to_string().chars().count()).sum::<usize>() > KEYS_CHARS_MAX {
+            return Err(format!("the keys are too long: at most {KEYS_CHARS_MAX} characters together"));
+        }
+        let (mut messages, mut not_read, mut seen) = (Vec::new(), Vec::new(), std::collections::HashSet::new());
+        let (mut spent, mut read_one) = (0usize, false);
+        for k in keys {
+            let id = k.as_str().map(str::trim).filter(|s| !s.is_empty());
+            let key = id.map_or_else(|| k.clone(), |id| json!(id));
+            if id.is_some_and(|id| !seen.insert(MessageKey::from_id(id).map_or_else(|| id.to_string(), |k| k.to_id()))) {
+                continue;
+            }
+            if !not_read.is_empty() {
+                not_read.push(key);
+                continue;
+            }
+            let read = id.ok_or_else(|| "say which message (its key)".to_string()).and_then(|id| self.agent_message_of(id));
+            let first = read.is_ok() && !read_one;
+            let item = read.unwrap_or_else(|e| json!({"key": key, "error": e}));
+            let holds = spent.saturating_add(item.to_string().chars().count());
+            if holds > TEXT_MAX && !first {
+                not_read.push(key);
+                continue;
+            }
+            spent = holds;
+            read_one |= first;
+            messages.push(item);
+        }
+        let mut answer = json!({"messages": messages});
+        if !not_read.is_empty() {
+            answer["notRead"] = json!(not_read);
+        }
+        Ok(answer)
+    }
+
+    /// The message `id` names, as agents read it.
+    fn agent_message_of(&mut self, id: &str) -> Result<Value, String> {
         let key = MessageKey::from_id(id).ok_or_else(|| format!("`{id}` isn't a message's key"))?;
         if !self.agent_sees(&key.account) {
             return Err(format!("no message `{id}`"));

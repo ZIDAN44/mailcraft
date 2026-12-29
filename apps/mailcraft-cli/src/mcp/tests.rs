@@ -39,6 +39,7 @@ fn the_mcp_server_reads_the_data_folder_without_mailcraft_open() {
         "list_accounts",
         "search_mail",
         "read_message",
+        "read_messages",
         "list_events",
         "everything_with",
         "execute_command",
@@ -65,6 +66,10 @@ fn the_mcp_server_reads_the_data_folder_without_mailcraft_open() {
     assert_eq!(lines, [("search_mail", r#"{"query":"ambience"}"#), ("list_events", ""), ("read_message", r#"{"key":"nonsense"}"#)]);
     assert!(section["closed"] == true && noted["sections"].as_array().unwrap().len() == 1 && !noted.to_string().contains("Sound mix"), "{noted}");
     assert!(section["lines"][2]["outcome"]["failed"].is_string(), "{section}");
+    // Several at once: one that can't be read is told beside the others, too many are refused.
+    let (several, error) = text(&ask(call(9, "read_messages", json!({"keys": ["nonsense"]}))));
+    assert!(!error && several.contains("isn't a message's key"), "{several}");
+    assert!(text(&ask(call(10, "read_messages", json!({"keys": vec!["nonsense"; 21]})))).1);
     // Arguments a tool doesn't have: refused before anything runs.
     let wrong = ask(call(8, "search_mail", json!({"query": "x", "nonsense": 1})));
     assert!(wrong.get("error").is_some() || text(&wrong).1, "{wrong}");
