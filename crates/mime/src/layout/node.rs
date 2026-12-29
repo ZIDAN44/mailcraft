@@ -97,8 +97,7 @@ impl Node {
     fn decls(&self) -> &[StyleDecl] {
         self.styles.get_or_init(|| {
             let Some(style) = self.attr("style") else { return Vec::new() };
-            style
-                .split(';')
+            crate::css::pieces(style)
                 .filter_map(|d| {
                     let (k, v) = d.split_once(':')?;
                     let v = v.trim();
@@ -235,7 +234,7 @@ impl Node {
             .map(|(k, v)| {
                 if k == "style" {
                     let kept: Vec<&str> =
-                        v.split(';').filter(|d| !d.split(':').next().is_some_and(|p| p.trim().eq_ignore_ascii_case("text-align"))).collect();
+                        crate::css::pieces(v).filter(|d| !d.split(':').next().is_some_and(|p| p.trim().eq_ignore_ascii_case("text-align"))).collect();
                     (k.clone(), kept.join(";"))
                 } else {
                     (k.clone(), v.clone())
@@ -478,10 +477,7 @@ impl Node {
     /// without a class or id a style sheet could give them back by: its words and their look.
     pub(super) fn as_link(&self) -> Node {
         let keep = |p: &str| matches!(p, "color" | "text-decoration" | "text-transform" | "letter-spacing") || p.starts_with("font");
-        let style: Vec<&str> = self
-            .attr("style")
-            .unwrap_or("")
-            .split(';')
+        let style: Vec<&str> = crate::css::pieces(self.attr("style").unwrap_or(""))
             .filter(|d| d.split_once(':').is_some_and(|(p, _)| keep(&p.trim().to_ascii_lowercase())))
             .collect();
         let mut attrs: Vec<(String, String)> = self.attrs.iter().filter(|(k, _)| k == "href" || k == "title").cloned().collect();

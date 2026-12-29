@@ -346,6 +346,11 @@ impl Look {
         me
     }
 
+    /// It isn't shown in the window, and it is in a browser.
+    pub(super) fn doubted(&mut self) {
+        self.gone = self.gone.max(Seen::Doubted);
+    }
+
     /// What's shown once the reader opens it, or never where it isn't needed: MailCraft's window
     /// shows it all.
     fn folds(&mut self, tag: &str, name: &str) {

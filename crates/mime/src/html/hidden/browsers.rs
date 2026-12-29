@@ -187,7 +187,7 @@ fn strings_and_addresses_end_where_they_do() {
         ("background:url(https://x/a(1).png);display:none", Hidden),
         ("background:url( https://x/a.png );display:none", Hidden),
         ("color:red\"\n;display:none", Hidden),
-        ("color:rgb(1,2,3;display:none", Seen),
+        ("color:rgb(1,2,3;display:none", Unsure),
         ("content:\"display:none\"", Seen),
         ("--x:{a:b;c:d};display:none", Hidden),
         (";;display:none", Hidden),
@@ -203,7 +203,7 @@ fn strings_and_addresses_end_where_they_do() {
         (".y{content:'}'}.x{display:none}", Hidden),
         (".y{content:'{'}.x{display:none}", Hidden),
         (".y{background:url(it's.png)}.x{display:none}", Hidden),
-        (".y{a:(}.x{display:none}", Seen),
+        (".y{a:(}.x{display:none}", Unsure),
         ("@import url(a;b.css);.x{display:none}", Hidden),
         ("@import 'a{b';.x{display:none}", Hidden),
         ("<!-- .x{display:none} -->", Hidden),
@@ -466,4 +466,37 @@ fn many_selectors_for_one_block_cost_one() {
     assert!(warned(&html) && parse_seen(&message(&html)).unwrap().1.hidden_words == 40);
     // (Under a second in a debug build; it was half a minute.)
     assert!(began.elapsed().as_secs() < 8, "{:?}", began.elapsed());
+}
+
+/// A `;` in quotes, in brackets or in an address ends no declaration, in a sheet or in an
+/// element's own style: what's after it hides, for the agent and for the reader told of it.
+#[test]
+fn a_semicolon_in_a_value_ends_nothing() {
+    let values = ["content:';'", "background:url(data:image/png;base64,AA)", "quotes:'a;b'", "b:(;)", "b:[;]", "content:'\\';'"];
+    for value in values {
+        let style = format!("{value};display:none");
+        for html in [
+            page(&format!("<style>.x{{{style}}}</style>")),
+            styled(&style.replace('\'', "&#39;")),
+            // (With a rule for it, its own style is written again.)
+            format!("<style>div{{color:red}}</style>{}", styled(&style.replace('\'', "&#39;"))),
+        ] {
+            assert_eq!(agent(&html), Hidden, "{html}");
+            assert!(warned(&html), "{html}");
+        }
+        let html = page(&format!("<style>.x{{{value};color:red}}</style>"));
+        assert!(agent(&html) == Seen && !warned(&html), "{html}");
+    }
+    // What's never closed holds all that follows in a browser, and nothing in the window.
+    for value in ["font-family:'Arial", "b:url(x"] {
+        for html in [
+            page(&format!("<style>.x{{{value};display:none}}</style>")),
+            styled(&format!("{};display:none", value.replace('\'', "&#39;"))),
+            format!("<style>div{{color:red}}</style>{}", styled(&format!("{};display:none", value.replace('\'', "&#39;")))),
+        ] {
+            assert_eq!(agent(&html), Unsure, "{html}");
+            assert!(warned(&html), "{html}");
+        }
+        assert_eq!(agent(&page(&format!("<style>.x{{{value};color:red}}</style>"))), Seen, "{value}");
+    }
 }

@@ -123,6 +123,11 @@ impl Sheet {
                 }
                 _ => {
                     let Some(open) = css.find(i, |t| *t == Tok::Open('{')) else { return };
+                    // What nothing closes (`'Arial; display: none }`) holds all that follows, and
+                    // the window reads on.
+                    if !css.closed(open) && css.part(open, css.to).text().to_ascii_lowercase().contains("none") {
+                        self.leave_rest();
+                    }
                     // (One nothing closes is no rule to the window, and one to browsers.)
                     self.rule(css.part(i, open), css.inside(open), sure && css.closed(open));
                     i = css.after(open);
@@ -231,6 +236,9 @@ impl Sheet {
     pub(crate) fn note_own(&self, style: &str) {
         if self.moving && super::hiding_declarations(style).iter().any(|d| d.prop == "animation") {
             self.moved.set(true);
+        }
+        if super::hides_in_window(style) {
+            self.doubts.set((true, self.doubts.get().1));
         }
     }
 

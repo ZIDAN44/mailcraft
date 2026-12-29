@@ -609,8 +609,7 @@ impl Node {
                 if k != "style" {
                     return (k.clone(), v.clone());
                 }
-                let kept: Vec<&str> = v
-                    .split(';')
+                let kept: Vec<&str> = crate::css::pieces(v)
                     .filter(|d| d.split_once(':').is_none_or(|(p, _)| !p.trim().to_ascii_lowercase().starts_with("background")))
                     .collect();
                 (k.clone(), kept.join(";"))

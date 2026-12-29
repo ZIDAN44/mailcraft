@@ -110,7 +110,7 @@ fn comment_end(c: &str) -> Option<usize> {
 }
 
 /// What the `style`s read so far say: most of a message's elements have one that others have too.
-type Styles<'a> = HashMap<&'a str, Rc<[crate::css::Decl]>>;
+type Styles<'a> = HashMap<&'a str, (Rc<[crate::css::Decl]>, bool)>;
 
 /// Goes over `html`, its style sheet written into its elements, telling `each` its pieces in
 /// order, all of them.
@@ -159,8 +159,11 @@ fn scan<'a>(html: &'a str, mso_hide_hides: bool, mut each: impl FnMut(Piece<'a>)
             continue;
         }
         let holder = open.last();
-        let decls = style_of(tag, &mut styles);
+        let (decls, hidden_here) = style_of(tag, &mut styles);
         let mut look = holder.map(|o| o.look).unwrap_or_default().within(tag, &name, &decls, mso_hide_hides);
+        if hidden_here {
+            look.doubted();
+        }
         let flexed = holder.is_some_and(|o| o.look.flexes);
         if let Some(line) = holder.and_then(|o| o.lines).and_then(|l| open.get(l)).filter(|l| !l.first_over && !flexed) {
             look.moved_with(&decls, line.look.first_line());
@@ -235,10 +238,13 @@ fn tag_name(tag: &str) -> String {
 }
 
 /// The declarations of an opening tag's `style`, its references read as a browser reads them
-/// (`&#100;isplay:none`).
-fn style_of<'a>(tag: &'a str, known: &mut Styles<'a>) -> Rc<[crate::css::Decl]> {
-    let Some(style) = crate::html::tag_attr(tag, "style") else { return Rc::default() };
-    let read = || hiding_declarations(&crate::html::decode_refs(style, crate::html::Refs::Value)).into();
+/// (`&#100;isplay:none`), and whether it's hidden in the window alone.
+fn style_of<'a>(tag: &'a str, known: &mut Styles<'a>) -> (Rc<[crate::css::Decl]>, bool) {
+    let Some(style) = crate::html::tag_attr(tag, "style") else { return Default::default() };
+    let read = || {
+        let style = crate::html::decode_refs(style, crate::html::Refs::Value);
+        (hiding_declarations(&style).into(), crate::css::hides_in_window(&style))
+    };
     known.entry(style).or_insert_with(read).clone()
 }
 

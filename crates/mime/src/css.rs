@@ -19,6 +19,7 @@ mod hiding;
 mod lengths;
 mod media;
 mod merged;
+mod pieces;
 mod seen;
 mod selectors;
 mod tokens;
@@ -27,6 +28,7 @@ pub(crate) use asks::Place;
 pub(crate) use hiding::{declarations as hiding_declarations, length_of, number_of};
 pub(crate) use lengths::{By, Length};
 pub(crate) use media::{Is, for_screen};
+pub(crate) use pieces::pieces;
 pub(crate) use seen::Hides;
 
 /// CSS read at most, in bytes.
@@ -149,7 +151,7 @@ fn without_comments(text: &str) -> String {
 
 /// A declaration block's declarations (`color: red; font-size: 12px !important`).
 pub(crate) fn declarations(block: &str) -> Vec<Decl> {
-    block.split(';').filter_map(|d| d.split_once(':').and_then(|(k, v)| declaration(k, v))).collect()
+    pieces(block).filter_map(|d| d.split_once(':').and_then(|(k, v)| declaration(k, v))).collect()
 }
 
 /// One of them, `None` when it isn't one to use.
@@ -184,6 +186,15 @@ pub(crate) fn pick<'d>(decls: &'d [Decl], prop: &str) -> Option<&'d str> {
 /// The value a style (an element's `style`) gives `prop` (lower case), as CSS picks it ([`pick`]).
 pub(crate) fn style_value(style: &str, prop: &str) -> Option<String> {
     pick(&declarations(style), prop).map(str::to_string)
+}
+
+/// Whether the window doesn't show what has this `style`, and a browser does: they read what's never
+/// closed otherwise (`font-family: 'Arial; display: none`).
+pub(crate) fn hides_in_window(style: &str) -> bool {
+    // (Nothing to close: they read it the same.)
+    style.contains(['\'', '"', '(', '[', '{', '\\', '/'])
+        && style_value(style, "display").is_some_and(|d| d.eq_ignore_ascii_case("none"))
+        && !hiding_declarations(style).iter().any(|d| d.prop == "display" && d.value == "none")
 }
 
 /// A colour as CSS and HTML write it (`#rrggbb`).

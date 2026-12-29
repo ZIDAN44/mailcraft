@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use super::pieces::closed;
 use super::{Decl, El, MAX_DECLS, Rule, Sheet, work};
 
 /// The styles kept at most, and the rules one was made of.
@@ -178,7 +179,7 @@ impl Sheet {
             style.set(own.iter());
             style.set(of(true));
         }
-        let written: Arc<str> = style.set.iter().map(|(k, v)| format!("{k}: {v}")).collect::<Vec<_>>().join("; ").into();
+        let written: Arc<str> = style.set.iter().map(|(k, v)| format!("{k}: {}", closed(v))).collect::<Vec<_>>().join("; ").into();
         if !self.work.take(work::written(&written)) {
             return None;
         }
