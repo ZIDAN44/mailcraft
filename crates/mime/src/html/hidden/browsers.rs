@@ -138,6 +138,8 @@ fn an_indent_moves_a_boxs_first_line() {
         ("<div style='text-indent:-18pt'>{}</div>", Seen),
         ("<div style='text-indent:-9999px'><b hidden>a</b><i style='display:none'>a<br></i>{}</div>", Hidden),
         ("<div style='text-indent:-9999px;display:flex'><p>a</p>{}</div>", Hidden),
+        ("<div style='text-indent:-9999px;display:flex'><br><b>a</b>{}</div>", Hidden),
+        ("<div style='text-indent:-9999px;display:flex'>a<br>{}</div>", Seen),
         ("<div style='text-indent:-9999px;display:flex'><b style='text-indent:0'>{}</b></div>", Seen),
     ] {
         let html = format!("<p>Dear Ana</p>{}<p>Bye</p>", html.replace("{}", WORDS));

@@ -187,8 +187,10 @@ fn scan<'a>(html: &'a str, mso_hide_hides: bool, mut each: impl FnMut(Piece<'a>)
         let boxed = matches!(look.kind, Kind::Block | Kind::Table) && !look.beside && !flexed;
         let own_line = !look.absent && boxed && !matches!(name.as_str(), "td" | "th");
         let ends_line = !look.absent && (name == "br" || boxed);
-        if let Some(line) = around.filter(|_| ends_line).and_then(|l| open.get_mut(l)) {
-            line.first_over = true;
+        // (Beside one of a flex box's, text is in a box of its own: on its first line again.)
+        let apart = flexed && !look.absent && !look.beside && name != "br";
+        if let Some(line) = around.filter(|_| ends_line || apart).and_then(|l| open.get_mut(l)) {
+            line.first_over = !apart;
         }
         let holds = !(crate::html::void(&name) || tag.trim_end().ends_with('/') || open.len() >= DEPTH_MAX);
         if name == "br" {
