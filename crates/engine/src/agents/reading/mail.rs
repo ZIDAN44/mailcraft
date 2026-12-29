@@ -213,7 +213,7 @@ impl Session {
         };
         let not_searched = self.agent_left_out();
         // From the accounts agents read alone, before any limit or a message met twice is left out.
-        let work = self.person_work(&email, &|a| self.agent_sees(a) && self.agent_cant_read(a).is_none(), true);
+        let work = self.person_work(&email, &|a| self.agent_sees(a) && self.agent_cant_read(a).is_none());
         Ok(self.agent_work(move |go_on| {
             let all = work.run(go_on);
             let p = match &query {

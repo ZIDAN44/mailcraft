@@ -187,11 +187,26 @@ impl Session {
     /// that are on this computer; the meetings they organise or are asked to; the others on
     /// that mail; and what their signature gives.
     pub fn person_activity(&mut self, email: &str) -> PersonActivity {
-        // The folders' lists kept in the cache, for the next person looked at.
+        self.person_had(email).run(&|| true)
+    }
+
+    /// [`Session::person_activity`]'s work, every folder's list had already.
+    pub(crate) fn person_had(&mut self, email: &str) -> PersonWork {
+        let mut work = self.person_beginning(email, &|_| true, false);
+        // Each folder's list as the cache gives it, kept there for the next person looked at, and
+        // their mail alone taken of it right away: the cache may let go of it for the next one.
+        // Never read past the cache: one whose read marks are being written, or whose data file
+        // is being compacted, isn't there, and reading it here would hold the window until it is.
         for (account, folder) in self.person_folders(&|_| true) {
-            self.folder_state(&account, &folder);
+            let list = &self.folder_state(&account, &folder).messages;
+            let theirs = list.iter().filter(|m| is_with(&work.out.addresses, m)).cloned().collect();
+            if self.cache.contains_key(&(account.clone(), folder.clone())) {
+                work.folders.push(FolderAside::of(account, folder, theirs));
+            } else {
+                work.out.unread.push((account, folder));
+            }
         }
-        self.person_work(email, &|_| true, false).run(&|| true)
+        work
     }
 
     /// The folders their mail is looked for in: Inbox and Sent first, so a message in several
@@ -218,10 +233,16 @@ impl Session {
 
     /// [`Session::person_activity`] from the accounts `keep` says alone: their mail and meetings,
     /// the rest as if there were no others (AI agents', with accounts kept from them). What it
-    /// takes of the session, the mail still to be read. An agent's (`for_agent`) reads every
-    /// message's body there's time for, not the newest alone, without what each hides from its
-    /// reader.
-    pub(crate) fn person_work(&self, email: &str, keep: &dyn Fn(&str) -> bool, for_agent: bool) -> PersonWork {
+    /// takes of the session, the mail still to be read: every message's body there's time for,
+    /// not the newest alone, without what each hides from its reader. A folder's list waits for
+    /// its read marks being written: for a thread of its own, never the window's.
+    pub(crate) fn person_work(&self, email: &str, keep: &dyn Fn(&str) -> bool) -> PersonWork {
+        let folders = self.folders_aside(self.person_folders(keep));
+        PersonWork { folders, ..self.person_beginning(email, keep, true) }
+    }
+
+    /// What gathering their mail starts from, no folder given yet.
+    fn person_beginning(&self, email: &str, keep: &dyn Fn(&str) -> bool, for_agent: bool) -> PersonWork {
         let email = email.trim().to_lowercase();
         let mut out = PersonActivity { email: email.clone(), ..Default::default() };
         if !email.contains('@') {
@@ -249,7 +270,7 @@ impl Session {
         if !for_agent {
             out.meetings.truncate(MEETINGS_MAX);
         }
-        PersonWork { out, contact, mine, folders: self.folders_aside(self.person_folders(keep)), store: self.store.clone(), for_agent }
+        PersonWork { out, contact, mine, folders: Vec::new(), store: self.store.clone(), for_agent }
     }
 
     /// Meetings they organise or are asked to, in every account `keep` says, once each.
@@ -285,6 +306,11 @@ fn is_one_of(addresses: &[String], email: &str) -> bool {
     addresses.contains(&email)
 }
 
+/// Whether a message is from or to one of `addresses` (lower-case).
+fn is_with(addresses: &[String], m: &SharedSummary) -> bool {
+    is_one_of(addresses, &m.from.email) || m.to.iter().chain(&m.cc).any(|r| is_one_of(addresses, &r.email))
+}
+
 /// Gathering what was exchanged with a person: the mail to read, on any thread, and what the
 /// session gave ([`Session::person_work`]).
 pub(crate) struct PersonWork {
@@ -299,6 +325,12 @@ pub(crate) struct PersonWork {
 }
 
 impl PersonWork {
+    /// Whether a folder's list is still to be read.
+    #[cfg(test)]
+    pub(crate) fn reads_lists(&self) -> bool {
+        self.folders.iter().any(FolderAside::to_read)
+    }
+
     /// Read it: every folder's list, then the newest messages' bodies for as long as `go_on` says.
     pub(crate) fn run(self, go_on: &dyn Fn() -> bool) -> PersonActivity {
         let PersonWork { mut out, contact, mine, folders, store, for_agent } = self;
