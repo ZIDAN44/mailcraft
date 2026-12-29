@@ -360,9 +360,14 @@ fn rich_of(html: &str, hidden: bool, faces: &[String]) -> RichText {
     let marked = close_css_rules(&mark_pictures(&mark_scripts(&mark_headings(&no_page_background(&footers_last(html))))));
     // The message's own CSS is read for colours and hidden parts (`display: none`), nothing else.
     // The rule is MailCraft's own and is read; were it not, links would have their text's colour.
-    let rich = || html2text::config::rich().add_agent_css(link_color::RULE).unwrap_or_else(|_| html2text::config::rich()).use_doc_css();
-    let result = std::panic::catch_unwind(|| with_hidden(rich, hidden).lines_from_read(marked.as_bytes(), 2000));
-    let Ok(Ok(lines)) = result else { return Vec::new() };
+    let result = std::panic::catch_unwind(|| {
+        let all = std::rc::Rc::default();
+        let plain = || html2text::config::with_decorator(lines::said::Marks::new(&all));
+        let rich = || plain().add_agent_css(link_color::RULE).unwrap_or_else(|_| plain()).use_doc_css();
+        let lines = with_hidden(rich, hidden).lines_from_read(marked.as_bytes(), 2000).ok()?;
+        Some((lines, all.take()))
+    });
+    let Ok(Some((lines, said))) = result else { return Vec::new() };
     let mut out: RichText = Vec::new();
     let mut blank = 0;
     let mut size = 0u16;
@@ -370,7 +375,7 @@ fn rich_of(html: &str, hidden: bool, faces: &[String]) -> RichText {
     // The heading the line before is a line of (0: none).
     let mut heading = 0u8;
     for line in lines.into_iter().take(RICH_MAX_LINES) {
-        let mut spans = line_spans(&line);
+        let mut spans = line_spans(&line, &said);
         if !heading_gap(&mut spans, heading) {
             heading_of(&mut spans);
             heading = spans.iter().map(|s| s.heading).max().unwrap_or(0);

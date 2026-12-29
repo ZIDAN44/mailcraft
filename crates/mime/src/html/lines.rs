@@ -3,6 +3,9 @@
 
 use super::*;
 
+pub(super) mod said;
+use said::Said;
+
 impl Span {
     /// Whether `other` is formatted as this is: everything but the text the same (each field
     /// named, so that one added is compared too).
@@ -25,23 +28,22 @@ impl Span {
 }
 
 /// A line of the text converter's as spans, one for each run of text formatted alike, the
-/// spaces at its end left out.
-pub(super) fn line_spans(line: &html2text::render::TaggedLine<Vec<html2text::render::RichAnnotation>>) -> Vec<Span> {
-    use html2text::render::RichAnnotation as A;
+/// spaces at its end left out. `all`: what the numbers it says of each are of.
+pub(super) fn line_spans(line: &html2text::render::TaggedLine<Vec<said::Of>>, all: &said::All) -> Vec<Span> {
     let mut spans: Vec<Span> = Vec::new();
     for ts in line.tagged_strings() {
         let mut sp = Span { text: ts.s.clone(), ..Default::default() };
         for a in &ts.tag {
-            match a {
-                A::Strong => sp.bold = true,
-                A::Emphasis => sp.italic = true,
-                A::Strikeout => sp.strike = true,
-                A::Code | A::Preformat(_) => sp.code = true,
-                A::Link(l) => sp.link = Some(l.clone()),
-                A::Image(src) => sp.image = Some(src.clone()),
-                A::Colour(c) => sp.color = Some([c.r, c.g, c.b]).filter(|c| *c != link_color::MARK),
-                A::BgColour(c) => sp.background = Some([c.r, c.g, c.b]),
-                _ => {}
+            match all.of(*a) {
+                Said::Bold => sp.bold = true,
+                Said::Italic => sp.italic = true,
+                Said::Strike => sp.strike = true,
+                Said::Code => sp.code = true,
+                Said::Link(l) => sp.link = Some(l.clone()),
+                Said::Image(src) => sp.image = Some(src.clone()),
+                Said::Colour(c) => sp.color = Some(*c).filter(|c| *c != link_color::MARK),
+                Said::Behind(c) => sp.background = Some(*c),
+                Said::Nothing => {}
             }
         }
         // Merged with the one before when it's formatted alike.
