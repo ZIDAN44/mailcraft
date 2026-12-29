@@ -109,6 +109,30 @@ fn nests_too_deep(html: &str) -> bool {
     deep
 }
 
+/// Whether the quotes and lists of `html`, one in another, leave enough of a line of `width`
+/// letters to write words in, in the text converter, which has each start its lines with a mark.
+/// (A few letters were still left of it, and words came out in pieces.)
+pub(crate) fn leaves_room(html: &str, width: usize) -> bool {
+    const ENOUGH: usize = 40;
+    let most = width.saturating_sub(ENOUGH);
+    let marks = |name: &str| match name {
+        "blockquote" | "ul" | "dd" => 2,
+        "ol" => 3,
+        _ => 0,
+    };
+    // Too few for that, were each left open: looked at no further.
+    let starts = |w: &[u8]| ["<bl", "<ul", "<ol", "<dd"].iter().any(|m| w.eq_ignore_ascii_case(m.as_bytes()));
+    if html.as_bytes().windows(3).filter(|w| starts(w)).count().saturating_mul(3) <= most {
+        return true;
+    }
+    let mut taken = 0usize;
+    tags(html, |name, end, _| {
+        taken = if end { taken.saturating_sub(marks(name)) } else { taken.saturating_add(marks(name)) };
+        taken <= most
+    });
+    taken <= most
+}
+
 /// `html` with nothing nested: each block's tags a line break, links, pictures and what marks
 /// words (bold, italic…) as they were but in another of its kind, everything else left out but
 /// its text.
@@ -146,6 +170,34 @@ pub(crate) fn flattened(html: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Found in review: words in two hundred quotes or lists, one in another, were in neither the
+    /// message's text nor an AI agent's, and nothing said so: the text converter had no room left
+    /// for them. Nor were those of a table that wide, and deeper the window had none either.
+    #[test]
+    fn words_nested_past_the_width_of_a_line_are_read() {
+        let deep = |open: &str, close: &str, n: usize| format!("{}The words{}", open.repeat(n), close.repeat(n));
+        for n in [100, 150, 194, 198, 200, 990, 1_000, 2_000] {
+            for html in [
+                deep("<blockquote>", "</blockquote>", n),
+                deep("<blockquote><div>", "", n / 2),
+                deep("<ul>", "</ul>", n),
+                deep("<ol><li>", "</li></ol>", n),
+                deep("<dl><dd>", "</dd></dl>", n),
+                format!("<table><tr>{}<td>The words</td></tr></table>", "<td>a</td>".repeat(n + 10)),
+            ] {
+                let html = format!("<p>Dear <a href=\"https://x.example/a\">Ana</a></p><p style=display:none>Unseen</p>{html}");
+                let raw = format!("Content-Type: text/html\r\n\r\n{html}");
+                let (all, (_, seen)) = (crate::parse(raw.as_bytes()).unwrap(), crate::parse_seen(raw.as_bytes()).unwrap());
+                let rich: String = all.rich.iter().flatten().map(|s| s.text.as_str()).collect();
+                let start = crate::capped(&html, 160);
+                for text in [&all.text, &rich, &seen.text, &crate::html::html_to_words(&html), &crate::search_text(raw.as_bytes())] {
+                    assert!(text.contains("Dear") && text.contains("The words"), "{n} {start}: {text:?}");
+                }
+                assert!((seen.hidden_words, seen.text.contains("Unseen"), seen.not_shown) == (1, false, false), "{n} {start}");
+            }
+        }
+    }
 
     /// A megabyte of tables left open one in another, each with a box and a link.
     fn tables_left_open() -> String {

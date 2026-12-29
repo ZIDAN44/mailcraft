@@ -357,6 +357,10 @@ pub(crate) fn slow_sheets(html: &str) -> bool {
 
 fn rich_of(html: &str, hidden: bool, faces: &[String]) -> RichText {
     // Wide enough that paragraphs stay one line each (the UI wraps them to the pane).
+    or_flat(html, 2000, |html, width| rich_as_written(html, width, hidden, faces)).unwrap_or_default()
+}
+
+fn rich_as_written(html: &str, width: usize, hidden: bool, faces: &[String]) -> Option<RichText> {
     let marked = close_css_rules(&mark_pictures(&mark_scripts(&mark_headings(&no_page_background(&footers_last(html))))));
     // The message's own CSS is read for colours and hidden parts (`display: none`), nothing else.
     // The rule is MailCraft's own and is read; were it not, links would have their text's colour.
@@ -364,10 +368,10 @@ fn rich_of(html: &str, hidden: bool, faces: &[String]) -> RichText {
         let all = std::rc::Rc::default();
         let plain = || html2text::config::with_decorator(lines::said::Marks::new(&all));
         let rich = || plain().add_agent_css(link_color::RULE).unwrap_or_else(|_| plain()).use_doc_css();
-        let lines = with_hidden(rich, hidden).lines_from_read(lines::styles::styles_used(&marked).as_bytes(), 2000).ok()?;
+        let lines = with_hidden(rich, hidden).lines_from_read(lines::styles::styles_used(&marked).as_bytes(), width).ok()?;
         Some((lines, all.take()))
     });
-    let Ok(Some((lines, said))) = result else { return Vec::new() };
+    let (lines, said) = result.ok()??;
     let mut out: RichText = Vec::new();
     let mut blank = 0;
     let mut size = 0u16;
@@ -401,7 +405,7 @@ fn rich_of(html: &str, hidden: bool, faces: &[String]) -> RichText {
         out.pop();
     }
     size_pictures(&mut out, picture_sizes(html));
-    out
+    Some(out)
 }
 
 /// Marks where a heading starts, so a paragraph that just begins with `#` isn't taken for one.
@@ -580,11 +584,10 @@ pub(crate) fn html_to_words(html: &str) -> String {
     let html = flat_if_too_deep(html);
     let html = footers_last(&html);
     let html = plain_scripts(&html);
-    let result = std::panic::catch_unwind(|| html2text::config::plain_no_decorate().no_table_borders().string_from_read(html.as_bytes(), 400));
-    match result {
-        Ok(Ok(s)) => tidy_text(&s),
-        _ => String::new(),
-    }
+    let read = |html: &str, width| {
+        std::panic::catch_unwind(|| html2text::config::plain_no_decorate().no_table_borders().string_from_read(html.as_bytes(), width)).ok()?.ok()
+    };
+    or_flat(&html, 400, read).map(|s| tidy_text(&s)).unwrap_or_default()
 }
 
 /// HTML → readable text. Never panics; returns an empty string when conversion fails.
@@ -600,12 +603,18 @@ pub(crate) fn html_to_text_within(html: &str, max: usize, hidden: bool) -> Strin
     let html = plain_scripts(&html);
     // Without table borders: mail lays itself out with tables, which came out boxed in `─` and
     // `│` rules (issue #41).
-    let result =
-        std::panic::catch_unwind(|| with_hidden(|| html2text::config::plain().no_table_borders(), hidden).string_from_read(html.as_bytes(), 400));
-    match result {
-        Ok(Ok(s)) => tidy_text(&s),
-        _ => String::new(),
-    }
+    let plain = || html2text::config::plain().no_table_borders();
+    let read = |html: &str, width| std::panic::catch_unwind(|| with_hidden(plain, hidden).string_from_read(html.as_bytes(), width)).ok()?.ok();
+    or_flat(&html, 400, read).map(|s| tidy_text(&s)).unwrap_or_default()
+}
+
+/// What `read` makes of `html` in lines of `width` letters, or of its words and links flat when it
+/// can't: the text converter gives up where nothing is left of its lines (two hundred quotes or
+/// lists one in another, a table of two hundred columns), and all the message says was lost with
+/// it.
+fn or_flat<T>(html: &str, width: usize, read: impl Fn(&str, usize) -> Option<T>) -> Option<T> {
+    let written = if deep::leaves_room(html, width) { read(html, width) } else { None };
+    written.or_else(|| read(&deep::flattened(html), width))
 }
 
 /// `html`, or its words and links flat when it nests deeper than any mail does
