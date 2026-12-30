@@ -157,7 +157,9 @@ impl Session {
                 }
                 // Stored in another calendar (a new event goes to the server's default one).
                 e.calendar = x.calendar.clone();
-                e.dirty &= e.event != x.event;
+                // Honor a partial-move receipt's `dirty` flag (move succeeded, follow-up PATCH
+                // failed) while still preserving any intervening local edit.
+                e.dirty = x.dirty || (e.dirty && e.event != x.event);
             }
         }
         let renamed = occurrences_follow(p, &sync.events);

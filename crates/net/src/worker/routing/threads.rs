@@ -55,6 +55,7 @@ impl Pool {
                     }),
                 },
                 Err(e) => {
+                    log::warn!("{}: sign-in failed: {e}", account.id);
                     let failed = Event::Status { account: account.id, status: SyncStatus::NeedsPassword { error: e.to_string() } };
                     let _ = attempt.say(|| sink.emit(failed));
                 }

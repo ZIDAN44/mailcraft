@@ -203,6 +203,10 @@ pub struct AccountConfig {
     /// differs from `email`: an alias, or another account picked on the sign-in page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oauth_user: Option<String>,
+    /// Optional user-supplied OAuth client id (e.g. a personal Google Cloud desktop client id
+    /// for Google Calendar & Contacts-only accounts when the build has no baked-in client id).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oauth_client_id: Option<String>,
     /// Its other addresses (issue #81): the same mailbox's, each one that mail is written from.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub identities: Vec<Identity>,
@@ -340,6 +344,7 @@ impl AccountConfig {
             pop_keep_days,
             pop_delete_with_trash,
             oauth_user,
+            oauth_client_id,
             shared_mailboxes,
             online_only,
             check_every,
@@ -352,7 +357,7 @@ impl AccountConfig {
         } = self;
         (
             (email, username, imap, smtp, pop),
-            (jmap, graph, ews, smtp_username, oauth, oauth_user, (sign_in, smtp_sign_in)),
+            (jmap, graph, ews, smtp_username, oauth, oauth_user, oauth_client_id, (sign_in, smtp_sign_in)),
             (pop_delete, pop_keep_days, pop_delete_with_trash, shared_mailboxes, online_only, (check_every, check_by_hand)),
             (dav, feeds, user_agent, trusted_certificates, trusted_authorities),
         )
@@ -400,6 +405,15 @@ pub const EWS_AUTODISCOVER: &str = "autodiscover";
 
 /// Microsoft Graph's address, for Exchange Online accounts.
 pub const GRAPH_URL: &str = "https://graph.microsoft.com/v1.0";
+
+/// Google Calendar API v3 base URL (used for Google PIM-only accounts without Gmail).
+pub const GOOGLE_CALENDAR_API: &str = "https://www.googleapis.com/calendar/v3";
+
+/// Google People API v1 base URL (used for Google PIM-only accounts without Gmail).
+pub const GOOGLE_PEOPLE_API: &str = "https://people.googleapis.com/v1";
+
+/// Google OAuth2 scopes for Calendar & Contacts only (explicitly excludes Gmail).
+pub const GOOGLE_PIM_SCOPE: &str = "https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/contacts";
 
 /// Whether `host` is one of Gmail's mail servers: Google's own domains and their servers only,
 /// never a host that merely ends in the same letters (`smtp.notgmail.com`).

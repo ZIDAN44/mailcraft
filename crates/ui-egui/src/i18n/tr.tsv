@@ -3192,3 +3192,22 @@ count	occurrences	kez
 	1 overdue	1 gecikmiş
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	İçe aktarılan kural: {n} (1 tanesi kapalı, çünkü hesabı bu bilgisayarda değil)
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	İçe aktarılan kategoriler: {n} yeni, {changed} değişen, 1 dışarıda bırakılan (anahtar sözcüğü burada başka bir kategoriye ait)
+	Nextcloud / CalDAV & CardDAV	Nextcloud / CalDAV ve CardDAV
+	Google (Calendar & Contacts only)	Google (yalnızca Takvim ve Kişiler)
+	For a CalDAV and CardDAV server such as Nextcloud, Baïkal, SOGo or Radicale. Your password is kept in this computer's keychain and sent only to that server.	Nextcloud, Baïkal, SOGo veya Radicale gibi bir CalDAV ve CardDAV sunucusu için. Parolanız bu bilgisayarın anahtarlığında saklanır ve yalnızca o sunucuya gönderilir.
+	Mail (IMAP/SMTP)	Posta (IMAP/SMTP)
+	Calendar & tasks	Takvim ve görevler
+	IMAP server	IMAP sunucusu
+	SMTP server	SMTP sunucusu
+	Connect Google Calendar and Google Contacts only. MailCraft will not request Gmail permissions or create a Gmail inbox.	Yalnızca Google Takvim ve Google Kişiler'i bağlayın. MailCraft Gmail izinleri istemez ve Gmail gelen kutusu oluşturmaz.
+	you@gmail.com	siz@gmail.com
+	Shown on your calendar	Takviminizde gösterilir
+	Google Client ID (optional)	Google Client ID (isteğe bağlı)
+	Leave empty to use built-in client ID	Yerleşik client ID kullanmak için boş bırakın
+	No Google Client ID is set in this build. Enter your Google Cloud Desktop OAuth Client ID above (with Calendar and People APIs enabled) to open the browser sign-in.	Bu derlemede Google Client ID ayarlanmamış. Tarayıcıda oturum açmak için yukarıya Google Cloud Desktop OAuth Client ID'nizi (Calendar ve People API'leri etkin) girin.
+	The mail server has its own user name and password	Posta sunucusunun kendi kullanıcı adı ve parolası var
+	Mail user name	Posta kullanıcı adı
+	Mail password	Posta parolası
+	Mail (Gmail)	Posta (Gmail)
+	Connect your Google account for Mail, Calendar and Contacts through OAuth 2.0 in your browser. No password is stored.	Tarayıcınızda OAuth 2.0 ile Posta, Takvim ve Kişiler için Google hesabınızı bağlayın. Hiçbir parola saklanmaz.
+	Advanced	Gelişmiş

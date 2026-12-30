@@ -143,6 +143,7 @@ pub(super) fn on_graph(c: AccountConfig) -> AccountConfig {
         // Who signs in: the address, until the browser says who did.
         username: _,
         oauth_user: _,
+        oauth_client_id: _,
         oauth: _,
         graph: _,
         // How its mail servers are reached and signed in to, and their certificates.

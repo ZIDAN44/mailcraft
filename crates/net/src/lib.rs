@@ -23,6 +23,7 @@ pub mod dns;
 mod exchange;
 #[cfg(test)]
 mod fakes;
+pub mod google_pim;
 pub mod http;
 pub mod oauth;
 mod protocols;
@@ -39,7 +40,7 @@ use exchange::ews_pim;
 pub use exchange::{ews, graph, graph_pim, kerberos, ntlm, work_time};
 #[cfg(test)]
 use fakes::{fake, fake_graph, waiting};
-pub use protocols::{dav, imap, jmap, ldap, pop, sieve, smtp, web_calendar, web_feed};
+pub use protocols::{dav, imap, jmap, ldap, nextcloud, pop, sieve, smtp, web_calendar, web_feed};
 
 use std::io;
 

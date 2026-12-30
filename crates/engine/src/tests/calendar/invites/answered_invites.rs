@@ -328,8 +328,11 @@ fn an_invitation_moves_once_the_server_has_the_answer() {
     assert!(has(&mut s, "INBOX", "REQUEST 1"));
     // Stored as the server stores it: in the series' item.
     let item = parts(&s, &uid).iter().find(|e| e.event.recurrence_id.is_none()).map(|e| e.href.clone()).unwrap();
-    let pushed: Vec<StoredEvent> =
-        parts(&s, &uid).into_iter().filter(|e| e.dirty).map(|e| StoredEvent { href: item.clone(), etag: "\"2\"".into(), ..e.clone() }).collect();
+    let pushed: Vec<StoredEvent> = parts(&s, &uid)
+        .into_iter()
+        .filter(|e| e.dirty)
+        .map(|e| StoredEvent { href: item.clone(), etag: "\"2\"".into(), dirty: false, ..e.clone() })
+        .collect();
     assert!(!pushed.is_empty());
     let stored = DavSync { pushed_events: pushed, checked: NOW, ..Default::default() };
     s.apply(Event::DavSynced { account: "sample".into(), sync: Box::new(stored) });

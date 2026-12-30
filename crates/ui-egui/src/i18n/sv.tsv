@@ -3187,3 +3187,22 @@ count	occurrences	tillfällen
 	1 overdue	Förfallna: 1
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Importerade regler: {n} (1 stängdes av eftersom kontot inte finns på den här datorn)
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Kategorier importerade. Nya: {n}, ändrade: {changed}, utelämnade: 1 (dess nyckelord används av en annan kategori här)
+	Nextcloud / CalDAV & CardDAV	Nextcloud / CalDAV och CardDAV
+	Google (Calendar & Contacts only)	Google (endast Kalender och Kontakter)
+	For a CalDAV and CardDAV server such as Nextcloud, Baïkal, SOGo or Radicale. Your password is kept in this computer's keychain and sent only to that server.	För en CalDAV- och CardDAV-server som Nextcloud, Baïkal, SOGo eller Radicale. Ditt lösenord sparas i datorns nyckelring och skickas endast till den servern.
+	Mail (IMAP/SMTP)	E-post (IMAP/SMTP)
+	Calendar & tasks	Kalender och uppgifter
+	IMAP server	IMAP-server
+	SMTP server	SMTP-server
+	Connect Google Calendar and Google Contacts only. MailCraft will not request Gmail permissions or create a Gmail inbox.	Anslut endast Google Kalender och Google Kontakter. MailCraft begär inga Gmail-behörigheter och skapar ingen Gmail-inkorg.
+	you@gmail.com	du@gmail.com
+	Shown on your calendar	Visas i din kalender
+	Google Client ID (optional)	Google Client ID (valfritt)
+	Leave empty to use built-in client ID	Lämna tomt för att använda inbyggt client ID
+	No Google Client ID is set in this build. Enter your Google Cloud Desktop OAuth Client ID above (with Calendar and People APIs enabled) to open the browser sign-in.	Inget Google Client ID är inställt i detta bygge. Ange ditt Google Cloud Desktop OAuth Client ID ovan (med Calendar och People API:er aktiverade) för att öppna inloggning i webbläsaren.
+	The mail server has its own user name and password	E-postservern har ett eget användarnamn och lösenord
+	Mail user name	Användarnamn för e-post
+	Mail password	Lösenord för e-post
+	Mail (Gmail)	E-post (Gmail)
+	Connect your Google account for Mail, Calendar and Contacts through OAuth 2.0 in your browser. No password is stored.	Anslut ditt Google-konto för E-post, Kalender och Kontakter via OAuth 2.0 i webbläsaren. Inget lösenord lagras.
+	Advanced	Avancerat

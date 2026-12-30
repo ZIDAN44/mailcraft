@@ -3187,3 +3187,22 @@ count	occurrences	keer
 	1 overdue	1 te laat
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Regels geïmporteerd: {n}; 1 uitgeschakeld, omdat het account ervan niet op deze computer staat
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Categorieën geïmporteerd: {n} nieuw, {changed} gewijzigd, 1 overgeslagen (het trefwoord ervan hoort hier bij een andere categorie)
+	Nextcloud / CalDAV & CardDAV	Nextcloud / CalDAV en CardDAV
+	Google (Calendar & Contacts only)	Google (alleen Agenda en Contacten)
+	For a CalDAV and CardDAV server such as Nextcloud, Baïkal, SOGo or Radicale. Your password is kept in this computer's keychain and sent only to that server.	Voor een CalDAV- en CardDAV-server zoals Nextcloud, Baïkal, SOGo of Radicale. Uw wachtwoord wordt bewaard in de sleutelhanger van deze computer en alleen naar die server verzonden.
+	Mail (IMAP/SMTP)	E-mail (IMAP/SMTP)
+	Calendar & tasks	Agenda en taken
+	IMAP server	IMAP-server
+	SMTP server	SMTP-server
+	Connect Google Calendar and Google Contacts only. MailCraft will not request Gmail permissions or create a Gmail inbox.	Verbind alleen Google Agenda en Google Contacten. MailCraft vraagt geen Gmail-machtigingen en maakt geen Gmail-inbox aan.
+	you@gmail.com	jij@gmail.com
+	Shown on your calendar	Zichtbaar in je agenda
+	Google Client ID (optional)	Google Client ID (optioneel)
+	Leave empty to use built-in client ID	Laat leeg om de ingebouwde client ID te gebruiken
+	No Google Client ID is set in this build. Enter your Google Cloud Desktop OAuth Client ID above (with Calendar and People APIs enabled) to open the browser sign-in.	Er is geen Google Client ID ingesteld in deze build. Vul hierboven je Google Cloud Desktop OAuth Client ID in (met Calendar- en People-API's ingeschakeld) om in de browser in te loggen.
+	The mail server has its own user name and password	De mailserver heeft een eigen gebruikersnaam en wachtwoord
+	Mail user name	Gebruikersnaam e-mail
+	Mail password	Wachtwoord e-mail
+	Mail (Gmail)	E-mail (Gmail)
+	Connect your Google account for Mail, Calendar and Contacts through OAuth 2.0 in your browser. No password is stored.	Verbind je Google-account voor E-mail, Agenda en Contacten via OAuth 2.0 in de browser. Er wordt geen wachtwoord opgeslagen.
+	Advanced	Geavanceerd

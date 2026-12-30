@@ -274,6 +274,88 @@ fn its_address_may_be_a_mail_accounts_too() {
     assert!(taken.is_err_and(|e| e.to_string().contains("already added")));
 }
 
+#[test]
+fn google_pim_only_account_uses_calendar_and_contacts_without_gmail() {
+    let mut s = Session::open(Some(temp("google-pim-only")), mailcraft_model::dates::Clock::new(NOW, 0));
+    let added = s
+        .run(
+            "account.add",
+            &json!({"email": "ada@gmail.com", "name": "Ada", "oauth": "google", "googlePimOnly": true, "clientId": "custom-client-123"}),
+        )
+        .unwrap();
+    let id = added["account"].as_str().unwrap().to_string();
+    let c = s.account(&id).unwrap().config.clone();
+    assert!(c.is_calendar_only(), "Google PIM-only account must be calendar-only");
+    assert_eq!(c.oauth.as_deref(), Some("google"));
+    assert_eq!(c.oauth_client_id.as_deref(), Some("custom-client-123"));
+    assert_eq!(c.imap.host, "");
+    assert_eq!(c.smtp.host, "");
+    let dav = c.dav.unwrap();
+    assert_eq!(dav.caldav, mailcraft_model::GOOGLE_CALENDAR_API);
+    assert_eq!(dav.carddav, mailcraft_model::GOOGLE_PEOPLE_API);
+    assert_eq!(s.module, crate::Module::Calendar);
+}
+
+#[test]
+fn apply_dav_preserves_dirty_flag_for_partial_move_receipt() {
+    let mut s = Session::open(Some(temp("partial-move-receipt")), mailcraft_model::dates::Clock::new(NOW, 0));
+    let id = add(&mut s);
+    let local_event =
+        mailcraft_model::ical::CalEvent { uid: "mv1".into(), summary: "Edited title".into(), start: NOW, end: NOW + 3600, ..Default::default() };
+    s.pim_mut(&id).events.push(mailcraft_model::pim::StoredEvent {
+        calendar: "calB".into(),
+        href: "gcal:calA/srv1".into(),
+        etag: "\"v1\"".into(),
+        event: local_event.clone(),
+        dirty: true,
+    });
+    // Partial-move receipt: destination href/etag updated, dirty still true.
+    let partial = mailcraft_model::pim::DavSync {
+        calendars: Some(vec![mailcraft_model::pim::CalendarInfo { id: "calB".into(), name: "B".into(), ..Default::default() }]),
+        pushed_events: vec![mailcraft_model::pim::StoredEvent {
+            calendar: "calB".into(),
+            href: "gcal:calB/srv1-moved".into(),
+            etag: "\"v2\"".into(),
+            event: local_event.clone(),
+            dirty: true,
+        }],
+        synced_calendars: vec!["calB".into()],
+        events: vec![mailcraft_model::pim::StoredEvent {
+            calendar: "calB".into(),
+            href: "gcal:calB/srv1-moved".into(),
+            etag: "\"v2\"".into(),
+            event: mailcraft_model::ical::CalEvent { summary: "Old server title".into(), ..local_event.clone() },
+            dirty: false,
+        }],
+        checked: NOW,
+        ..Default::default()
+    };
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(partial) });
+    assert_eq!(s.pim[&id].events.iter().filter(|e| e.event.uid == "mv1").count(), 1, "stale pull must not duplicate the event");
+    let ev = s.pim[&id].events.iter().find(|e| e.event.uid == "mv1").unwrap();
+    assert_eq!(ev.href, "gcal:calB/srv1-moved");
+    assert_eq!(ev.etag, "\"v2\"");
+    assert!(ev.dirty, "partial-move receipt must keep event dirty for retry");
+    assert_eq!(ev.event.summary, "Edited title", "local unfinished edit must not be overwritten by pull");
+
+    // Subsequent completed receipt clears dirty.
+    let completed = mailcraft_model::pim::DavSync {
+        pushed_events: vec![mailcraft_model::pim::StoredEvent {
+            calendar: "calB".into(),
+            href: "gcal:calB/srv1-moved".into(),
+            etag: "\"v3\"".into(),
+            event: local_event,
+            dirty: false,
+        }],
+        checked: NOW + 10,
+        ..Default::default()
+    };
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(completed) });
+    let ev_done = s.pim[&id].events.iter().find(|e| e.event.uid == "mv1").unwrap();
+    assert_eq!(ev_done.etag, "\"v3\"");
+    assert!(!ev_done.dirty, "completed receipt must clear dirty");
+}
+
 /// Issue #558: another CardDAV server is added from People, with the address of an account there
 /// is: People stays in view, and a server of contacts alone lists no calendar.
 #[test]

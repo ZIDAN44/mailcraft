@@ -5,6 +5,7 @@ pub mod dav;
 pub mod imap;
 pub mod jmap;
 pub mod ldap;
+pub mod nextcloud;
 pub mod pop;
 pub mod sieve;
 pub mod smtp;

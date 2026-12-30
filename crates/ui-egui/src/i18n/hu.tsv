@@ -3192,3 +3192,22 @@ count	occurrences	előfordulás
 	1 overdue	1 lejárt
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Importált szabályok: {n} (1 kikapcsolva, mert a hozzá tartozó fiók nincs ezen a számítógépen)
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Kategóriák importálva: {n} új, {changed} módosított, 1 kihagyva (a kulcsszava itt már másik kategóriához tartozik)
+	Nextcloud / CalDAV & CardDAV	Nextcloud / CalDAV és CardDAV
+	Google (Calendar & Contacts only)	Google (csak Naptár és Névjegyek)
+	For a CalDAV and CardDAV server such as Nextcloud, Baïkal, SOGo or Radicale. Your password is kept in this computer's keychain and sent only to that server.	CalDAV- és CardDAV-kiszolgálóhoz, például Nextcloud, Baïkal, SOGo vagy Radicale. A jelszó ezen a számítógépen a kulcstartóban tárolódik, és csak ehhez a kiszolgálóhoz kerül elküldésre.
+	Mail (IMAP/SMTP)	Levelezés (IMAP/SMTP)
+	Calendar & tasks	Naptár és feladatok
+	IMAP server	IMAP-kiszolgáló
+	SMTP server	SMTP-kiszolgáló
+	Connect Google Calendar and Google Contacts only. MailCraft will not request Gmail permissions or create a Gmail inbox.	Csak a Google Naptár és a Google Névjegyek csatlakoztatása. A MailCraft nem kér Gmail-engedélyeket, és nem hoz létre Gmail-postafiókot.
+	you@gmail.com	te@gmail.com
+	Shown on your calendar	A naptárban megjelenítve
+	Google Client ID (optional)	Google Client ID (opcionális)
+	Leave empty to use built-in client ID	Hagyd üresen a beépített client ID használatához
+	No Google Client ID is set in this build. Enter your Google Cloud Desktop OAuth Client ID above (with Calendar and People APIs enabled) to open the browser sign-in.	Ebben a buildben nincs beállítva Google Client ID. Add meg fent a Google Cloud Desktop OAuth Client ID-t (engedélyezett Calendar és People API-kkal) a böngészős bejelentkezéshez.
+	The mail server has its own user name and password	A levelezőszerver saját felhasználónévvel és jelszóval rendelkezik
+	Mail user name	Levelezési felhasználónév
+	Mail password	Levelezési jelszó
+	Mail (Gmail)	Levelezés (Gmail)
+	Connect your Google account for Mail, Calendar and Contacts through OAuth 2.0 in your browser. No password is stored.	Csatlakoztasd Google-fiókodat a levelezéshez, naptárhoz és névjegyekhez OAuth 2.0-val a böngészőben. Nem tárolunk jelszót.
+	Advanced	Speciális

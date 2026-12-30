@@ -303,11 +303,21 @@ pub(super) fn add_account(s: &mut Session, v: &Value) -> CmdResult {
     // The organisation's servers for the address, where none are named (issue #245).
     let with_org = s.with_org_servers(v);
     let v = &with_org;
+    if p::bool(v, "googlePimOnly").unwrap_or(false) {
+        return add_google_pim(s, v);
+    }
     if let Some(server) = p::str(v, "dav") {
         return add_calendar_only(s, v, server);
     }
     let NewAccount { config, password, smtp_password, pst } = new_account(s, v)?;
+    let dav_creds =
+        p::str(v, "davUsername").map(str::trim).filter(|u| !u.is_empty()).map(|u| (u.to_string(), p::str(v, "davPassword").map(str::to_string)));
+    let dav_cal = config.dav.as_ref().map(|d| d.caldav.clone()).unwrap_or_default();
+    let dav_card = config.dav.as_ref().map(|d| d.carddav.clone()).unwrap_or_default();
     let id = s.add_account(config, password)?;
+    if let Some((du, dp)) = dav_creds {
+        let _ = s.set_dav(&id, &dav_cal, &dav_card, Some(&du), dp.as_deref());
+    }
     if let Some(pw) = smtp_password {
         s.keep_smtp_password(&id, pw);
     }
@@ -401,6 +411,7 @@ pub(super) fn new_account(s: &Session, v: &Value) -> Result<NewAccount, CmdError
         },
         pop_delete_with_trash: p::bool(v, "popDeleteWithTrash").unwrap_or(false),
         oauth_user: None,
+        oauth_client_id: None,
         identities: Vec::new(),
         shared_mailboxes: Vec::new(),
         online_only: p::bool(v, "onlineOnly").unwrap_or(false),
@@ -471,6 +482,18 @@ fn trusted_certificates(s: &Session, v: &Value) -> Result<Vec<String>, CmdError>
         }
     }
     Ok(kept)
+}
+
+/// `account.add` with `googlePimOnly: true`: Google Calendar & Contacts only (no Gmail).
+fn add_google_pim(s: &mut Session, v: &Value) -> CmdResult {
+    if s.jmap_only {
+        return Err(CmdError::Params("in the browser, MailCraft works with JMAP accounts only".into()));
+    }
+    let email = p::req_str(v, "email")?.trim();
+    let name = p::str(v, "name").map(str::to_string).unwrap_or_else(|| AccountConfig::guess(email).name);
+    let client_id = p::str(v, "clientId").map(str::trim).filter(|c| !c.is_empty()).map(str::to_string);
+    let id = s.add_google_pim_account(email, &name, client_id)?;
+    Ok(json!({"account": id}))
 }
 
 /// `account.add` with `dav`: calendars and contacts only (issue #61), with no mail server.

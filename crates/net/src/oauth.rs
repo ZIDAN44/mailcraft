@@ -108,6 +108,10 @@ pub fn provider(id: &str) -> Option<Provider> {
 /// and the contacts (CardDAV, issue #263).
 const GOOGLE_SCOPE: &str = "https://mail.google.com/ https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/carddav";
 
+/// What a Google Calendar & Contacts-only sign-in asks for: explicitly excludes Gmail
+/// (`https://mail.google.com/`).
+pub const GOOGLE_PIM_SCOPE: &str = mailcraft_model::GOOGLE_PIM_SCOPE;
+
 /// A provider by id, for the account of address `email` (empty: no account yet).
 fn provider_of(id: &str, email: &str) -> Option<Provider> {
     match id {
@@ -142,9 +146,29 @@ fn test_provider(id: &str) -> Option<Provider> {
 pub use mailcraft_model::oauth_provider_for as provider_for_host;
 
 /// The provider an account signs in with: Graph accounts ask Microsoft for Graph's mail
-/// permissions instead of IMAP's and SMTP's (a token is for one service).
+/// permissions instead of IMAP's and SMTP's (a token is for one service). Calendar-only Google
+/// accounts ask only for Calendar and Contacts permissions (never Gmail), and may supply a
+/// custom `oauth_client_id` when the build has no baked-in Google client id.
 pub fn provider_for_account(account: &mailcraft_model::AccountConfig) -> Option<Provider> {
-    let mut p = provider_of(account.oauth.as_deref()?, &account.email)?;
+    let custom_id = account.oauth_client_id.as_deref().map(str::trim).filter(|s| !s.is_empty());
+    let mut p = if account.oauth.as_deref() == Some("google")
+        && let Some(cid) = custom_id
+    {
+        Provider {
+            id: "google".into(),
+            name: "Google".into(),
+            auth_url: "https://accounts.google.com/o/oauth2/v2/auth".into(),
+            token_url: "https://oauth2.googleapis.com/token".into(),
+            scope: if account.is_calendar_only() { GOOGLE_PIM_SCOPE } else { GOOGLE_SCOPE }.into(),
+            client_id: cid.into(),
+            client_secret: setting("MAILCRAFT_GOOGLE_CLIENT_SECRET", option_env!("MAILCRAFT_GOOGLE_CLIENT_SECRET")),
+        }
+    } else {
+        provider_of(account.oauth.as_deref()?, &account.email)?
+    };
+    if p.id == "google" && account.is_calendar_only() {
+        p.scope = GOOGLE_PIM_SCOPE.into();
+    }
     if account.graph.is_some() && p.id == "microsoft" {
         p.scope = GRAPH_SCOPE.into();
         // Shared mailboxes the account has added: Microsoft's delegate access takes the .Shared

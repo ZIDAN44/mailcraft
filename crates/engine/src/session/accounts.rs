@@ -247,6 +247,27 @@ impl Session {
         Ok(id)
     }
 
+    /// Add a Google Calendar & Contacts-only account (no Gmail IMAP/SMTP mailbox).
+    pub fn add_google_pim_account(&mut self, email: &str, name: &str, client_id: Option<String>) -> Result<String, CmdError> {
+        let dav = mailcraft_model::DavSettings {
+            caldav: mailcraft_model::GOOGLE_CALENDAR_API.to_string(),
+            carddav: mailcraft_model::GOOGLE_PEOPLE_API.to_string(),
+            username: None,
+        };
+        let config = AccountConfig {
+            name: name.to_string(),
+            email: email.to_string(),
+            username: email.to_string(),
+            oauth: Some("google".into()),
+            oauth_client_id: client_id,
+            dav: Some(dav),
+            ..AccountConfig::default()
+        };
+        let id = self.add_account(config, None)?;
+        self.module = crate::Module::Calendar;
+        Ok(id)
+    }
+
     pub(super) fn new_account_id(&self) -> String {
         let mut n = self.accounts.len() + 1;
         // Nor one a data file's record still names (an account whose removal didn't finish), nor

@@ -3191,3 +3191,22 @@ count	occurrences	apariții
 	1 overdue	Întârziate: 1
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Reguli importate: {n}; 1 dezactivată, deoarece contul ei nu este pe acest computer
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Categorii importate. Noi: {n}, modificate: {changed}, omise: 1 (cuvântul ei cheie aparține aici altei categorii)
+	Nextcloud / CalDAV & CardDAV	Nextcloud / CalDAV și CardDAV
+	Google (Calendar & Contacts only)	Google (doar Calendar și Contacte)
+	For a CalDAV and CardDAV server such as Nextcloud, Baïkal, SOGo or Radicale. Your password is kept in this computer's keychain and sent only to that server.	Pentru un server CalDAV și CardDAV precum Nextcloud, Baïkal, SOGo sau Radicale. Parola este păstrată în brelocul acestui computer și trimisă doar acelui server.
+	Mail (IMAP/SMTP)	E-mail (IMAP/SMTP)
+	Calendar & tasks	Calendar și sarcini
+	IMAP server	Server IMAP
+	SMTP server	Server SMTP
+	Connect Google Calendar and Google Contacts only. MailCraft will not request Gmail permissions or create a Gmail inbox.	Conectează doar Google Calendar și Google Contacts. MailCraft nu va solicita permisiuni Gmail și nu va crea o cutie Gmail.
+	you@gmail.com	tu@gmail.com
+	Shown on your calendar	Afișat în calendarul tău
+	Google Client ID (optional)	Google Client ID (opțional)
+	Leave empty to use built-in client ID	Lasă gol pentru a folosi client ID integrat
+	No Google Client ID is set in this build. Enter your Google Cloud Desktop OAuth Client ID above (with Calendar and People APIs enabled) to open the browser sign-in.	Nu este setat niciun Google Client ID în această versiune. Introdu mai sus ID-ul de client OAuth desktop Google Cloud (cu API-urile Calendar și People activate) pentru a deschide autentificarea în browser.
+	The mail server has its own user name and password	Serverul de e-mail are propriul nume de utilizator și parolă
+	Mail user name	Utilizator e-mail
+	Mail password	Parolă e-mail
+	Mail (Gmail)	E-mail (Gmail)
+	Connect your Google account for Mail, Calendar and Contacts through OAuth 2.0 in your browser. No password is stored.	Conectează contul Google pentru E-mail, Calendar și Contacte prin OAuth 2.0 în browser. Nicio parolă nu este salvată.
+	Advanced	Avansat
