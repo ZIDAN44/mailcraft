@@ -242,6 +242,7 @@ fn asked(selector: &[Part], sets: usize, there: &HashMap<&str, There>, all: All)
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::html::hidden::slow::soon;
 
     /// A few dozen elements one in another, and a selector of eight parts none of them meets:
     /// each four levels took four times as long, and fifty would have taken minutes.
@@ -249,14 +250,11 @@ mod tests {
     fn a_selector_tried_every_way_is_left_out() {
         for sel in ["a b b b b b b b", "a[x] b b b b b b b", ".y b .z b .z b", "a > b * * * * *"] {
             let html = |n: usize| format!("<style>{sel}{{color:red}} .r{{color:#f00}}</style>{}<i class=r>Seen</i>", "<b class=z>".repeat(n));
-            let began = std::time::Instant::now();
-            let got = crate::html::html_to_rich(&html(200));
-            assert!(got.iter().flatten().any(|s| s.text.contains("Seen")), "{sel}");
             let raw = format!("Content-Type: text/html\r\n\r\n{}", html(200));
-            let read = crate::parse(raw.as_bytes()).unwrap();
+            let (got, read) = soon(sel, 10, || (crate::html::html_to_rich(&html(200)), crate::parse(raw.as_bytes()).unwrap()));
+            assert!(got.iter().flatten().any(|s| s.text.contains("Seen")), "{sel}");
             // (What the sheet says is in the elements' own styles by then.)
             assert!(read.rich.iter().flatten().any(|s| s.text.contains("Seen") && s.color.is_some()), "{sel}: {:?}", read.rich);
-            assert!(began.elapsed().as_secs() < 5, "{sel}: {:?}", began.elapsed());
             assert!(matches!(without_slow_sheets(&html(4)), Cow::Borrowed(_)), "{sel}");
         }
     }

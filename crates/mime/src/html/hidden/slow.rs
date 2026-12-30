@@ -3,14 +3,36 @@
 
 use std::time::{Duration, Instant};
 
-/// How long `html` takes to read for the window and for an agent, whether the agent is told that
-/// something hidden may be left in it, and the text each has.
-fn read(html: &str) -> (Duration, bool, [String; 2]) {
-    let raw = format!("Subject: x\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\n\r\n{html}");
+fn raw(html: &str) -> Vec<u8> {
+    format!("Subject: x\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\n\r\n{html}").into_bytes()
+}
+
+/// How long an ordinary message takes to read here and now, for the window and for an agent: a
+/// table of three hundred rows.
+fn ordinary() -> Duration {
+    let row = |i: usize| {
+        let cell = format!("<td class=a style=\"padding:4px;color:#333\">Row {i} of the table</td>");
+        format!("<tr>{cell}<td class=b><b>{i}</b> and <a href=\"https://x.example/{i}\">a link</a></td></tr>")
+    };
+    let rows = (0..300).map(row).collect::<String>();
+    let raw = raw(&format!("<style>.a{{color:red}}.b{{margin:0}}</style><table>{rows}</table>"));
     let began = Instant::now();
-    let shown = crate::parse(raw.as_bytes()).unwrap();
-    let seen = crate::parse_seen(raw.as_bytes()).unwrap().1;
-    (began.elapsed(), seen.unsure, [shown.text, seen.text])
+    assert!(crate::parse(&raw).is_some() && crate::parse_seen(&raw).is_some());
+    began.elapsed()
+}
+
+/// What `read` says, which takes no longer than reading an ordinary message `times` over. Never so
+/// many seconds: a debug build on a machine of a few cores, all of them at work, takes six times
+/// what it does elsewhere.
+pub(in crate::html) fn soon<T>(what: &str, times: u32, read: impl FnOnce() -> T) -> T {
+    let before = ordinary();
+    let began = Instant::now();
+    let said = read();
+    let took = began.elapsed();
+    let one = before.max(ordinary());
+    println!("MEASURE {what}: {} ms, {:.1} times an ordinary message", took.as_millis(), took.as_secs_f64() / one.as_secs_f64());
+    assert!(took < one * times, "{what}: {took:?}, where an ordinary message takes {one:?}");
+    said
 }
 
 fn rules(n: usize, rule: impl Fn(usize) -> String) -> String {
@@ -21,43 +43,68 @@ fn runs(n: usize, deep: usize) -> String {
     format!("{}x{}", "<b>".repeat(deep), "</b>".repeat(deep)).repeat(n)
 }
 
-/// What each says is still read, and what isn't followed to its end is told of.
+/// Whether `html`, made to be slow, is read within `times` an ordinary message for the window and
+/// for an agent; what it says is still read, and what isn't `followed` to its end is told of.
+fn read_soon(times: u32, followed: bool, html: &str) {
+    let raw = raw(&format!("<p>Dear Ana</p>{html}<p>Kind regards</p>"));
+    let what = html.get(..40).unwrap_or(html);
+    let (shown, seen) = soon(what, times, || (crate::parse(&raw).unwrap(), crate::parse_seen(&raw).unwrap().1));
+    assert!(followed || seen.unsure, "{what}");
+    assert!([shown.text, seen.text].iter().all(|t| t.contains("Dear Ana") && t.contains("Kind regards")), "{what}");
+}
+
+// (Each a test of its own: one waits for no other, and they're the longest there are.)
+
+/// Parts asked of elements with no class cost as much as any other.
 #[test]
-fn a_message_made_to_be_slow_is_read_soon() {
-    let mut cases = Vec::new();
-    let mut check = |what: &'static str, html: String, followed: bool| cases.push((what, html, followed));
-    // Parts asked of elements with no class cost as much as any other.
-    check("chains", rules(1_900, |i| format!("a{i}>b b>b b>b b>b b{{opacity:0}}")) + &runs(60, 250), false);
-    check("any element", rules(2_000, |i| format!(".q{i} *{{opacity:0}}")) + &runs(40, 250), false);
-    // Each with a style of its own, which its rules' are put into.
+fn chains_of_parts_are_read_soon() {
+    read_soon(110, false, &(rules(1_900, |i| format!("a{i}>b b>b b>b b>b b{{opacity:0}}")) + &runs(60, 250)));
+}
+
+#[test]
+fn rules_for_any_element_are_read_soon() {
+    read_soon(260, false, &(rules(2_000, |i| format!(".q{i} *{{opacity:0}}")) + &runs(40, 250)));
+}
+
+/// Each with a style of its own, which its rules' are put into.
+#[test]
+fn elements_with_their_own_styles_are_read_soon() {
     let own = (0..8_000).map(|i| format!("<b style=left:{i}px>x</b>")).collect::<String>();
-    check("own styles", rules(2_000, |_| "*{all:unset}".into()) + &own, true);
-    // Three declarations of each rule's own, all of them written into every element.
-    check("written", rules(2_000, |i| format!("b{{x{i}:1;y{i}:2;z{i}:3}}")) + &"<b>x</b>".repeat(20_000), true);
+    read_soon(160, true, &(rules(2_000, |_| "*{all:unset}".into()) + &own));
+}
+
+/// Three declarations of each rule's own, all of them written into every element.
+#[test]
+fn styles_written_into_every_element_are_read_soon() {
+    read_soon(230, true, &(rules(2_000, |i| format!("b{{x{i}:1;y{i}:2;z{i}:3}}")) + &"<b>x</b>".repeat(20_000)));
+}
+
+#[test]
+fn thousands_of_classes_are_read_soon() {
     let classes = (0..20_000).map(|i| format!("c{i} ")).collect::<String>();
-    check("classes", rules(1_900, |i| format!(".q{i} b{{color:red}}")) + &format!("<div class='{classes}'>{}</div>", "<b>x</b>".repeat(4_000)), true);
-    // Left open, one in another; and with ends of what was never opened.
-    check("left open", "<b>x".repeat(30_000), true);
-    check("ends", "<b>".repeat(15_000) + &"</i>".repeat(15_000), true);
-    let reopened = (0..5_000).map(|i| format!("<p><b id=z{i}>x</p>")).collect::<String>();
-    check("opened again", reopened, true);
-    // Which of its parent's elements each is, counted anew for each.
-    check("counted", rules(300, |_| "div *:nth-child(2n+1){color:red}".into()) + &"<p>x</p>".repeat(8_000), true);
-    // The sheet read again for each cell's text.
+    let html = format!("<div class='{classes}'>{}</div>", "<b>x</b>".repeat(4_000));
+    read_soon(125, true, &(rules(1_900, |i| format!(".q{i} b{{color:red}}")) + &html));
+}
+
+/// Left open, one in another; and with ends of what was never opened.
+#[test]
+fn elements_left_open_are_read_soon() {
+    read_soon(8, true, &"<b>x".repeat(30_000));
+    read_soon(8, true, &("<b>".repeat(15_000) + &"</i>".repeat(15_000)));
+    read_soon(16, true, &(0..5_000).map(|i| format!("<p><b id=z{i}>x</p>")).collect::<String>());
+}
+
+/// Which of its parent's elements each is, counted anew for each.
+#[test]
+fn elements_counted_for_each_are_read_soon() {
+    read_soon(16, true, &(rules(300, |_| "div *:nth-child(2n+1){color:red}".into()) + &"<p>x</p>".repeat(8_000)));
+}
+
+/// The sheet read again for each cell's text.
+#[test]
+fn a_sheet_for_each_cell_is_read_soon() {
     let cells = "<tr><td>a</td><td>b</td></tr>".repeat(600);
-    check("cells", rules(2_000, |i| format!("a{i} .k{i}{{color:red;margin:0}}")) + &format!("<table>{cells}</table>"), true);
-    // (All at once: one after another they're the longest test there is.)
-    std::thread::scope(|s| {
-        for (what, html, followed) in &cases {
-            s.spawn(move || {
-                let (took, unsure, texts) = read(&format!("<p>Dear Ana</p>{html}<p>Kind regards</p>"));
-                // (A debug build: a tenth of that in the program, or less.)
-                assert!(took < Duration::from_secs(60), "{what}: {took:?}");
-                assert!(*followed || unsure, "{what}");
-                assert!(texts.iter().all(|t| t.contains("Dear Ana") && t.contains("Kind regards")), "{what}");
-            });
-        }
-    });
+    read_soon(32, true, &(rules(2_000, |i| format!("a{i} .k{i}{{color:red;margin:0}}")) + &format!("<table>{cells}</table>")));
 }
 
 /// A class no element has is looked for among each one's all the same.

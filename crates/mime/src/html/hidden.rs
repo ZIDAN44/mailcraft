@@ -311,7 +311,7 @@ mod seen;
 #[cfg(test)]
 mod shown;
 #[cfg(test)]
-mod slow;
+pub(super) mod slow;
 #[cfg(test)]
 mod tests {
     use super::*;

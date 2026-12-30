@@ -2,6 +2,7 @@
 //! an AI agent, what they don't see isn't, and what can't be told is given and said to be (issue
 //! #255); and what the reader themself is told a message hides.
 
+use super::slow::soon;
 use crate::*;
 
 /// Words enough to be told of ([`HIDDEN_WORDS_MIN`]).
@@ -445,18 +446,18 @@ fn a_page_is_counted_as_browsers_count_it() {
 /// nor does one with a great many classes; and what costs too much to follow is told of.
 #[test]
 fn a_selector_costs_what_it_asks() {
-    let began = std::time::Instant::now();
-    let see = |html: String| parse_seen(&message(&html)).unwrap().1;
-    let _ = see(format!("<style>:nth-child(1 of b{}){{display:none}}</style>{}", ":not(a)".repeat(4_000), "<b>x</b>".repeat(4_500)));
+    let see = |what: &str, times: u32, html: String| soon(what, times, || parse_seen(&message(&html)).unwrap().1);
+    let nots = format!("<style>:nth-child(1 of b{}){{display:none}}</style>{}", ":not(a)".repeat(4_000), "<b>x</b>".repeat(4_500));
+    let _ = see("the same :not() 4,000 times", 12, nots);
     let classes = |n: usize, of: &str| (0..n).map(|c| format!("{of}{c}")).collect::<String>();
     let many = format!("<b class='{}'>x</b>", classes(400, " c")).repeat(400);
-    let got = see(format!("<style>{}</style>{many}", format!("{},", classes(400, ".c")).repeat(100) + "b{display:none}"));
+    let sheet = format!("{},", classes(400, ".c")).repeat(100) + "b{display:none}";
+    let got = see("400 classes, 100 times", 75, format!("<style>{sheet}</style>{many}"));
     assert!(got.unsure, "{got:?}");
     // As long a list for each of the elements before one.
     let list = (0..60).map(|n| format!(".c{n}")).collect::<Vec<_>>().join(",");
-    let got = see(format!("<style>:nth-child(1 of {list},b){{display:none}}</style>{}", "<b>x</b>".repeat(4_500)));
-    assert!(got.unsure);
-    assert!(began.elapsed().as_secs() < 30, "{:?}", began.elapsed());
+    let html = format!("<style>:nth-child(1 of {list},b){{display:none}}</style>{}", "<b>x</b>".repeat(4_500));
+    assert!(see("a list for each before", 70, html).unsure);
 }
 
 /// A block shared by thousands of selectors is written into an element once.
@@ -464,10 +465,7 @@ fn a_selector_costs_what_it_asks() {
 fn many_selectors_for_one_block_cost_one() {
     let block: String = (0..300).map(|n| format!("a{n}:b;")).collect();
     let html = format!("<style>{}{{{block}display:none}}</style>{}", vec!["p"; 2_000].join(","), "<p>x</p>".repeat(40));
-    let began = std::time::Instant::now();
-    assert!(warned(&html) && parse_seen(&message(&html)).unwrap().1.hidden_words == 40);
-    // (Under a second in a debug build; it was half a minute.)
-    assert!(began.elapsed().as_secs() < 8, "{:?}", began.elapsed());
+    assert!(soon("a block for 2,000 selectors", 10, || warned(&html) && parse_seen(&message(&html)).unwrap().1.hidden_words == 40));
 }
 
 /// A `;` in quotes, in brackets or in an address ends no declaration, in a sheet or in an
