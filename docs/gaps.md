@@ -563,6 +563,9 @@ These are outside MailCraft's control, or accepted as they are.
   name and a password as the web's own standard has it (Basic and Digest). A site that signs
   people in on a page of its own keeps them by a cookie, which only a browser has. Many such
   sites give each reader a private address for the feed, which works.
+- **Outlook's Journal** (#599). Microsoft Graph, which Microsoft 365 accounts go through, has no
+  way to it, so its entries couldn't sync. Those in a `.pst` file are imported as notes, each
+  with its time and its text.
 - **Public folders on Exchange Online.** They can only be reached through EWS (Exchange Web
   Services), which Microsoft is retiring.
 - **S/MIME revocation checks, smart cards and the system certificate store in the browser.**
