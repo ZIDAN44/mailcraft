@@ -111,7 +111,15 @@ impl Compose {
         let mut styles = self.styles.clone();
         styles.fit(&self.body);
         let own = self.body.get(..self.own_text_end()).unwrap_or(&self.body);
-        mime::rich::pictures(own, &styles).iter().any(|cid| mime::signature_cid_tag(cid).is_none() && self.inline.iter().any(|p| &p.cid == cid))
+        let kept = |cid: &str| self.inline.iter().any(|p| p.cid == cid);
+        if mime::rich::pictures(own, &styles).iter().any(|cid| mime::signature_cid_tag(cid).is_none() && kept(cid)) {
+            return true;
+        }
+        // Those in the cells of its tables too.
+        let end = own.chars().count();
+        let tables: Vec<usize> = self.table_places().into_iter().filter(|(_, r)| r.end <= end).map(|(i, _)| i).collect();
+        let shown = |cid: &str| tables.iter().filter_map(|i| self.tables.get(*i)).any(|t| t.code.contains(&format!("cid:{cid}")));
+        self.inline.iter().any(|p| mime::signature_cid_tag(&p.cid).is_none() && shown(&p.cid))
     }
 
     /// Where the signature put in stands (a byte offset), as it was put in: the last above the
@@ -296,7 +304,7 @@ impl Session {
             None if block.is_empty() => (n, n, String::new()),
             None => match at {
                 Some(at) => {
-                    let at = at.min(n);
+                    let at = c.clear_of_tables(at.min(n));
                     let before = if at > 0 && c.body.chars().nth(at - 1) != Some('\n') { "\n" } else { "" };
                     (at, at, format!("{before}{block}\n"))
                 }

@@ -644,6 +644,10 @@ impl Session {
             let id = self.fresh_id();
             let mut c = Compose { id, window: true, sending: false, reopened: true, ..c };
             c.unsealed_here = self.kept_here(&c);
+            // One kept by a MailCraft before 0.47 has no marks where its tables stand.
+            if c.styles.table_runs().is_empty() && !c.tables.is_empty() {
+                c.find_tables();
+            }
             restored.push(c);
         }
         let stay: Vec<Compose> = restored.iter().filter(|c| c.unsealed_here).cloned().collect();

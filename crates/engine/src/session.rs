@@ -65,8 +65,8 @@ pub use security::{
 pub use send_receive::{SendReceive, TransferRow};
 pub use updates::{UpdateCheck, newer_release};
 pub use writing::{
-    AutoSave, Compose, Drafted, OutboxGoing, Quote, Reactions, SAVE_DRAFTS_MAX, SendBlock, SendCheck, TEMPLATE_TITLE_MAX, Template, UNDO_SEND_MAX,
-    UndoHold, WrittenAs, signature_parts,
+    AutoSave, Compose, CopiedText, Drafted, OutboxGoing, Quote, Reactions, SAVE_DRAFTS_MAX, SendBlock, SendCheck, TEMPLATE_TITLE_MAX, Template,
+    UNDO_SEND_MAX, UndoHold, WrittenAs, same_text, signature_parts,
 };
 #[cfg(test)]
 pub(crate) use writing::{ROWS_READ, TEMPLATE_TEXT_MAX, TEMPLATES_MAX};

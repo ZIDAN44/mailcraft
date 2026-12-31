@@ -24,6 +24,7 @@ compose.format	sometimes	in a message the agent began, unchanged by the user sin
 compose.hideRecipients	sometimes	in a message the agent began, unchanged by the user since; sending it asks
 compose.insertPicture	sometimes	in a message the agent began, from bytes it gives itself, never a file of this computer's; sending it asks
 compose.insertSignature	sometimes	in a message the agent began, unchanged by the user since; sending it asks
+compose.insertTable	sometimes	in a message the agent began, unchanged by the user since; sending it asks
 compose.insertTemplate	sometimes	in a message the agent began, unchanged by the user since; sending it asks
 compose.list	always	only reads what's on this computer: nothing is sent, changed or marked read
 compose.pickName	sometimes	in a message the agent began, with no account kept from agents, whose people it could name; sending it asks

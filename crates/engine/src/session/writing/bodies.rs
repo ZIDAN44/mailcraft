@@ -50,11 +50,12 @@ impl Compose {
         let mut at = 0;
         for card in cards {
             // A table's lines are its own: the line breaks either side of it aren't empty lines.
-            let gap = usize::from(card.own_lines && card.range.start > at);
+            let is_break = |i: usize| card.own_lines && self.body.chars().nth(i) == Some('\n');
+            let gap = usize::from(card.range.start > at && is_break(card.range.start - 1));
             write(at..card.range.start - gap, &mut out, &mut used);
             out.push_str(&card.code);
             kept.extend(card.pictures);
-            at = (card.range.end + usize::from(card.own_lines && card.range.end < n)).min(n);
+            at = (card.range.end + usize::from(is_break(card.range.end))).min(n);
         }
         write(at..n, &mut out, &mut used);
         let mut pictures: Vec<mime::InlinePicture> = pictures.into_iter().filter(|p| used.contains(&p.cid)).collect();
@@ -75,7 +76,10 @@ impl Compose {
             .into_iter()
             .filter_map(|(i, range)| {
                 let t = self.tables.get(i)?;
-                Some(Card { range, code: format!("<div class=\"{}\">{}</div>", mime::TABLE_CLASS, t.code), pictures: Vec::new(), own_lines: true })
+                // The pictures put in its cells go with it.
+                let pictures = self.inline.iter().filter(|p| t.code.contains(&format!("cid:{}", p.cid))).cloned().collect();
+                let code = mime::rich::table_in_font(&t.code, self.font.as_deref(), self.size);
+                Some(Card { range, code: format!("<div class=\"{}\">{code}</div>", mime::TABLE_CLASS), pictures, own_lines: true })
             })
             .collect();
         if let Some((code, b)) = code.filter(|c| !self.plain && !c.trim().is_empty()).zip(self.signature_at()) {
@@ -105,10 +109,18 @@ impl Compose {
         mime::rich::font_size(self.size).unwrap_or(mime::rich::DEFAULT_SIZE)
     }
 
-    /// Set the text (and forget its formatting).
+    /// Set the text (and forget its formatting). A table whose text is in it still stands there.
     pub fn set_text(&mut self, text: String) {
-        self.styles = mime::rich::Styles::plain(&text);
-        self.body = text;
+        let styles = mime::rich::Styles::plain(&text);
+        self.set_styled(text, styles);
+    }
+
+    /// [`Compose::set_text`], with its formatting.
+    pub(crate) fn set_styled(&mut self, text: String, styles: mime::rich::Styles) {
+        (self.body, self.styles) = (text, styles);
+        if !self.tables.is_empty() {
+            self.find_tables();
+        }
     }
 
     /// [`Compose::bodies`], with the signature's `code` in the HTML where the signature

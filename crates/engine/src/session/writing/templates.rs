@@ -209,11 +209,11 @@ impl Session {
         let t = self.template(title).ok_or_else(|| CmdError::Params("no template has that title".into()))?;
         let c = self.compose.as_mut().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
         let (text, styles) = t.parts();
-        let at = at.unwrap_or(0).min(c.body.chars().count());
+        let at = c.clear_of_tables(at.unwrap_or(0).min(c.body.chars().count()));
         let styles = if c.plain { Styles::plain(&text) } else { styles };
         c.styles.fit(&c.body);
         rich::splice(&mut c.body, &mut c.styles, at..at, &text, &styles);
-        Ok(serde_json::json!({ "end": at.saturating_add(text.chars().count()) }))
+        Ok(serde_json::json!({ "end": c.part_tables(at.saturating_add(text.chars().count())) }))
     }
 
     /// The person's templates written to the disk, and listed again.

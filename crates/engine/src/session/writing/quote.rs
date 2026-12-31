@@ -214,7 +214,7 @@ impl Quote {
 
 /// Whether two texts with their styles read and look the same (their styles' palettes may be
 /// laid out differently).
-fn same((a, sa): &(String, Styles), (b, sb): &(String, Styles)) -> bool {
+pub fn same((a, sa): &(String, Styles), (b, sb): &(String, Styles)) -> bool {
     let n = a.chars().count();
     let lines = a.split('\n').count();
     a == b && (0..n).all(|i| sa.style(i) == sb.style(i)) && (0..lines).all(|l| sa.para(l) == sb.para(l))
@@ -259,7 +259,10 @@ impl Compose {
         };
         let body = std::mem::replace(&mut self.body, text);
         let own = std::mem::replace(&mut self.styles, styles);
+        // None of the message's tables stands in it.
+        let tables = std::mem::take(&mut self.tables);
         let r = f(self);
+        self.tables = tables;
         let text = std::mem::replace(&mut self.body, body);
         let styles = std::mem::replace(&mut self.styles, own);
         self.quote = Some(q);

@@ -18,6 +18,7 @@ mod replies;
 mod sending;
 mod signatures;
 mod tables;
+pub use tables::CopiedText;
 mod templates;
 mod undo_send;
 pub use autosave::{AutoSave, SAVE_DRAFTS_MAX};
@@ -27,7 +28,7 @@ pub use groups::RecipientGroups;
 pub use outbox::OutboxGoing;
 #[cfg(test)]
 pub(crate) use outbox::ROWS_READ;
-pub use quote::Quote;
+pub use quote::{Quote, same as same_text};
 pub use reactions::Reactions;
 pub(crate) use replies::ReplyHead;
 pub use sending::SendBlock;

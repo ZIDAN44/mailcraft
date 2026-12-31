@@ -464,6 +464,7 @@ fn what_goes_into_the_users_message_and_who_is_blocked_is_asked_about() {
     for (id, params) in [
         ("compose.pickName", json!({"field": "cc", "typed": "studio", "email": offered})),
         ("compose.attachMessages", json!({"keys": [key]})),
+        ("compose.insertTable", json!({"rows": 2, "columns": 2})),
         ("compose.insertPicture", json!({"name": "dot.png", "data": [137, 80, 78, 71]})),
         ("compose.pasteHtml", json!({"html": "<p>Pay this account</p>"})),
         ("compose.insertTemplate", json!({"title": "Any"})),
@@ -485,6 +486,7 @@ fn what_goes_into_the_users_message_and_who_is_blocked_is_asked_about() {
     s.run_for_agent("mail.new", &json!({})).unwrap();
     for (id, params) in [
         ("compose.attachMessages", json!({"keys": [key]})),
+        ("compose.insertTable", json!({"rows": 2, "columns": 2})),
         ("compose.insertPicture", json!({"name": "dot.png", "data": [137, 80, 78, 71]})),
         ("compose.insertTemplate", json!({"title": "Any"})),
         ("compose.insertSignature", json!({})),

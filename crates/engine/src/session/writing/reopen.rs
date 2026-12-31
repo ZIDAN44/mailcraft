@@ -208,7 +208,7 @@ fn same_id(found: &str, id: &str) -> bool {
 
 /// The text of a saved message (`own`: its HTML without the original under it) into `c`, its
 /// formatting kept, and its signature as it went in when it was written as HTML code.
-fn own_text(c: &mut Compose, own: &str) {
+pub(super) fn own_text(c: &mut Compose, own: &str) {
     let mut tables = Vec::new();
     let Some((before, code, after)) = mime::split_marked(own, mime::SIGNATURE_CLASS) else {
         let (text, styles) = super::tables::text_with_tables(own, &mut tables);
@@ -242,8 +242,10 @@ fn own_text(c: &mut Compose, own: &str) {
         mime::rich::append(&mut text, &mut styles, "\n", &mime::rich::Styles::plain("\n"));
     }
     mime::rich::append(&mut text, &mut styles, &block, &mime::rich::Styles::plain(&block));
+    let before = tables.len();
     let (rest, rest_styles) = super::tables::text_with_tables(&after, &mut tables);
-    if !rest.trim().is_empty() {
+    // (An empty table's text is a space.)
+    if !rest.trim().is_empty() || tables.len() > before {
         mime::rich::append(&mut text, &mut styles, "\n", &mime::rich::Styles::plain("\n"));
         mime::rich::append(&mut text, &mut styles, &rest, &rest_styles);
     }
