@@ -887,9 +887,7 @@ Tint messages in their category's colour
 Off
 The first category's, when a message has several
 Shade every other message | Off
-Buttons on a message in the list
-Pin | Mark read or unread | Flag | Archive | Delete
-Shown when the pointer is over a message, up to 4
+Show lines between messages | Off
 
 ## File, Options, Calendar
 Back

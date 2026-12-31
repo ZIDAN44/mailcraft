@@ -41,6 +41,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         toggle!("view.categoryNames", "Show category names in the list", "View › Layout", category_names).agents_free(LOOKS),
         toggle!("view.categoryTint", "Tint messages in their category's colour", "View › Layout", category_tint).agents_free(LOOKS),
         toggle!("view.stripedList", "Shade every other message", "View › Layout", striped_list).agents_free(LOOKS),
+        toggle!("view.messageLines", "Show lines between messages", "View › Layout", message_lines).agents_free(LOOKS),
         CommandSpec::new("view.listColumns", "Columns", "View › Arrangement", list_columns).setting("list_columns").params(
             r#"{"column"?: "select" (the checkboxes, hidden at first)|"importance"|"attachment"|"from"|"subject"|"received"|"size"|"categories"|"flag", "shown"?: bool (with "column"; From and Subject can't both be hidden), "width"?: number (points, with "column") | null (its own width), "resetWidths"?: true (every column its own width), "order"?: [column, …] (these first, in this order, then the rest as they stand), "resetOrder"?: true (their own order)} (the single-line list's)"#,
         ),

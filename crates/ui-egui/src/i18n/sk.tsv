@@ -3207,3 +3207,4 @@ count	occurrences	opakovaní
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Importované pravidlá: {n} (vypnuté: 1, lebo jeho konto nie je na tomto počítači)
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Importované kategórie – nové: {n}, zmenené: {changed}, vynechané: 1 (jej kľúčové slovo tu patrí inej kategórii)
 	Unread in the folders inside it: {n}	Neprečítané v priečinkoch v ňom: {n}
+	Show lines between messages	Zobraziť čiary medzi správami

@@ -56,6 +56,7 @@ on GitHub.
 - An answer to an AI agent holds some 100,000 characters at most, whatever is in the mail: `list_messages`, `search_mail`, `list_events`, `list_tasks` and `list_commands` say how many there are and where the next page starts (`nextOffset`), and `list_accounts` goes on in an account with thousands of folders. `list_tasks` and `list_commands` answer with an object for it (`tasks`, `commands`), where they gave a list. (#255)
 - An AI agent's `search_mail` finds messages by their ids (`messageIds`), those a message read names in `inReplyTo` and `references`: to go back through a conversation. (#255)
 - AI agents reading a message see its `Message-ID`, `In-Reply-To`, `References` (the last 50), `Reply-To` and `Bcc`, to follow a conversation and to tell when replies go elsewhere than to the sender (#255).
+- **File › Options › Mail › Show lines between messages** puts a thin line between the message list's rows (Discussion 618).
 
 ### Changed
 

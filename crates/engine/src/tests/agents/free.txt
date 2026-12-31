@@ -109,6 +109,7 @@ view.groups	always	changes only how the window looks, hides no warning, and is p
 view.hideRibbon	always	changes only how the window looks, hides no warning, and is put back the same way
 view.lightMessages	always	changes only how the window looks, hides no warning, and is put back the same way
 view.mail	always	moves about the window and opens no message: nothing is sent, changed or lost
+view.messageLines	always	changes only how the window looks, hides no warning, and is put back the same way
 view.module	always	moves about the window and opens no message: nothing is sent, changed or lost
 view.notes	always	moves about the window and opens no message: nothing is sent, changed or lost
 view.people	always	moves about the window and opens no message: nothing is sent, changed or lost

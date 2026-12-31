@@ -294,6 +294,9 @@ pub struct Prefs {
     /// Every other message in the list on a light shade, as a table's rows, so a row is
     /// followed across the list.
     pub striped_list: bool,
+    /// The message list's rows have a line between them that's seen at a glance (Discussion 618);
+    /// off, only a hint of one.
+    pub message_lines: bool,
     /// The single-line list's columns (issue #345): those hidden, and the widths dragged.
     #[serde(skip_serializing_if = "is_default_columns")]
     pub list_columns: ListColumns,
@@ -684,6 +687,7 @@ impl Default for Prefs {
             category_names: false,
             category_tint: false,
             striped_list: false,
+            message_lines: false,
             list_columns: ListColumns::default(),
             toolbars: BTreeMap::new(),
             classic_ribbon: false,
