@@ -186,6 +186,7 @@ on GitHub.
 - Big messages open sooner: a table of 2,000 rows out of Excel in a third less time, and a log of thousands of lines whose colours are never ended, or a digest whose sections aren't, in an eighth of it. Replies quoted hundreds deep, each in a colour that's never ended, no longer take seconds or more.
 - A video in a message is read, for a frame of it, only once you click it, where showing the message was enough. The click shows the frame, where it said there was no preview, and the file goes to the program that reads it as a video, whatever its name says.
 - On Linux, another program signed in as you can no longer cut MailCraft off from notifications, the tray icon and the saved passwords with one malformed message on the desktop's message bus (D-Bus, RUSTSEC-2026-0724).
+- A photo whose name says another kind of picture than it is, as those texted from an iPhone come (`image000000.heic` with a JPEG in it), opens without Windows asking whether it's from a trusted source (#614).
 
 ## 0.46.0
 
