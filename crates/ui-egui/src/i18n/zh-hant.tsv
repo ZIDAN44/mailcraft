@@ -2081,7 +2081,6 @@ count	occurrences	次
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	視窗中的一切變大或變小。Ctrl 加 + 或 − 也可以變更，Ctrl+0 恢復原樣。
 	Text size: {percent}%	文字大小：{percent}%
 	{percent}%	{percent}%
-	A table, as it will be sent. Backspace after it takes it out.	表格，依傳送時的樣子顯示。在它後面按 Backspace 可將其刪除。
 	Attach messages	附加郵件
 	Attach 1 message	附加 1 封郵件
 	Attach {n} messages	附加 {n} 封郵件
@@ -3206,3 +3205,15 @@ count	occurrences	次
 	Show All Deleted Items in Favorites	在我的最愛中顯示所有刪除的郵件
 	Show All Junk Email in Favorites	在我的最愛中顯示所有垃圾郵件
 	Show lines between messages	在郵件之間顯示分隔線
+	Table	表格
+	Insert table	插入表格
+	Table of {columns} × {rows}	{columns} × {rows} 表格
+	Row {row}, column {column}	第 {row} 列，第 {column} 欄
+	Insert row above	在上方插入列
+	Insert row below	在下方插入列
+	Insert column to the left	在左方插入欄
+	Insert column to the right	在右方插入欄
+	Delete row	刪除列
+	Delete column	刪除欄
+	Delete table	刪除表格
+	The table can't be made any bigger	表格無法再增大

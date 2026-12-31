@@ -271,6 +271,13 @@ pub struct UiState {
     /// the cursor (its message, its place).
     pub(crate) quote_editors: reading::QuoteEditors,
     pub(crate) quote_focus: Option<(u64, usize)>,
+    /// The cell of a table with the cursor in each message being written (each may be in a window
+    /// of its own): the table and the cell's block of text; and the one to bring the cursor to.
+    pub(crate) table_focus: std::collections::HashMap<u64, (usize, usize)>,
+    pub(crate) table_go: std::collections::HashMap<u64, reading::TableGo>,
+    /// How far down each message being written is to be scrolled in the next frame, a long table in
+    /// it having taken another room above the view. (egui's own scrolling comes two frames later.)
+    pub(crate) compose_shift: std::collections::HashMap<u64, f32>,
     /// The message whose text and quoted original are all selected (Ctrl+A in either).
     pub(crate) all_selected: Option<u64>,
     /// Signatures written as HTML code, laid out for the messages being written (issue #90).

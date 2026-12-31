@@ -2063,7 +2063,6 @@ count	occurrences	tillfällen
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	Allt i fönstret, större eller mindre. Ctrl och + eller − ändrar den också, och Ctrl+0 återställer den.
 	Text size: {percent}%	Textstorlek: {percent} %
 	{percent}%	{percent} %
-	A table, as it will be sent. Backspace after it takes it out.	En tabell, som den kommer att skickas. Backsteg efter den tar bort den.
 	Attach messages	Bifoga meddelanden
 	Attach 1 message	Bifoga 1 meddelande
 	Attach {n} messages	Bifoga {n} meddelanden
@@ -3193,3 +3192,15 @@ count	occurrences	tillfällen
 	Show All Deleted Items in Favorites	Visa Allt borttaget i Favoriter
 	Show All Junk Email in Favorites	Visa All skräppost i Favoriter
 	Show lines between messages	Visa linjer mellan meddelanden
+	Table	Tabell
+	Insert table	Infoga tabell
+	Table of {columns} × {rows}	Tabell med {columns} × {rows}
+	Row {row}, column {column}	Rad {row}, kolumn {column}
+	Insert row above	Infoga rad ovanför
+	Insert row below	Infoga rad nedanför
+	Insert column to the left	Infoga kolumn till vänster
+	Insert column to the right	Infoga kolumn till höger
+	Delete row	Ta bort rad
+	Delete column	Ta bort kolumn
+	Delete table	Ta bort tabell
+	The table can't be made any bigger	Tabellen kan inte göras större

@@ -2077,7 +2077,6 @@ count	occurrences	مرات
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	كل ما في النافذة، أكبر أو أصغر. يغيّره أيضًا Ctrl مع + أو −، ويعيده Ctrl+0 كما كان.
 	Text size: {percent}%	حجم النص: {percent}%
 	{percent}%	{percent}%
-	A table, as it will be sent. Backspace after it takes it out.	جدول كما سيُرسَل. يحذفه مفتاح Backspace بعده.
 	Attach messages	إرفاق رسائل
 	Attach 1 message	إرفاق رسالة واحدة
 	Attach {n} messages	إرفاق {n} رسائل
@@ -3202,3 +3201,15 @@ count	occurrences	مرات
 	Show All Deleted Items in Favorites	عرض كل العناصر المحذوفة في المفضلة
 	Show All Junk Email in Favorites	عرض كل البريد العشوائي في المفضلة
 	Show lines between messages	إظهار خطوط بين الرسائل
+	Table	جدول
+	Insert table	إدراج جدول
+	Table of {columns} × {rows}	جدول {columns} × {rows}
+	Row {row}, column {column}	الصف {row}، العمود {column}
+	Insert row above	إدراج صف أعلاه
+	Insert row below	إدراج صف أسفله
+	Insert column to the left	إدراج عمود إلى اليسار
+	Insert column to the right	إدراج عمود إلى اليمين
+	Delete row	حذف الصف
+	Delete column	حذف العمود
+	Delete table	حذف الجدول
+	The table can't be made any bigger	لا يمكن تكبير الجدول أكثر من ذلك

@@ -296,14 +296,16 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 
 ### 20. Tables in a message being written: what isn't done yet
 
-- **Impact:** A table pasted into a message (#268) goes as it is: its cells can't be edited in
-  MailCraft, nor rows or columns added. A cell merged down several rows keeps to its first row,
-  and a picture in a cell is left out. A table can't be made from nothing (Outlook's
-  **Insert › Table**).
-- **Workaround:** Change the table where it was made (Excel, the web page) and paste it again;
-  Backspace after a table takes it out.
-- **Cause:** The message editor holds text and its formatting; a table is kept beside the text
-  as the HTML it goes out as, drawn where its text stands, which the editor doesn't edit.
+- **Impact:** In a table of a message (#603), cells can't be merged or split, columns made wider
+  by dragging, nor the lines and colours of its cells changed; what's selected stays within one
+  cell. A picture in a table that's pasted is left out. A table of many thousands of cells
+  (more than 20,000, or a megabyte of code, which some 5,000 with lines around them fill) is
+  pasted as its text, and one written in here gets no bigger than that, 1,000 rows or 50 columns.
+- **Workaround:** Change the table where it was made (Excel, the web page) and paste it again. A
+  picture goes in a cell with **Pictures**. Send a bigger sheet as a file.
+- **Cause:** Each cell is a text box of its own in the message's editor, which has no table tools
+  beyond rows and columns. The pictures of a table that's copied are on the web or in the other
+  program, and MailCraft doesn't fetch them.
 
 ### 21. A portable copy's notifications in the notification centre
 

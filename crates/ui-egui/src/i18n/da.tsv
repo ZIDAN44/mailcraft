@@ -2063,7 +2063,6 @@ count	occurrences	forekomster
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	Alt i vinduet, større eller mindre. Ctrl og + eller − ændrer den også, og Ctrl+0 nulstiller den.
 	Text size: {percent}%	Tekststørrelse: {percent} %
 	{percent}%	{percent} %
-	A table, as it will be sent. Backspace after it takes it out.	En tabel, som den bliver sendt. Backspace efter den fjerner den.
 	Attach messages	Vedhæft meddelelser
 	Attach 1 message	Vedhæft 1 meddelelse
 	Attach {n} messages	Vedhæft {n} meddelelser
@@ -3193,3 +3192,15 @@ count	occurrences	forekomster
 	Show All Deleted Items in Favorites	Vis Alt slettet i Favoritter
 	Show All Junk Email in Favorites	Vis Al uønsket mail i Favoritter
 	Show lines between messages	Vis linjer mellem meddelelser
+	Table	Tabel
+	Insert table	Indsæt tabel
+	Table of {columns} × {rows}	Tabel på {columns} × {rows}
+	Row {row}, column {column}	Række {row}, kolonne {column}
+	Insert row above	Indsæt række over
+	Insert row below	Indsæt række under
+	Insert column to the left	Indsæt kolonne til venstre
+	Insert column to the right	Indsæt kolonne til højre
+	Delete row	Slet række
+	Delete column	Slet kolonne
+	Delete table	Slet tabel
+	The table can't be made any bigger	Tabellen kan ikke gøres større

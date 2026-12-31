@@ -2071,7 +2071,6 @@ count	occurrences	apariții
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	Tot ce este în fereastră, mai mare sau mai mic. Ctrl și + sau − îl schimbă și ele, iar Ctrl+0 îl readuce la normal.
 	Text size: {percent}%	Dimensiunea textului: {percent}%
 	{percent}%	{percent}%
-	A table, as it will be sent. Backspace after it takes it out.	Un tabel, așa cum va fi trimis. Backspace imediat după el îl elimină.
 	Attach messages	Atașează mesaje
 	Attach 1 message	Atașează 1 mesaj
 	Attach {n} messages	Atașează mesajele ({n})
@@ -3197,3 +3196,15 @@ count	occurrences	apariții
 	Show All Deleted Items in Favorites	Afișează Toate elementele șterse în Favorite
 	Show All Junk Email in Favorites	Afișează Toate mailurile nedorite în Favorite
 	Show lines between messages	Afișează linii între mesaje
+	Table	Tabel
+	Insert table	Inserează tabel
+	Table of {columns} × {rows}	Tabel de {columns} × {rows}
+	Row {row}, column {column}	Rândul {row}, coloana {column}
+	Insert row above	Inserează rând deasupra
+	Insert row below	Inserează rând dedesubt
+	Insert column to the left	Inserează coloană la stânga
+	Insert column to the right	Inserează coloană la dreapta
+	Delete row	Șterge rândul
+	Delete column	Șterge coloana
+	Delete table	Șterge tabelul
+	The table can't be made any bigger	Tabelul nu mai poate fi mărit

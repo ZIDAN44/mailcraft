@@ -2069,7 +2069,6 @@ count	occurrences	回
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	ウィンドウ内のすべてを大きく、または小さくします。Ctrl と + または − でも変わり、Ctrl+0 で元に戻ります。
 	Text size: {percent}%	文字のサイズ: {percent}%
 	{percent}%	{percent}%
-	A table, as it will be sent. Backspace after it takes it out.	送信されるとおりの表です。直後で Backspace を押すと削除されます。
 	Attach messages	メッセージを添付
 	Attach 1 message	1 件のメッセージを添付
 	Attach {n} messages	{n} 件のメッセージを添付
@@ -3194,3 +3193,15 @@ count	occurrences	回
 	Show All Deleted Items in Favorites	すべての削除済みアイテムをお気に入りに表示
 	Show All Junk Email in Favorites	すべての迷惑メールをお気に入りに表示
 	Show lines between messages	メッセージの間に線を表示
+	Table	表
+	Insert table	表の挿入
+	Table of {columns} × {rows}	{columns} × {rows} の表
+	Row {row}, column {column}	{row} 行 {column} 列
+	Insert row above	上に行を挿入
+	Insert row below	下に行を挿入
+	Insert column to the left	左に列を挿入
+	Insert column to the right	右に列を挿入
+	Delete row	行を削除
+	Delete column	列を削除
+	Delete table	表を削除
+	The table can't be made any bigger	表をこれ以上大きくすることはできません

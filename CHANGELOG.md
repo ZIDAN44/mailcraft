@@ -56,6 +56,7 @@ on GitHub.
 - An answer to an AI agent holds some 100,000 characters at most, whatever is in the mail: `list_messages`, `search_mail`, `list_events`, `list_tasks` and `list_commands` say how many there are and where the next page starts (`nextOffset`), and `list_accounts` goes on in an account with thousands of folders. `list_tasks` and `list_commands` answer with an object for it (`tasks`, `commands`), where they gave a list. (#255)
 - An AI agent's `search_mail` finds messages by their ids (`messageIds`), those a message read names in `inReplyTo` and `references`: to go back through a conversation. (#255)
 - AI agents reading a message see its `Message-ID`, `In-Reply-To`, `References` (the last 50), `Reply-To` and `Bcc`, to follow a conversation and to tell when replies go elsewhere than to the sender (#255).
+- Tables in a message you're writing are written in where they stand, as in Outlook: click a cell and type. **Tab** goes to the next one, and makes a row after the last; a right-click inserts or deletes rows and columns, and the whole table. **Table** on the message's toolbar puts in an empty one, its size picked on squares. **Undo** takes back what's done in a table with everything else (#603).
 - Notes of a Microsoft 365 or Outlook.com account are kept in its mailbox, in the **Notes** folder Outlook and Sticky Notes use, and come back from it. Those you wrote in MailCraft before go there too (#600).
 - **All Deleted Items** and **All Junk Email** in **Favorites**, for every account's at once, as **All Inboxes** is: right-click **Favorites** to show them (#606).
 - **File › Options › Mail › Show lines between messages** puts a thin line between the message list's rows (Discussion 618).
@@ -193,6 +194,11 @@ on GitHub.
 - A video in a message is read, for a frame of it, only once you click it, where showing the message was enough. The click shows the frame, where it said there was no preview, and the file goes to the program that reads it as a video, whatever its name says.
 - On Linux, another program signed in as you can no longer cut MailCraft off from notifications, the tray icon and the saved passwords with one malformed message on the desktop's message bus (D-Bus, RUSTSEC-2026-0724).
 - The copy of a sent message always gets to **Sent Items**: a big one could be sent and its copy lost, the server taking its time or the connection dropping meanwhile. It's kept on this computer until the server has it, put there again at later syncs, and looked for first so it isn't there twice (#617).
+- Cells of a long Excel sheet, received or pasted, are a table: past 1,500 cells they were their text alone. Only the rows in view are drawn, so a long one scrolls as a short one does (#603).
+- Blank cells of a table keep their columns: the figures after them were under the wrong heading (#603).
+- **Copy** from the right-click menu of a long message, and the selection pasted with a middle click on Linux, take all that's selected: the parts out of view were left out (#603).
+- What's typed after pasting a picture into a message goes after it: it went before it (#603).
+- What's written after a table in a message is right under it: a table whose last row had many words left a gap as tall as itself (#603).
 - A photo whose name says another kind of picture than it is, as those texted from an iPhone come (`image000000.heic` with a JPEG in it), opens without Windows asking whether it's from a trusted source (#614).
 - A note open for typing on an Exchange account keeps what's typed as the server's copy comes in: it was lost (#600).
 

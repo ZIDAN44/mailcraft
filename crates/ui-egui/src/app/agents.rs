@@ -625,6 +625,7 @@ impl MailApp {
             | "compose.pickName"
             | "compose.attachMessages"
             | "compose.insertPicture"
+            | "compose.insertTable"
             | "compose.pasteHtml"
             | "compose.insertTemplate"
             | "compose.insertSignature"

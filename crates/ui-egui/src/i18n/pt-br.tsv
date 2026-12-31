@@ -2073,7 +2073,6 @@ count	occurrences	ocorrências
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	Tudo na janela, maior ou menor. Ctrl e + ou − também o mudam, e Ctrl+0 o restaura.
 	Text size: {percent}%	Tamanho do texto: {percent}%
 	{percent}%	{percent}%
-	A table, as it will be sent. Backspace after it takes it out.	Uma tabela, como será enviada. Backspace logo depois a remove.
 	Attach messages	Anexar mensagens
 	Attach 1 message	Anexar 1 mensagem
 	Attach {n} messages	Anexar {n} mensagens
@@ -3198,3 +3197,15 @@ count	occurrences	ocorrências
 	Show All Deleted Items in Favorites	Mostrar Todos os itens excluídos nos Favoritos
 	Show All Junk Email in Favorites	Mostrar Todo o lixo eletrônico nos Favoritos
 	Show lines between messages	Mostrar linhas entre as mensagens
+	Table	Tabela
+	Insert table	Inserir tabela
+	Table of {columns} × {rows}	Tabela de {columns} × {rows}
+	Row {row}, column {column}	Linha {row}, coluna {column}
+	Insert row above	Inserir linha acima
+	Insert row below	Inserir linha abaixo
+	Insert column to the left	Inserir coluna à esquerda
+	Insert column to the right	Inserir coluna à direita
+	Delete row	Excluir linha
+	Delete column	Excluir coluna
+	Delete table	Excluir tabela
+	The table can't be made any bigger	Não é possível aumentar mais a tabela

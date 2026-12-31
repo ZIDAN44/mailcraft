@@ -2086,7 +2086,6 @@ count	occurrences	повторений
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	Всё в окне крупнее или мельче. Его меняют и Ctrl с + или −, а Ctrl+0 возвращает прежний.
 	Text size: {percent}%	Размер текста: {percent}%
 	{percent}%	{percent}%
-	A table, as it will be sent. Backspace after it takes it out.	Таблица в том виде, в каком она будет отправлена. Backspace сразу после неё удаляет её.
 	Attach messages	Вложить письма
 	Attach 1 message	Вложить 1 письмо
 	Attach {n} messages	Вложить письма: {n}
@@ -3211,3 +3210,15 @@ count	occurrences	повторений
 	Show All Deleted Items in Favorites	Показывать «Все удалённые» в избранном
 	Show All Junk Email in Favorites	Показывать «Вся нежелательная почта» в избранном
 	Show lines between messages	Показывать линии между сообщениями
+	Table	Таблица
+	Insert table	Вставить таблицу
+	Table of {columns} × {rows}	Таблица {columns} × {rows}
+	Row {row}, column {column}	Строка {row}, столбец {column}
+	Insert row above	Вставить строку выше
+	Insert row below	Вставить строку ниже
+	Insert column to the left	Вставить столбец слева
+	Insert column to the right	Вставить столбец справа
+	Delete row	Удалить строку
+	Delete column	Удалить столбец
+	Delete table	Удалить таблицу
+	The table can't be made any bigger	Таблицу больше нельзя увеличить

@@ -2073,7 +2073,6 @@ count	occurrences	kez
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	Penceredeki her şey, daha büyük ya da daha küçük. Ctrl ile + veya − de değiştirir, Ctrl+0 geri alır.
 	Text size: {percent}%	Metin boyutu: %{percent}
 	{percent}%	%{percent}
-	A table, as it will be sent. Backspace after it takes it out.	Gönderileceği haliyle bir tablo. Hemen ardından Geri tuşu onu kaldırır.
 	Attach messages	İletileri ekle
 	Attach 1 message	1 iletiyi ekle
 	Attach {n} messages	{n} iletiyi ekle
@@ -3198,3 +3197,15 @@ count	occurrences	kez
 	Show All Deleted Items in Favorites	Tüm Silinmiş Öğeler'i Sık Kullanılanlarda göster
 	Show All Junk Email in Favorites	Tüm Gereksiz E-postalar'ı Sık Kullanılanlarda göster
 	Show lines between messages	İletiler arasında çizgi göster
+	Table	Tablo
+	Insert table	Tablo ekle
+	Table of {columns} × {rows}	{columns} × {rows} tablo
+	Row {row}, column {column}	{row}. satır, {column}. sütun
+	Insert row above	Üste satır ekle
+	Insert row below	Alta satır ekle
+	Insert column to the left	Sola sütun ekle
+	Insert column to the right	Sağa sütun ekle
+	Delete row	Satırı sil
+	Delete column	Sütunu sil
+	Delete table	Tabloyu sil
+	The table can't be made any bigger	Tablo daha fazla büyütülemez

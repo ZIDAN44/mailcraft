@@ -2072,7 +2072,6 @@ count	occurrences	회
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	창 안의 모든 것을 크게 또는 작게 합니다. Ctrl과 + 또는 −로도 바뀌고, Ctrl+0으로 되돌립니다.
 	Text size: {percent}%	텍스트 크기: {percent}%
 	{percent}%	{percent}%
-	A table, as it will be sent. Backspace after it takes it out.	보내질 모습 그대로의 표입니다. 바로 뒤에서 Backspace를 누르면 없어집니다.
 	Attach messages	메시지 첨부
 	Attach 1 message	메시지 1개 첨부
 	Attach {n} messages	메시지 {n}개 첨부
@@ -3197,3 +3196,15 @@ count	occurrences	회
 	Show All Deleted Items in Favorites	즐겨찾기에 모든 지운 편지함 표시
 	Show All Junk Email in Favorites	즐겨찾기에 모든 정크 메일 표시
 	Show lines between messages	메시지 사이에 선 표시
+	Table	표
+	Insert table	표 삽입
+	Table of {columns} × {rows}	{columns} × {rows} 표
+	Row {row}, column {column}	{row}행 {column}열
+	Insert row above	위에 행 삽입
+	Insert row below	아래에 행 삽입
+	Insert column to the left	왼쪽에 열 삽입
+	Insert column to the right	오른쪽에 열 삽입
+	Delete row	행 삭제
+	Delete column	열 삭제
+	Delete table	표 삭제
+	The table can't be made any bigger	표를 더 이상 크게 만들 수 없습니다

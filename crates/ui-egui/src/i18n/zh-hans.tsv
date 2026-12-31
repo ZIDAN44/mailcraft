@@ -2078,7 +2078,6 @@ count	occurrences	次
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	窗口中的一切变大或变小。Ctrl 加 + 或 − 也可以更改，Ctrl+0 恢复原样。
 	Text size: {percent}%	文字大小：{percent}%
 	{percent}%	{percent}%
-	A table, as it will be sent. Backspace after it takes it out.	表格，按发送时的样子显示。在它后面按 Backspace 可将其删除。
 	Attach messages	附加邮件
 	Attach 1 message	附加 1 封邮件
 	Attach {n} messages	附加 {n} 封邮件
@@ -3203,3 +3202,15 @@ count	occurrences	次
 	Show All Deleted Items in Favorites	在收藏夹中显示所有已删除邮件
 	Show All Junk Email in Favorites	在收藏夹中显示所有垃圾邮件
 	Show lines between messages	在邮件之间显示分隔线
+	Table	表格
+	Insert table	插入表格
+	Table of {columns} × {rows}	{columns} × {rows} 表格
+	Row {row}, column {column}	第 {row} 行，第 {column} 列
+	Insert row above	在上方插入行
+	Insert row below	在下方插入行
+	Insert column to the left	在左侧插入列
+	Insert column to the right	在右侧插入列
+	Delete row	删除行
+	Delete column	删除列
+	Delete table	删除表格
+	The table can't be made any bigger	表格无法再增大

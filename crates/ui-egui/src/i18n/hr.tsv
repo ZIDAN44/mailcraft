@@ -2062,7 +2062,6 @@ count	occurrences	ponavljanja
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	Povećava ili smanjuje sve u prozoru. Ctrl i + ili − također to mijenjaju, a Ctrl+0 vraća izvornu veličinu.
 	Text size: {percent}%	Veličina teksta: {percent}%
 	{percent}%	{percent}%
-	A table, as it will be sent. Backspace after it takes it out.	Tablica kako će biti poslana. Backspace iza nje uklanja je.
 	Attach messages	Priloži poruke
 	Attach 1 message	Priloži 1 poruku
 	Attach {n} messages	Priloži poruke ({n})
@@ -3211,3 +3210,15 @@ letter	Sun	Ne
 	Show All Deleted Items in Favorites	Prikaži sve izbrisane stavke u favoritima
 	Show All Junk Email in Favorites	Prikaži svu neželjenu poštu u favoritima
 	Show lines between messages	Prikaži crte između poruka
+	Table	Tablica
+	Insert table	Umetni tablicu
+	Table of {columns} × {rows}	Tablica {columns} × {rows}
+	Row {row}, column {column}	Redak {row}, stupac {column}
+	Insert row above	Umetni redak iznad
+	Insert row below	Umetni redak ispod
+	Insert column to the left	Umetni stupac lijevo
+	Insert column to the right	Umetni stupac desno
+	Delete row	Izbriši redak
+	Delete column	Izbriši stupac
+	Delete table	Izbriši tablicu
+	The table can't be made any bigger	Tablicu nije moguće dodatno povećati

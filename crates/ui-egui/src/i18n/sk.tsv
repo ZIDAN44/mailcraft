@@ -2087,7 +2087,6 @@ count	occurrences	opakovaní
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	Zväčší alebo zmenší všetko v okne. Dá sa to aj klávesmi Ctrl a + alebo −, Ctrl+0 vráti pôvodnú veľkosť.
 	Text size: {percent}%	Veľkosť textu: {percent} %
 	{percent}%	{percent} %
-	A table, as it will be sent. Backspace after it takes it out.	Tabuľka tak, ako bude odoslaná. Backspace hneď za ňou ju odstráni.
 	Attach messages	Priložiť správy
 	Attach 1 message	Priložiť 1 správu
 	Attach {n} messages	Priložiť správy ({n})
@@ -3212,3 +3211,15 @@ count	occurrences	opakovaní
 	Show All Deleted Items in Favorites	Zobraziť Všetky odstránené položky v obľúbených
 	Show All Junk Email in Favorites	Zobraziť Všetku nevyžiadanú poštu v obľúbených
 	Show lines between messages	Zobraziť čiary medzi správami
+	Table	Tabuľka
+	Insert table	Vložiť tabuľku
+	Table of {columns} × {rows}	Tabuľka {columns} × {rows}
+	Row {row}, column {column}	Riadok {row}, stĺpec {column}
+	Insert row above	Vložiť riadok nad
+	Insert row below	Vložiť riadok pod
+	Insert column to the left	Vložiť stĺpec vľavo
+	Insert column to the right	Vložiť stĺpec vpravo
+	Delete row	Odstrániť riadok
+	Delete column	Odstrániť stĺpec
+	Delete table	Odstrániť tabuľku
+	The table can't be made any bigger	Tabuľku už nie je možné zväčšiť

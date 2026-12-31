@@ -2068,7 +2068,6 @@ count	occurrences	keer
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	Alles in het venster, groter of kleiner. Ctrl en + of − veranderen het ook, en Ctrl+0 zet het terug.
 	Text size: {percent}%	Tekstgrootte: {percent}%
 	{percent}%	{percent}%
-	A table, as it will be sent. Backspace after it takes it out.	Een tabel, zoals hij wordt verzonden. Backspace erna haalt hem weg.
 	Attach messages	Berichten bijvoegen
 	Attach 1 message	1 bericht bijvoegen
 	Attach {n} messages	{n} berichten bijvoegen
@@ -3193,3 +3192,15 @@ count	occurrences	keer
 	Show All Deleted Items in Favorites	Alle verwijderde items in Favorieten weergeven
 	Show All Junk Email in Favorites	Alle ongewenste e-mail in Favorieten weergeven
 	Show lines between messages	Lijnen tussen berichten weergeven
+	Table	Tabel
+	Insert table	Tabel invoegen
+	Table of {columns} × {rows}	Tabel van {columns} × {rows}
+	Row {row}, column {column}	Rij {row}, kolom {column}
+	Insert row above	Rij boven invoegen
+	Insert row below	Rij onder invoegen
+	Insert column to the left	Kolom links invoegen
+	Insert column to the right	Kolom rechts invoegen
+	Delete row	Rij verwijderen
+	Delete column	Kolom verwijderen
+	Delete table	Tabel verwijderen
+	The table can't be made any bigger	De tabel kan niet groter worden gemaakt

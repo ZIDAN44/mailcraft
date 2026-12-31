@@ -2068,7 +2068,6 @@ count	occurrences	פעמים
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	כל מה שבחלון, גדול או קטן יותר. גם Ctrl עם + או − משנים אותו, ו-Ctrl+0 מחזיר אותו.
 	Text size: {percent}%	גודל הטקסט: {percent}%
 	{percent}%	{percent}%
-	A table, as it will be sent. Backspace after it takes it out.	טבלה, כפי שתישלח. Backspace אחריה מוחק אותה.
 	Attach messages	צירוף הודעות
 	Attach 1 message	צרף הודעה אחת
 	Attach {n} messages	צרף {n} הודעות
@@ -3193,3 +3192,15 @@ count	occurrences	פעמים
 	Show All Deleted Items in Favorites	הצגת כל הפריטים שנמחקו במועדפים
 	Show All Junk Email in Favorites	הצגת כל דואר הזבל במועדפים
 	Show lines between messages	הצגת קווים בין הודעות
+	Table	טבלה
+	Insert table	הוסף טבלה
+	Table of {columns} × {rows}	טבלה של {columns} × {rows}
+	Row {row}, column {column}	שורה {row}, עמודה {column}
+	Insert row above	הוסף שורה מעל
+	Insert row below	הוסף שורה מתחת
+	Insert column to the left	הוסף עמודה משמאל
+	Insert column to the right	הוסף עמודה מימין
+	Delete row	מחק שורה
+	Delete column	מחק עמודה
+	Delete table	מחק טבלה
+	The table can't be made any bigger	לא ניתן להגדיל עוד את הטבלה

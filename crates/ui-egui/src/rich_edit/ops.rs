@@ -51,7 +51,7 @@ pub(crate) fn apply(ed: &mut Editor, c: &mut Compose, op: Op) {
         }
         ed.remember(c, sel.end);
         rich::splice(&mut c.body, &mut c.styles, sel.clone(), text, styles);
-        let end = sel.start.saturating_add(text.chars().count());
+        let end = c.part_tables(sel.start.saturating_add(text.chars().count()));
         ed.sel = end..end;
         ed.typing = None;
         return;

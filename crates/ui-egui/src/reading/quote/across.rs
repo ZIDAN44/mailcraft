@@ -43,6 +43,7 @@ fn editor<'a>(at: At, id: u64, ed: &'a mut rich_edit::Editor, eds: &'a mut Quote
 /// The keyboard to `at`, its cursor at `to`, scrolled to where it's out of view.
 fn go(st: &mut UiState, c: &Compose, ed: &mut rich_edit::Editor, eds: &mut QuoteEditors, at: At, to: usize) {
     let id = c.id;
+    st.table_focus.remove(&id);
     let Some(e) = editor(at, id, ed, eds) else { return };
     e.refocus = Some(to..to);
     e.reveal = true;
@@ -65,7 +66,7 @@ pub(crate) fn undo_redo(st: &mut UiState, ui: &mut Ui, c: &mut Compose, ed: &mut
         let from = editor(*at, c.id, ed, eds).and_then(|e| e.asked.take());
         asked = asked.or(from);
     }
-    if !c.sending && focused(&ctx, c, &cells).is_some() {
+    if !c.sending && (focused(&ctx, c, &cells).is_some() || super::super::compose::in_a_table(st, &ctx, c)) {
         // Ctrl+Shift+Z clears the formatting, as in Outlook.
         let key = |k: Key| ui.input_mut(|i| !i.modifiers.shift && i.consume_key(Modifiers::COMMAND, k));
         let (undo, redo) = (key(Key::Z), key(Key::Y));
@@ -74,11 +75,14 @@ pub(crate) fn undo_redo(st: &mut UiState, ui: &mut Ui, c: &mut Compose, ed: &mut
     if let Some(redo) = asked.filter(|_| !c.sending)
         && let Some(at) = next_step(&boxes, c.id, ed, eds, redo)
     {
+        let tables = c.tables.clone();
         let to = match at {
             At::Text => rich_edit::step(ed, c, &ctx, redo),
             At::Cell(n) => with_cell(c, eds, n, |c, ed| rich_edit::step(ed, c, &ctx, redo)).unwrap_or(0),
         };
-        go(st, c, ed, eds, at, to);
+        if at != At::Text || !super::super::compose::stepped(st, c, &tables) {
+            go(st, c, ed, eds, at, to);
+        }
         ctx.request_repaint();
     }
     let can = [false, true].map(|redo| next_step(&boxes, c.id, ed, eds, redo).is_some());
@@ -147,10 +151,10 @@ pub(crate) fn arrows(st: &mut UiState, ui: &mut Ui, c: &Compose, ed: &mut rich_e
         Key::ArrowDown | Key::ArrowUp => {
             let down = key == Key::ArrowDown;
             let Some(from) = here.leaving(caret, down) else { return };
-            let own = here.shown();
+            let own = here.shown(&ctx);
             let mut best: Option<(f32, f32, At)> = None;
             for at in order.iter().filter(|at| **at != now) {
-                let Some(r) = editor(*at, c.id, ed, eds).and_then(|e| e.shown()) else { continue };
+                let Some(r) = editor(*at, c.id, ed, eds).and_then(|e| e.shown(&ctx)) else { continue };
                 let Some(own) = own else { break };
                 let gap = if down { r.min.y - own.max.y } else { own.min.y - r.max.y };
                 if gap < -4.0 {
@@ -163,7 +167,17 @@ pub(crate) fn arrows(st: &mut UiState, ui: &mut Ui, c: &Compose, ed: &mut rich_e
                     best = Some((gap, aside, *at));
                 }
             }
-            best.and_then(|(.., at)| editor(at, c.id, ed, eds).map(|e| (at, e.arriving(from.x, down))))
+            match best {
+                Some((.., at)) => editor(at, c.id, ed, eds).map(|e| (at, e.arriving(from.x, down))),
+                // The next that way isn't in view: the next in the order they're read that isn't.
+                None => {
+                    let place = place.unwrap_or(0);
+                    let mut hidden = |at: &At| editor(*at, c.id, ed, eds).is_some_and(|e| e.shown(&ctx).is_none());
+                    let next =
+                        if down { order.iter().skip(place + 1).find(|at| hidden(at)) } else { order.iter().take(place).rev().find(|at| hidden(at)) };
+                    next.map(|at| (*at, if down { 0 } else { len(*at) }))
+                }
+            }
         }
         _ => None,
     };
