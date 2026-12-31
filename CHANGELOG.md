@@ -78,6 +78,7 @@ on GitHub.
 - The question an AI agent's command waits on is a window of its own over your other apps' windows, as Reminders is, and no longer takes the keyboard from what you're typing in, nor brings MailCraft forward. Its notification sounds each time, with MailCraft in front too. It says which agent asks, by the name the agent gives itself, as **File › Info** does for what each did (#255).
 - An AI agent's **Move**, **Copy**, **Archive**, **Delete**, **Report junk**, **Mark as read** or **unread**, **Flag** and **Categorize** take mail of any folder it reads, found with `search_mail` or `list_messages`, and leave MailCraft's window where it was: before, it had to open each message's folder in the window first, one folder at a time. You're asked as before, the question naming the messages and the folders they're in; one gone from its folder by the time you allow it is refused (#255).
 - A folder that is collapsed shows the unread mail of the folders inside it with its own, so new mail in one of them is seen; point at it for how many are inside (#622).
+- **New mail** opens another message beside an empty one still open in its own window, to write several at once: it brought that one back (#621).
 - The search in **People** finds words in a contact's notes and job title too (#615).
 
 ### Fixed

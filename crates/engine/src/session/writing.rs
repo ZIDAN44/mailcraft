@@ -435,7 +435,10 @@ impl Session {
     }
 
     /// Start writing `c`: the message being written, if any, is set aside in a window of its
-    /// own ([`Session::composes`]), never lost; one that's empty (nothing typed) goes. An AI
+    /// own ([`Session::composes`]), never lost; one that's empty (nothing typed) goes, unless it
+    /// has a window of its own and so does `c`: New mail pressed twice opens two, as in Outlook,
+    /// to write several side by side (issue #621: the second took the first's place; the browser
+    /// has no windows, and keeps to one). An AI
     /// agent's never takes the user's place: theirs stays where it's written, empty or not, and
     /// the agent's opens in a window of its own (found in the twenty-seventh review: the Send the
     /// user pressed, or a dialog of theirs left open, sent the agent's).
@@ -448,7 +451,7 @@ impl Session {
         if let Some(mut old) = self.compose.take() {
             if agents && !self.agents_own(&old) {
                 self.composes.push(old);
-            } else if self.written(&old) || old.sending {
+            } else if self.written(&old) || old.sending || (old.window && c.window && cfg!(not(target_arch = "wasm32"))) {
                 old.window = true;
                 self.composes.push(old);
             }
