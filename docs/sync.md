@@ -106,6 +106,10 @@ Mail that can't go right away waits in the **Outbox** (`<account>/outbox/`) and 
 - It files a copy in **Sent Items** with `APPEND (\Seen)`. Gmail files its own copy, so MailCraft
   doesn't for an account that reads Gmail's folders over IMAP. One that only sends through Gmail
   (its mail comes in with POP, or from another server) gets a copy as any other.
+- That copy is kept in `<account>/sent-copies/` until the server has it. One that didn't get there
+  is tried again at once, then after a minute, ten, an hour and each day after, and at each **Send /
+  Receive**; from the second try on it's looked for in the folder first, by its Message-ID. It's
+  never given up: a server that keeps refusing it leaves it on this computer.
 - A reply sets `In-Reply-To` and `References`. The original message gets the `\Answered` or
   `$Forwarded` flag.
 - A message waits in the Outbox when MailCraft is offline, the server times out or SMTP answers

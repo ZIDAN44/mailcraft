@@ -312,3 +312,97 @@ fn real_a_draft_in_a_font_is_kept_and_read_in_it() {
     let (mut app, id) = App::at(&imap, "127.0.0.1:9", &format!("{me}@studio.example"), &me, "pw", "font-draft");
     draft_in_a_font(&mut app, &id, &mut mine, "kim@studio.example", &format!("Draft in a font {pid}"));
 }
+
+/// A proxy in front of an IMAP server that cuts one connection as a sent message's copy goes over
+/// it: `before` the server has it, or once it has, its answer lost.
+fn cutting_proxy(target: &str, before: bool) -> u16 {
+    use std::io::{Read, Write};
+    use std::net::{Shutdown, TcpListener, TcpStream};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    let (target, cut) = (target.to_string(), std::sync::Arc::new(AtomicBool::new(false)));
+    std::thread::spawn(move || {
+        for client in l.incoming().map_while(Result::ok) {
+            let Ok(server) = TcpStream::connect(&target) else { continue };
+            // This connection's answers are held back: the copy is on it.
+            let mute = std::sync::Arc::new(AtomicBool::new(false));
+            let (mut from, mut to) = (client.try_clone().unwrap(), server.try_clone().unwrap());
+            let (cut, muted) = (cut.clone(), mute.clone());
+            std::thread::spawn(move || {
+                let mut b = [0u8; 65536];
+                let mut size = 0usize;
+                while let Ok(n @ 1..) = from.read(&mut b) {
+                    let sent = String::from_utf8_lossy(&b[..n]).into_owned();
+                    if sent.contains("APPEND ") && !cut.swap(true, Ordering::SeqCst) {
+                        size = sent.rsplit_once('{').and_then(|(_, s)| s.split(['}', '+']).next()?.parse().ok()).unwrap_or(0);
+                    } else if size > 0 {
+                        // The message itself.
+                        mute.store(!before, Ordering::SeqCst);
+                        size = size.saturating_sub(n);
+                        if before || size == 0 {
+                            if !before {
+                                let _ = to.write_all(&b[..n]);
+                                let _ = to.write_all(b"\r\n");
+                                std::thread::sleep(Duration::from_secs(2));
+                            }
+                            let _ = (from.shutdown(Shutdown::Both), to.shutdown(Shutdown::Both));
+                            return;
+                        }
+                    }
+                    if to.write_all(&b[..n]).is_err() {
+                        break;
+                    }
+                }
+                let _ = to.shutdown(Shutdown::Both);
+            });
+            let (mut from, mut to) = (server, client);
+            std::thread::spawn(move || {
+                let mut b = [0u8; 65536];
+                while let Ok(n @ 1..) = from.read(&mut b) {
+                    if !muted.load(Ordering::SeqCst) && to.write_all(&b[..n]).is_err() {
+                        break;
+                    }
+                }
+                let _ = to.shutdown(Shutdown::Both);
+            });
+        }
+    });
+    port
+}
+
+/// Issue #617: a big message is sent, and the connection its copy for Sent Items goes over is
+/// cut, before the server has it or as it answers. The copy is in Sent Items all the same, once.
+#[test]
+#[ignore = "needs Dovecot in MAILCRAFT_REAL_DRAFTS and GreenMail in MAILCRAFT_REAL_GREENMAIL"]
+fn real_a_big_sent_copy_gets_to_sent_items() {
+    let (Ok(imap), Ok(green)) = (std::env::var("MAILCRAFT_REAL_DRAFTS"), std::env::var("MAILCRAFT_REAL_GREENMAIL")) else {
+        eprintln!("MAILCRAFT_REAL_DRAFTS and MAILCRAFT_REAL_GREENMAIL aren't set: skipped");
+        return;
+    };
+    let smtp = green.split_whitespace().nth(1).expect("MAILCRAFT_REAL_GREENMAIL: imap smtp").to_string();
+    for before in [true, false] {
+        let me = format!("cut{before}{}", std::process::id());
+        let mut mine = Imap::connect(&imap, &me, "pw");
+        mine.create("Sent");
+        let through = format!("127.0.0.1:{}", cutting_proxy(&imap, before));
+        let (mut app, id) = App::at(&through, &smtp, &format!("{me}@studio.example"), &me, "pw", "sent-cut");
+        app.settle(5);
+        let subject = format!("Drawings {me}");
+        app.s.run("mail.new", &json!({"account": id})).unwrap();
+        app.s.run("compose.update", &json!({"to": "kim@studio.example", "subject": subject, "body": "All of them."})).unwrap();
+        // Bytes that don't shrink: some 6 MB, 8 as sent.
+        let data: Vec<u8> = (0u32..6_000_000).map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8).collect();
+        app.s.run("compose.attach", &json!({"name": "drawings.bin", "data": data})).unwrap();
+        app.s.run("compose.send", &json!({})).unwrap();
+        app.pump(60, "sent", |_, e| matches!(e, Event::Sent { .. }));
+        let end = Instant::now() + Duration::from_secs(60);
+        while !mine.subjects("Sent").contains(&subject) {
+            assert!(Instant::now() < end, "cut before the server had it ({before}): no copy in Sent");
+            app.settle(1);
+        }
+        app.settle(5);
+        assert_eq!(mine.subjects("Sent").iter().filter(|s| **s == subject).count(), 1, "once ({before})");
+        eprintln!("cut before the server had it: {before}: one copy in Sent");
+    }
+}

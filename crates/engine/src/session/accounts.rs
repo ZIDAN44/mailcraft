@@ -611,14 +611,16 @@ impl Session {
     }
 
     /// What closing MailCraft would lose (issue #4): online-only accounts' mail still waiting to
-    /// be sent, and their changes not yet on the server, held in memory only.
+    /// be sent, and their changes not yet on the server (a sent message's copy for Sent Items
+    /// among them), held in memory only.
     pub fn lost_on_close(&self) -> (usize, usize) {
         let online: Vec<&str> = self.accounts.iter().filter(|a| a.config.keeps_online()).map(|a| a.config.id.as_str()).collect();
         if online.is_empty() {
             return (0, 0);
         }
         let unsent = self.outbox.iter().filter(|(a, _)| online.contains(&a.as_str())).count();
-        let changes = online.iter().map(|a| self.store.as_ref().and_then(|s| s.load_ops(a).ok()).map_or(0, |o| o.len())).sum();
+        let of = |s: &mailcraft_store::Store, a: &str| s.load_ops(a).map_or(0, |o| o.len()).saturating_add(s.sent_copies(a).len());
+        let changes = self.store.as_ref().map_or(0, |s| online.iter().map(|a| of(s, a)).sum());
         (unsent, changes)
     }
 

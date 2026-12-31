@@ -542,7 +542,7 @@ use beside::IN_PLACE;
 use beside::merging;
 pub use beside::{Beside, Found, stamp as file_stamp};
 use bodies::OUTBOX_REFUSED;
-pub use bodies::{CommitTimes, Filing, LongWrite, OutboxItem, Prepared, Timed, Waiting};
+pub use bodies::{CommitTimes, Filing, LongWrite, OutboxItem, Prepared, SentCopy, Timed, Waiting};
 pub use compacting::Shrunk;
 pub use downloaded::mark_from_internet;
 use files::{Files, Routed};
