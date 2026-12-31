@@ -3189,4 +3189,8 @@ count	occurrences	回
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	{n} 件のルールをインポートしました。1 件はアカウントがこのコンピューターにないためオフです
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	分類をインポートしました: 新規 {n}、変更 {changed}、除外 1 (キーワードがここで別の分類のものです)
 	Unread in the folders inside it: {n}	中のフォルダーの未読: {n} 件
+	All Deleted Items	すべての削除済みアイテム
+	All Junk Email	すべての迷惑メール
+	Show All Deleted Items in Favorites	すべての削除済みアイテムをお気に入りに表示
+	Show All Junk Email in Favorites	すべての迷惑メールをお気に入りに表示
 	Show lines between messages	メッセージの間に線を表示

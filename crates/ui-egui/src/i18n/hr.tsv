@@ -3206,4 +3206,8 @@ letter	Sun	Ne
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Uvezena pravila: {n} (isključeno: 1, jer njegov račun nije na ovom računalu)
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Uvezene kategorije: novih {n}, promijenjenih {changed}, izostavljeno 1 (njezina ključna riječ već pripada drugoj kategoriji)
 	Unread in the folders inside it: {n}	Nepročitano u mapama unutar nje: {n}
+	All Deleted Items	Sve izbrisane stavke
+	All Junk Email	Sva neželjena pošta
+	Show All Deleted Items in Favorites	Prikaži sve izbrisane stavke u favoritima
+	Show All Junk Email in Favorites	Prikaži svu neželjenu poštu u favoritima
 	Show lines between messages	Prikaži crte između poruka

@@ -3206,4 +3206,8 @@ count	occurrences	повторений
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Импортировано правил: {n}; выключено: 1, так как его учётной записи нет на этом компьютере
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Категории импортированы: новых {n}, изменено {changed}, пропущено 1 (её ключевое слово здесь у другой категории)
 	Unread in the folders inside it: {n}	Непрочитанных во вложенных папках: {n}
+	All Deleted Items	Все удалённые
+	All Junk Email	Вся нежелательная почта
+	Show All Deleted Items in Favorites	Показывать «Все удалённые» в избранном
+	Show All Junk Email in Favorites	Показывать «Вся нежелательная почта» в избранном
 	Show lines between messages	Показывать линии между сообщениями

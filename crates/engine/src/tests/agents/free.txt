@@ -91,7 +91,9 @@ task.showList	always	moves about the window and opens no message: nothing is sen
 task.view	always	changes only how the window looks, hides no warning, and is put back the same way
 templates.list	always	only reads what's on this computer: nothing is sent, changed or marked read
 view.accent	always	changes only how the window looks, hides no warning, and is put back the same way
+view.allDeleted	always	changes only how the window looks, hides no warning, and is put back the same way
 view.allInboxes	always	changes only how the window looks, hides no warning, and is put back the same way
+view.allJunk	always	changes only how the window looks, hides no warning, and is put back the same way
 view.allSent	always	changes only how the window looks, hides no warning, and is put back the same way
 view.animations	always	changes only how the window looks, hides no warning, and is put back the same way
 view.arrange	always	changes only how the window looks, hides no warning, and is put back the same way

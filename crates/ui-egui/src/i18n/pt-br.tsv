@@ -3193,4 +3193,8 @@ count	occurrences	ocorrências
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Regras importadas: {n}; 1 desativada, pois a conta dela não está neste computador
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Categorias importadas. Novas: {n}, alteradas: {changed}, deixadas de fora: 1 (a palavra-chave dela é de outra categoria aqui)
 	Unread in the folders inside it: {n}	Não lidos nas pastas dentro dela: {n}
+	All Deleted Items	Todos os itens excluídos
+	All Junk Email	Todo o lixo eletrônico
+	Show All Deleted Items in Favorites	Mostrar Todos os itens excluídos nos Favoritos
+	Show All Junk Email in Favorites	Mostrar Todo o lixo eletrônico nos Favoritos
 	Show lines between messages	Mostrar linhas entre as mensagens

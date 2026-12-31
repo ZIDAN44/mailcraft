@@ -218,8 +218,13 @@ impl MailApp {
             }
             Undo::Favorite(f) => {
                 let name = match f {
-                    Favorite::AllInboxes => tl!("All Inboxes").to_string(),
-                    Favorite::AllSent => tl!("All Sent").to_string(),
+                    Favorite::All(role) => match role {
+                        FolderRole::Sent => tl!("All Sent"),
+                        FolderRole::Trash => tl!("All Deleted Items"),
+                        FolderRole::Junk => tl!("All Junk Email"),
+                        _ => tl!("All Inboxes"),
+                    }
+                    .to_string(),
                     Favorite::Folder { folder, .. } => whole(&folder.folder),
                 };
                 vec![tf!("Put back in Favorites: {name}", name = name)]

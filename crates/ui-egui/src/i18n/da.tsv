@@ -3188,4 +3188,8 @@ count	occurrences	forekomster
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Regler importeret: {n} (1 slået fra, da dens konto ikke er på denne computer)
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Kategorier importeret. Nye: {n}, ændret: {changed}, udeladt: 1 (dens nøgleord tilhører en anden kategori her)
 	Unread in the folders inside it: {n}	Ulæste i mapperne i den: {n}
+	All Deleted Items	Alt slettet
+	All Junk Email	Al uønsket mail
+	Show All Deleted Items in Favorites	Vis Alt slettet i Favoritter
+	Show All Junk Email in Favorites	Vis Al uønsket mail i Favoritter
 	Show lines between messages	Vis linjer mellem meddelelser

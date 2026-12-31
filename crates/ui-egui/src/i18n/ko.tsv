@@ -3192,4 +3192,8 @@ count	occurrences	회
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	규칙 {n}개를 가져왔습니다. 계정이 이 컴퓨터에 없어 1개는 꺼져 있습니다
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	범주를 가져왔습니다: 새 범주 {n}개, 변경 {changed}개, 제외 1개 (키워드가 여기서 다른 범주의 것입니다)
 	Unread in the folders inside it: {n}	안에 있는 폴더의 읽지 않음: {n}개
+	All Deleted Items	모든 지운 편지함
+	All Junk Email	모든 정크 메일
+	Show All Deleted Items in Favorites	즐겨찾기에 모든 지운 편지함 표시
+	Show All Junk Email in Favorites	즐겨찾기에 모든 정크 메일 표시
 	Show lines between messages	메시지 사이에 선 표시

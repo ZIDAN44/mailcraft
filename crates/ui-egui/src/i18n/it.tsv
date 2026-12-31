@@ -3192,4 +3192,8 @@ count	occurrences	ripetizioni
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Regole importate: {n}; 1 disattivata, perché il suo account non è su questo computer
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Categorie importate. Nuove: {n}, modificate: {changed}, escluse: 1 (la sua parola chiave è di un'altra categoria qui)
 	Unread in the folders inside it: {n}	Da leggere nelle cartelle al suo interno: {n}
+	All Deleted Items	Tutta la posta eliminata
+	All Junk Email	Tutta la posta indesiderata
+	Show All Deleted Items in Favorites	Mostra Tutta la posta eliminata nei Preferiti
+	Show All Junk Email in Favorites	Mostra Tutta la posta indesiderata nei Preferiti
 	Show lines between messages	Mostra linee tra i messaggi

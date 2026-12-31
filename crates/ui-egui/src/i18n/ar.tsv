@@ -3197,4 +3197,8 @@ count	occurrences	مرات
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	تم استيراد القواعد: {n}؛ عُطّلت منها قاعدة واحدة لأن حسابها غير موجود على هذا الكمبيوتر
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	استُوردت الفئات: {n} جديدة، {changed} معدّلة، وتُركت فئة واحدة (كلمتها المفتاحية لفئة أخرى هنا)
 	Unread in the folders inside it: {n}	غير المقروءة في المجلدات بداخله: {n}
+	All Deleted Items	كل العناصر المحذوفة
+	All Junk Email	كل البريد العشوائي
+	Show All Deleted Items in Favorites	عرض كل العناصر المحذوفة في المفضلة
+	Show All Junk Email in Favorites	عرض كل البريد العشوائي في المفضلة
 	Show lines between messages	إظهار خطوط بين الرسائل

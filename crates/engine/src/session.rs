@@ -203,11 +203,11 @@ pub enum Undo {
     Favorite(Favorite),
 }
 
-/// What's in Favorites: All Inboxes, All Sent, or a folder and its place there.
+/// What's in Favorites: every account's folder of a role together (All Inboxes, All Sent, All
+/// Deleted Items, All Junk Email), or a folder and its place there.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Favorite {
-    AllInboxes,
-    AllSent,
+    All(FolderRole),
     Folder { folder: FolderRef, at: usize },
 }
 

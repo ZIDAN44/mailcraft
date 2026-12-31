@@ -3188,4 +3188,8 @@ count	occurrences	keer
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Regels geïmporteerd: {n}; 1 uitgeschakeld, omdat het account ervan niet op deze computer staat
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Categorieën geïmporteerd: {n} nieuw, {changed} gewijzigd, 1 overgeslagen (het trefwoord ervan hoort hier bij een andere categorie)
 	Unread in the folders inside it: {n}	Ongelezen in de mappen erin: {n}
+	All Deleted Items	Alle verwijderde items
+	All Junk Email	Alle ongewenste e-mail
+	Show All Deleted Items in Favorites	Alle verwijderde items in Favorieten weergeven
+	Show All Junk Email in Favorites	Alle ongewenste e-mail in Favorieten weergeven
 	Show lines between messages	Lijnen tussen berichten weergeven

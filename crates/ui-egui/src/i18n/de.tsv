@@ -3193,4 +3193,8 @@ count	occurrences	Terminen
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Importierte Regeln: {n}; 1 ausgeschaltet, da ihr Konto nicht auf diesem Computer ist
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Kategorien importiert: {n} neu, {changed} geändert, 1 ausgelassen (ihr Schlüsselwort gehört hier einer anderen Kategorie)
 	Unread in the folders inside it: {n}	Ungelesen in den Ordnern darin: {n}
+	All Deleted Items	Alle gelöschten Elemente
+	All Junk Email	Alle Junk-E-Mails
+	Show All Deleted Items in Favorites	„Alle gelöschten Elemente“ in Favoriten anzeigen
+	Show All Junk Email in Favorites	„Alle Junk-E-Mails“ in Favoriten anzeigen
 	Show lines between messages	Linien zwischen Nachrichten anzeigen

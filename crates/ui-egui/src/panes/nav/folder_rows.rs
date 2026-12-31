@@ -278,6 +278,14 @@ pub(super) fn folder_row(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Ac
             acts.push(Action::Run("folder.favorite", json!({"account": account, "folder": path, "on": !is_favorite})));
             ui.close();
         }
+        // Every account's together (issue #606), found here as well as on the Favorites heading.
+        if let Some((id, label)) = all_command(f.role).filter(|_| several_mailboxes(s) && !of_feeds) {
+            let mut on = if f.role == FolderRole::Junk { s.prefs.all_junk } else { s.prefs.all_deleted };
+            if ui.add_enabled(s.command_locked(id).is_none(), egui::Checkbox::new(&mut on, tl!(label))).changed() {
+                acts.push(Action::Run(id, json!({"on": on})));
+                ui.close();
+            }
+        }
         ui.separator();
         if ui.button(tl!("Properties…")).clicked() {
             acts.push(Action::Dialog(Dialog::folder_properties(s, f)));

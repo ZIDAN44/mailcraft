@@ -3193,4 +3193,8 @@ count	occurrences	előfordulás
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Importált szabályok: {n} (1 kikapcsolva, mert a hozzá tartozó fiók nincs ezen a számítógépen)
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Kategóriák importálva: {n} új, {changed} módosított, 1 kihagyva (a kulcsszava itt már másik kategóriához tartozik)
 	Unread in the folders inside it: {n}	Olvasatlan a benne lévő mappákban: {n}
+	All Deleted Items	Összes törölt elem
+	All Junk Email	Összes levélszemét
+	Show All Deleted Items in Favorites	Összes törölt elem megjelenítése a Kedvencekben
+	Show All Junk Email in Favorites	Összes levélszemét megjelenítése a Kedvencekben
 	Show lines between messages	Vonalak megjelenítése az üzenetek között

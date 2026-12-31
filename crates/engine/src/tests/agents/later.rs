@@ -400,7 +400,7 @@ fn an_agent_keeps_to_its_accounts_and_asks_before_changing_how_the_users_mail_go
     s.remember(crate::session::Undo::Folder { account: "sample".into(), from: "Deleted Items/Old".into(), to: "Old".into() });
     assert!(s.run_for_agent("edit.undo", &json!({})).is_err());
     assert_eq!(s.undo.len(), 1, "left for the user");
-    s.remember(crate::session::Undo::Favorite(crate::session::Favorite::AllInboxes));
+    s.remember(crate::session::Undo::Favorite(crate::session::Favorite::All(mailcraft_model::FolderRole::Inbox)));
     s.run_for_agent("edit.undo", &json!({})).unwrap();
     assert_eq!(s.undo.len(), 1, "one of no account is undone");
 

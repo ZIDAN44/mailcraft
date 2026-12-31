@@ -426,12 +426,24 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, minimize: bool, acts: &mut Vec
     }
 }
 
-/// All Inboxes and All Sent, in Favorites with several accounts: each comes off with its
-/// right-click menu, and back with the heading's (issue #408).
+/// The commands that put every account's Deleted Items, or Junk Email, together in Favorites.
+fn all_command(role: FolderRole) -> Option<(&'static str, &'static str)> {
+    match role {
+        FolderRole::Trash => Some(("view.allDeleted", "Show All Deleted Items in Favorites")),
+        FolderRole::Junk => Some(("view.allJunk", "Show All Junk Email in Favorites")),
+        _ => None,
+    }
+}
+
+/// All Inboxes and All Sent, in Favorites with several accounts, and All Deleted Items and All
+/// Junk Email once they're asked for (issue #606): each comes off with its right-click menu, and
+/// back with the heading's (issue #408).
 fn all_accounts(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>, heading: &egui::Response, open: bool) {
     let rows = [
         (s.prefs.all_inboxes, "view.allInboxes", "All Inboxes", Icon::Inbox, FolderRole::Inbox, "inbox"),
         (s.prefs.all_sent, "view.allSent", "All Sent", Icon::Sent, FolderRole::Sent, "sent"),
+        (s.prefs.all_deleted, "view.allDeleted", "All Deleted Items", Icon::Delete, FolderRole::Trash, "trash"),
+        (s.prefs.all_junk, "view.allJunk", "All Junk Email", Icon::Junk, FolderRole::Junk, "junk"),
     ];
     // Held by the organisation: greyed.
     let free = |id: &str| s.command_locked(id).is_none();
@@ -445,8 +457,8 @@ fn all_accounts(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>, he
         }
     });
     for (_, id, name, icon, role, param) in rows.into_iter().filter(|r| open && r.0) {
-        // Mail sent isn't counted as unread.
-        let unread = if role == FolderRole::Inbox { s.accounts.iter().filter_map(|a| a.folder(role)).map(|f| f.unread).sum() } else { 0 };
+        // As each folder's own row counts it: mail sent or deleted isn't.
+        let unread = s.accounts.iter().filter_map(|a| a.folder(role)).fold(0u32, |n, f| n.saturating_add(crate::list::unread_of(f)));
         let selected = s.view == View::Unified { role } && s.search.is_none();
         let r = row(ui, t, icon, tl!(name), Count::Unread(unread), 0, RowIs::selected(selected));
         if r.clicked() {
