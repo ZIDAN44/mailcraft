@@ -50,7 +50,7 @@ fn template_of(v: &Value) -> Result<Template, CmdError> {
     let (text, styles) = match p::str(v, "html").filter(|h| !h.trim().is_empty()) {
         Some(html) => {
             let html: String = html.chars().take(TAKEN_MAX).collect();
-            let (t, st, _) = mailcraft_mime::signature_html(&html);
+            let (t, st) = Template::read(&html);
             if t.trim().is_empty() { (text.clone(), Styles::plain(&text)) } else { (t, st) }
         }
         None => (text.clone(), Styles::plain(&text)),

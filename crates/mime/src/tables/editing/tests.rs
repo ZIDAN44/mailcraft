@@ -157,6 +157,10 @@ fn a_cell_keeps_what_its_code_doesnt_tell() {
     let (text, styles) = &opened.texts()[15];
     assert_eq!((text.as_str(), styles.style(0).size, styles.style(0).font.as_deref()), ("big", Some(20), Some("Tahoma")));
     assert!(opened.texts()[8].1.has_quoted(), "a quoted line too");
+    // And its lists, indents, lines lined up on their own, empty lines and spaces.
+    for (n, ((t, s), (was, looked))) in opened.texts().iter().zip(&was).enumerate() {
+        assert_eq!((n, t, &s.paras), (n, was, &looked.paras));
+    }
 }
 
 /// Spaces alone in a cell with a table of its own leave every other cell its words, read again
@@ -237,7 +241,7 @@ fn a_draft_opened_again_has_its_cells_lined_up() {
         let back = TableCells::of(&kept_table(&sent).unwrap()).unwrap();
         let price = &back.texts()[1];
         assert_eq!((price.0.as_str(), price.1.paras[0].align), ("12.50", rich::Align::Right), "{font:?} {size:?}");
-        assert_eq!((price.1.style(0).font.as_deref(), price.1.style(0).size), (font, size.or(font.map(|_| 11))));
+        assert_eq!((price.1.style(0).font.as_deref(), price.1.style(0).size), (font, size));
         if (font, size) == (None, None) {
             assert_eq!(kept_table(&sent).unwrap(), kept, "as it was");
         }
@@ -266,6 +270,41 @@ fn a_pasted_tables_empty_cells_leave_the_others_their_font() {
             let mut cells = TableCells::of(&kept_table(&code).unwrap()).unwrap();
             cells.set_text(3, String::new(), rich::Styles::default());
             assert_eq!(rich::blocks_written(&cells.table().unwrap().code).len(), 6);
+        }
+    }
+}
+
+/// Found in review: a cell's text of 14 points and more came back from a draft bold, with empty
+/// lines put in and its lists as text (its layout takes it for a heading), and a struck word with
+/// a mark after each letter, from the table's own code too.
+#[test]
+fn a_cells_big_and_struck_text_comes_back() {
+    use rich::{List, Style};
+    type Look = fn(&Style) -> Style;
+    let struck: Look = |s| Style { strike: true, ..s.clone() };
+    let both: Look = |s| Style { strike: true, size: Some(14), ..s.clone() };
+    let looks: [Look; 5] = [|s| s.clone(), |s| Style { size: Some(14), ..s.clone() }, |s| Style { size: Some(20), ..s.clone() }, struck, both];
+    for text in ["one two", "one\ntwo", "one  two\n\nthree", "one \ntwo"] {
+        for list in [List::None, List::Bullet, List::Number] {
+            for (i, look) in looks.iter().enumerate() {
+                let mut styles = Styles::plain(text);
+                let all = 0..text.chars().count();
+                styles.relayout(text, all.clone(), |p| p.list = list);
+                styles.restyle(text, all.clone(), look);
+                let mut t = cells("<table border=1><tr><td>a</td><td>12.50</td></tr></table>");
+                t.set_text(0, text.into(), styles.clone());
+                let kept = t.table().unwrap();
+                let drafts = kept_table(&kept.code).unwrap();
+                for again in [&kept, &drafts, &kept_table(&drafts.code).unwrap()] {
+                    let again = TableCells::of(again).unwrap();
+                    let (back, st) = &again.texts()[0];
+                    assert_eq!((back.as_str(), &st.paras), (text, &styles.paras), "{list:?} {i}");
+                    // (A line break has no look of its own.)
+                    let same = |(n, c): (usize, char)| c == '\n' || st.style(n) == styles.style(n);
+                    assert!(text.chars().enumerate().all(same), "{text:?} {list:?} {i}: {st:?}");
+                    assert_eq!(again.texts()[1].0, "12.50");
+                }
+            }
         }
     }
 }

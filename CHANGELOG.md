@@ -202,6 +202,7 @@ on GitHub.
 - What's written after a table in a message is right under it: a table whose last row had many words left a gap as tall as itself (#603).
 - A photo whose name says another kind of picture than it is, as those texted from an iPhone come (`image000000.heic` with a JPEG in it), opens without Windows asking whether it's from a trusted source (#614).
 - A note open for typing on an Exchange account keeps what's typed as the server's copy comes in: it was lost (#600).
+- A message opened again from Drafts, or from the Outbox, has its bullets, numbering, indents, alignment and spaces as they were written, in the cells of its tables too: a list came back as text ("• one"), and was sent so. Underlined words stay underlined, and struck-through ones no longer come back with a mark after each letter. A template put into a message keeps all of these too.
 
 ## 0.46.0
 

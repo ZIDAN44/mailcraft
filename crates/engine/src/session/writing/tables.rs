@@ -8,7 +8,7 @@
 
 use std::ops::Range;
 
-use mime::rich::{self, Styles, cited::written};
+use mime::rich::{self, Styles};
 
 use super::*;
 
@@ -302,6 +302,20 @@ fn append_table(text: &mut String, styles: &mut Styles, table: &str, n: Option<u
     rich::append(text, styles, &lines, &marked);
 }
 
+/// A piece of a saved message's HTML as text and styles, and whether that's all of it: as MailCraft
+/// wrote it, its lists, indents, empty lines and spaces too ([`rich::read_back`]), else (written by
+/// another program, or changed by a server) as received mail is read, the empty lines at either
+/// end lost.
+pub(super) fn piece(html: &str) -> (String, Styles, bool) {
+    match rich::read_back(html) {
+        Some((text, styles)) => (text, styles, true),
+        None => {
+            let (text, styles) = rich::cited::written(html);
+            (text, styles, false)
+        }
+    }
+}
+
 /// A saved message's HTML (a draft opened again) as text and styles, each table it went out
 /// with ([`mime::TABLE_CLASS`]) its text again on lines of its own, and kept in `tables`, laid out
 /// and written again as MailCraft writes a table: what the server keeps isn't sent as it is.
@@ -310,10 +324,11 @@ pub(super) fn text_with_tables(html: &str, tables: &mut Vec<mime::PastedTable>) 
     let mut rest = html.to_string();
     while tables.len() < TABLES_MAX {
         let Some((before, code, after)) = mime::split_marked(&rest, mime::TABLE_CLASS) else { break };
-        let (t, st) = written(&before);
+        let (t, st, whole) = piece(&before);
         rich::append(&mut text, &mut styles, &t, &st);
         let table = mime::kept_table(&code);
-        if !text.is_empty() && !text.ends_with('\n') {
+        // (Read as it was written, but for the break before the table, which isn't written.)
+        if whole || (!text.is_empty() && !text.ends_with('\n')) {
             rich::append(&mut text, &mut styles, "\n", &Styles::plain("\n"));
         }
         match table {
@@ -323,7 +338,7 @@ pub(super) fn text_with_tables(html: &str, tables: &mut Vec<mime::PastedTable>) 
             }
             // No table any more: its text.
             None => {
-                let (t, st) = written(&code);
+                let (t, st, _) = piece(&code);
                 let lines = format!("{t}\n");
                 let mut line_styles = st;
                 line_styles.fit(&lines);
@@ -332,8 +347,8 @@ pub(super) fn text_with_tables(html: &str, tables: &mut Vec<mime::PastedTable>) 
         }
         rest = after;
     }
-    let (t, st) = written(&rest);
-    if t.trim().is_empty() {
+    let (t, st, whole) = piece(&rest);
+    if !whole && t.trim().is_empty() {
         // Nothing after the last table: no empty line after it.
         if text.ends_with('\n') {
             text.pop();

@@ -219,9 +219,18 @@ pub(super) fn own_text(c: &mut Compose, own: &str) {
     };
     let (mut text, mut styles) = super::tables::text_with_tables(&before, &mut tables);
     // The `-- ` line above the code is the signature's own: none, it went in without one (#354).
-    let cut = text.rfind('\n').filter(|i| text.get(i + 1..).is_some_and(|l| l.trim() == "--")).or_else(|| (text.trim() == "--").then_some(0));
+    // (A table's last row can read as one.)
+    let tabled = text.chars().count().checked_sub(1).is_some_and(|last| styles.style(last).table.is_some());
+    let cut = text
+        .rfind('\n')
+        .filter(|i| text.get(i + 1..).is_some_and(|l| l.trim() == "--"))
+        .or_else(|| (text.trim() == "--").then_some(0))
+        .filter(|_| !tabled);
     let line = cut.is_some();
+    // On a line of its own: under the text, or under empty lines alone.
+    let mut under = !text.is_empty() && !text.ends_with('\n');
     if let Some(cut) = cut {
+        under = text.get(cut..).is_some_and(|l| l.starts_with('\n'));
         text.truncate(cut);
         styles.fit(&text);
     }
@@ -238,7 +247,7 @@ pub(super) fn own_text(c: &mut Compose, own: &str) {
     let code = mime::embed_pictures(&code, &theirs);
     let (sig_text, sig_styles, pictures) = mime::signature_html(&code);
     let block = signature_block(&sig_text, line);
-    if !text.is_empty() {
+    if under {
         mime::rich::append(&mut text, &mut styles, "\n", &mime::rich::Styles::plain("\n"));
     }
     mime::rich::append(&mut text, &mut styles, &block, &mime::rich::Styles::plain(&block));
@@ -246,7 +255,10 @@ pub(super) fn own_text(c: &mut Compose, own: &str) {
     let (rest, rest_styles) = super::tables::text_with_tables(&after, &mut tables);
     // (An empty table's text is a space.)
     if !rest.trim().is_empty() || tables.len() > before {
-        mime::rich::append(&mut text, &mut styles, "\n", &mime::rich::Styles::plain("\n"));
+        // (Read as it was written, it starts with the break that ends the signature.)
+        if !rest.starts_with('\n') {
+            mime::rich::append(&mut text, &mut styles, "\n", &mime::rich::Styles::plain("\n"));
+        }
         mime::rich::append(&mut text, &mut styles, &rest, &rest_styles);
     }
     c.body = text;

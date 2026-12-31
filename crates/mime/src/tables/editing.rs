@@ -227,8 +227,8 @@ pub fn kept_table(code: &str) -> Option<PastedTable> {
     let mut t = blocks.into_iter().find_map(|b| if let Block::Table(t) = b { Some(t) } else { None })?;
     no_pictures_behind(&mut t);
     let mut cells = TableCells::laid_out(t);
-    // Typefaces, sizes and quoted lines, which its layout doesn't tell, from each block as
-    // MailCraft wrote it (when it's still as it was).
+    // Typefaces, sizes, quoted lines, lists, indents and spaces, which its layout doesn't tell,
+    // from each block as MailCraft wrote it (when it's still as it was).
     let blocks = rich::blocks_written(code);
     let plain = cells.texts.clone();
     let mut texts: Vec<&mut Written> = cells.texts.iter_mut().collect();
@@ -242,17 +242,26 @@ pub fn kept_table(code: &str) -> Option<PastedTable> {
             let inside = html.split_once('>').map_or("", |(_, inside)| inside);
             let quoted = inside.contains(rich::cited::CITE_CLASS);
             let ours = rich::in_our_font(html);
-            if ours && !quoted && !inside.contains("font-") {
-                continue;
-            }
-            let (t, mut styles) = rich::cited::written(html);
-            for s in styles.palette.iter_mut().filter(|_| ours) {
-                s.size = s.size.filter(|size| *size != rich::DEFAULT_SIZE);
-            }
-            if (quoted || t == text.0) && rich::pictures(&t, &styles).iter().all(|p| !rich::web_picture(p)) {
-                // Lined up as they were, which is their cell's to say.
-                for (p, was) in styles.paras.iter_mut().zip(&text.1.paras) {
-                    p.align = was.align;
+            let (t, mut styles) = match rich::read_back(html) {
+                Some(whole) if quoted || laid_out_as(&whole, &text.0) => whole,
+                Some(_) => continue,
+                None if ours && !quoted && !inside.contains("font-") => continue,
+                None => {
+                    let (t, mut styles) = rich::cited::written(html);
+                    if !quoted && t != text.0 {
+                        continue;
+                    }
+                    for s in styles.palette.iter_mut().filter(|_| ours) {
+                        s.size = s.size.filter(|size| *size != rich::DEFAULT_SIZE);
+                    }
+                    (t, styles)
+                }
+            };
+            if rich::pictures(&t, &styles).iter().all(|p| !rich::web_picture(p)) {
+                // Lined up as their cell is, but those lined up on their own.
+                let cell = text.1.paras.first().map(|p| p.align).unwrap_or_default();
+                for p in styles.paras.iter_mut().filter(|p| p.align == rich::Align::Left) {
+                    p.align = cell;
                 }
                 *text = (t, styles);
             }
@@ -263,6 +272,16 @@ pub fn kept_table(code: &str) -> Option<PastedTable> {
         cells.texts = plain;
         cells.table()
     })
+}
+
+/// Whether `laid` is what the layout makes of a text MailCraft wrote: the same letters, but for its
+/// spaces, the marks through struck ones, the `#` of big ones, and a list's bullets and numbers.
+fn laid_out_as((text, styles): &Written, laid: &str) -> bool {
+    let seen = |c: &char| !layout::unseen(*c) && *c != '\u{336}';
+    let marked = styles.paras.iter().any(|p| p.list != rich::List::None || p.rule);
+    let mut letters = text.chars().filter(seen).peekable();
+    let known = |c: char| letters.next_if_eq(&c).is_some() || c == '#' || (marked && !c.is_alphabetic());
+    laid.chars().filter(seen).all(known) && letters.next().is_none()
 }
 
 /// Whether `text` is spaces and other letters not seen. It's written as an empty text: read
@@ -279,9 +298,9 @@ fn reads_back((text, styles): &Written, align: layout::Align) -> bool {
     }
     let (_, plain) = layout::cell_text(&Vec::new(), align);
     let edge = |c: Option<char>| c.is_some_and(char::is_whitespace);
-    let spaced = edge(text.chars().next()) || edge(text.chars().next_back()) || text.contains("  ") || text.contains('\t');
-    let faces = styles.palette.iter().any(|s| s.font.is_some() || s.size.is_some() || s.underline || s.mono);
-    let empty_line = text.contains("\n\n");
+    let spaced = text.split('\n').any(|l| edge(l.chars().next()) || edge(l.chars().next_back()) || l.contains("  ") || l.contains('\t'));
+    let faces = styles.palette.iter().any(|s| s.font.is_some() || s.size.is_some() || s.underline || s.strike || s.mono);
+    let empty_line = !text.is_empty() && text.split('\n').any(str::is_empty);
     !spaced && !faces && !empty_line && styles.paras.iter().all(|p| Some(p) == plain.paras.first())
 }
 

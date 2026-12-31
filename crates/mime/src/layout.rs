@@ -254,7 +254,7 @@ enum Kid {
 
 /// `#rgb`, `#rrggbb`, `rgb(r, g, b)`, or a colour's name: HTML's sixteen (Excel writes a fill of
 /// one of them by its name) and a few more.
-fn color(v: &str) -> Option<[u8; 3]> {
+pub(crate) fn color(v: &str) -> Option<[u8; 3]> {
     let v = v.trim().trim_end_matches(';');
     if let Some(hex) = v.strip_prefix('#') {
         let n = |s: &str| u8::from_str_radix(s, 16).ok();

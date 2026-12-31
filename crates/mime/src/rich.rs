@@ -14,9 +14,11 @@ use crate::{RichText, Span};
 
 pub mod cited;
 pub mod markup;
+mod read_back;
 mod table_marks;
 mod written;
 
+pub use read_back::read_back;
 pub use written::table_in_font;
 pub(crate) use written::{blocks_written, in_our_font};
 
