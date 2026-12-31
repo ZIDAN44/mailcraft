@@ -116,6 +116,18 @@ pub fn take_marks(text: &str, styles: &Styles) -> Option<(String, Styles, Vec<bo
     Some((clean, st, lines))
 }
 
+/// A part of a saved message's own HTML as text and styles, its quoted paragraphs quoted.
+pub fn written(html: &str) -> (String, Styles) {
+    let (text, styles) = super::from_written(&crate::written_rich(&mark_quoted(html)));
+    match take_marks(&text, &styles) {
+        Some((text, mut styles, lines)) => {
+            styles.paras.iter_mut().zip(lines).for_each(|(p, quoted)| p.quote = quoted);
+            (text, styles)
+        }
+        None => (text, styles),
+    }
+}
+
 /// The original of a reply as it went out quoted: its HTML with the line beside it taken off and
 /// one's own paragraphs in it marked ([`take_marks`]), and whether there are any. `None` when it
 /// didn't go out quoted.

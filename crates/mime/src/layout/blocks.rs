@@ -160,7 +160,7 @@ fn colored_only<R>(ctx: &mut Ctx, n: &Node, f: impl FnOnce(&mut Ctx) -> R) -> R 
 
 /// Whether a cell holds its place in its row: one with something in it or behind it, a line
 /// along it, or one that says how wide or tall it is (a spacer). An empty cell that says none of
-/// these is left out; one that does was too, and what came after it in the row moved into its
+/// these is left out ([`super::row_spans::without_idle`]); one that does was too, and what came after it in the row moved into its
 /// place (a progress bar's first step stood at its column's edge, its line gone from before it;
 /// a signature's line between its logo and its details, discussion #275).
 fn held(c: &Cell) -> bool {
@@ -204,7 +204,7 @@ fn parted(n: &Node, pending: &str) -> bool {
 
 pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
     // More cells than are laid out: none of it is used ([`super::html_layout_within`]).
-    if ctx.cells > MAX_CELLS {
+    if ctx.cells > MAX_SHEET_CELLS {
         return Vec::new();
     }
     mailcraft_model::work::steps(kids.len());
@@ -304,7 +304,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                             row.into_iter()
                                 .map(|c| {
                                     ctx.cells += 1;
-                                    if ctx.cells > MAX_CELLS {
+                                    if ctx.cells > MAX_SHEET_CELLS {
                                         return Cell::default();
                                     }
                                     let around = ctx.around_cell(n, c, alone);
@@ -332,16 +332,17 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                         beside: [0, 0],
                                     }
                                 })
-                                .filter(|c| spanning || held(c))
                                 .collect::<Vec<Cell>>()
                         })
-                        .filter(|r| spanning || !r.is_empty())
                         .collect()
                 });
+                if !spanning {
+                    super::row_spans::without_idle(&mut rows, held);
+                }
                 if !rows.iter().flatten().any(held) {
                     continue;
                 }
-                // Laid out as cells are, and counted with them ([`MAX_CELLS`]).
+                // Laid out as cells are, and counted with them ([`MAX_SHEET_CELLS`]).
                 ctx.cells += super::row_spans::without_empty(&mut rows);
                 // The widths its `<col>`s give its columns: the first row's cells', where they set
                 // none (a width in one row is its column's). Google Sheets' (sent from Gmail) sets
@@ -473,7 +474,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                 .map(|(i, c)| {
                                     ctx.cells += 1;
                                     // Buttons side by side: each its box, its words still a link.
-                                    if c.button() && ctx.buttons < MAX_BUTTONS && ctx.cells <= MAX_CELLS {
+                                    if c.button() && ctx.buttons < MAX_BUTTONS && ctx.cells <= MAX_SHEET_CELLS {
                                         return Cell {
                                             width: c.width(),
                                             valign: c.valign().unwrap_or_default(),
@@ -488,7 +489,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                         colored(ctx, c, |ctx| ctx.within(Around::default(), |ctx| blocks(&c.kids, ctx, depth + 1)))
                                     };
                                     Cell {
-                                        blocks: if ctx.cells > MAX_CELLS { Vec::new() } else { content },
+                                        blocks: if ctx.cells > MAX_SHEET_CELLS { Vec::new() } else { content },
                                         width: c.width(),
                                         borders: c.lines(),
                                         background: c.background(),

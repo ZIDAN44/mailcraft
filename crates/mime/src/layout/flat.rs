@@ -52,6 +52,40 @@ pub fn text_blocks(blocks: &[Block]) -> Vec<(&RichText, Align)> {
     out
 }
 
+/// `blocks` with each block of text ([`text_blocks`]' order) as `lines` gives it.
+pub(crate) fn with_text(blocks: &[Block], lines: &mut dyn FnMut(usize) -> RichText) -> Vec<Block> {
+    fn walk(blocks: &mut [Block], n: &mut usize, lines: &mut dyn FnMut(usize) -> RichText, depth: usize) {
+        if depth > MAX_DEPTH * 2 {
+            return;
+        }
+        for b in blocks {
+            match b {
+                Block::Text(t) => {
+                    *t = lines(*n);
+                    *n += 1;
+                }
+                Block::Table(t) => {
+                    for cell in t.rows.iter_mut().flatten() {
+                        walk(&mut cell.blocks, n, lines, depth + 1);
+                        for o in &mut cell.overlays {
+                            walk(&mut o.blocks, n, lines, depth + 1);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let mut out = blocks.to_vec();
+    walk(&mut out, &mut 0, lines, 0);
+    out
+}
+
+/// The blocks of text of a table's `row`, in order.
+pub fn text_blocks_of(row: &[Cell]) -> Vec<&RichText> {
+    let blocks = |b| text_blocks(b).into_iter().map(|(lines, _)| lines);
+    row.iter().flat_map(|c| blocks(&c.blocks).chain(c.overlays.iter().flat_map(move |o| blocks(&o.blocks))).collect::<Vec<_>>()).collect()
+}
+
 /// A block of formatted lines as text and styles to edit, its paragraphs lined up as `align`.
 pub fn cell_text(lines: &RichText, align: Align) -> (String, Styles) {
     let (t, mut st) = rich::from_rich(lines);

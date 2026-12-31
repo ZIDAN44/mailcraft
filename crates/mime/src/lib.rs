@@ -43,7 +43,9 @@ pub use smime::pgp;
 #[cfg(any(test, feature = "test-support"))]
 pub use tnef::fixtures as tnef_fixtures;
 mod tables;
-pub use tables::{Pasted, PastedTable, TABLE_CELLS_MAX, TABLE_CLASS, TABLE_CODE_MAX, pasted_tables};
+pub use tables::{
+    COLUMNS_MAX, Pasted, PastedTable, ROWS_MAX, TABLE_CELLS_MAX, TABLE_CLASS, TABLE_CODE_MAX, TableCells, TableChange, kept_table, pasted_tables,
+};
 mod trackers;
 mod uuencode;
 pub use attachments::{

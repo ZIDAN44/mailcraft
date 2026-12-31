@@ -25,11 +25,13 @@ mod parse;
 mod ready;
 mod row_spans;
 mod settled;
+mod sheet;
 mod write;
 pub(crate) use blocks::background_pictures;
 use blocks::*;
-pub(crate) use flat::each_span;
-pub use flat::{cell_text, flatten, text_blocks};
+pub use flat::{cell_text, flatten, text_blocks, text_blocks_of};
+pub(crate) use flat::{each_span, with_text};
+pub(crate) use node::unseen;
 pub use note::note_text;
 pub(crate) use parse::void;
 use parse::{parse, parse_as};
@@ -37,6 +39,7 @@ use ready::{How, write_as};
 pub(crate) use ready::{Ready, ready, seen, sized_html};
 pub use row_spans::{places, spans_rows};
 use settled::{Family, element};
+pub use sheet::is_sheet;
 pub use write::to_html;
 
 /// Tables nested deeper than this are flattened into text.
@@ -46,8 +49,11 @@ const MAX_UNWRAPPED: usize = 24;
 /// Tables nested one in another in Outlook's copy of a message, at most: past that, the message
 /// is read as it came, without it (each table nested deeper makes its text slower to read).
 const MAX_COPY_TABLES: usize = 24;
-/// More cells than this in a message: no layout (it flows as text).
+/// More cells than this in a message, but for its sheets' ([`is_sheet`]): no layout (it flows
+/// as text).
 const MAX_CELLS: usize = 1_500;
+/// More cells than this in all: none either.
+const MAX_SHEET_CELLS: usize = 20_000;
 /// Elements kept open at once while reading.
 const MAX_OPEN: usize = 256;
 /// Elements read at most.
@@ -635,10 +641,25 @@ pub fn html_layout(html: &str) -> Vec<Block> {
 
 /// [`html_layout`], up to `max` characters of `html` (as [`crate::html::html_to_rich_within`]).
 pub(crate) fn html_layout_within(html: &str, max: usize) -> Vec<Block> {
+    match laid_out(html, max) {
+        Some((b, _)) if has_columns(&b) => b,
+        Some((b, true)) if !b.is_empty() && drawn_in_lines(html, max) => b,
+        _ => Vec::new(),
+    }
+}
+
+/// A table's own `code` laid out, one of a single column too (which a message's text flows as).
+pub(crate) fn table_layout(code: &str) -> Vec<Block> {
+    laid_out(code, crate::HTML_MAX).map(|(b, _)| b).unwrap_or_default()
+}
+
+/// `html` laid out, and whether a table in it has cells side by side; `None` when there's nothing
+/// to lay out, or too much.
+fn laid_out(html: &str, max: usize) -> Option<(Vec<Block>, bool)> {
     // Nested deeper than any mail is: no layout, its words read flat (the layout's time grows
     // with each table nested, as the text converter's does).
     if crate::html::too_deep(crate::capped(html, max)) {
-        return Vec::new();
+        return None;
     }
     // A table's footer at its end, as in the message's text (`html::footers_last`).
     let html = &*crate::html::footers_last(html);
@@ -653,10 +674,10 @@ pub(crate) fn html_layout_within(html: &str, max: usize) -> Vec<Block> {
         || lower.contains("absolute")
         || lower.contains("width"))
     {
-        return Vec::new();
+        return None;
     }
     let html = crate::capped(html, max);
-    let built = std::panic::catch_unwind(|| {
+    std::panic::catch_unwind(|| {
         let root = parse(html);
         let mut css = String::new();
         if !crate::html::slow_sheets(html) {
@@ -686,13 +707,10 @@ pub(crate) fn html_layout_within(html: &str, max: usize) -> Vec<Block> {
         } else {
             blocks(&body.kids, &mut ctx, 0)
         };
-        if ctx.cells > MAX_CELLS { (Vec::new(), false) } else { (out, cells_side_by_side(&root, 0)) }
-    });
-    match built {
-        Ok((b, _)) if has_columns(&b) => b,
-        Ok((b, true)) if !b.is_empty() && drawn_in_lines(html, max) => b,
-        _ => Vec::new(),
-    }
+        let too_many = ctx.cells > MAX_SHEET_CELLS || (ctx.cells > MAX_CELLS && sheet::cells_at_once(&out) > MAX_CELLS);
+        if too_many { (Vec::new(), false) } else { (out, cells_side_by_side(&root, 0)) }
+    })
+    .ok()
 }
 
 /// Whether some table under `n` has a row of several cells, empty or not.

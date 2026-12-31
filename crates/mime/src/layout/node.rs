@@ -392,7 +392,7 @@ impl Node {
     fn has_visible_text(&self, depth: usize) -> bool {
         depth < MAX_DEPTH * 4
             && self.kids.iter().any(|k| match k {
-                Kid::Text(t) => t.chars().any(|c| !c.is_whitespace() && !matches!(c, '\u{200a}' | '\u{200b}' | '\u{200c}' | '\u{feff}' | '\u{a0}')),
+                Kid::Text(t) => t.chars().any(|c| !unseen(c)),
                 Kid::El(n) => n.has_visible_text(depth + 1),
             })
     }
@@ -768,4 +768,9 @@ impl Node {
             .and_then(font_px)
             .or_else(|| (self.tag == "font").then(|| self.attr("size").and_then(font_attr_px)).flatten())
     }
+}
+
+/// Whether nothing is seen of `c`: a text of these alone is no text.
+pub(crate) fn unseen(c: char) -> bool {
+    c.is_whitespace() || matches!(c, '\u{200b}' | '\u{200c}' | '\u{feff}')
 }
