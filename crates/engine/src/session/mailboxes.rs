@@ -510,10 +510,11 @@ impl Session {
         }
         let book = source.strip_prefix("book:").and_then(|b| b.split_once(':'));
         if source == "people" || book.is_some() {
+            let search = mailcraft_model::vcard::CardSearch::new(query);
             let mut v: Vec<EmailAddress> = self
                 .people(query)
                 .into_iter()
-                .filter(|p| book.is_none_or(|(a, b)| p.account == a && p.book == b))
+                .filter(|p| book.is_none_or(|(a, b)| p.account == a && p.book == b) && p.card.matches_search(&search))
                 .flat_map(|p| p.card.emails.iter().map(|e| EmailAddress::new(p.card.display(), e.value.clone())).collect::<Vec<_>>())
                 .collect();
             v.truncate(MAX);

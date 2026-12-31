@@ -379,7 +379,7 @@ impl Session {
 
     // ----- people -----
 
-    /// Everyone in the address books matching a search, by name.
+    /// Everyone in the address books matching a search (their notes too), by name.
     pub fn people(&self, query: &str) -> Vec<Person<'_>> {
         let q = mailcraft_model::vcard::CardSearch::new(query);
         // An agent's: the accounts it sees alone (found in review: a contact list exported to its
@@ -389,7 +389,7 @@ impl Session {
             .iter()
             .filter(|(a, _)| self.reaches(a))
             .flat_map(|(a, p)| {
-                p.cards.iter().enumerate().filter(|(_, c)| c.card.matches_search(&q)).map(|(at, c)| Person {
+                p.cards.iter().enumerate().filter(|(_, c)| c.card.matches_with_notes(&q)).map(|(at, c)| Person {
                     account: a,
                     book: &c.book,
                     card: &c.card,
