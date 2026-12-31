@@ -3187,3 +3187,4 @@ count	occurrences	tillfällen
 	1 overdue	Förfallna: 1
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Importerade regler: {n} (1 stängdes av eftersom kontot inte finns på den här datorn)
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Kategorier importerade. Nya: {n}, ändrade: {changed}, utelämnade: 1 (dess nyckelord används av en annan kategori här)
+	Unread in the folders inside it: {n}	Olästa i mapparna i den: {n}

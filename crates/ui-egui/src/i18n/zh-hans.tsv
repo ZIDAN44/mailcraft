@@ -3197,3 +3197,4 @@ count	occurrences	次
 	1 overdue	1 个已逾期
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	已导入 {n} 条规则；1 条因其帐户不在此计算机上而关闭
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	已导入类别：新增 {n} 个，更改 {changed} 个，略过 1 个（其关键字在此处属于另一个类别）
+	Unread in the folders inside it: {n}	其中文件夹的未读邮件：{n} 封

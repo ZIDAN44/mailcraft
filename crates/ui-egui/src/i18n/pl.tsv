@@ -3205,3 +3205,4 @@ count	occurrences	wystąpieniach
 	1 overdue	Zaległe: 1
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Zaimportowane reguły: {n} (wyłączone: 1, ponieważ jej konta nie ma na tym komputerze)
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Zaimportowano kategorie: nowe: {n}, zmienione: {changed}, pominięte: 1 (jej słowo kluczowe należy tu do innej kategorii)
+	Unread in the folders inside it: {n}	Nieprzeczytane w folderach wewnątrz: {n}

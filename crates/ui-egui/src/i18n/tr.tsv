@@ -3192,3 +3192,4 @@ count	occurrences	kez
 	1 overdue	1 gecikmiş
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	İçe aktarılan kural: {n} (1 tanesi kapalı, çünkü hesabı bu bilgisayarda değil)
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	İçe aktarılan kategoriler: {n} yeni, {changed} değişen, 1 dışarıda bırakılan (anahtar sözcüğü burada başka bir kategoriye ait)
+	Unread in the folders inside it: {n}	İçindeki klasörlerde okunmamış: {n}

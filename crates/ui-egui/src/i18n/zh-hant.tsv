@@ -3200,3 +3200,4 @@ count	occurrences	次
 	1 overdue	1 個已逾期
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	已匯入 {n} 條規則；1 條因其帳戶不在此電腦上而關閉
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	已匯入類別：新增 {n} 個，變更 {changed} 個，略過 1 個（其關鍵字在此處屬於另一個類別）
+	Unread in the folders inside it: {n}	其中資料夾的未讀郵件：{n} 封

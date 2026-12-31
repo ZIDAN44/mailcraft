@@ -62,18 +62,9 @@ pub(super) fn favorite_pick_id() -> egui::Id {
     egui::Id::unique("nav-favorite-pick")
 }
 
-/// A folder's row; `collapse` is whether it's collapsed, for one with folders in it (it gets
-/// an arrow).
-pub(super) fn folder_row(
-    s: &Session,
-    t: &Tokens,
-    ui: &mut Ui,
-    acts: &mut Vec<Action>,
-    f: &Folder,
-    depth: usize,
-    favorite: bool,
-    collapse: Option<bool>,
-) {
+/// A folder's row; `fold` for one with folders in it (it gets an arrow): whether it's collapsed,
+/// and the unread mail that hides, which its count then has too.
+pub(super) fn folder_row(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>, f: &Folder, depth: usize, favorite: bool, fold: Option<Fold>) {
     // The folder open lit once: in Favorites when it was picked there, else in its account's tree
     // (both rows were lit).
     let open = s.search.is_none() && matches!(&s.view, View::Folder { account, folder } if *account == f.account && *folder == f.path);
@@ -101,7 +92,9 @@ pub(super) fn folder_row(
     let of_feeds = s.account(&f.account).is_some_and(mailcraft_engine::AccountState::is_feeds);
     let group = of_feeds && !f.selectable;
     // Unread counts matter for mail you receive, not for Sent or Drafts.
-    let unread = if group && collapse == Some(true) { crate::feeds::unread_in(s, f) } else { crate::list::unread_of(f) };
+    let own = crate::list::unread_of(f);
+    let inside = fold.map_or(0, |x| x.inside);
+    let unread = own.saturating_add(inside);
     // (Of the feeds' own, the one items put off wait in isn't the user's.)
     let user_folder = !f.is_fixed() && !(of_feeds && f.path == mailcraft_engine::SNOOZED_ITEMS);
     // Drafts says how many it holds, as Outlook's (a saved draft is never unread), and so does
@@ -118,9 +111,10 @@ pub(super) fn folder_row(
         ui.ctx().accesskit_node_builder(resp.id, |n| n.set_description(why.as_str()));
     }
     // All its mail and its unread, on hover (issue #441), as new Outlook says them.
-    let hint: Vec<String> = (f.total > 0).then(|| crate::list::items(f.total, unread)).into_iter().chain(trouble).collect();
+    let hidden = (inside > 0).then(|| tf!("Unread in the folders inside it: {n}", n = crate::i18n::number(inside.into())));
+    let hint: Vec<String> = (f.total > 0).then(|| crate::list::items(f.total, own)).into_iter().chain(hidden).chain(trouble).collect();
     let resp = if hint.is_empty() { resp } else { resp.on_hover_text(hint.join("\n")) };
-    if let Some(collapsed) = collapse {
+    if let Some(Fold { collapsed, .. }) = fold {
         let indent = super::rows::sizes(ui).indent;
         let x = resp.rect.min.x + 10.0 + depth as f32 * indent - 14.0;
         let m = crate::bidi::Mirror::new(resp.rect);
@@ -135,7 +129,7 @@ pub(super) fn folder_row(
         }
     }
     // A group has no items to show: its feeds, then.
-    if group && collapse.is_some() && resp.clicked() {
+    if group && fold.is_some() && resp.clicked() {
         acts.push(Action::Run("view.collapse", json!({"key": folder_key(&f.account, &f.path)})));
     }
     if f.selectable && resp.clicked() {

@@ -3192,3 +3192,4 @@ count	occurrences	előfordulás
 	1 overdue	1 lejárt
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Importált szabályok: {n} (1 kikapcsolva, mert a hozzá tartozó fiók nincs ezen a számítógépen)
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Kategóriák importálva: {n} új, {changed} módosított, 1 kihagyva (a kulcsszava itt már másik kategóriához tartozik)
+	Unread in the folders inside it: {n}	Olvasatlan a benne lévő mappákban: {n}

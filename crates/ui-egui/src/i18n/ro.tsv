@@ -3191,3 +3191,4 @@ count	occurrences	apariții
 	1 overdue	Întârziate: 1
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Reguli importate: {n}; 1 dezactivată, deoarece contul ei nu este pe acest computer
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Categorii importate. Noi: {n}, modificate: {changed}, omise: 1 (cuvântul ei cheie aparține aici altei categorii)
+	Unread in the folders inside it: {n}	Necitite în folderele din el: {n}

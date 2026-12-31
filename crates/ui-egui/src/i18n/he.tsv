@@ -3187,3 +3187,4 @@ count	occurrences	פעמים
 	1 overdue	1 באיחור
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	יובאו כללים: {n}; אחד כבוי, כי החשבון שלו אינו במחשב הזה
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	קטגוריות יובאו. חדשות: {n}, שונו: {changed}, הושמטו: 1 (מילת המפתח שלה שייכת כאן לקטגוריה אחרת)
+	Unread in the folders inside it: {n}	לא נקראו בתיקיות שבתוכה: {n}
