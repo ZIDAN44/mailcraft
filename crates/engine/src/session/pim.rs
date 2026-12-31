@@ -617,9 +617,10 @@ impl Session {
             .ok_or_else(|| CmdError::Params(format!("no note `{uid}`")))
     }
 
-    /// Notes go to the server only where it keeps them (Exchange's Notes folder).
+    /// Notes go to the server only where it keeps them: the Notes folder of an Exchange mailbox,
+    /// Microsoft 365's and Outlook.com's too (issue #600).
     fn notes_sync(&self, account: &str) -> bool {
-        self.account(account).is_some_and(|a| !a.is_local() && a.config.ews.is_some())
+        self.account(account).is_some_and(|a| !a.is_local() && (a.config.ews.is_some() || a.config.graph.is_some()))
     }
 
     /// A new note; returns its uid.

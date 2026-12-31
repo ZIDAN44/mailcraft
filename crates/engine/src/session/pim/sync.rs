@@ -161,6 +161,7 @@ impl Session {
             }
         }
         let renamed = occurrences_follow(p, &sync.events);
+        let mut unsent = !renamed.is_empty();
         // Notes stored on the server: their item there, and no longer to send.
         for x in &sync.pushed_notes {
             for n in p.notes.iter_mut().filter(|n| n.note.uid == x.note.uid) {
@@ -177,11 +178,30 @@ impl Session {
         // stay, and those deleted here since it was read don't come back.
         if let Some(server) = &sync.notes {
             let tombstones = still_going(p);
+            // A note stays the one it was here, with its files (an imported one's, which the
+            // server isn't given): one made here took the uid of its item there while it was
+            // still being written on, and what was typed since couldn't be saved.
+            let mut was: HashMap<String, (String, Vec<String>)> = p
+                .notes
+                .iter_mut()
+                .filter(|n| !n.dirty && !n.href.is_empty())
+                .map(|n| (n.href.clone(), (n.note.uid.clone(), std::mem::take(&mut n.note.files))))
+                .collect();
             p.notes.retain(|n| n.dirty || n.href.is_empty());
+            // Made here before the server kept them, as the tasks: sent now. Those imported from
+            // a data file stay on this computer, as its other items do.
+            for n in p.notes.iter_mut().filter(|n| n.href.is_empty() && !n.dirty && !n.note.uid.starts_with("pst-")) {
+                n.dirty = true;
+                unsent = true;
+            }
             let mut here: HashSet<String> = p.notes.iter().filter(|n| !n.href.is_empty()).map(|n| n.href.clone()).collect();
             for x in server.iter().filter(|x| !tombstones.contains(&item(&x.href))) {
                 if x.href.is_empty() || here.insert(x.href.clone()) {
-                    p.notes.push(x.clone());
+                    let mut x = x.clone();
+                    if let Some((uid, files)) = was.remove(&x.href) {
+                        (x.note.uid, x.note.files) = (uid, files);
+                    }
+                    p.notes.push(x);
                 }
             }
         }
@@ -210,7 +230,6 @@ impl Session {
         if let Some(lists) = &sync.task_lists {
             merge_task_lists(p, lists, sync, &kept, &refused);
         }
-        let mut unsent = !renamed.is_empty();
         if let Some(server) = &sync.tasks {
             // One deleted here since this sync read the server (issue #521), its copy read before
             // the deletion went: it came back, not done, until a later sync.

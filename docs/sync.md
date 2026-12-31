@@ -206,6 +206,21 @@ messages with strings get stable numbers in their place, used as UIDs under UIDV
   server too. SOGo mails the organizer itself for any answer changed in a copy it has, so
   MailCraft stores the copy there without its guests first, then with the answer it mails.
 
+## Notes
+
+Notes are messages of class `IPM.StickyNote` in the mailbox's Notes folder, on an Exchange server
+(`ews_pim`) and on Microsoft 365 and Outlook.com (`graph_pim/notes.rs`).
+
+- Microsoft Graph's reference doesn't mention the folder: it isn't in the list of folders, and
+  asked for itself it answers 404, but `/me/mailFolders/notes/messages` reads and takes notes. A
+  mailbox that doesn't give them keeps its notes on this computer, and nothing is said.
+- On Graph a changed note is made again and the one before deleted once the new one is there, its
+  files carried over: Microsoft's Sticky Notes takes no notice of a text changed in place.
+- A note changed in another app and here since it was read is kept as two notes. On Graph, so is
+  one with a file that can't be carried over (over 3 MB): the note before keeps it.
+- Notes written before their account kept any on its server are sent the first time it does,
+  but those that came from an Outlook data file, which stay on this computer.
+
 ## News feeds
 
 A feed followed (RSS, Atom or JSON Feed) is read by `crates/net/src/protocols/web_feed.rs` and filed by

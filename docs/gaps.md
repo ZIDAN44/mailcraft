@@ -546,6 +546,15 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Cause:** Exchange keeps the list as one document of Outlook's, which MailCraft reads and
   doesn't write; Microsoft Graph can't rename a category.
 
+### 40. Sticky notes: what isn't shown yet
+
+- **Impact:** Notes show and are written as plain text. The bold words and lists of a note made in
+  Microsoft's Sticky Notes go when its text is changed in MailCraft (a new colour alone keeps
+  them), and its pictures aren't shown.
+- **Workaround:** Change such a note in Sticky Notes or Outlook.
+- **Cause:** MailCraft's notes hold text and a colour. On an Exchange server a changed note is made
+  again without its pictures; on Microsoft 365 they're carried over.
+
 ## Not planned
 
 These are outside MailCraft's control, or accepted as they are.
