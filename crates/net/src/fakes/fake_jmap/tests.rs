@@ -70,6 +70,22 @@ fn whole_folder_jmap_changes_respect_the_set_limit() {
     assert_eq!(d.calls, calls);
 }
 
+/// Found in review: a server that lists the messages gone still was asked a thousand times, once
+/// one gone already counted as deleted.
+#[test]
+fn a_folder_still_listing_what_is_gone_is_given_up() {
+    let mut d = Data::default();
+    d.mailbox("Trash", None, Some("trash"));
+    d.still_listed.push("gone".into());
+    let server = serve(d);
+    let c = crate::jmap::Client::connect(&server.base, USER, PASSWORD, false).unwrap();
+    let mut st = crate::jmap::State::default();
+    crate::jmap::list_folders(&c, &mut st, "a1").unwrap();
+    server.data.lock().unwrap().calls.clear();
+    assert!(crate::jmap::apply_remote(&c, &st, &Op::EmptyFolder { path: "Trash".into() }).is_err());
+    assert_eq!(server.data.lock().unwrap().calls, ["Email/query", "Email/set", "Email/query"]);
+}
+
 #[test]
 fn selected_jmap_changes_respect_the_set_limit_and_replay_deletes() {
     let mut d = Data { max_set: Some(2), ..Default::default() };

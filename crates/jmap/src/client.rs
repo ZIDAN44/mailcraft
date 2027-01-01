@@ -668,8 +668,10 @@ impl<H: Http> Client<H> {
         set_error(r.first(), "notUpdated")
     }
 
-    /// Destroy every message in a mailbox, in batches.
+    /// Destroy every message in a mailbox, in batches. A server that goes on listing those gone
+    /// isn't asked again and again.
     pub(super) async fn empty(&self, mailbox: &str) -> Result<()> {
+        let mut before = Vec::new();
         for _ in 0..1000 {
             let r = self
                 .mail(vec![("Email/query", json!({"accountId": self.account, "filter": {"inMailbox": mailbox}, "limit": self.max_get.min(500)}))])
@@ -678,7 +680,11 @@ impl<H: Http> Client<H> {
             if ids.is_empty() {
                 return Ok(());
             }
+            if ids == before {
+                break;
+            }
             self.destroy_emails(&ids).await?;
+            before = ids;
         }
         Err(Error::No("the folder didn't empty".into()))
     }

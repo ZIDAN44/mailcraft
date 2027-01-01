@@ -82,7 +82,8 @@ impl Data {
         found.sort_by(|a, b| b.received.cmp(&a.received));
         let limit = args["limit"].as_u64().unwrap_or(1000) as usize;
         let position = args["position"].as_u64().unwrap_or(0) as usize;
-        let ids: Vec<&str> = found.iter().skip(position).take(limit).map(|e| e.id.as_str()).collect();
+        let gone = self.still_listed.iter().map(String::as_str);
+        let ids: Vec<&str> = found.iter().map(|e| e.id.as_str()).chain(gone).skip(position).take(limit).collect();
         let mut answer = json!({"accountId": ACCOUNT, "queryState": "q", "ids": ids, "position": position});
         if args["calculateTotal"] == Value::Bool(true) {
             answer["total"] = json!(found.len());
