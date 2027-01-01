@@ -182,6 +182,9 @@ fn a_message_cant_have_the_mark_made_for_it() {
         all.push(format!("<style>p::before {{content:\"{literal}\"}}</style><p>Hi</p><p>More</p>"));
         all.push(format!("<style>td::before {{content:\"{literal}\"}}</style><table width=300><tr><td>Hi</td></tr></table><p>More</p>"));
         all.push(format!("{}<p>Hi &<span>{reference}there</p><p>More</p>", "<table>".repeat(49)));
+        for mark in '\u{E000}'..='\u{E004}' {
+            all.push(format!("<p>Hi &{mark}{reference}there</p><p>More</p>"));
+        }
     }
     for html in all {
         let p = crate::parse(format!("Content-Type: text/html; charset=utf-8\r\n\r\n{html}").as_bytes()).unwrap();
@@ -191,14 +194,15 @@ fn a_message_cant_have_the_mark_made_for_it() {
     }
 }
 
-/// A table in flowing text is as narrow as one was, a paragraph beside it or not.
+/// A table in flowing text is as narrow as one was, a paragraph beside it or not; and a mark in
+/// its tag, left out on the way, makes none wider.
 #[test]
 fn a_table_is_no_wider() {
-    for tag in ["table", "TABLE"] {
+    for tag in ["table", "TABLE", "ta\u{E000}ble", "ta\u{E001}ble", "ta\u{E002}ble", "ta\u{E003}ble", "ta\u{E004}ble"] {
         let html = format!("<{tag}><tr><td>{}</td><td>b</td></tr></{tag}><p>{}</p>", "word ".repeat(4000), "more ".repeat(4000));
         let lines: Vec<String> = crate::html::html_to_rich(&html).iter().map(|l| l.iter().map(|s| s.text.as_str()).collect()).collect();
         let wide = lines.iter().filter(|l| l.contains('│')).map(|l| l.chars().count()).max();
-        assert!(wide.is_some_and(|w| w <= 2_000), "{tag}: {wide:?}");
+        assert!(wide.map_or(!tag.is_ascii(), |w| w <= 2_000), "{tag:?}: {wide:?}");
     }
 }
 

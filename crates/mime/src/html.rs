@@ -461,7 +461,7 @@ pub(super) fn tag_attr<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
 
 /// `html` with a description on every picture that has none, except tracking pixels (1 by 1).
 pub(super) fn mark_pictures(html: &str) -> String {
-    let html = html.replace(PICTURE_MARK, "");
+    let html = marks::blanked(html, &[PICTURE_MARK]);
     let lower = html.to_ascii_lowercase();
     let mut out = String::with_capacity(html.len() + 64);
     let mut last = 0;
@@ -541,7 +541,7 @@ pub(super) fn close_css_rules(html: &str) -> String {
 /// every line of a heading with its `##`: a heading in lines of its own (`<h2><div>`, as MJML
 /// writes one, or `<br>`) kept the `##` of all but the first (issue #47).
 pub(super) fn mark_headings(html: &str) -> String {
-    let html = html.replace(HEADING_MARK, "");
+    let html = marks::blanked(html, &[HEADING_MARK]);
     let lower = html.to_ascii_lowercase();
     let mut out = String::with_capacity(html.len() + 64);
     let mut last = 0;

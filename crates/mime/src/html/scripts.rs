@@ -43,7 +43,7 @@ fn marked_size(c: char) -> Option<u16> {
 /// already in it removed: the text converter writes `^{$}`, and digits alone in characters of
 /// their own (issue #47: a price's `$` and cents), which were shown as they came.
 pub(crate) fn mark_scripts(html: &str) -> String {
-    let html = html.replace([SUP_MARK, SUB_MARK, SCRIPT_END], "");
+    let html = super::marks::blanked(html, &[SUP_MARK, SUB_MARK, SCRIPT_END]);
     let lower = html.to_ascii_lowercase();
     if !lower.contains("<sup") && !lower.contains("<sub") {
         return html;

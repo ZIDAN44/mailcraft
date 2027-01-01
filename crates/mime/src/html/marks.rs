@@ -54,6 +54,12 @@ pub(crate) fn without(s: &str, is: impl Fn(char) -> bool) -> Cow<'_, str> {
     if s.contains(&is) { Cow::Owned(s.chars().filter(|c| !is(*c)).collect()) } else { Cow::Borrowed(s) }
 }
 
+/// `html` without the characters in `marks`, a space of no width in each one's place, for what's
+/// on either side of it to stay apart.
+pub(crate) fn blanked(html: &str, marks: &[char]) -> String {
+    html.replace(marks, "\u{200B}")
+}
+
 /// `html` without the character references (`&#xF0101;`) that would be read as a size's mark or
 /// another that only MailCraft writes ([`is_size`]): a space of no width in each one's place, for
 /// what's on either side of it not to make another.
@@ -94,6 +100,21 @@ mod tests {
             ("&#x1F600;é&#00983297;", "&#x1F600;é\u{200B}"),
         ] {
             assert_eq!(without_written(html), left, "{html}");
+        }
+    }
+
+    /// A pass that leaves its marks out keeps what was on either side of one apart.
+    #[test]
+    fn what_was_beside_a_mark_stays_apart() {
+        let passes = [crate::html::mark_headings, crate::html::mark_pictures, crate::html::scripts::mark_scripts];
+        for mark in [HEADING, PICTURE, SUP, SUB, SCRIPT_END] {
+            let html = format!("<ta{mark}ble>&{mark}#65;</ta{mark}ble>");
+            for pass in passes {
+                let out = pass(&html);
+                assert!(!out.contains("table") && !out.contains("&#65;"), "{mark:?}: {out:?}");
+            }
+            let whole = passes.iter().fold(html, |h, pass| pass(&h));
+            assert_eq!(whole, "<ta\u{200B}ble>&\u{200B}#65;</ta\u{200B}ble>", "{mark:?}");
         }
     }
 
