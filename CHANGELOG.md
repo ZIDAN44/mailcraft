@@ -202,7 +202,16 @@ on GitHub.
 - What's written after a table in a message is right under it: a table whose last row had many words left a gap as tall as itself (#603).
 - A photo whose name says another kind of picture than it is, as those texted from an iPhone come (`image000000.heic` with a JPEG in it), opens without Windows asking whether it's from a trusted source (#614).
 - A note open for typing on an Exchange account keeps what's typed as the server's copy comes in: it was lost (#600).
-- A message opened again from Drafts, or from the Outbox, has its bullets, numbering, indents, alignment and spaces as they were written, in the cells of its tables too: a list came back as text ("• one"), and was sent so. Underlined words stay underlined, and struck-through ones no longer come back with a mark after each letter. A template put into a message keeps all of these too.
+- A message opened again from Drafts, or from the Outbox, has its bullets, numbering, indents, alignment and spaces as they were written, in the cells of its tables too: a list came back as text ("• one"), and was sent so. Underlined words stay underlined, and struck-through ones no longer come back with a mark after each letter. A template put into a message keeps all of these too, and so do a signature and what's written in the original under a reply.
+- Spaces in a row, and tabs, in a formatted message show as they were typed to who gets it: they showed as one space.
+- A draft keeps its empty lines beside a table or a signature, and one in plain text each space and empty line in it.
+- A paragraph set to the left in a centred table cell goes out at the left.
+- An original changed in a reply goes out laid out as it came: its cells lost their heights, the room between and inside them, what stood in their middle or at their bottom, and a box its rounded corners. Struck-through words in it no longer get a mark after each letter.
+- A message opened again from Drafts is in the typeface and size it was written in, for what's written on in it too.
+- The signature in a message opened again from Drafts is known as the signature: it follows **From**, and another one chosen takes its place instead of going in under it.
+- A signature taken out of a message no longer changes what's typed after: with a name for a signature, the same name in a sentence became another signature once **From** was changed. What's typed right beside a signature with HTML code is on a line of its own.
+- A draft set to plain text still is when it's opened again.
+- Text copied from a message has ordinary spaces where the message kept several in a row.
 
 ## 0.46.0
 

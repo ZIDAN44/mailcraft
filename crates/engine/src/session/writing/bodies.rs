@@ -6,12 +6,13 @@ use std::ops::Range;
 use super::*;
 
 /// What the HTML carries in place of some of the text: its characters, its code and its pictures;
-/// whether the line breaks on either side are its own (a table's lines) or the text's.
+/// whether the line breaks before and after it are its own (its lines': a part of its own ends
+/// the line before it) or the text's.
 struct Card {
     range: Range<usize>,
     code: String,
     pictures: Vec<mime::InlinePicture>,
-    own_lines: bool,
+    own_breaks: (bool, bool),
 }
 
 impl Compose {
@@ -42,22 +43,28 @@ impl Compose {
         let (mut out, mut used, mut kept) = (String::new(), Vec::new(), Vec::new());
         let write = |range: Range<usize>, out: &mut String, used: &mut Vec<String>| {
             let (part, part_styles) = mime::rich::slice(&self.body, &styles, range);
-            if !part.trim().is_empty() {
-                out.push_str(&mime::rich::to_html_in(&part, &part_styles, self.font.as_deref(), self.size));
-                used.extend(mime::rich::pictures(&part, &part_styles));
-            }
+            out.push_str(&mime::rich::to_html_in(&part, &part_styles, self.font.as_deref(), self.size));
+            used.extend(mime::rich::pictures(&part, &part_styles));
         };
-        let mut at = 0;
+        // A part with nothing in it is an empty line still where it has one to itself: after a
+        // table's or signature's own line break (or at the start), and before the next one's or the end.
+        let (mut at, mut own_line) = (0, true);
         for card in cards {
-            // A table's lines are its own: the line breaks either side of it aren't empty lines.
-            let is_break = |i: usize| card.own_lines && self.body.chars().nth(i) == Some('\n');
-            let gap = usize::from(card.range.start > at && is_break(card.range.start - 1));
-            write(at..card.range.start - gap, &mut out, &mut used);
+            // Its lines are its own: the line breaks either side of it aren't empty lines.
+            let is_break = |own: bool, i: usize| own && self.body.chars().nth(i) == Some('\n');
+            let gap = usize::from(card.range.start > at && is_break(card.own_breaks.0, card.range.start - 1));
+            let before = at..card.range.start - gap;
+            if !before.is_empty() || (own_line && gap > 0) {
+                write(before, &mut out, &mut used);
+            }
             out.push_str(&card.code);
             kept.extend(card.pictures);
-            at = (card.range.end + usize::from(is_break(card.range.end))).min(n);
+            own_line = is_break(card.own_breaks.1, card.range.end);
+            at = (card.range.end + usize::from(own_line)).min(n);
         }
-        write(at..n, &mut out, &mut used);
+        if at < n || own_line {
+            write(at..n, &mut out, &mut used);
+        }
         let mut pictures: Vec<mime::InlinePicture> = pictures.into_iter().filter(|p| used.contains(&p.cid)).collect();
         for p in kept {
             if !pictures.iter().any(|q| q.cid == p.cid) {
@@ -79,17 +86,15 @@ impl Compose {
                 // The pictures put in its cells go with it.
                 let pictures = self.inline.iter().filter(|p| t.code.contains(&format!("cid:{}", p.cid))).cloned().collect();
                 let code = mime::rich::table_in_font(&t.code, self.font.as_deref(), self.size);
-                Some(Card { range, code: format!("<div class=\"{}\">{code}</div>", mime::TABLE_CLASS), pictures, own_lines: true })
+                Some(Card { range, code: format!("<div class=\"{}\">{code}</div>", mime::TABLE_CLASS), pictures, own_breaks: (true, true) })
             })
             .collect();
-        if let Some((code, b)) = code.filter(|c| !self.plain && !c.trim().is_empty()).zip(self.signature_at()) {
-            let start = self.body.get(..b).unwrap_or("").chars().count();
-            let end = start + self.signature.chars().count();
+        if let Some((code, std::ops::Range { start, end })) = code.filter(|c| !self.plain && !c.trim().is_empty()).zip(self.signature_place()) {
             let (code_html, pictures) = mime::signature_code_parts(code, &self.signature_code_tag());
-            let code = format!("<div class=\"{}\">{code_html}</div>", mime::SIGNATURE_CLASS);
+            let code = mime::mark_signature(&code_html, self.signature_line() > 0);
             // After its `-- ` (the line's break goes with the code), when it has one (#354).
             let line = if self.signature_line() > 0 { "-- ".len() } else { 0 };
-            cards.push(Card { range: start + line..end, code, pictures, own_lines: false });
+            cards.push(Card { range: start + line..end, code, pictures, own_breaks: (line == 0, true) });
         }
         cards.sort_by_key(|c| c.range.start);
         // Never one over another.
@@ -109,7 +114,8 @@ impl Compose {
         mime::rich::font_size(self.size).unwrap_or(mime::rich::DEFAULT_SIZE)
     }
 
-    /// Set the text (and forget its formatting). A table whose text is in it still stands there.
+    /// Set the text (and forget its formatting). A table whose text is in it still stands there,
+    /// and the signature.
     pub fn set_text(&mut self, text: String) {
         let styles = mime::rich::Styles::plain(&text);
         self.set_styled(text, styles);
@@ -121,6 +127,7 @@ impl Compose {
         if !self.tables.is_empty() {
             self.find_tables();
         }
+        self.find_signature();
     }
 
     /// [`Compose::bodies`], with the signature's `code` in the HTML where the signature

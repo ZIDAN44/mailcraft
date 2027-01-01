@@ -90,7 +90,7 @@ From | Subject | Received ↓ | Size | Categories
 Sent Items
 Today
 Drafts
-Sam Okafor | Re: Storyboard review on Thursday | 11:48 | 549 B
+Sam Okafor | Re: Storyboard review on Thursday | 11:48 | 551 B
 riley@studio.example (sample) | Zoe Park | Storyboard review on Thursday | 11:35 | 1 KB
 Inbox | 3 | Print Shop | Your proof for the festival poster is ready | 07:00 | 11 KB
 Yesterday
@@ -105,7 +105,7 @@ Jun Watanabe | Character turnarounds | Thu 12:00 | 1 KB
 Deleted Items
 Two weeks ago
 Projects
-Studio Ops | <ops@studio.example> | Render farm maintenance this weekend | Oct 2 | 478 B
+Studio Ops | <ops@studio.example> | Render farm maintenance this weekend | Oct 2 | 480 B
 Short film
 Search Folders
 New Search Folder…

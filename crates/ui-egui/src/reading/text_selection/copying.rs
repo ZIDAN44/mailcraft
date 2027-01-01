@@ -61,7 +61,7 @@ impl Doc {
             ctx.send_cmd(egui::OutputCommand::TextSelectionSettled(text.clone()));
         }
         if copy {
-            ctx.copy_text(text);
+            ctx.copy_text(mailcraft_engine::mime::rich::spaces_typed(&text));
         }
     }
 }

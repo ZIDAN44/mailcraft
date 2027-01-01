@@ -43,9 +43,7 @@ pub use smime::pgp;
 #[cfg(any(test, feature = "test-support"))]
 pub use tnef::fixtures as tnef_fixtures;
 mod tables;
-pub use tables::{
-    COLUMNS_MAX, Pasted, PastedTable, ROWS_MAX, TABLE_CELLS_MAX, TABLE_CLASS, TABLE_CODE_MAX, TableCells, TableChange, kept_table, pasted_tables,
-};
+pub use tables::{COLUMNS_MAX, Pasted, PastedTable, ROWS_MAX, TABLE_CELLS_MAX, TABLE_CODE_MAX, TableCells, TableChange, kept_table, pasted_tables};
 mod trackers;
 mod uuencode;
 pub use attachments::{
@@ -66,8 +64,8 @@ pub use html::hidden::{HIDDEN_WORDS_MIN, hidden_text};
 use html::*;
 pub use html::*;
 pub use outgoing::{
-    COPY_HEADER, Draft, InlinePicture, OutAttachment, OutCalendar, REPORT_STATUS, SOURCE_HEADER, SUBJECT_MAX, build, clean_subject,
-    follows_recipients, new_message_id, same_source, sending_options, with_date, with_subject,
+    COPY_HEADER, Draft, InlinePicture, OutAttachment, OutCalendar, REPORT_STATUS, SOURCE_HEADER, STATE_HEADER, SUBJECT_MAX, build, clean_subject,
+    draft_state, follows_recipients, new_message_id, same_source, sending_options, with_date, with_subject,
 };
 use outgoing::{b_addr, b_list, fnv, forward_of};
 pub use photos::without_location;

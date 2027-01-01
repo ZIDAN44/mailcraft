@@ -2,9 +2,11 @@
 //! found again where several stand in one piece of code (a table's cells), and given a message's
 //! own typeface and size there.
 
+use std::ops::Range;
+
 use super::*;
 
-const WRITTEN_IN: &str = "<div style=\"font-family: ";
+pub(crate) const WRITTEN_IN: &str = "<div style=\"font-family: ";
 
 /// The start of the `<div>`: in typeface `font` and `size` points, else in MailCraft's own.
 pub(super) fn open(font: Option<&str>, size: Option<u8>) -> String {
@@ -12,6 +14,44 @@ pub(super) fn open(font: Option<&str>, size: Option<u8>) -> String {
     let base = font_size(size).unwrap_or(DEFAULT_SIZE);
     format!("{WRITTEN_IN}{first}Aptos, Calibri, 'Segoe UI', Arial, sans-serif; font-size: {base}pt\">\n")
 }
+
+/// Characters `range` of a paragraph's as HTML, without its pictures. HTML shows spaces in a row as
+/// one, and none at a paragraph's start: each space with another after it, and a first one, is a
+/// no-break space ([`read_back`] has the space back), the last in a row one a line can break at. A
+/// tab is in a `<span>` that keeps it, as Gmail writes one, and so is a no-break space typed where
+/// one would stand for a space.
+pub(super) fn words(line: &[char], range: Range<usize>) -> String {
+    let mut out = String::new();
+    let mut from = range.start;
+    let mut i = range.start;
+    let said = |r: Range<usize>| escaped(&line.get(r).unwrap_or_default().iter().filter(|c| **c != PICTURE).collect::<String>());
+    while i < range.end {
+        let c = line.get(i);
+        let mut next = i + 1;
+        let other = match c {
+            Some(' ') if i == 0 || line.get(next) == Some(&' ') => "&nbsp;".to_string(),
+            Some('\u{a0}') if i == 0 || line.get(next) == Some(&' ') => format!("<span style=\"{KEPT}\">\u{a0}</span>"),
+            Some('\t') => {
+                while next < range.end && line.get(next) == Some(&'\t') {
+                    next += 1;
+                }
+                format!("<span style=\"{KEPT}\">{}</span>", "\t".repeat(next - i))
+            }
+            _ => {
+                i = next;
+                continue;
+            }
+        };
+        out.push_str(&said(from..i));
+        out.push_str(&other);
+        (i, from) = (next, next);
+    }
+    out.push_str(&said(from..range.end));
+    out
+}
+
+/// The style a tab is written in, and a no-break space told from those that stand for spaces.
+pub(super) const KEPT: &str = "white-space:pre";
 
 /// Whether `block` (one of [`blocks_written`]'s) is in MailCraft's own typeface and size. (Not by
 /// the line's end: a draft its server gives back has mail's own, CR LF.)

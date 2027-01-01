@@ -557,19 +557,6 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Cause:** MailCraft's notes hold text and a colour. On an Exchange server a changed note is made
   again without its pictures; on Microsoft 365 they're carried over.
 
-### 41. Lists, indents and spaces in a message: what isn't kept yet
-
-- **Impact:** In a reply to an HTML message, a list, an indent, an alignment or doubled spaces
-  written in the original itself (between its paragraphs, or in its cells) come back as plain text
-  when the draft is opened again. So do those in a signature, once it's put into a message. Empty
-  lines with no text beside them (between two tables, or above a signature without its `-- ` line
-  in a message with nothing else) go when it's saved or sent. And two spaces in a row in a
-  formatted message show as one to who gets it.
-- **Workaround:** Write lists above the original, and set figures apart with a table.
-- **Cause:** The original and signatures are read as anyone's HTML is, whose layout is kept but not
-  each paragraph's. HTML shows spaces in a row as one unless they're written as no-break spaces,
-  which MailCraft doesn't do.
-
 ## Not planned
 
 These are outside MailCraft's control, or accepted as they are.

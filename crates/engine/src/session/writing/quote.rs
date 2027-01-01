@@ -6,8 +6,8 @@
 
 use std::collections::BTreeMap;
 
-use mime::layout::{Block, cell_text, text_blocks};
-use mime::rich::{self, Styles, cited};
+use mime::layout::{Block, cell_text, lined_up, text_blocks};
+use mime::rich::{self, Styles, cited, edited};
 
 use super::*;
 
@@ -56,7 +56,12 @@ impl Quote {
 
     /// The original of a reply saved with it (`html`, what [`Quote::html`] gave), of message
     /// `key` parsed as `p`.
-    pub(super) fn reopened(key: MessageKey, p: &mime::Parsed, html: String) -> Quote {
+    pub(crate) fn reopened(key: MessageKey, p: &mime::Parsed, html: String) -> Quote {
+        if let Some(changed) = edited::read(&html) {
+            let parsed = mime::with_html(p, &html);
+            let edits = changed.texts.into_iter().collect();
+            return Quote { key, parsed, blocks: changed.blocks, html, quoted: changed.quoted, edits, ..Default::default() };
+        }
         let (html, quoted, own) = match cited::unquoted(&html) {
             Some((html, own)) => (html, true, own),
             None => (html, false, false),
@@ -103,7 +108,7 @@ impl Quote {
             return Some(e.clone());
         }
         let (lines, align) = *text_blocks(&self.blocks).get(n)?;
-        let (text, mut styles) = cell_text(lines, align);
+        let (text, mut styles) = unedited(lines, align);
         styles.set_quoted(self.quoted && self.outer().get(n) == Some(&true));
         Some((text, styles))
     }
@@ -117,7 +122,7 @@ impl Quote {
             .enumerate()
             .map(|(n, ((lines, align), outer))| {
                 self.edits.get(&n).cloned().unwrap_or_else(|| {
-                    let (text, mut styles) = cell_text(lines, align);
+                    let (text, mut styles) = unedited(lines, align);
                     styles.set_quoted(self.quoted && outer);
                     (text, styles)
                 })
@@ -133,6 +138,7 @@ impl Quote {
                 if self.quoted && !outer {
                     s.set_quoted(true);
                 }
+                let (t, s) = edited::struck(&t, &s);
                 rich::to_text(&t, &s)
             })
             .collect::<Vec<_>>()
@@ -144,51 +150,45 @@ impl Quote {
         if self.edits.is_empty() {
             return if self.quoted { cited::quoted(&self.html) } else { self.html.clone() };
         }
-        let blocks = text_blocks(&self.blocks);
-        let cell = |n: usize| {
-            let (t, s) = match self.edits.get(&n) {
-                Some(e) => e.clone(),
-                None => blocks.get(n).map(|(lines, _)| rich::from_rich(lines)).unwrap_or_default(),
-            };
-            (t, s)
-        };
-        let out = if self.quoted {
-            self.quoted_html(&cell)
-        } else {
-            mime::layout::to_html(&self.blocks, &mut |n| {
-                let (t, s) = cell(n);
-                rich::to_html(&t, &s)
-            })
-        };
-        // Pictures behind its boxes under this message's `cid:`s, as the HTML that came.
-        mime::quote_html(&out, &self.given, &[])
+        // Pictures behind its boxes under this message's `cid:`s, as the HTML that came; its texts
+        // kept apart from that, as they're written, to be read again ([`edited`]).
+        let mut apart = edited::Apart::default();
+        let out = self.changed_html(&mut |html, more| apart.keep(html, more));
+        apart.back(&mime::quote_html(&out, &self.given, &[])).unwrap_or_else(|| {
+            let out = self.changed_html(&mut |html, _| html.to_string());
+            mime::quote_html(&out, &self.given, &[])
+        })
     }
 
-    /// Its changed text (`cell`) in its layout, quoted, one's own words between its paragraphs
-    /// outside the quote.
-    fn quoted_html(&self, cell: &dyn Fn(usize) -> (String, Styles)) -> String {
+    /// Its layout written out around its texts, each as `put` gives it: its HTML, and whether it's
+    /// more of the same text.
+    fn changed_html(&self, put: Put) -> String {
+        let cells = self.cell_texts();
+        let aligned: Vec<rich::Align> = text_blocks(&self.blocks).into_iter().map(|(_, align)| lined_up(align)).collect();
+        let text = |n: usize, put: Put| {
+            let Some((t, s)) = cells.get(n) else { return String::new() };
+            put(&rich::to_html_within(t, s, aligned.get(n).copied().unwrap_or_default()), false)
+        };
+        if !self.quoted {
+            return mime::layout::to_html(&self.blocks, &mut |n| text(n, put));
+        }
+        // Quoted, one's own words between its paragraphs outside the quote.
         let (mut out, mut part, mut n) = (String::new(), String::new(), 0usize);
         for b in &self.blocks {
             let here = std::slice::from_ref(b);
             if matches!(b, Block::Table(_)) {
-                part.push_str(&mime::layout::to_html(here, &mut |i| {
-                    let (t, s) = cell(n + i);
-                    rich::to_html(&t, &s)
-                }));
-            } else {
-                let (text, mut styles) = cell(n);
-                if !self.edits.contains_key(&n) {
-                    styles.set_quoted(true);
-                }
-                for (quoted, t, s) in cited::runs(&text, &styles) {
+                part.push_str(&mime::layout::to_html(here, &mut |i| text(n + i, put)));
+            } else if let Some((t, s)) = cells.get(n) {
+                for (i, (quoted, t, s)) in cited::runs(t, s).into_iter().enumerate() {
+                    let html = rich::to_html(&t, &s);
                     if quoted {
-                        part.push_str(&rich::to_html(&t, &s));
+                        part.push_str(&put(&html, i > 0));
                         continue;
                     }
                     if !part.is_empty() {
                         out.push_str(&cited::quoted(&std::mem::take(&mut part)));
                     }
-                    out.push_str(&cited::own_words(&rich::to_html(&t, &s)));
+                    out.push_str(&put(&cited::own_words(&html), i > 0));
                 }
             }
             n += text_blocks(here).len();
@@ -211,6 +211,15 @@ impl Quote {
         v
     }
 }
+
+/// A text of the original as it came, to write in.
+fn unedited(lines: &mime::RichText, align: mime::layout::Align) -> (String, Styles) {
+    let (text, styles) = cell_text(lines, align);
+    edited::unstruck(text, styles)
+}
+
+/// What a text goes out as, from its HTML and whether it's more of the same text.
+type Put<'a> = &'a mut dyn FnMut(&str, bool) -> String;
 
 /// Whether two texts with their styles read and look the same (their styles' palettes may be
 /// laid out differently).

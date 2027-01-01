@@ -1,6 +1,7 @@
-//! A part of a message with a table in it, cut or copied and pasted back: the clipboard has its
-//! text alone, which came back as lines with tabs in them. What was copied last is kept beside it,
-//! and stands in for that text while the clipboard still has it.
+//! A part of a message with a table or its signature in it, cut or copied and pasted back: the
+//! clipboard has its text alone, which came back as lines with tabs in them, and no signature.
+//! What was copied last is kept beside it, and stands in for that text while the clipboard still
+//! has it.
 
 use std::sync::Arc;
 
@@ -8,7 +9,7 @@ use mailcraft_engine::CopiedText;
 
 use super::*;
 
-/// What was copied last with a table in it.
+/// What was copied last with a table or the signature in it.
 #[derive(Clone)]
 struct Kept {
     /// The message it's from.
@@ -22,8 +23,8 @@ fn place() -> egui::Id {
     egui::Id::unique("copied-with-tables")
 }
 
-/// The characters `sel` of `c` are copied (or cut), as `clipboard`: kept when a table is among
-/// them, `after` them what else was copied with them.
+/// The characters `sel` of `c` are copied (or cut), as `clipboard`: kept when a table or the
+/// signature is among them, `after` them what else was copied with them.
 pub(crate) fn keep(ctx: &egui::Context, c: &Compose, sel: Range<usize>, clipboard: String, after: &str) {
     let kept = c.copied(sel).map(|part| Kept { of: c.id, clipboard, copied: Arc::new(part.then(after)) });
     ctx.data_mut(|d| match kept {

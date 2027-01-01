@@ -18,12 +18,14 @@
 //! (`imap_capability = IMAP4rev1 LITERAL+ ENABLE IDLE NAMESPACE UNSELECT SPECIAL-USE MOVE`).
 //! A draft's lists, indents, sides, spaces and tables are the same read from the server's copy
 //! by a MailCraft that never had it, and once that one saves it again; on Exchange too
-//! (`MAILCRAFT_REAL_DRAFTS_EWS`, grommunio from `grommunio.sh`).
+//! (`MAILCRAFT_REAL_DRAFTS_EWS`, grommunio from `grommunio.sh`). So are its signature (a list and
+//! a tab in it), its empty lines beside a table, what's written in the original under it, and a
+//! draft in plain text, however often it's saved there.
 
 use super::servers::{App, Imap};
-use mailcraft_engine::Compose;
 use mailcraft_engine::mime::rich::{Align, List, Para, Style, Styles};
 use mailcraft_engine::model::{Event, FolderRole};
+use mailcraft_engine::{Compose, Quote};
 use serde_json::json;
 
 /// The IMAP and SMTP servers, or `None` (skipped) when the variable isn't set.
@@ -225,12 +227,18 @@ fn a_draft_is_as_written(tag: &str, password: &str, account: &serde_json::Value)
     let mut app = App::open(&format!("written-{tag}"), password);
     let id = app.add(account.clone());
     drafts_of(&mut app, &id);
+    let list = |list, indent| Para { list, indent, ..Default::default() };
+    let mut styles = Styles::plain("Dana\none\ttwo  three");
+    styles.paras[1] = list(List::Bullet, 0);
+    let signature = mailcraft_engine::mime::rich::to_html("Dana\none\ttwo  three", &styles);
+    app.s.run("account.setSignature", &json!({"account": id, "signature": "", "html": signature})).unwrap();
     app.s.run("mail.new", &json!({"account": id})).unwrap();
     app.s.run("compose.update", &json!({"to": "ann@studio.example", "subject": subject})).unwrap();
     let c = app.s.compose.as_mut().unwrap();
+    let (signed, signed_styles) = (c.body.clone(), c.styles.clone());
+    assert!(signed.contains("one\ttwo  three"), "{signed:?}");
     c.body = "To  do:\none\ntwo\n\nfirst\nsecond\nin\nright  side\nunder struck \u{e9}\u{4e2d}&<\nafter".into();
     c.styles = Styles::plain(&c.body);
-    let list = |list, indent| Para { list, indent, ..Default::default() };
     c.styles.paras[1] = list(List::Bullet, 0);
     c.styles.paras[2] = list(List::Bullet, 1);
     c.styles.paras[4] = list(List::Number, 0);
@@ -247,7 +255,31 @@ fn a_draft_is_as_written(tag: &str, password: &str, account: &serde_json::Value)
         c.styles = Styles::plain(&c.body);
         c.styles.paras[0] = list(List::Bullet, 0);
     });
+    // An empty line of its own on each side of a second table, then the signature.
+    let end = c.body.chars().count();
+    mailcraft_engine::mime::rich::append(&mut c.body, &mut c.styles, "\n\n\n\n", &Styles::plain("\n\n\n\n"));
+    c.insert_table(end + 2..end + 2, 1, 2).expect("a table");
+    mailcraft_engine::mime::rich::append(&mut c.body, &mut c.styles, &signed, &signed_styles);
+    // Written in the original it answers: in cells lined up on their own, and under its columns.
+    let html = "<table width=\"600\" cellspacing=\"4\" cellpadding=\"5\"><tr><td height=\"60\" valign=\"bottom\">Left <s>out</s></td>\
+        <td align=\"right\">Total</td><td>&nbsp;</td></tr></table><p>Regards</p>";
+    let raw = format!("From: z@studio.example\r\nMIME-Version: 1.0\r\nContent-Type: text/html\r\n\r\n{html}");
+    let p = mailcraft_engine::mime::parse(raw.as_bytes()).unwrap();
+    let q = Quote::of(Default::default(), p.clone(), &p, &[], html).expect("an original");
+    let cells = (1..q.cells()).map(|n| {
+        let mut styles = Styles::plain("a  b\n\nc");
+        styles.paras[0] = list(List::Number, 0);
+        (n, "a  b\n\nc".to_string(), styles)
+    });
+    let cells: Vec<_> = cells.collect();
+    c.quote = Some(std::sync::Arc::new(q));
+    c.set_quote_cells(cells);
     let was = c.clone();
+    let texts = |c: &Compose| -> Vec<_> {
+        let texts = c.quote.as_ref().expect("its original").cell_texts();
+        texts.into_iter().map(|(t, s)| (t, s.paras.iter().map(|p| (p.list, p.indent, p.align)).collect::<Vec<_>>())).collect()
+    };
+    assert_eq!(texts(&was).len(), 3);
     let wrote = was.bodies().1.expect("as HTML");
     app.s.run("compose.saveDraft", &json!({})).unwrap();
     saved(&mut app);
@@ -267,12 +299,36 @@ fn a_draft_is_as_written(tag: &str, password: &str, account: &serde_json::Value)
         assert_eq!(c.styles.paras, was.styles.paras, "{tag}, {time}");
         assert!((0..c.body.chars().count()).all(|i| c.styles.style(i) == was.styles.style(i)), "{tag}, {time}: {:?}", c.styles);
         assert_eq!(c.table_places(), was.table_places(), "{tag}, {time}");
+        assert_eq!(texts(&c), texts(&was), "{tag}, {time}");
         assert_eq!(c.bodies().1.as_deref(), Some(wrote.as_str()), "{tag}, {time}");
         if time == "once" {
             other.s.run("compose.saveDraft", &json!({})).unwrap();
             saved(&mut other);
             other.settle(2);
         }
+    }
+    plain_text_is_as_written(tag, password, account);
+}
+
+/// A draft in plain text, opened from the server's copy and saved there again and again.
+fn plain_text_is_as_written(tag: &str, password: &str, account: &serde_json::Value) {
+    let subject = format!("Plain as written {tag} {}", std::process::id());
+    let body = "a  b \n\n\n\nc\t\n\n";
+    let mut app = App::open(&format!("plain-{tag}"), password);
+    let id = app.add(account.clone());
+    drafts_of(&mut app, &id);
+    app.s.run("mail.new", &json!({"account": id})).unwrap();
+    app.s.run("compose.update", &json!({"to": "ann@studio.example", "subject": subject, "body": body})).unwrap();
+    app.s.run("compose.saveDraft", &json!({})).unwrap();
+    saved(&mut app);
+    app.settle(2);
+    for time in 0..3 {
+        let mut other = App::open(&format!("plain-{tag}-{time}"), password);
+        let (c, _) = from_the_server(&mut other, account, &subject);
+        assert_eq!(c.body, body, "{tag}, {time}");
+        other.s.run("compose.saveDraft", &json!({})).unwrap();
+        saved(&mut other);
+        other.settle(2);
     }
 }
 

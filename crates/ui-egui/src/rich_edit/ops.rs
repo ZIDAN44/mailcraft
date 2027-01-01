@@ -50,6 +50,7 @@ pub(crate) fn apply(ed: &mut Editor, c: &mut Compose, op: Op) {
             return;
         }
         ed.remember(c, sel.end);
+        c.settle_signature();
         rich::splice(&mut c.body, &mut c.styles, sel.clone(), text, styles);
         let end = c.part_tables(sel.start.saturating_add(text.chars().count()));
         ed.sel = end..end;
@@ -113,7 +114,10 @@ pub(crate) fn apply(ed: &mut Editor, c: &mut Compose, op: Op) {
         }
     }
     let (first, last) = rich::lines_of(&c.body, sel.clone());
-    let all_list = |kind: List| (first..=last).all(|l| c.styles.para(l).list == kind);
+    // (A table's lines are no items: they don't say whether the rest are.)
+    let tables: Vec<_> = c.table_places().into_iter().map(|(_, r)| rich::lines_of(&c.body, r)).collect();
+    let tabled = |l: usize| tables.iter().any(|(a, b)| (*a..=*b).contains(&l));
+    let all_list = |kind: List| (first..=last).filter(|l| !tabled(*l)).all(|l| c.styles.para(l).list == kind);
     match op {
         Op::Bullets | Op::Numbers => {
             let kind = if op == Op::Bullets { List::Bullet } else { List::Number };
@@ -126,5 +130,7 @@ pub(crate) fn apply(ed: &mut Editor, c: &mut Compose, op: Op) {
         Op::Clear => c.styles.relayout(&c.body, sel, |p| *p = rich::Para { rule: p.rule, quote: p.quote, ..Default::default() }),
         _ => {}
     }
+    // (Nor are they numbered with the rest.)
+    c.settle_tables();
     c.plain = false;
 }

@@ -11,6 +11,80 @@ pub const QUOTE_CLASS: &str = "mailcraft-quote";
 /// text ([`split_marked`]).
 pub const SIGNATURE_CLASS: &str = "mailcraft-signature";
 
+/// The class of the `<div>` a table goes out in: a draft opened again has its tables back.
+pub const TABLE_CLASS: &str = "mailcraft-table";
+
+/// The class of the `<div>` in that one that holds the code, which says whether the line above it
+/// is the signature's own `-- ` (#354). Until 0.47 there was none.
+const UNDER_LINE: &str = "mailcraft-signature-under-line";
+const ALONE: &str = "mailcraft-signature-alone";
+
+/// A signature's `code` as it goes in the message (`line`: under its `-- ` line).
+pub fn mark_signature(code: &str, line: bool) -> String {
+    format!("<div class=\"{SIGNATURE_CLASS}\"><div class=\"{}\">{code}</div></div>", if line { UNDER_LINE } else { ALONE })
+}
+
+/// HTML with a signature's code in it ([`mark_signature`]): what's before it, the code, whether
+/// it's under its `-- ` line (`None`: it doesn't say), and what follows.
+pub fn split_signature(html: &str) -> Option<(String, String, Option<bool>, String)> {
+    let (before, code, after) = split_marked(html, SIGNATURE_CLASS)?;
+    for (class, line) in [(UNDER_LINE, true), (ALONE, false)] {
+        if code.trim_start().starts_with(&format!("<div class=\"{class}\">"))
+            && let Some((_, code, _)) = split_marked(&code, class)
+        {
+            return Some((before, code, Some(line), after));
+        }
+    }
+    Some((before, code, None, after))
+}
+
+/// `html` with each tag that `which` picks on one line: a server that keeps lines short breaks
+/// one where it has a space, and MailCraft's own marks are looked for as they're written.
+pub fn tags_in_line(html: &str, which: impl Fn(&str) -> bool) -> std::borrow::Cow<'_, str> {
+    if !html.contains('\n') {
+        return html.into();
+    }
+    let mut out = String::with_capacity(html.len());
+    let mut rest = html;
+    while let Some(at) = rest.find('<') {
+        let (before, from) = rest.split_at(at);
+        out.push_str(before);
+        let Some((tag, after)) = crate::html::tag_end(from.as_bytes(), 1).and_then(|e| from.split_at_checked(e + 1)) else {
+            rest = from;
+            break;
+        };
+        if tag.contains('\n') && which(tag) {
+            for (i, line) in tag.split('\n').enumerate() {
+                let line = if i == 0 { line } else { line.trim_start_matches([' ', '\t']) };
+                if i > 0 {
+                    out.push(' ');
+                }
+                out.push_str(line.trim_end_matches([' ', '\t', '\r']));
+            }
+        } else {
+            out.push_str(tag);
+        }
+        rest = after;
+    }
+    out.push_str(rest);
+    out.into()
+}
+
+/// A saved message's HTML without the page a server put around MailCraft's own
+/// (`<html><head>…<body>`): as it is when it isn't that.
+pub fn out_of_page(html: &str) -> &str {
+    let lower = html.to_ascii_lowercase();
+    let start = lower.trim_start();
+    if !["<!doctype", "<html", "<head", "<body"].iter().any(|t| start.starts_with(t)) {
+        return html;
+    }
+    let Some(body) = lower.find("<body").and_then(|b| crate::html::tag_end(lower.as_bytes(), b + 1)) else { return html };
+    let end = lower.rfind("</body").filter(|e| *e > body).unwrap_or(html.len());
+    let inside = html.get(body + 1..end).unwrap_or(html);
+    let ours = ["<div class=\"mailcraft-", rich::WRITTEN_IN];
+    if ours.iter().any(|t| inside.trim_start().starts_with(t)) { inside } else { html }
+}
+
 /// HTML MailCraft wrote with a part marked `class` in it (the original under a reply, a
 /// signature's code): the HTML before it, the part's own and what follows it. `None` when there's
 /// none. The part ends at the `</div>` that closes its `<div>`, the ones in it counted.

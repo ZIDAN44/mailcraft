@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::RichText;
 
+mod back;
 mod blocks;
 mod box_row;
 mod collapse;
@@ -27,11 +28,13 @@ mod row_spans;
 mod settled;
 mod sheet;
 mod write;
+pub(crate) use back::read_back;
 pub(crate) use blocks::background_pictures;
 use blocks::*;
-pub use flat::{cell_text, flatten, text_blocks, text_blocks_of};
+pub use flat::{cell_text, flatten, lined_up, text_blocks, text_blocks_of};
 pub(crate) use flat::{each_span, with_text};
 pub(crate) use node::unseen;
+pub(crate) use note::made_of_text;
 pub use note::note_text;
 pub(crate) use parse::void;
 use parse::{parse, parse_as};
@@ -40,6 +43,7 @@ pub(crate) use ready::{Ready, ready, seen, sized_html};
 pub use row_spans::{places, spans_rows};
 use settled::{Family, element};
 pub use sheet::is_sheet;
+pub(crate) use write::table_html;
 pub use write::to_html;
 
 /// Tables nested deeper than this are flattened into text.

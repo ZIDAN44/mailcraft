@@ -112,6 +112,7 @@ impl Session {
             html: self.prefs.compose_html,
             ..Default::default()
         };
+        c.find_signature();
         // Signed or encrypted as the account sends everything.
         self.smime_defaults(&mut c);
         let mut d = self.draft_of(&c, false)?;

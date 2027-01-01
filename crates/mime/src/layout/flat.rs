@@ -25,8 +25,9 @@ pub fn flatten(blocks: &[Block]) -> (String, Styles) {
 }
 
 /// The formatted text of `blocks`, in order: each table's cells row by row, a cell's own text
-/// then the boxes placed over it, each with how it lines up (a cell that doesn't say lines up as
-/// what it's in). What the original under a reply is edited and written out by, a cell at a time.
+/// then the boxes placed over it, each with how it lines up: as its own cell says, as it's shown
+/// (words in a centred newsletter's column stand at its left). What the original under a reply is
+/// edited and written out by, a cell at a time.
 pub fn text_blocks(blocks: &[Block]) -> Vec<(&RichText, Align)> {
     fn walk<'a>(blocks: &'a [Block], align: Align, out: &mut Vec<(&'a RichText, Align)>, depth: usize) {
         if depth > MAX_DEPTH * 2 {
@@ -37,10 +38,9 @@ pub fn text_blocks(blocks: &[Block]) -> Vec<(&RichText, Align)> {
                 Block::Text(lines) => out.push((lines, align)),
                 Block::Table(t) => {
                     for cell in t.rows.iter().flatten() {
-                        let a = if cell.align == Align::Left { align } else { cell.align };
-                        walk(&cell.blocks, a, out, depth + 1);
+                        walk(&cell.blocks, cell.align, out, depth + 1);
                         for o in &cell.overlays {
-                            walk(&o.blocks, a, out, depth + 1);
+                            walk(&o.blocks, cell.align, out, depth + 1);
                         }
                     }
                 }
@@ -89,15 +89,19 @@ pub fn text_blocks_of(row: &[Cell]) -> Vec<&RichText> {
 /// A block of formatted lines as text and styles to edit, its paragraphs lined up as `align`.
 pub fn cell_text(lines: &RichText, align: Align) -> (String, Styles) {
     let (t, mut st) = rich::from_rich(lines);
-    let a = match align {
+    for p in &mut st.paras {
+        p.align = lined_up(align);
+    }
+    (t, st)
+}
+
+/// How a paragraph in what lines up its text as `align` is, unless it says.
+pub fn lined_up(align: Align) -> rich::Align {
+    match align {
         Align::Left => rich::Align::Left,
         Align::Center => rich::Align::Center,
         Align::Right => rich::Align::Right,
-    };
-    for p in &mut st.paras {
-        p.align = a;
     }
-    (t, st)
 }
 
 /// Every formatted run in `blocks`, its cells' and the boxes over them, for `f` to change.

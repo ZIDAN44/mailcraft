@@ -99,7 +99,22 @@ impl Compose {
         if self.tables.is_empty() || self.plain {
             return;
         }
-        let places: Vec<usize> = self.table_places().into_iter().map(|(i, _)| i).collect();
+        let places = self.table_places();
+        // Its lines are no list's or quote's, whatever the one it was put in on was.
+        self.styles.fit(&self.body);
+        let mut starts = self.body.chars().enumerate().filter(|(_, c)| *c == '\n').map(|(i, _)| i).peekable();
+        let mut line = 0;
+        for (_, r) in &places {
+            while starts.next_if(|i| *i < r.start).is_some() {
+                line += 1;
+            }
+            let from = line;
+            while starts.next_if(|i| *i < r.end).is_some() {
+                line += 1;
+            }
+            self.styles.paras.iter_mut().take(line + 1).skip(from).for_each(|p| *p = Default::default());
+        }
+        let places: Vec<usize> = places.into_iter().map(|(i, _)| i).collect();
         if places.iter().copied().eq(0..self.tables.len()) {
             return;
         }
@@ -109,10 +124,14 @@ impl Compose {
 
     /// After a change of the text: what's written on a table's own lines, before it or after it,
     /// is on a line of its own (typed where a table ends the message, or the line under it joined
-    /// to it), and a table that stands there no more goes. Where the cursor, `at`, is then.
+    /// to it), and a table that stands there no more goes. The same beside the drawn signature
+    /// ([`Compose::signature_place`]). Where the cursor, `at`, is then.
     pub fn part_tables(&mut self, mut at: usize) -> usize {
         let line = |c: &mut Compose, i: usize| rich::splice(&mut c.body, &mut c.styles, i..i, "\n", &Styles::plain("\n"));
-        for (_, r) in self.table_places().into_iter().rev() {
+        let mut places: Vec<Range<usize>> =
+            self.table_places().into_iter().map(|(_, r)| r).chain(self.signature_place().and(self.signature_untouched())).collect();
+        places.sort_by_key(|r| r.start);
+        for r in places.into_iter().rev() {
             let char_at = |i: usize| self.body.chars().nth(i);
             let (before, after) = (r.start.checked_sub(1).and_then(char_at), char_at(r.end));
             if after.is_some_and(|c| c != '\n') {
@@ -128,10 +147,11 @@ impl Compose {
         at
     }
 
-    /// Character `at`, or the end of the table it's in: what's put in there would leave a table's
-    /// text in two.
+    /// Character `at`, or the end of the table (or drawn signature) it's in: what's put in there
+    /// would leave its text in two.
     pub(crate) fn clear_of_tables(&self, at: usize) -> usize {
-        self.table_places().into_iter().find(|(_, r)| at > r.start && at < r.end).map_or(at, |(_, r)| r.end)
+        let mut places = self.table_places().into_iter().map(|(_, r)| r).chain(self.signature_place());
+        places.find(|r| at > r.start && at < r.end).map_or(at, |r| r.end)
     }
 
     /// The start of the line after the table that ends at character `at`, one made when the
@@ -152,6 +172,7 @@ impl Compose {
     /// each table on lines of its own, kept as the table it is (a table pasted over goes). Tables
     /// past [`TABLES_MAX`] are their text. Where the cursor goes: after it.
     pub fn paste_parts(&mut self, sel: Range<usize>, parts: Vec<mime::Pasted>) -> usize {
+        self.settle_signature();
         self.styles.fit(&self.body);
         let n = self.body.chars().count();
         let sel = sel.start.min(n)..sel.end.clamp(sel.start.min(n), n);
@@ -193,29 +214,42 @@ impl Compose {
         rich::splice(&mut self.body, &mut self.styles, sel.clone(), &text, &styles);
         // The tables in their order in the text: those before it, the ones pasted, those after.
         self.tables.extend(added);
-        self.settle_tables();
-        sel.start + text.chars().count()
+        self.part_tables(sel.start + text.chars().count())
     }
 
-    /// The characters `sel` with a table among them, as they're copied: `None` without one.
+    /// The characters `sel` with a table or the signature among them, as they're copied: `None`
+    /// without either.
     pub fn copied(&self, sel: Range<usize>) -> Option<CopiedText> {
         let of: Vec<usize> = self.table_places().into_iter().filter(|(_, r)| r.start >= sel.start && r.end <= sel.end).map(|(i, _)| i).collect();
-        if of.is_empty() {
+        let signed = self.signature_range().filter(|r| r.start >= sel.start && r.end <= sel.end);
+        if of.is_empty() && signed.is_none() {
             return None;
         }
+        let from = sel.start;
         let (text, mut styles) = rich::slice(&self.body, &self.styles, sel);
+        if let Some(r) = signed {
+            styles.mark_signature(&text, r.start - from..r.end - from);
+        }
         styles.renumber_tables(|n| of.iter().position(|i| *i == usize::from(n)).and_then(|at| u16::try_from(at).ok()));
         Some(CopiedText { text, styles, tables: of.into_iter().filter_map(|i| self.tables.get(i).cloned()).collect() })
     }
 
     /// Put what was copied in place of the characters `sel`, its tables tables still (past
-    /// [`TABLES_MAX`] they're their text). Where the cursor goes: after it.
+    /// [`TABLES_MAX`] they're their text), and this message's signature its signature, unless it's
+    /// in it still. Where the cursor goes: after it.
     pub fn paste_copied(&mut self, sel: Range<usize>, copied: &CopiedText) -> usize {
         self.styles.fit(&self.body);
         let left = self.table_places().iter().filter(|(_, r)| r.end <= sel.start || r.start >= sel.end).count();
         let (had, room) = (self.tables.len(), TABLES_MAX.saturating_sub(left));
         let mut styles = copied.styles.clone();
         styles.renumber_tables(|n| (usize::from(n) < room).then(|| u16::try_from(had + usize::from(n)).ok()).flatten());
+        let stands = self.signature_range().is_some_and(|r| r.end <= sel.start || r.start >= sel.end);
+        let signed = styles.signature_run().map(|(r, _)| rich::slice(&copied.text, &styles, r).0);
+        if stands || signed.is_none_or(|s| s != self.signature) {
+            styles.forget_signature();
+        } else {
+            self.styles.forget_signature();
+        }
         rich::splice(&mut self.body, &mut self.styles, sel.clone(), &copied.text, &styles);
         self.tables.extend(copied.tables.iter().take(room).cloned());
         self.part_tables(sel.start + copied.text.chars().count())
@@ -321,7 +355,7 @@ pub(super) fn piece(html: &str) -> (String, Styles, bool) {
 /// and written again as MailCraft writes a table: what the server keeps isn't sent as it is.
 pub(super) fn text_with_tables(html: &str, tables: &mut Vec<mime::PastedTable>) -> (String, Styles) {
     let (mut text, mut styles) = (String::new(), Styles::plain(""));
-    let mut rest = html.to_string();
+    let mut rest = mime::tags_in_line(html, |_| true).into_owned();
     while tables.len() < TABLES_MAX {
         let Some((before, code, after)) = mime::split_marked(&rest, mime::TABLE_CLASS) else { break };
         let (t, st, whole) = piece(&before);

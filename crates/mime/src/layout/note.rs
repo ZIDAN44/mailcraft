@@ -23,6 +23,41 @@ pub fn note_text(html: &str) -> String {
     lines.join("\n").trim_end().chars().take(MAX_CHARS).collect()
 }
 
+/// Whether `html` is what a mail server made of a message in plain text, `text`: all of it in one
+/// `<pre>` (grommunio), or said to be converted from text (Exchange); with the same words, so
+/// nothing but its own way to show them is lost by reading `text` alone.
+pub(crate) fn made_of_text(html: &str, text: &str) -> bool {
+    if html.len() > crate::HTML_MAX || crate::html::too_deep(html) {
+        return false;
+    }
+    let (mut words, mut apart) = (String::new(), false);
+    shown(&parse::parse(html), false, &mut words, &mut apart);
+    let said = html.get(..html.len().min(SAID_WITHIN)).unwrap_or(html).to_ascii_lowercase().contains("converted from text");
+    let same = words.chars().filter(|c| !c.is_whitespace()).eq(text.chars().filter(|c| !c.is_whitespace()));
+    same && (said || !apart)
+}
+
+/// How far into a page a server says it made it of text (in its `<head>`), in bytes.
+const SAID_WITHIN: usize = 4096;
+
+/// The words of `n`'s page, and whether any of it is set out otherwise than by a `<pre>` (`pre`:
+/// it's in one), with its links.
+fn shown(n: &Node, pre: bool, words: &mut String, apart: &mut bool) {
+    for k in &n.kids {
+        match k {
+            Kid::Text(t) => {
+                *apart |= !pre && !t.trim().is_empty();
+                words.push_str(t);
+            }
+            Kid::El(e) if e.tag == "head" || e.tag == "style" => {}
+            Kid::El(e) => {
+                *apart |= !matches!(e.tag.as_str(), "html" | "body" | "pre" | "a" | "br");
+                shown(e, pre || e.tag == "pre", words, apart);
+            }
+        }
+    }
+}
+
 #[derive(Default)]
 struct Lines {
     text: String,
@@ -98,7 +133,7 @@ const BULLET: &str = "• ";
 
 #[cfg(test)]
 mod tests {
-    use super::note_text;
+    use super::{made_of_text, note_text};
 
     /// As Microsoft's Sticky Notes writes a note: a paragraph a line, its empty ones blank lines.
     #[test]
@@ -132,8 +167,24 @@ mod tests {
         assert_eq!(note_text("<p>Sizes</p><pre>a   1\r\n  b 2</pre><p>end  here</p>"), "Sizes\na   1\n  b 2\nend here");
     }
 
+    /// A server's own page of a plain text, told from a message someone formatted.
+    #[test]
+    fn a_page_made_of_text_is_known() {
+        let text = "a  b <c>\r\n\r\nhttps://x.example";
+        let pre = "<html><head><meta name=\"Generator\" content=\"gromox-texttohtml\">\r\n</head>\r\n<body>\r\n<pre>a  b &lt;c&gt;\r\n\r\n<a href=\"https://x.example\">https://x.example</a></pre>\r\n</body>\r\n</html>";
+        assert!(made_of_text(pre, text));
+        let exchange = "<html><head><!-- converted from text --><style>.x{}</style></head><body><font size=\"2\"><div class=\"PlainText\">a&nbsp; b &lt;c&gt;<br>\r\n<br>\r\nhttps://x.example</div></font></body></html>";
+        assert!(made_of_text(exchange, text));
+        for other in
+            [pre.replace("a  b", "a <b>b</b>"), pre.replace("a  b", "a"), exchange.replace("converted", ""), format!("<p>x</p>{pre}"), String::new()]
+        {
+            assert!(!made_of_text(&other, text), "{other}");
+        }
+    }
+
     #[test]
     fn junk_is_read_without_harm() {
+        assert!(!made_of_text(&"<pre>".repeat(50_000), "a"));
         assert_eq!(note_text(""), "");
         assert_eq!(note_text("<p"), "");
         assert_eq!(note_text("just words"), "just words");

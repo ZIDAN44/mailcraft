@@ -45,7 +45,7 @@ fn style() -> impl Strategy<Value = Style> {
 }
 
 /// A message's lines, each in runs of one look, and how each is laid out.
-fn message() -> impl Strategy<Value = (String, Styles)> {
+pub(in crate::rich) fn message() -> impl Strategy<Value = (String, Styles)> {
     let run = ("[a-c <>&;\"'\t\u{a0}é•1.-]{0,8}", style());
     let line = (para(), proptest::collection::vec(run, 0..4), any::<bool>(), proptest::bool::weighted(0.1));
     proptest::collection::vec(line, 1..8).prop_map(|lines| {
@@ -112,6 +112,29 @@ proptest! {
     }
 }
 
+/// Two spaces, one at the start and a tab show as written to who gets them, in any mail program: as
+/// HTML shows them, two are one. A space at a line's end, as after "-- ", stays a space.
+#[test]
+fn spaces_show_as_written() {
+    let text = "a  b   c\n d\te\n-- \n\u{a0}f";
+    let mut s = Styles::plain(text);
+    s.restyle(text, 2..3, |x| Style { bold: true, ..x.clone() });
+    let html = to_html(text, &s);
+    for line in [
+        "<div>a&nbsp;<b> </b>b&nbsp;&nbsp; c</div>",
+        "<div>&nbsp;d<span style=\"white-space:pre\">\t</span>e</div>",
+        "<div>-- </div>",
+        "<div><span style=\"white-space:pre\">\u{a0}</span>f</div>",
+    ] {
+        assert!(html.contains(line), "{line} in {html}");
+    }
+    let said: Vec<String> = crate::html_to_rich(&html).iter().map(|l| l.iter().map(|s| s.text.as_str()).collect::<String>()).collect();
+    let shown = |l: &str| l.replace('\u{a0}', " ");
+    assert_eq!(shown(&said[0]), "a  b   c", "{said:?}");
+    assert!(shown(&said[1]).starts_with(" d") && said[1].ends_with('e') && said[1].chars().count() >= 4, "{said:?}");
+    assert_eq!(read_back(&html).unwrap().0, text);
+}
+
 /// A rule, and a word's look in a message with a font of its own.
 #[test]
 fn rules_and_the_messages_own_font_come_back() {
@@ -151,7 +174,7 @@ fn words_look_as_the_other_reader_has_them() {
 /// it writes them, leave it MailCraft's.
 #[test]
 fn a_servers_page_around_it_is_read_past() {
-    let text = "one  two\n\u{a0}three";
+    let text = "one  two\n10\u{a0}000 three";
     let mut s = Styles::plain(text);
     s.paras[0].list = List::Bullet;
     s.paras[1].align = Align::Right;
@@ -228,4 +251,14 @@ fn a_long_link_is_not_copied_without_end() {
     };
     assert!(read_back(&html(500_000, 50_000)).is_none());
     assert!(read_back(&html(4_000, 1_000)).is_some());
+}
+
+/// Copied, spaces in a row are spaces again, and a no-break one between words stays one.
+#[test]
+fn copied_text_has_its_spaces() {
+    let html = to_html("one  two\n three 10\u{a0}000", &Styles::plain("one  two\n three 10\u{a0}000"));
+    let shown: Vec<String> = crate::html_to_rich(&html).iter().map(|l| l.iter().map(|s| s.text.as_str()).collect()).collect();
+    let shown = shown.join("\n");
+    assert_eq!(super::spaces_typed(&shown), "one  two\n three 10\u{a0}000");
+    assert_eq!(super::spaces_typed("plain  text"), "plain  text");
 }

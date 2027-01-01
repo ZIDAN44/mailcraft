@@ -327,6 +327,7 @@ fn replace(ed: &mut Editor, c: &mut Compose, range: Range<usize>, text: &str, st
     let (a, b) = (byte(range.start), byte(range.end.max(range.start)));
     c.body.replace_range(a..b, text);
     let n = text.chars().count();
+    c.styles.replaces_signature(&range);
     c.styles.edit_at(&old, &c.body, &style, Some(range.start + n));
     let at = c.part_tables(range.start + n);
     ed.sel = at..at;
@@ -486,6 +487,7 @@ fn put_in(ui: &mut Ui, ed: &mut Editor, c: &mut Compose, id: egui::Id, f: impl F
     ui.input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Paste(_))));
     c.styles.fit(&c.body);
     ed.remember(c, ed.sel.start);
+    c.settle_signature();
     let n = c.body.chars().count();
     let end = f(c, ed.sel.start.min(n)..ed.sel.end.min(n));
     set_selection(ui.ctx(), id, end..end);
@@ -685,10 +687,19 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
         let was = step.then(|| (c.styles.clone(), Arc::new(c.tables.clone())));
         ed.last_change = now;
         ed.last_cell = None;
+        // (Not when the cursor left the selection first, in the same frame: nothing was replaced.)
+        if !carets::moved_by_key(ui) && !ui.input(|i| i.pointer.any_pressed()) {
+            c.styles.replaces_signature(&ed.sel);
+        }
         c.styles.edit_at(&before, &c.body, &typing, cursor.as_ref().map(|r| r.end));
-        // What's typed beside a table goes on a line of its own.
+        // What's typed beside a table, or the drawn signature, goes on a line of its own.
         if let Some(r) = cursor.as_mut().filter(|r| r.start == r.end) {
+            let n = c.body.len();
             let at = c.part_tables(r.start);
+            // The break taken out came back: nothing changed, the next line's look neither.
+            if let Some((styles, _)) = was.as_ref().filter(|_| c.body.len() != n && c.body == before) {
+                c.styles = styles.clone();
+            }
             if at != r.start {
                 *r = at..at;
                 set_selection(ui.ctx(), id, at..at);

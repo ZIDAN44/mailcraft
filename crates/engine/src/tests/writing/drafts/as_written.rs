@@ -6,7 +6,7 @@ use mailcraft_mime::rich::{Align, List, Para, Style, Styles};
 use super::*;
 
 /// `body` with its paragraphs laid out as `paras` say, in a message being written.
-fn write(s: &mut Session, subject: &str, body: &str, paras: &[(usize, Para)]) {
+pub(super) fn write(s: &mut Session, subject: &str, body: &str, paras: &[(usize, Para)]) {
     s.run("mail.new", &json!({})).unwrap();
     s.run("compose.update", &json!({"to": "ann@x.example", "subject": subject, "body": body})).unwrap();
     let c = s.compose.as_mut().unwrap();
@@ -17,7 +17,7 @@ fn write(s: &mut Session, subject: &str, body: &str, paras: &[(usize, Para)]) {
 }
 
 /// The message being written, saved in Drafts, put away and opened from there.
-fn again(s: &mut Session, subject: &str) -> crate::Compose {
+pub(super) fn again(s: &mut Session, subject: &str) -> crate::Compose {
     s.run("compose.saveDraft", &json!({})).unwrap();
     s.run("compose.discard", &json!({})).unwrap();
     let key = draft_key(s, subject);
@@ -25,7 +25,7 @@ fn again(s: &mut Session, subject: &str) -> crate::Compose {
     s.compose.clone().expect("being written again")
 }
 
-fn html(c: &crate::Compose) -> String {
+pub(super) fn html(c: &crate::Compose) -> String {
     c.bodies().1.unwrap_or_default()
 }
 
@@ -42,7 +42,7 @@ fn comes_back(subject: &str, body: &str, paras: &[(usize, Para)]) {
     }
 }
 
-fn list(list: List, indent: u8) -> Para {
+pub(super) fn list(list: List, indent: u8) -> Para {
     Para { list, indent, ..Default::default() }
 }
 
@@ -123,6 +123,7 @@ fn lists_beside_a_table_and_a_signature_come_back() {
         assert_eq!(signature.starts_with("-- \n"), line, "{signature:?}");
         c.body = format!("\nTo  do:\none\ntwo\nso  far\n\n{signature}\n\nafter  it\nlast");
         c.styles = Styles::plain(&c.body);
+        c.find_signature();
         let first_after = c.body.split('\n').position(|l| l == "after  it").unwrap();
         for (at, p) in [(2, list(List::Bullet, 0)), (3, list(List::Bullet, 1)), (first_after, list(List::Number, 0))] {
             c.styles.paras[at] = p;

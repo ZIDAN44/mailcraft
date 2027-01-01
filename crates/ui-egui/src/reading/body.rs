@@ -732,11 +732,11 @@ pub(super) fn rtl_copy_menu(r: &egui::Response, line: Option<&str>, whole: &str)
         if let Some(line) = line
             && ui.button(tl!("Copy")).clicked()
         {
-            ui.ctx().copy_text(line.trim().to_string());
+            ui.ctx().copy_text(mailcraft_engine::mime::rich::spaces_typed(line.trim()));
             ui.close();
         }
         if ui.button(tl!("Copy the whole message")).clicked() {
-            ui.ctx().copy_text(whole.trim().to_string());
+            ui.ctx().copy_text(mailcraft_engine::mime::rich::spaces_typed(whole.trim()));
             ui.close();
         }
     });

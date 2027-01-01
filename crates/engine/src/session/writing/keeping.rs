@@ -602,8 +602,8 @@ impl Session {
     }
 
     /// `c` as `unsent.json` has it: the message, not what this session does with it.
-    fn as_kept(c: &Compose) -> Compose {
-        Compose { sending: false, error: None, on_its_way: None, saves: 0, saved_as: None, unsealed_here: false, ..c.clone() }
+    pub(crate) fn as_kept(c: &Compose) -> Compose {
+        Compose { sending: false, error: None, on_its_way: None, saves: 0, saved_as: None, unsealed_here: false, marked: true, ..c.clone() }
     }
 
     /// What this computer kept of `c` goes: its draft is in Drafts encrypted, or it was sent or
@@ -644,9 +644,12 @@ impl Session {
             let id = self.fresh_id();
             let mut c = Compose { id, window: true, sending: false, reopened: true, ..c };
             c.unsealed_here = self.kept_here(&c);
-            // One kept by a MailCraft before 0.47 has no marks where its tables stand.
+            // One kept by a MailCraft before 0.47 has no marks where its tables and signature stand.
             if c.styles.table_runs().is_empty() && !c.tables.is_empty() {
                 c.find_tables();
+            }
+            if !c.marked {
+                c.find_signature();
             }
             restored.push(c);
         }

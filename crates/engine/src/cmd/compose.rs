@@ -73,6 +73,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let c = s.compose.as_mut().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
             let n = c.body.chars().count();
             let at = p::u64(v, "at").map_or(n, |a| usize::try_from(a).unwrap_or(n).min(n));
+            let at = c.clear_of_tables(at);
             let parts = mailcraft_mime::pasted_tables(html).unwrap_or_else(|| {
                 let (text, styles) = mailcraft_mime::rich::from_rich(&mailcraft_mime::html_to_rich(html));
                 vec![mailcraft_mime::Pasted::Text(text, styles)]
@@ -499,6 +500,7 @@ pub(super) fn insert_picture(s: &mut Session, v: &Value) -> CmdResult {
                 placed.ok_or_else(|| CmdError::Params("the message has no such table cell".into()))?
             }
             _ => {
+                c.settle_signature();
                 let at = place(c);
                 c.part_tables(at + 1) - 1
             }

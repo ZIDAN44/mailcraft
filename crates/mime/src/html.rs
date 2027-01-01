@@ -30,6 +30,7 @@ use mailcraft_model::work;
 pub use outlook::as_outlook_reads;
 pub(crate) use outlook::{HIDDEN_RULE, OUTLOOK_MARK, OUTLOOK_TABLE, OutlookCopy, marked_hidden, mso_hidden, outlook_copy};
 use page::no_page_background;
+pub use plain::{draft_text, written_by};
 pub(crate) use plain::{html_whole, joined_lines, plain_body, readable_headers};
 pub use quote::*;
 use scripts::scripts_split;
@@ -218,6 +219,11 @@ fn data_pictures(html: &str) -> (String, Vec<InlinePicture>) {
 /// text, at the widths it gives them; any other picture is left out.
 pub fn signature_html(html: &str) -> (String, rich::Styles, Vec<InlinePicture>) {
     let (html, pictures) = data_pictures(&html.replace(SIGNATURE_MARK, ""));
+    if let Some((text, styles)) = own_signature(&html, &pictures) {
+        let used = rich::pictures(&text, &styles);
+        let pictures = pictures.into_iter().filter(|p| used.contains(&p.cid)).collect();
+        return (text, styles, pictures);
+    }
     let (marked, fonts) = fonts::mark(&word_paragraphs(&cells_in_turn(&html)));
     let mut lines = html_to_rich(&marked);
     // The pictures in the order they're in the text, with their widths.
@@ -256,6 +262,24 @@ pub fn signature_html(html: &str) -> (String, rich::Styles, Vec<InlinePicture>) 
     }
     let pictures = pictures.into_iter().filter(|p| used.contains(&p.cid)).collect();
     (out, styles, pictures)
+}
+
+/// A signature as MailCraft's editor wrote it (`pictures`, those written into it), with its lists,
+/// indents, sides and spaces, without the empty lines around it; `None` for any other HTML.
+fn own_signature(html: &str, pictures: &[InlinePicture]) -> Option<(String, rich::Styles)> {
+    let (text, mut styles) = rich::read_back(html)?;
+    if text.trim().is_empty() || rich::pictures(&text, &styles).iter().any(|cid| !pictures.iter().any(|p| p.cid == *cid)) {
+        return None;
+    }
+    // (MailCraft's own size is none, as it's read from any HTML.)
+    for s in &mut styles.palette {
+        s.size = s.size.filter(|z| *z != rich::DEFAULT_SIZE);
+    }
+    let lines: Vec<(&str, bool)> = text.split('\n').enumerate().map(|(n, l)| (l, l.trim().is_empty() && !styles.para(n).rule)).collect();
+    let first = lines.iter().take_while(|(_, blank)| *blank).map(|(l, _)| l.chars().count() + 1).sum();
+    let last: usize = lines.iter().rev().take_while(|(_, blank)| *blank).map(|(l, _)| l.chars().count() + 1).sum();
+    let end = text.chars().count().saturating_sub(last);
+    Some(rich::slice(&text, &styles, first..end))
 }
 
 /// `html` with each picture of `pictures` it shows by `cid:` written into it (`data:…;base64`),

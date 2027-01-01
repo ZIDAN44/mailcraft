@@ -101,6 +101,7 @@ fn a_table_and_a_signatures_code_go_out_together() {
     let mut c = written("Hello\n\n-- \nRiley");
     c.signature = "-- \nRiley".into();
     c.signature_code = "<table><tr><td>Riley Moreno</td><td>Studio</td></tr></table>".into();
+    c.find_signature();
     c.paste_parts(6..6, vec![table(&[&["Paper", "12.50"]])]);
     let html = c.bodies_with(&c.signature_code.clone()).1.expect("HTML");
     let table_at = html.find(mime::TABLE_CLASS).expect("the table");

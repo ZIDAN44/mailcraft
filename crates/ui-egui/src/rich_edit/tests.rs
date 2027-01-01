@@ -771,3 +771,22 @@ fn the_link_dialog_reads_from_the_right_in_hebrew() {
     }
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
+
+/// Lines numbered with a table between them: the table is no item (the plain copy numbered it),
+/// and numbering them again takes their numbers off.
+#[test]
+fn a_table_among_numbered_lines_is_no_item() {
+    let mut c = Compose { body: "a\n\nb".into(), ..Default::default() };
+    c.insert_table(2..2, 1, 2).unwrap();
+    let n = c.body.chars().count();
+    let mut ed = Editor::new(c.id);
+    ed.sel = 0..n;
+    apply(&mut ed, &mut c, Op::Numbers);
+    let lists = |c: &Compose| -> Vec<List> { c.styles.paras.iter().map(|p| p.list).collect() };
+    let marked = lists(&c);
+    assert_eq!((marked.first(), marked.last()), (Some(&List::Number), Some(&List::Number)));
+    assert!(marked[1..marked.len() - 1].iter().all(|l| *l == List::None), "{marked:?}");
+    ed.sel = 0..n;
+    apply(&mut ed, &mut c, Op::Numbers);
+    assert!(lists(&c).iter().all(|l| *l == List::None));
+}

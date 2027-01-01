@@ -17,8 +17,6 @@ pub use editing::{COLUMNS_MAX, ROWS_MAX, TableCells, TableChange, kept_table};
 /// The text a table with nothing written in it stands as: a no-break space.
 const BLANK: &str = "\u{a0}";
 
-/// The class of the `<div>` a table goes out in: a draft opened again has its tables back.
-pub const TABLE_CLASS: &str = "mailcraft-table";
 /// Longest table code kept: a bigger one is pasted as its text.
 pub const TABLE_CODE_MAX: usize = 1 << 20;
 /// Most cells in one table: a bigger one is pasted as its text.
@@ -103,7 +101,7 @@ fn table_of(mut t: Table) -> Result<PastedTable, String> {
             rich::to_html(&text, &styles)
         })
         .collect();
-    let code = layout::to_html(&block, &mut |n| texts.get(n).cloned().unwrap_or_default());
+    let code = layout::table_html(&block, &mut |n| texts.get(n).cloned().unwrap_or_default());
     if code.len() > TABLE_CODE_MAX {
         return Err(text);
     }

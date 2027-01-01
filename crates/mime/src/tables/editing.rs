@@ -111,12 +111,16 @@ impl TableCells {
         if t.rows.iter().map(Vec::len).fold(0, usize::saturating_add) > TABLE_CELLS_MAX {
             return None;
         }
-        let html = |n: usize| match self.texts.get(n) {
-            Some((text, styles)) if spaces_alone(text) => rich::cell_html(&"\n".repeat(text.matches('\n').count()), styles),
-            Some((text, styles)) => rich::cell_html(text, styles),
-            None => String::new(),
+        let aligned: Vec<layout::Align> = layout::text_blocks(&self.block).into_iter().map(|(_, align)| align).collect();
+        let html = |n: usize| {
+            let within = aligned.get(n).copied().map(layout::lined_up).unwrap_or_default();
+            match self.texts.get(n) {
+                Some((text, styles)) if spaces_alone(text) => rich::cell_html(&"\n".repeat(text.matches('\n').count()), styles, within),
+                Some((text, styles)) => rich::cell_html(text, styles, within),
+                None => String::new(),
+            }
         };
-        let code = layout::to_html(&self.block, &mut |n| html(n));
+        let code = layout::table_html(&self.block, &mut |n| html(n));
         if code.len() > TABLE_CODE_MAX {
             return None;
         }
@@ -130,7 +134,6 @@ impl TableCells {
         if text.trim().is_empty() {
             text = BLANK.to_string();
         }
-        let aligned = layout::text_blocks(&self.block).into_iter().map(|(_, align)| align);
         let written = self.texts.iter().zip(aligned).enumerate().filter(|(_, (t, align))| !reads_back(t, *align));
         let written = written.map(|(n, (t, _))| (n, t.clone())).collect();
         Some(PastedTable { code, text, written })
@@ -242,7 +245,9 @@ pub fn kept_table(code: &str) -> Option<PastedTable> {
             let inside = html.split_once('>').map_or("", |(_, inside)| inside);
             let quoted = inside.contains(rich::cited::CITE_CLASS);
             let ours = rich::in_our_font(html);
-            let (t, mut styles) = match rich::read_back(html) {
+            // Lined up as their cell is, but those lined up on their own.
+            let cell = text.1.paras.first().map(|p| p.align).unwrap_or_default();
+            let (t, styles) = match rich::read_back_in(html, cell) {
                 Some(whole) if quoted || laid_out_as(&whole, &text.0) => whole,
                 Some(_) => continue,
                 None if ours && !quoted && !inside.contains("font-") => continue,
@@ -254,15 +259,13 @@ pub fn kept_table(code: &str) -> Option<PastedTable> {
                     for s in styles.palette.iter_mut().filter(|_| ours) {
                         s.size = s.size.filter(|size| *size != rich::DEFAULT_SIZE);
                     }
+                    for p in styles.paras.iter_mut().filter(|p| p.align == rich::Align::Left) {
+                        p.align = cell;
+                    }
                     (t, styles)
                 }
             };
             if rich::pictures(&t, &styles).iter().all(|p| !rich::web_picture(p)) {
-                // Lined up as their cell is, but those lined up on their own.
-                let cell = text.1.paras.first().map(|p| p.align).unwrap_or_default();
-                for p in styles.paras.iter_mut().filter(|p| p.align == rich::Align::Left) {
-                    p.align = cell;
-                }
                 *text = (t, styles);
             }
         }

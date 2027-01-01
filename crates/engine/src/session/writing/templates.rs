@@ -221,6 +221,7 @@ impl Session {
         let at = c.clear_of_tables(at.unwrap_or(0).min(c.body.chars().count()));
         let styles = if c.plain { Styles::plain(&text) } else { styles };
         c.styles.fit(&c.body);
+        c.settle_signature();
         rich::splice(&mut c.body, &mut c.styles, at..at, &text, &styles);
         Ok(serde_json::json!({ "end": c.part_tables(at.saturating_add(text.chars().count())) }))
     }

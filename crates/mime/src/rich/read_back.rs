@@ -29,7 +29,12 @@ const REFERENCE_MAX: usize = 8;
 /// anything else. What the message's own typeface and size were is said on each word, as
 /// [`super::from_written`] says it.
 pub fn read_back(html: &str) -> Option<(String, Styles)> {
-    let mut r = Reader::default();
+    read_back_in(html, Align::Left)
+}
+
+/// [`read_back`], where what it's in lines up its text as `within` ([`super::to_html_within`]).
+pub fn read_back_in(html: &str, within: Align) -> Option<(String, Styles)> {
+    let mut r = Reader { within, ..Default::default() };
     let mut rest = html;
     while !rest.is_empty() {
         let at = rest.find('<').unwrap_or(rest.len());
@@ -46,7 +51,51 @@ pub fn read_back(html: &str) -> Option<(String, Styles)> {
         return None;
     }
     r.styles.fit(&r.out);
-    Some((r.out, r.styles))
+    Some((spaces(&r.out, &r.nbsp), r.styles))
+}
+
+/// `html` as MailCraft wrote it before it wrote spaces as no-break ones: each of those in its
+/// text told from them ([`written::KEPT`]).
+pub fn no_breaks_kept(html: &str) -> String {
+    let kept = format!("<span style=\"{}\">\u{a0}</span>", written::KEPT);
+    let mut out = String::with_capacity(html.len());
+    let mut rest = html;
+    while let Some(at) = rest.find('<') {
+        let (words, tag) = rest.split_at(at);
+        out.push_str(&words.replace('\u{a0}', &kept));
+        let end = tag_end(tag.as_bytes(), 1).map_or(tag.len(), |e| e + 1);
+        let (tag, after) = tag.split_at_checked(end).unwrap_or((tag, ""));
+        out.push_str(tag);
+        rest = after;
+    }
+    out.push_str(&rest.replace('\u{a0}', &kept));
+    out
+}
+
+/// Text read from a message, to copy: with a space for each no-break one that stands for one, as a
+/// browser copies it ("one  two" goes out with one of each, [`written::words`]).
+pub fn spaces_typed(text: &str) -> String {
+    let places: Vec<usize> = text.chars().enumerate().filter(|(_, c)| *c == '\u{a0}').map(|(i, _)| i).collect();
+    spaces(text, &places)
+}
+
+/// `text` with each no-break space at `places` a space where one is written so ([`written::words`]:
+/// at a paragraph's start, or with another after it), else what it says: a server may write one
+/// that was typed by its name.
+fn spaces(text: &str, places: &[usize]) -> String {
+    if places.is_empty() {
+        return text.to_string();
+    }
+    let mut out: Vec<char> = text.chars().collect();
+    for i in places.iter().rev().copied() {
+        let first = i.checked_sub(1).and_then(|b| out.get(b)).is_none_or(|c| *c == '\n');
+        if (first || out.get(i + 1) == Some(&' '))
+            && let Some(c) = out.get_mut(i)
+        {
+            *c = ' ';
+        }
+    }
+    out.into_iter().collect()
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -75,13 +124,20 @@ struct Reader {
     /// Each style's place in the palette.
     ids: HashMap<Style, u16>,
     place: Place,
-    /// The look of a word with none of its own.
+    /// The look of a word with none of its own, and how a paragraph that doesn't say is lined up.
     base: Style,
+    within: Align,
     quote: bool,
     list: Option<(List, u8)>,
     para: Option<Open>,
     /// The marks open in it, each with the look inside it.
     marks: Vec<(String, Style)>,
+    /// The places in `out` of the no-break spaces that can stand for spaces ([`spaces`]).
+    nbsp: Vec<usize>,
+    /// In a tab's or no-break space's `<span>` ([`written::KEPT`]).
+    kept: bool,
+    /// What was read last ends in a server's line end.
+    line_end: bool,
     /// Bytes of links copied ([`LINKS_MAX`]).
     links: usize,
 }
@@ -95,13 +151,39 @@ impl Reader {
         if written.is_empty() {
             return Some(());
         }
-        if open.br {
-            return None;
+        // A line end in a paragraph is a server's, which laid its HTML out in lines: with the
+        // spaces beside it a space, as HTML reads it, and nothing where a paragraph starts.
+        let mut read = String::new();
+        if written.contains(['\r', '\n']) {
+            for (i, piece) in written.split_inclusive(|c: char| !matches!(c, ' ' | '\t' | '\r' | '\n')).enumerate() {
+                let words = piece.trim_start_matches([' ', '\t', '\r', '\n']);
+                let gap = piece.get(..piece.len() - words.len())?;
+                match gap.contains(['\r', '\n']) {
+                    true if i == 0 && !open.any => {}
+                    true => read.push(' '),
+                    false => read.push_str(gap),
+                }
+                read.push_str(words);
+            }
+            self.line_end = written.trim_end_matches([' ', '\t']).ends_with(['\r', '\n']) && !read.is_empty();
+        } else {
+            read.push_str(written);
+            self.line_end = false;
+        }
+        if open.br || read.is_empty() {
+            return read.trim_ascii().is_empty().then(|| self.line_end = false);
         }
         open.any = true;
-        // (A line end in a paragraph is a server's: a space, as HTML reads it.)
-        let said = unescaped(written)?.replace("\r\n", " ").replace(['\r', '\n', PICTURE], " ");
+        let read = unescaped(&read)?;
         let look = self.look()?;
+        let at = self.styles.chars.len();
+        let mut said = String::with_capacity(read.len());
+        for (n, c) in read.chars().enumerate() {
+            if c == '\u{a0}' && !self.kept {
+                self.nbsp.push(at + n);
+            }
+            said.push(if matches!(c, '\r' | '\n' | PICTURE) { ' ' } else { c });
+        }
         self.push(&said, look);
         Some(())
     }
@@ -180,7 +262,8 @@ impl Reader {
                     return None;
                 }
                 let align = match pick(&css, "text-align") {
-                    None | Some("left") => Align::Left,
+                    None => self.within,
+                    Some("left") => Align::Left,
                     Some("center") => Align::Center,
                     Some("right") => Align::Right,
                     Some(_) => return None,
@@ -232,6 +315,7 @@ impl Reader {
             return open.br.then_some(());
         }
         open.any = true;
+        self.line_end = false;
         let has: &[&str] = match name.as_str() {
             "span" => &["style"],
             "a" => &["href"],
@@ -248,6 +332,7 @@ impl Reader {
             "u" => look.underline = true,
             "s" => look.strike = true,
             "code" => look.mono = true,
+            "span" if value(tag, "style").is_some_and(|s| s.replace(' ', "").trim_end_matches(';') == written::KEPT) => self.kept = true,
             "span" => {
                 for d in &style_alone(tag)? {
                     match d.prop.as_str() {
@@ -275,9 +360,14 @@ impl Reader {
     }
 
     fn close_mark(&mut self, name: &str) -> Option<()> {
+        self.kept = false;
         match self.marks.pop() {
             Some((open, _)) => (open == name).then_some(()),
             None => {
+                if std::mem::take(&mut self.line_end) && self.out.ends_with(' ') {
+                    self.out.pop();
+                    self.styles.chars.pop();
+                }
                 let item = self.para.take()?.item;
                 (name == if item { "li" } else { "div" }).then_some(())
             }
@@ -325,6 +415,32 @@ fn first_face(list: &str) -> Option<String> {
     font_name(list.split(',').next()?.trim().trim_matches('\''))
 }
 
+/// The typeface and size a message's text is written in ([`super::to_html_in`]), `None` for
+/// MailCraft's own each: the text's own, else its tables', whose cells are written in them.
+/// `None` for HTML with no such text but in its signature.
+pub fn written_in_face(html: &str) -> Option<(Option<String>, Option<u8>)> {
+    face_outside(html, &[crate::TABLE_CLASS, crate::SIGNATURE_CLASS]).or_else(|| face_outside(html, &[crate::SIGNATURE_CLASS]))
+}
+
+/// The typeface and size of the first text in `html` that isn't in a part marked one of `classes`.
+fn face_outside(html: &str, classes: &[&str]) -> Option<(Option<String>, Option<u8>)> {
+    let mut rest = std::borrow::Cow::Borrowed(html);
+    let start = loop {
+        let start = rest.find(written::WRITTEN_IN)?;
+        let card = classes.iter().filter_map(|class| {
+            let (before, _, after) = crate::split_marked(&rest, class)?;
+            Some((before.len(), after))
+        });
+        match card.min_by_key(|(at, _)| *at) {
+            Some((at, after)) if at < start => rest = after.into(),
+            _ => break start,
+        }
+    };
+    let part = rest.get(start..)?;
+    let look = written_in(&style_alone(part.get(..tag_end(part.as_bytes(), 1)?)?)?)?;
+    Some((look.font, look.size))
+}
+
 /// The look of the words in the `<div>` a text is written in ([`written::open`]); `None` when
 /// this isn't one.
 fn written_in(css: &[Decl]) -> Option<Style> {
@@ -343,8 +459,8 @@ fn written_in(css: &[Decl]) -> Option<Style> {
     Some(Style { size: Some(size).filter(|s| *s != DEFAULT_SIZE), font, ..Default::default() })
 }
 
-/// `s` with its character references read: those MailCraft writes, numbers, and the no-break
-/// space a server writes by its name. `None` for an `&` that starts none of them.
+/// `s` with its character references read: those MailCraft writes, and numbers. `None` for an `&`
+/// that starts none of them.
 fn unescaped(s: &str) -> Option<String> {
     let mut parts = s.split('&');
     let mut out = parts.next()?.to_string();
@@ -358,4 +474,4 @@ fn unescaped(s: &str) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

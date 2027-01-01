@@ -44,6 +44,8 @@ fuzz_target!(|input: &[u8]| {
     if let Some((text, styles)) = rich::read_back(&page) {
         let _ = rich::to_html(&text, &styles);
     }
+    // Taken as the original of a reply MailCraft saved, written in.
+    let _ = rich::edited::read(&page);
     // Taken as a signature, with its pictures, and kept again.
     let (text, styles, pictures) = mime::signature_html(&page);
     let _ = mime::embed_pictures(&rich::to_html(&text, &styles), &pictures);

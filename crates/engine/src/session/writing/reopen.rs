@@ -57,9 +57,11 @@ impl Session {
 
     /// Message `raw`, kept at `key` (its pictures are shown from there), as one being written
     /// from `account`.
-    pub(in crate::session) fn compose_from_saved(&mut self, account: &str, key: &MessageKey, raw: &[u8]) -> Result<Compose, CmdError> {
+    pub(crate) fn compose_from_saved(&mut self, account: &str, key: &MessageKey, raw: &[u8]) -> Result<Compose, CmdError> {
         let p = mime::parse(raw).ok_or_else(|| CmdError::Failed("the message can't be read".into()))?;
-        let html = mime::html_body(raw).filter(|_| p.had_html);
+        // (Written in plain text: its spaces and empty lines too.)
+        let plain = mime::draft_text(raw);
+        let html = mime::html_body(raw).filter(|_| p.had_html && plain.is_none());
         // Pictures its text shows stay in it; the rest are its files.
         let mut attachments = Vec::new();
         let mut inline = Vec::new();
@@ -102,6 +104,7 @@ impl Session {
         match html.as_deref() {
             Some(h) => {
                 // The original under a reply, as it came (with what was changed in it).
+                let h = &mime::tags_in_line(mime::out_of_page(h), |tag| tag.contains("mailcraft-"));
                 let own = match mime::split_marked(h, mime::QUOTE_CLASS) {
                     Some((own, q, _)) => {
                         c.quote = Some(Arc::new(Quote::reopened(key.clone(), &p, q)));
@@ -109,11 +112,33 @@ impl Session {
                     }
                     None => h.to_string(),
                 };
+                // (Until 0.47 a no-break space was written as it is, one that stands for a space never.)
+                let own = match mime::written_by(raw) {
+                    Some(v) if v < (0, 47) => mime::rich::no_breaks_kept(&own),
+                    _ => own,
+                };
                 own_text(&mut c, &own);
+                // The typeface and size it's in, for what's written on, and its empty lines; one
+                // with no text but its signature's is written on as a new message is.
+                match mime::rich::written_in_face(&mime::tags_in_line(&own, |_| true)) {
+                    Some((font, size)) => (c.font, c.size) = (font, size),
+                    None if !c.signature_code.is_empty() => (c.font, c.size) = (self.prefs.compose_font.clone(), self.prefs.compose_size),
+                    None => {}
+                }
             }
-            None => c.set_text(p.text.clone()),
+            None => c.set_text(plain.unwrap_or_else(|| p.text.clone())),
         }
-        rule_over_quote(&mut c, html.as_deref().unwrap_or_default());
+        // What its text doesn't say: that it's set to plain text, and where its signature stands.
+        let state = mime::draft_state(raw);
+        let mut state = state.split(' ');
+        let set_to = state.next().unwrap_or_default();
+        match html.as_deref() {
+            Some(h) => rule_over_quote(&mut c, h),
+            // (One that isn't has no line drawn in it, or it had gone formatted.)
+            None if set_to != "unset" => rule_in_plain(&mut c),
+            None => {}
+        }
+        c.plain |= set_to == "plain";
         // The message it answers or forwards, for its flag once it's sent: as its copy names it,
         // else (a draft saved elsewhere) the one its In-Reply-To names.
         let named = source.split_once(' ').and_then(|(mode, k)| {
@@ -129,6 +154,8 @@ impl Session {
             c.source = Some(src);
             c.mode = Some(mode);
         }
+        let mark: Vec<&str> = state.collect();
+        self.know_signature(&mut c, (!set_to.is_empty()).then_some(mark.as_slice()), html.is_some());
         Ok(c)
     }
 
@@ -210,7 +237,7 @@ fn same_id(found: &str, id: &str) -> bool {
 /// formatting kept, and its signature as it went in when it was written as HTML code.
 pub(super) fn own_text(c: &mut Compose, own: &str) {
     let mut tables = Vec::new();
-    let Some((before, code, after)) = mime::split_marked(own, mime::SIGNATURE_CLASS) else {
+    let Some((before, code, under_line, after)) = mime::split_signature(own) else {
         let (text, styles) = super::tables::text_with_tables(own, &mut tables);
         c.body = text;
         c.styles = styles;
@@ -218,6 +245,8 @@ pub(super) fn own_text(c: &mut Compose, own: &str) {
         return;
     };
     let (mut text, mut styles) = super::tables::text_with_tables(&before, &mut tables);
+    // (One that doesn't say has the line breaks beside it written as lines of their own.)
+    let extra_lines = under_line.is_none();
     // The `-- ` line above the code is the signature's own: none, it went in without one (#354).
     // (A table's last row can read as one.)
     let tabled = text.chars().count().checked_sub(1).is_some_and(|last| styles.style(last).table.is_some());
@@ -225,10 +254,10 @@ pub(super) fn own_text(c: &mut Compose, own: &str) {
         .rfind('\n')
         .filter(|i| text.get(i + 1..).is_some_and(|l| l.trim() == "--"))
         .or_else(|| (text.trim() == "--").then_some(0))
-        .filter(|_| !tabled);
+        .filter(|_| !tabled && under_line != Some(false));
     let line = cut.is_some();
     // On a line of its own: under the text, or under empty lines alone.
-    let mut under = !text.is_empty() && !text.ends_with('\n');
+    let mut under = !before.trim().is_empty() && !(extra_lines && text.ends_with('\n'));
     if let Some(cut) = cut {
         under = text.get(cut..).is_some_and(|l| l.starts_with('\n'));
         text.truncate(cut);
@@ -250,13 +279,13 @@ pub(super) fn own_text(c: &mut Compose, own: &str) {
     if under {
         mime::rich::append(&mut text, &mut styles, "\n", &mime::rich::Styles::plain("\n"));
     }
+    let start = text.chars().count();
     mime::rich::append(&mut text, &mut styles, &block, &mime::rich::Styles::plain(&block));
-    let before = tables.len();
+    styles.mark_signature(&text, start..start + block.chars().count());
     let (rest, rest_styles) = super::tables::text_with_tables(&after, &mut tables);
-    // (An empty table's text is a space.)
-    if !rest.trim().is_empty() || tables.len() > before {
-        // (Read as it was written, it starts with the break that ends the signature.)
-        if !rest.starts_with('\n') {
+    // (Empty lines alone are as they were written.)
+    if !after.trim().is_empty() && !(extra_lines && rest.is_empty()) {
+        if !(extra_lines && rest.starts_with('\n')) {
             mime::rich::append(&mut text, &mut styles, "\n", &mime::rich::Styles::plain("\n"));
         }
         mime::rich::append(&mut text, &mut styles, &rest, &rest_styles);
@@ -275,13 +304,15 @@ pub(super) fn own_text(c: &mut Compose, own: &str) {
 /// reply was written (`From:`, `Von:`…), or the one line saying so ("On …, Zoe wrote:") where the
 /// saved `html` has its `<hr>`: anyone may write such a line in their own text.
 fn rule_over_quote(c: &mut Compose, html: &str) {
+    // (However its spaces are written.)
+    let spaced = |l: &str| l.split_whitespace().collect::<Vec<_>>().join(" ");
     let lines: Vec<&str> = c.body.split('\n').collect();
     let after_empty = |i: &usize| lines.get(i - 1).is_some_and(|l| l.trim().is_empty());
     let labelled = |i: usize, field| lines.get(i).is_some_and(|l| is_labelled(l, field));
     let header = (1..lines.len()).filter(after_empty).find(|&i| labelled(i, Field::From) && labelled(i + 1, Field::Sent));
     let one_line = || {
         let said = under_rules(html);
-        let is_said = |l: &&str| quoted::says_wrote(l) && said.iter().any(|s| s == l.trim());
+        let is_said = |l: &&str| quoted::says_wrote(l) && said.iter().any(|s| spaced(s) == spaced(l));
         (1..lines.len()).filter(after_empty).find(|&i| lines.get(i).is_some_and(is_said))
     };
     let Some(at) = header.or_else(one_line) else { return };
@@ -289,6 +320,27 @@ fn rule_over_quote(c: &mut Compose, html: &str) {
     if let Some(p) = c.styles.paras.get_mut(at - 1) {
         p.rule = true;
     }
+}
+
+/// [`rule_over_quote`] of a message in plain text, whose rule is a line of underscores: the line
+/// drawn again, in a message set to plain text (any other with one goes formatted).
+fn rule_in_plain(c: &mut Compose) {
+    let mut lines = c.body.split('\n').enumerate().peekable();
+    let (mut at, mut found) = (0, None);
+    while let Some((n, line)) = lines.next() {
+        if line == mime::markup::RULE && lines.peek().is_some_and(|(_, l)| says_who(l)) {
+            found = Some((n, at));
+            break;
+        }
+        at += line.chars().count() + 1;
+    }
+    let Some((n, at)) = found else { return };
+    c.styles.fit(&c.body);
+    mime::rich::splice(&mut c.body, &mut c.styles, at..at + mime::markup::RULE.chars().count(), "", &mime::rich::Styles::plain(""));
+    if let Some(p) = c.styles.paras.get_mut(n) {
+        p.rule = true;
+    }
+    c.plain = true;
 }
 
 /// The first line of text after each `<hr>` in `html`.
@@ -309,4 +361,9 @@ fn under_rules(html: &str) -> Vec<String> {
 /// reply writes them.
 fn is_labelled(line: &str, field: Field) -> bool {
     quoted::label(line).is_some_and(|(f, end)| f == field && line.get(end..).is_some_and(|rest| rest.starts_with(' ')))
+}
+
+/// Whether a line says who wrote the original under it: a reply's `From:`, or "…, Zoe wrote:".
+pub(super) fn says_who(line: &str) -> bool {
+    is_labelled(line, Field::From) || quoted::says_wrote(line)
 }
