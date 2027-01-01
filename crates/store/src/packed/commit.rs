@@ -278,13 +278,13 @@ impl Seals {
             drop(w);
             // A file let go of since closed itself, sealed. This thread lets go of the file before
             // anyone waiting for the seal to end ([`Seals::forget`]) hears of it.
+            let under_way = UnderWay(self);
             let done = db.upgrade().map(|db| seal(&db, self, &account));
+            drop(under_way);
             w = self.lock();
             if let Some(Err(e)) = done {
                 log::warn!("{account}'s data file couldn't be sealed: {e}");
             }
-            w.sealing = None;
-            self.sealed.notify_all();
         }
         w.thread = SealThread::NotStarted;
     }
@@ -354,10 +354,26 @@ impl Seals {
         *self.times.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// No more sealing (the data files are closing, which seals them).
+    /// No more sealing (the data files are closing, which seals them): a seal under way has ended,
+    /// so nothing here holds a file open once they've closed.
     pub(super) fn stop(&self) {
-        self.lock().stop = true;
+        let mut w = self.lock();
+        w.stop = true;
         self.wake.notify_all();
+        while w.sealing.is_some() {
+            w = self.sealed.wait(w).unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+}
+
+/// A seal under way: over once it's dropped, however it ended, and whoever waits for it is told
+/// (one that failed badly would be waited for without end).
+struct UnderWay<'a>(&'a Seals);
+
+impl Drop for UnderWay<'_> {
+    fn drop(&mut self) {
+        self.0.lock().sealing = None;
+        self.0.sealed.notify_all();
     }
 }
 
