@@ -519,12 +519,15 @@ fn outlooks_copy_is_written_again_only_when_the_tree_reads_otherwise() {
 
 mod box_rows;
 mod buttons;
+mod centred;
 mod columns;
 mod forms;
 mod gaps;
 mod justified;
+mod lined;
 mod lines;
 mod links;
+mod marks;
 mod notices;
 mod outside_body;
 mod row_spans;

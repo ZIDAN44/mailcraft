@@ -22,7 +22,8 @@ fn a_heading_in_lines_of_its_own_has_no_marks() {
         r#"<table width="600"><tr><td><div style="text-align:center"><h2><div>Your package</div></h2></div></td></tr></table>"#,
     );
     let crate::layout::Block::Table(outer) = &b[0] else { panic!("{b:?}") };
-    assert!(matches!(&outer.rows[0][0].blocks[0], crate::layout::Block::Table(t) if t.rows[0][0].align == crate::layout::Align::Center), "{b:?}");
+    assert!(matches!(crate::layout::text_blocks(&b).as_slice(), [(_, crate::layout::Align::Center)]), "{b:?}");
+    assert_eq!(outer.width, Some(crate::layout::Width::Px(600)));
 }
 
 /// Found on issue #122: a title in a quote, its words in a colour of their own

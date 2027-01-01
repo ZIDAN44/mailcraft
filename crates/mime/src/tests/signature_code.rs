@@ -277,3 +277,22 @@ fn signature_cids_are_named_and_read_back() {
         assert_eq!(signature_cid_tag(other), None, "{other}");
     }
 }
+
+/// Found in review: a page's tables in centred words, quoted without its doctype, started at the
+/// left in the reply, here and where it's read.
+#[test]
+fn a_quoted_pages_tables_line_up_as_they_did() {
+    let page = |doctype: &str, style: &str| {
+        let table = format!(r#"<TABLE width="100%"{style}><tr><td>one</td><td>two</td></tr></TABLE>"#);
+        format!(r#"{doctype}<html><body><div style="text-align:center">{table}<tablet>x</tablet></div></body></html>"#)
+    };
+    let places = |html: &str| crate::layout::text_blocks(&crate::layout::html_layout(html)).iter().map(|(_, at)| *at).collect::<Vec<_>>();
+    for style in ["", r#" style="color:red""#, " style=''", r#" style="text-align:right""#] {
+        for doctype in ["<!DOCTYPE html>", ""] {
+            let html = page(doctype, style);
+            let quoted = quote_html(&html, &[], &[]);
+            assert_eq!(places(&quoted), places(&html), "{doctype}{style}: {quoted}");
+            assert_eq!(quoted.contains("inherit"), !doctype.is_empty() && !style.contains("right"), "{quoted}");
+        }
+    }
+}

@@ -411,4 +411,30 @@ mod tests {
             assert_eq!(link_on(Some(dark)), LIGHT_LINK, "{dark:?}");
         }
     }
+
+    /// A message prints as it's read: with the empty line between a paragraph and the box under
+    /// it, and the cells a group of rows centres in the middle.
+    #[test]
+    fn the_room_beside_a_box_and_a_centred_group_of_rows_print() {
+        let raw = b"Content-Type: text/html\r\n\r\n<p>Text</p><table bgcolor=\"#eef6ff\" cellpadding=\"12\"><tbody align=\"center\">\
+            <tr><td>Box</td></tr></tbody></table><p>More</p>";
+        let (s, key, p) = (Session::blank(), MessageKey::default(), mailcraft_mime::parse(raw).unwrap());
+        let mut printing = Printing {
+            s: &s,
+            key: &key,
+            p: &p,
+            raw: Some(None),
+            own: None,
+            pictures: Vec::new(),
+            by_src: HashMap::new(),
+            pixels: 0,
+            not_loaded: false,
+            typefaces: Vec::new(),
+        };
+        let blocks = printing.blocks(&p.layout, 0, None);
+        let [print::Block::Text(above), print::Block::Table(t), print::Block::Text(under)] = blocks.as_slice() else { panic!("{blocks:?}") };
+        assert!(above.len() == 2 && above[1].is_empty(), "{above:?}");
+        assert_eq!(t.rows[0][0].align, print::Align::Center);
+        assert!(under.len() == 2 && under[0].is_empty(), "{under:?}");
+    }
 }

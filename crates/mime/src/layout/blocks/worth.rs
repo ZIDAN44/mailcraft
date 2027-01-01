@@ -10,15 +10,16 @@ fn seen_as_a_box(c: [u8; 3]) -> bool {
 /// Whether any table puts content side by side (or beside an empty cell that sets it in, as a web
 /// form's answers under their questions: flowing, the text drew that table in lines, #419), or a
 /// picture behind it, or boxes over it, or is a set number of pixels wide (a centred 600-pixel
-/// column), or a box of colour has round corners (a button), or centres what it holds (a logo, a
-/// title), or has justified words, which a table written in lines can't (#607): a layout worth
-/// keeping (otherwise the text flows, the width of the window, from its start).
+/// column), or a box of colour has round corners (a button), or puts what it holds in the middle
+/// or at the right (a logo, a title, a date), or has justified words, which a table written in
+/// lines can't (#607): a layout worth keeping (otherwise the text flows, the width of the window,
+/// from its start).
 pub(in crate::layout) fn has_columns(b: &[Block]) -> bool {
     b.iter().any(|b| match b {
         Block::Text(_) => false,
         Block::Table(t) => {
             matches!(t.width, Some(Width::Px(_)))
-                || t.rows.iter().flatten().any(|c| c.align == Align::Center && !c.blocks.is_empty())
+                || t.rows.iter().flatten().any(lined::moves_its_words)
                 || t.background_image.is_some()
                 || t.rows.iter().flatten().any(|c| c.blocks.iter().any(|b| matches!(b, Block::Text(l) if l.iter().flatten().any(|s| s.justify))))
                 || t.rows.iter().any(|r| r.len() > 1 && r.iter().any(|c| !c.blocks.is_empty()))

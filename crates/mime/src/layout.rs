@@ -31,6 +31,7 @@ mod sheet;
 mod write;
 pub(crate) use back::read_back;
 pub(crate) use blocks::background_pictures;
+pub(crate) use blocks::lined::{Aside, quirks, words_aside};
 use blocks::*;
 pub use flat::{cell_text, flatten, lined_up, text_blocks, text_blocks_of};
 pub(crate) use flat::{each_span, with_text};
@@ -49,6 +50,8 @@ pub use write::to_html;
 
 /// Tables nested deeper than this are flattened into text.
 const MAX_DEPTH: usize = 12;
+/// The deepest block of text [`text_blocks`] reads.
+pub(crate) const DEEPEST: usize = MAX_DEPTH * 2;
 /// Boxes on the way to a part taken for wrappers, at most: past it they count for depth.
 const MAX_UNWRAPPED: usize = 24;
 /// Tables nested one in another in Outlook's copy of a message, at most: past that, the message
@@ -240,6 +243,10 @@ struct Node {
     /// each property asked for split the whole of it again, and a layout asks dozens of each
     /// element. Emptied when its `style` is written.
     styles: std::cell::OnceCell<Vec<StyleDecl>>,
+    /// Whether it holds something that's seen, and a box that draws something on a colour
+    /// ([`Node::holds_a_box`]), once they're asked for.
+    something: std::cell::OnceCell<bool>,
+    boxed: std::cell::Cell<Option<(Option<[u8; 3]>, bool)>>,
     /// A browser may end it elsewhere than here, later or sooner ([`settled::Nesting`]).
     crossed: bool,
 }
@@ -444,6 +451,10 @@ pub fn inline_css(html: &str) -> String {
         apply_css(&mut root, &sheet, &mut Family::default(), 0);
         make_headings(&mut root, 0);
         let mut out = String::with_capacity(capped.len() + capped.len() / 4);
+        // How a browser lines up words in its tables goes by it ([`blocks::lined::quirks`]).
+        if !blocks::lined::quirks(capped) {
+            out.push_str("<!doctype html>");
+        }
         write(&Kid::El(root), &mut out);
         out
     });
@@ -559,7 +570,8 @@ fn apply_css(n: &mut Node, sheet: &crate::css::Sheet, around: &mut Family, depth
 /// block's content goes inside one; a lone inline element (`<td><font size="5">Title</font></td>`)
 /// goes inside one itself.
 fn make_headings(n: &mut Node, depth: usize) {
-    if depth > MAX_DEPTH * 4 || matches!(n.tag.as_str(), "head" | "style" | "script" | "title" | "template") {
+    // (In a hidden paragraph a heading would end it, and what's in it was shown.)
+    if depth > MAX_DEPTH * 4 || n.hidden() {
         return;
     }
     for k in &mut n.kids {
@@ -685,7 +697,9 @@ fn laid_out(html: &str, max: usize) -> Option<(Vec<Block>, bool)> {
         || lower.contains("float")
         || lower.contains("background")
         || lower.contains("absolute")
-        || lower.contains("width"))
+        || lower.contains("width")
+        // (A letter's date at the right.)
+        || (lower.contains("align") && lower.contains("right")))
     {
         return None;
     }
@@ -707,13 +721,16 @@ fn laid_out(html: &str, max: usize) -> Option<(Vec<Block>, bool)> {
             size: 0,
             bold: false,
             italic: false,
-            lines_up: Align::Left,
+            lined: Default::default(),
+            quirks: blocks::lined::quirks(html),
+            marks: Vec::new(),
             justify: false,
             face: None,
             faces: Default::default(),
         };
         let body = find(&root, "body", 0).unwrap_or(&root);
         ctx.justify = root.justifies_down_to(body, false, 0).unwrap_or(false);
+        ctx.lined = root.lined_down_to(body, ctx.lined, ctx.quirks, 0).unwrap_or_default();
         let out = if body.tag == "body" && strays(&root, body, 0) {
             // Words outside the body as well (#389): everything, in the order it comes.
             blocks(&opened(&root.kids, 0), &mut ctx, 0)

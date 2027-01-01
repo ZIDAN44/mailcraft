@@ -49,9 +49,8 @@ impl TableCells {
         for c in t.rows.iter_mut().flatten().filter(|c| layout::text_blocks(&c.blocks).is_empty()) {
             c.blocks.push(Block::Text(Vec::new()));
         }
-        let block = vec![Block::Table(t)];
-        let texts = layout::text_blocks(&block).into_iter().map(|(lines, align)| layout::cell_text(lines, align)).collect();
-        TableCells { block, texts }
+        let (t, texts) = joined::joined(t);
+        TableCells { block: vec![Block::Table(t)], texts }
     }
 
     /// An empty table of `rows` rows and `columns` columns, as wide as the message, a line around
@@ -111,7 +110,11 @@ impl TableCells {
         if t.rows.iter().map(Vec::len).fold(0, usize::saturating_add) > TABLE_CELLS_MAX {
             return None;
         }
-        let aligned: Vec<layout::Align> = layout::text_blocks(&self.block).into_iter().map(|(_, align)| align).collect();
+        let mut t = t.clone();
+        joined::cells_as_their_words(&mut t, &self.texts);
+        let block = [Block::Table(t)];
+        let [Block::Table(t)] = &block else { return None };
+        let aligned: Vec<layout::Align> = layout::text_blocks(&block).into_iter().map(|(_, align)| align).collect();
         let html = |n: usize| {
             let within = aligned.get(n).copied().map(layout::lined_up).unwrap_or_default();
             match self.texts.get(n) {
@@ -120,7 +123,7 @@ impl TableCells {
                 None => String::new(),
             }
         };
-        let code = layout::table_html(&self.block, &mut |n| html(n));
+        let code = layout::table_html(&block, &mut |n| html(n));
         if code.len() > TABLE_CODE_MAX {
             return None;
         }
@@ -234,19 +237,20 @@ pub fn kept_table(code: &str) -> Option<PastedTable> {
     // from each block as MailCraft wrote it (when it's still as it was).
     let blocks = rich::blocks_written(code);
     let plain = cells.texts.clone();
-    let mut texts: Vec<&mut Written> = cells.texts.iter_mut().collect();
+    let aligned = layout::text_blocks(&cells.block).into_iter().map(|(_, align)| layout::lined_up(align));
+    let aligned: Vec<rich::Align> = aligned.collect();
+    let mut texts: Vec<(&mut Written, rich::Align)> = cells.texts.iter_mut().zip(aligned).collect();
     if blocks.len() != texts.len() {
         // An empty cell of a table still as it was pasted in has no block.
-        texts.retain(|(text, _)| !text.chars().all(layout::unseen));
+        texts.retain(|((text, _), _)| !text.chars().all(layout::unseen));
     }
     if blocks.len() == texts.len() {
-        for (text, html) in texts.into_iter().zip(blocks) {
+        for ((text, cell), html) in texts.into_iter().zip(blocks) {
             // Past the block's own typeface and size.
             let inside = html.split_once('>').map_or("", |(_, inside)| inside);
             let quoted = inside.contains(rich::cited::CITE_CLASS);
             let ours = rich::in_our_font(html);
             // Lined up as their cell is, but those lined up on their own.
-            let cell = text.1.paras.first().map(|p| p.align).unwrap_or_default();
             let (t, styles) = match rich::read_back_in(html, cell) {
                 Some(whole) if quoted || laid_out_as(&whole, &text.0) => whole,
                 Some(_) => continue,

@@ -45,6 +45,15 @@ fn a_row_of_boxes_is_as_wide_as_what_it_holds() {
     ] {
         assert_eq!(drawn(&format!(r#"<div style="{style}">{two}</div>"#)), (true, at), "{style}");
     }
+    // A flex row starts at the left of centred words too, in a box of its own there; one that
+    // shrinks is in their line.
+    let flex = |display: &str| format!(r#"<div style="display:{display}">{two}</div>"#);
+    for around in [r#"<div style="text-align:center"><p>Words</p>{}</div>"#, r#"<table width="600"><tr><td align="center">{}</td></tr></table>"#] {
+        let b = html_layout(&around.replace("{}", &flex("flex")));
+        let alone = |c: &&Cell| matches!(c.blocks.as_slice(), [Block::Table(t)] if t.fit && t.align == Align::Left);
+        assert_eq!(tables(&b).iter().flat_map(|t| t.rows.iter().flatten()).find(alone).map(|c| c.align), Some(Align::Left), "{around}: {b:#?}");
+        assert_eq!(drawn(&around.replace("{}", &flex("inline-flex"))), (true, Align::Center), "{around}");
+    }
     let floats = format!("<div>{}{}</div>", boxed("Ordered", "float:left"), boxed("Sent", "float:left"));
     assert_eq!(drawn(&floats), (true, Align::Left));
     let sized = format!("<div>{}{}</div>", boxed("One", "display:inline-block;width:150px"), boxed("Two", "display:inline-block;width:150px"));
@@ -55,8 +64,7 @@ fn a_row_of_boxes_is_as_wide_as_what_it_holds() {
 }
 
 /// A row that asks for its room keeps it: boxes of a share of it, spread over it or pushed to its
-/// end, a grid, a row with a width or a colour of its own; and one whose place is the left of
-/// centred content, where a box as wide as its words would be centred.
+/// end, a grid, a row with a width or a colour of its own.
 #[test]
 fn a_row_that_asks_for_its_room_fills_it() {
     let of = |row: &str, first: &str, second: &str| format!(r#"<div style="{row}">{}{}</div>"#, boxed("Ordered", first), boxed("Sent", second));
@@ -78,8 +86,6 @@ fn a_row_that_asks_for_its_room_fills_it() {
         of("", "display:inline-block;width:50%", "display:inline-block;width:50%"),
         of("", "display:inline-block;width:calc(50% - 4px)", "display:inline-block"),
         of("", "float:left", "float:right"),
-        format!(r#"<div style="text-align:center"><p>Words</p>{}</div>"#, of("display:flex", "", "")),
-        format!(r#"<table width="600"><tr><td align="center">{}</td></tr></table>"#, of("display:flex", "", "")),
     ] {
         assert!(!row(&html).fit, "{html}");
     }

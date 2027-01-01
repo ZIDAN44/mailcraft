@@ -194,6 +194,8 @@ on GitHub.
 - A message with tables one in another by the dozen, written so that they weren't counted, could take minutes to open; it opens at once, its words in lines.
 - A message with a drawing in it whose title or style is empty (`<svg><title/>`) shows what comes after the drawing.
 - A message has the room its sender leaves between a paragraph and a coloured box or a table over or under it, as in a browser, on screen and printed: the text stood straight against the box, and an empty line beside it was lost.
+- Words, tables and boxes in a message are at the left, in the middle or at the right as a browser puts them: rows centred together (`<tbody align="center">`) were at the left, a box in what centres it lost its border, a paragraph put at the left or right among centred ones went with them, and a letter's date at the right was at the left.
+- Words a sender hides in a message stay hidden, and words after a hidden paragraph are shown, where tags in the message aren't closed in order.
 
 ### Security
 

@@ -1,6 +1,7 @@
 //! What a layout reads off an element: its attributes and styles (widths, colours, room,
 //! alignment), and what it holds.
 
+use super::blocks::lined::Lined;
 use super::*;
 
 /// The colour of a table's lines when `border="1"` is all that's said.
@@ -94,7 +95,7 @@ impl Node {
     }
 
     /// Its `style`'s declarations, read the first time one is asked for.
-    fn decls(&self) -> &[StyleDecl] {
+    pub(super) fn decls(&self) -> &[StyleDecl] {
         self.styles.get_or_init(|| {
             let Some(style) = self.attr("style") else { return Vec::new() };
             crate::css::pieces(style)
@@ -236,12 +237,6 @@ impl Node {
         Node { tag: self.tag.clone(), attrs, kids: self.kids.iter().map(copy).collect(), ..Default::default() }
     }
 
-    /// How what's in it lines up, when it says (`text-align`, `align`). Justified words start
-    /// where they'd start at the left ([`Node::justifies`] tells them).
-    pub(super) fn own_align(&self) -> Option<Align> {
-        self.words_align().map(|(a, _)| a)
-    }
-
     /// Where its content sits down its row (`valign`, `vertical-align`), when it says.
     pub(super) fn valign(&self) -> Option<VAlign> {
         let read = |v: &str| match v.trim().to_ascii_lowercase().as_str() {
@@ -305,7 +300,7 @@ impl Node {
     }
 
     /// The room it keeps beside it (`margin-right`, `margin-left`, or `margin`'s), right and left in
-    /// pixels; `auto` (where it sits, [`Node::table_align`]) and a negative length keep none.
+    /// pixels; `auto` (where it sits, [`Node::own_place`]) and a negative length keep none.
     pub(super) fn side_margins(&self) -> [u16; 2] {
         let px = |v: &str| length_px(v).filter(|n| n.is_finite() && *n > 0.0).map_or(0, |n| (n.round() as u16).min(MAX_ROOM));
         let all = self.style("margin").unwrap_or_default();
@@ -441,11 +436,11 @@ impl Node {
     }
 
     /// The one button it holds, through wrappers that hold nothing else and have no colour of
-    /// their own (`<p>`, `<div>`, `<center>`, `<span>`, `<b>`…), and where the innermost of them
-    /// that says puts it across.
-    pub(super) fn only_button(&self, depth: usize) -> Option<(&Node, Align)> {
+    /// their own (`<p>`, `<div>`, `<center>`, `<span>`, `<b>`…), and how they line it up, given how
+    /// what's around does.
+    pub(super) fn only_button(&self, around: Lined, quirks: bool, depth: usize) -> Option<(&Node, Lined)> {
         if self.button() {
-            return Some((self, Align::Left));
+            return Some((self, around));
         }
         let wrapper = matches!(self.tag.as_str(), "div" | "p" | "center" | "span" | "font" | "b" | "strong" | "em" | "i");
         if depth > 4 || !wrapper || self.hidden() || self.background().is_some() || self.background_image().is_some() {
@@ -456,9 +451,7 @@ impl Node {
             Kid::El(n) => !n.hidden(),
         });
         let (Some(Kid::El(only)), None) = (shown.next(), shown.next()) else { return None };
-        let (b, inner) = only.only_button(depth + 1)?;
-        let own = if self.tag == "center" { Align::Center } else { self.align() };
-        Some((b, if inner == Align::Left { own } else { inner }))
+        only.only_button(self.lined(around, quirks), quirks, depth + 1)
     }
 
     /// A button's link without its box (its colour, room, corners and size are its cell's), and
@@ -479,7 +472,7 @@ impl Node {
     /// card), when it's one to follow; `None` for any other element, a link around words alone
     /// (read with them), or one drawn as a button.
     pub(super) fn box_link(&self) -> Option<String> {
-        if self.tag != "a" || !self.has_block_inside(0) || self.only_button(0).is_some() {
+        if self.tag != "a" || !self.has_block_inside(0) || self.only_button(Lined::default(), false, 0).is_some() {
             return None;
         }
         let href = self.attr("href")?.trim();
@@ -521,28 +514,26 @@ impl Node {
         self.attr("cellpadding").and_then(length_px).map_or(1, |n| (n.round() as u16).min(MAX_ROOM))
     }
 
-    /// Where a table sits: `align`, or auto side margins.
-    pub(super) fn table_align(&self) -> Align {
-        self.own_table_align().unwrap_or_default()
-    }
-
-    /// [`Node::table_align`], when the table says.
-    pub(super) fn own_table_align(&self) -> Option<Align> {
-        let margin = self.style("margin").unwrap_or_default();
-        if margin.contains("auto") || self.style("margin-left").is_some_and(|m| m == "auto") {
-            return Some(Align::Center);
-        }
-        self.boxes_align().or_else(|| self.own_align().filter(|_| !self.justifies(false)))
-    }
-
-    /// Where the boxes in it sit across it, when its `align` attribute says (`<td
-    /// align="right">`): HTML's `align` moves the tables in a cell too, where CSS's `text-align`
-    /// moves its words alone.
-    pub(super) fn boxes_align(&self) -> Option<Align> {
-        match self.attr("align")?.trim().to_ascii_lowercase().as_str() {
-            "center" | "middle" => Some(Align::Center),
-            "right" => Some(Align::Right),
-            "left" => Some(Align::Left),
+    /// Where it sits across its room, when it says: its side margins, or a table's `align`
+    /// attribute ([`super::blocks::Ctx::sits`]).
+    pub(super) fn own_place(&self) -> Option<Align> {
+        let all = self.style("margin").unwrap_or_default();
+        let parts: Vec<&str> = all.split_whitespace().take(4).collect();
+        let (right, left) = match parts.as_slice() {
+            [a] => (Some(*a), Some(*a)),
+            [_, b] | [_, b, _] => (Some(*b), Some(*b)),
+            [_, b, _, d] => (Some(*b), Some(*d)),
+            _ => (None, None),
+        };
+        let auto = |side: &str, short: Option<&str>| self.style(side).as_deref().map(str::trim).or(short).map(|v| v == "auto");
+        let attr = self.attr("align").filter(|_| self.tag == "table").map(|a| a.trim().to_ascii_lowercase());
+        match (auto("margin-left", left), auto("margin-right", right), attr.as_deref()) {
+            (_, _, Some("right")) => Some(Align::Right),
+            (_, _, Some("left")) => Some(Align::Left),
+            (left, right, Some("center" | "middle")) if left.unwrap_or(true) && right.unwrap_or(true) => Some(Align::Center),
+            (Some(true), Some(true), _) => Some(Align::Center),
+            (Some(true), ..) => Some(Align::Right),
+            (_, Some(true), _) => Some(Align::Left),
             _ => None,
         }
     }
@@ -552,9 +543,14 @@ impl Node {
         depth < MAX_DEPTH * 4
             && !self.hidden()
             && self.kids.iter().any(|k| match k {
-                Kid::El(n) => n.tag == "table" || n.columns().is_some() || n.fixed_width() || n.has_table(depth + 1),
+                Kid::El(n) => n.is_laid_out(depth + 1),
                 Kid::Text(_) => false,
             })
+    }
+
+    /// Whether it's one of those itself, or has one inside.
+    pub(super) fn is_laid_out(&self, depth: usize) -> bool {
+        self.tag == "table" || self.columns().is_some() || self.fixed_width() || self.has_table(depth)
     }
 
     /// A box that sits beside its neighbours: `inline-block`, a table cell, or floated.

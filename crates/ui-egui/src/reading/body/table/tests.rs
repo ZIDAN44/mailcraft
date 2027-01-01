@@ -759,15 +759,22 @@ fn what_is_kept_is_measured_again_in_other_fonts() {
 }
 
 /// #389, the help desk's third notice: Word's table (897 pixels, its own width in points), its
-/// headings centred, in the notice's 600-pixel column. A centred paragraph is a cell of its own in
+/// headings centred, in the notice's 600-pixel column. A centred paragraph was a cell of its own in
 /// the layout, so the table wasn't taken for one of values, and in the column it went one cell to
 /// a line. Its words centred are words: where the column is narrower than they need, it's drawn as
 /// wide as they need, scrolled sideways.
 #[test]
 fn a_word_table_with_centred_headings_in_a_notice_keeps_its_columns() {
+    // (A heading with a line of its own at the left, too: the centred one is then a cell in it.)
+    for more in ["", r#"<p class="MsoNormal">*</p>"#] {
+        word_table_in_a_notice(more);
+    }
+}
+
+fn word_table_in_a_notice(more: &str) {
     let cell = |w: u32, text: &str| {
         format!(
-            r#"<td width="{w}" nowrap valign="top" style="border:solid windowtext 1pt;background:silver"><p class="MsoNormal" align="center" style="text-align:center"><b><span style="font-size:10pt">{text}</span></b></p></td>"#
+            r#"<td width="{w}" nowrap valign="top" style="border:solid windowtext 1pt;background:silver"><p class="MsoNormal" align="center" style="text-align:center"><b><span style="font-size:10pt">{text}</span></b></p>{more}</td>"#
         )
     };
     let value = |w: u32, text: &str| {
@@ -790,7 +797,8 @@ fn a_word_table_with_centred_headings_in_a_notice_keeps_its_columns() {
     );
     let blocks = html_layout(&notice);
     let t = all_tables(&blocks).into_iter().find(|t| t.rows.len() == 2 && t.rows[0].len() == 4).unwrap_or_else(|| panic!("Word's table: {blocks:?}"));
-    assert!(matches!(t.rows[0][0].blocks.first(), Some(Block::Table(_))), "a centred heading is a cell of its own: {:?}", t.rows[0][0]);
+    let apart = matches!(t.rows[0][0].blocks.first(), Some(Block::Table(_)));
+    assert_eq!(apart, !more.is_empty(), "a centred heading beside other words is a cell of its own: {:?}", t.rows[0][0]);
     let m = with_ui(|ui| measured(ui, &key(), t));
     let least = m.whole.map(|f| f.min).expect("measured");
     // A column narrower than its words need (the notice's, in a narrower pane).

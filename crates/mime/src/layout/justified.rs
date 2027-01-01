@@ -8,7 +8,7 @@ use super::*;
 /// An alignment's place for words, and whether it justifies them (`text-align`, `align`):
 /// justified words start where they'd start at the left. Inside, `None`: as around it
 /// (`inherit`); outside: no alignment there is.
-fn read(v: &str) -> Option<Option<(Align, bool)>> {
+pub(super) fn read(v: &str) -> Option<Option<(Align, bool)>> {
     match v.trim().to_ascii_lowercase().as_str() {
         "center" | "middle" | "-webkit-center" | "-moz-center" => Some(Some((Align::Center, false))),
         "right" | "end" | "-webkit-right" | "-moz-right" => Some(Some((Align::Right, false))),
@@ -36,8 +36,9 @@ impl Node {
         match said {
             Some(Some((_, justified))) => justified,
             Some(None) => around,
-            // A heading cell's words, and `<center>`'s, are centred where it says nothing.
-            None => around && !matches!(self.tag.as_str(), "center" | "th"),
+            // `<center>`'s words are centred where it says nothing. (A heading cell's are too, but
+            // where its row, its group or its table says: those it goes by, [`Node::lined`].)
+            None => around && self.tag != "center",
         }
     }
 
@@ -53,7 +54,7 @@ impl Node {
     }
 
     /// Whether it's a box of its own, not a part of its line: as its `display` says, else its tag.
-    fn is_box(&self) -> bool {
+    pub(super) fn is_box(&self) -> bool {
         match self.style("display").as_deref().map(str::trim) {
             Some("inline" | "contents") => false,
             Some(_) => true,
@@ -88,36 +89,14 @@ impl Node {
         }
     }
 
-    /// How its words line up, and whether they're justified, when it says: its style's
-    /// `text-align`, which a browser puts before the `align` attribute.
-    pub(super) fn words_align(&self) -> Option<(Align, bool)> {
-        // (`inherit` is a style's word too: the attribute doesn't count beside it.)
-        self.words_style().or_else(|| self.attr_align()).flatten()
-    }
-
-    /// [`Node::words_align`], as its `align` attribute says.
+    /// How its words line up, and whether they're justified, as its `align` attribute says.
     fn attr_align(&self) -> Option<Option<(Align, bool)>> {
         self.attr("align").and_then(read)
     }
 
-    /// How its words line up, where it isn't known how those around it do: one that says to go by
-    /// them (`inherit`) goes by its attribute.
-    pub(super) fn align(&self) -> Align {
-        self.own_align().or_else(|| self.attr_align().flatten().map(|(a, _)| a)).unwrap_or_default()
-    }
-
-    /// How a cell's words line up: as it says, else as its `row` does (first, when it says to go
-    /// by it), else a heading cell's in the middle.
-    pub(super) fn cell_align(&self, row: &Node) -> Align {
-        match self.own_align().or(row.own_align()) {
-            Some(align) => align,
-            None if self.tag == "th" && self.attr_align().is_none() => Align::Center,
-            None => self.align(),
-        }
-    }
-
-    /// [`Node::words_align`], as its style says.
-    fn words_style(&self) -> Option<Option<(Align, bool)>> {
+    /// How its words line up, and whether they're justified, as its style's `text-align` says, which
+    /// a browser puts before the attribute.
+    pub(super) fn words_style(&self) -> Option<Option<(Align, bool)>> {
         self.styles_as_written("text-align").iter().find_map(|v| read(v))
     }
 

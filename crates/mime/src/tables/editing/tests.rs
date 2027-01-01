@@ -163,6 +163,32 @@ fn a_cell_keeps_what_its_code_doesnt_tell() {
     }
 }
 
+/// Found as lines lined up apart from their cell were given their own place in a message: in a
+/// table being written they stay one text, or each cell after took the text of the one before.
+#[test]
+fn lines_lined_up_apart_stay_one_text() {
+    use rich::{Align, Para};
+    let mut t = TableCells::blank(2, 2);
+    let words = "left\nmiddle\nright\nleft again";
+    let mut styles = Styles::plain(words);
+    for (line, align) in [(5, Align::Center), (12, Align::Right)] {
+        styles.relayout(words, line..line + 1, |p: &mut Para| p.align = align);
+    }
+    t.set_text(1, words.into(), styles);
+    t.set_text(2, "next".into(), Styles::plain("next"));
+    let was = t.texts().to_vec();
+    let kept = t.table().expect("kept");
+    for again in [TableCells::of(&kept).unwrap(), TableCells::of(&kept_table(&kept.code).unwrap()).unwrap()] {
+        let of = |t: &[(String, Styles)]| t.iter().map(|(t, s)| (t.clone(), s.paras.iter().map(|p| p.align).collect::<Vec<_>>())).collect::<Vec<_>>();
+        assert_eq!(of(again.texts()), of(&was));
+    }
+    // Pasted from elsewhere, too.
+    let pasted = cells("<table border=1><tr><td><p>a</p><p align=center>b</p><p align=right>c</p></td><td align=right>d</td></tr></table>");
+    let texts: Vec<(&str, Vec<Align>)> = pasted.texts().iter().map(|(t, s)| (t.as_str(), s.paras.iter().map(|p| p.align).collect())).collect();
+    assert_eq!(texts.iter().map(|(t, _)| t.replace('\n', "")).collect::<Vec<_>>(), ["abc", "d"]);
+    assert_eq!((texts[0].1.first(), texts[0].1.last(), texts[0].1.contains(&Align::Center)), (Some(&Align::Left), Some(&Align::Right), true));
+}
+
 /// Spaces alone in a cell with a table of its own leave every other cell its words, read again
 /// (they were each in the place of the one before: found in review of #603).
 #[test]
@@ -306,5 +332,49 @@ fn a_cells_big_and_struck_text_comes_back() {
                 }
             }
         }
+    }
+}
+
+/// Any mix of paragraphs lined up, listed and set in, in any cell, is as it was once the table is
+/// kept and read again, from its code alone too. Found in review: a title in the middle over words
+/// at the left put them all in the middle, and one set in was there twice.
+#[test]
+fn a_cells_paragraphs_come_back_as_they_were() {
+    use rich::{Align, List, Para};
+    let mut seed = 7u64;
+    let mut any = move |n: u64| {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        (seed >> 33) % n
+    };
+    type Seen = Vec<Vec<(String, Para)>>;
+    let seen = |t: &TableCells| -> Seen {
+        let of = |(t, s): &(String, Styles)| {
+            let lines = t.split('\n').zip(s.paras.iter().copied()).map(|(l, p)| (l.replace('\u{a0}', " ").trim_end().to_string(), p));
+            lines.filter(|(l, _)| !l.is_empty()).collect()
+        };
+        t.texts().iter().map(of).collect()
+    };
+    for _ in 0..1_500 {
+        let mut t = TableCells::blank(2, 2);
+        for c in 0..4 {
+            let lines: Vec<String> = (0..any(5))
+                .map(|i| match any(6) {
+                    0 => String::new(),
+                    1 => " ".into(),
+                    _ => format!("w{c}{i}"),
+                })
+                .collect();
+            let text = lines.join("\n");
+            let mut styles = Styles::plain(&text);
+            for p in &mut styles.paras {
+                let align = [Align::Left, Align::Center, Align::Right].get(any(3) as usize).copied().unwrap_or_default();
+                let list = [List::Bullet, List::Number].get(any(8) as usize).copied().unwrap_or(List::None);
+                *p = Para { align, list, indent: u8::from(any(6) == 0), ..Default::default() };
+            }
+            t.set_text(c, text, styles);
+        }
+        let kept = t.table().expect("kept");
+        assert_eq!(seen(&TableCells::of(&kept).unwrap()), seen(&t), "{}", kept.code);
+        assert_eq!(seen(&TableCells::of(&kept_table(&kept.code).unwrap()).unwrap()), seen(&t), "from its code: {}", kept.code);
     }
 }

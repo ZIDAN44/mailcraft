@@ -30,7 +30,8 @@ pub(super) fn cells_at_once(blocks: &[Block]) -> usize {
     }
     fn table(t: &Table, in_sheet: bool) -> usize {
         let sheet = !in_sheet && is_sheet(&t.rows);
-        let own = if sheet { 0 } else { t.rows.iter().map(Vec::len).fold(0, usize::saturating_add) };
+        // (Words lined up by themselves are in a cell that draws nothing: they're laid out as any.)
+        let own = if sheet || super::blocks::lined::is_piece(t) { 0 } else { t.rows.iter().map(Vec::len).fold(0, usize::saturating_add) };
         let inside = t.rows.iter().flatten().map(|c| {
             let over = c.overlays.iter().map(|o| count(&o.blocks, in_sheet || sheet)).fold(0, usize::saturating_add);
             count(&c.blocks, in_sheet || sheet).saturating_add(over)

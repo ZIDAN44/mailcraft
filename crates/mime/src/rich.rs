@@ -31,7 +31,7 @@ pub const SIZES: [u8; 12] = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36];
 /// The size text has unless set.
 pub const DEFAULT_SIZE: u8 = 11;
 /// Most indent steps.
-const MAX_INDENT: u8 = 8;
+pub(crate) const MAX_INDENT: u8 = 8;
 
 /// How a run of characters looks.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]

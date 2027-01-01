@@ -77,6 +77,76 @@ fn an_empty_line_beside_a_box_is_kept() {
     assert_eq!(read(&format!("{BOX}<div></div>{BOX}")), ["[Box]", "[Box]"]);
 }
 
+/// Found in review: `margin` and its side's own count in the order they're written, an `!important`
+/// one over the rest; `margin-bottom` always did over `margin`.
+#[test]
+fn the_last_margin_written_counts() {
+    let p = |sheet: &str, own: &str| read(&format!("<style>{sheet}</style><p style=\"{own}\">Text</p>{BOX}"));
+    for (sheet, own) in [
+        ("p{margin-top:0;margin-bottom:1rem}", "margin:0"),
+        ("", "margin-bottom:16px;margin:0 !important"),
+        ("", "margin-bottom:16px;margin:0"),
+        ("", "margin:0 !important;margin-bottom:16px"),
+        ("p{margin:0 !important}", "margin-bottom:16px"),
+    ] {
+        assert_eq!(p(sheet, own), ["Text", "[Box]"], "{sheet} {own}");
+    }
+    for (sheet, own) in [
+        ("p{margin-top:0;margin-bottom:0}", "margin:16px 0"),
+        ("p{margin-top:0;margin-bottom:0}", "margin:0;margin-bottom:16px"),
+        ("p{margin-bottom:16px !important}", "margin:0"),
+        ("", "margin:0;margin-bottom:16px"),
+    ] {
+        assert_eq!(p(sheet, own), ["Text", "", "[Box]"], "{sheet} {own}");
+    }
+}
+
+/// Found in review: what centres or narrows an empty line and a box had that line, and another.
+#[test]
+fn an_empty_line_in_a_wrapper_is_one() {
+    let lines = |html: &str| text_blocks(&html_layout(html)).iter().flat_map(|(l, _)| l.iter()).filter(|l| l.is_empty()).count();
+    for wrap in ["<center>", "<div style=\"max-width:600px\">", "<div align=\"right\">", "<div>"] {
+        let close = if wrap == "<center>" { "</center>" } else { "</div>" };
+        assert_eq!(lines(&format!("<div>Text</div>{wrap}<br>{BOX}<br>{close}<div>More</div>")), 2, "{wrap}");
+    }
+}
+
+/// Found in review: what ends floats, a hairline of room and a picture that only tells the sender
+/// it was opened each made an empty line between two boxes; a tall spacer is as tall as it says.
+#[test]
+fn what_takes_no_room_leaves_none() {
+    for between in [
+        "<div style=\"clear:both;height:0;line-height:0;font-size:0\">&nbsp;</div>",
+        "<div style=\"font-size:1px;line-height:1px\">&nbsp;</div>",
+        "<div style=\"clear:both\"></div>",
+        "<img src=\"https://t.example/o.gif\" width=\"1\" height=\"1\" style=\"display:block\">",
+    ] {
+        assert!(!read(&format!("{BOX}{between}{BOX}")).contains(&String::new()), "{between}");
+        assert_eq!(read(&format!("<p>Text</p>{between}{BOX}")).iter().filter(|l| l.is_empty()).count(), 1, "{between}");
+    }
+    let b = html_layout(&format!("<div>Text</div><div><div style=\"height:20px\"></div></div>{BOX}"));
+    assert!(b.iter().any(|b| matches!(b, Block::Table(t) if t.rows[0][0].height == Some(20))), "{b:?}");
+}
+
+/// Margins go through what draws nothing at their edge: a coloured box with no room in it, an
+/// `<aside>`, a table that only wraps (in an old page less what a cell drops there).
+#[test]
+fn a_margin_goes_through_what_is_around_it() {
+    for doctype in ["", "<!DOCTYPE html>"] {
+        let page = |html: &str| read(&format!("{doctype}<html><body>{html}</body></html>"));
+        assert_eq!(page("<div>Text</div><div style=\"background:#eef\"><p>Box</p></div><div>More</div>"), ["Text", "", "[Box]", "", "More"]);
+        for tag in ["aside", "main", "section", "div"] {
+            assert_eq!(page(&format!("<div>Text</div><{tag} style=\"background:#eef;padding:10px\">Box</{tag}>")), ["Text", "[Box]"], "{tag}");
+        }
+        let wrapped =
+            |inner: &str| page(&format!("<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr><td>{inner}</td></tr></table>{BOX}"));
+        let p = wrapped("<p>Text</p>");
+        assert_eq!(p.contains(&String::new()), !doctype.is_empty(), "{p:?}");
+        assert!(wrapped("<h2>Text</h2>").contains(&String::new()));
+        assert!(wrapped("<p style=\"margin:0 0 16px\">Text</p>").contains(&String::new()));
+    }
+}
+
 /// The original under a reply keeps them as it's written out, and read again has no more.
 #[test]
 fn a_gap_is_written_and_read_back_once() {

@@ -24,6 +24,42 @@
    0 e8eaed on 35383c  Half of the row
  378 e8eaed on 283651  The other half
 
+## centred-boxes, light
+   0 1f2328 on ffffff  A paragraph over a coloured table.
+  14 1f2328 on eef6ff  In a box
+   0 1f2328 on ffffff  A paragraph between two boxes.
+  12 1f2328 on fff3cd  A note in a box
+   0 1f2328 on ffffff  A paragraph after it.
+   0 1f2328 on ffffff  No margin: this one stands against its table.
+  14 1f2328 on eef6ff  In a box
+   0 1f2328 on ffffff  So does this one.
+  54 1f2328 on ffffff  Head
+ 255 1f2328 on ffffff  Centred
+  55 1f2328 on ffffff  Body
+ 242 1f2328 on ffffff  Centred too
+ 106 1f2328 on ffffff  Foot
+ 340 1f2328 on ffffff  At the right
+ 275 1f2328 on ffffff  A line around centred words
+   0 1f2328 on ffffff  The end.
+
+## centred-boxes, dark
+   0 e8eaed on 25282c  A paragraph over a coloured table.
+  14 e8eaed on 2b3b4d  In a box
+   0 e8eaed on 25282c  A paragraph between two boxes.
+  12 e8eaed on 564a25  A note in a box
+   0 e8eaed on 25282c  A paragraph after it.
+   0 e8eaed on 25282c  No margin: this one stands against its table.
+  14 e8eaed on 2b3b4d  In a box
+   0 e8eaed on 25282c  So does this one.
+  54 e8eaed on 25282c  Head
+ 255 e8eaed on 25282c  Centred
+  55 e8eaed on 25282c  Body
+ 242 e8eaed on 25282c  Centred too
+ 106 e8eaed on 25282c  Foot
+ 340 e8eaed on 25282c  At the right
+ 275 e8eaed on 25282c  A line around centred words
+   0 e8eaed on 25282c  The end.
+
 ## excel-table, light
    0 1f2328 on ffffff  Hallo,
    0 1f2328 on ffffff  die Zahlung unten fehlt noch in der Abrechnung.
@@ -154,7 +190,7 @@
  622 636363 on ffffff  24.00
   74 1f2328 on ffffff  Total
  622 1f2328 on ffffff  29.50
- 330 000000 on ff9900  View order
+ 331 000000 on ff9900  View order
 
 ## receipt, dark
   74 ffffff on 7f54b3  Thank you for your order
@@ -162,7 +198,7 @@
  622 b8b8b8 on 25282c  24.00
   74 e8eaed on 25282c  Total
  622 e8eaed on 25282c  29.50
- 330 000000 on ff9900  View order
+ 331 000000 on ff9900  View order
 
 ## spanned-rows, light
    0 1f2328 on ffffff  The weeks as they stand:

@@ -24,9 +24,9 @@ impl Fitted {
 impl Node {
     /// How the boxes in this one ([`Node::columns`]) are drawn when they're as wide as what they
     /// hold; `None` when they fill its room: a box asks for a share of it, they're spread over it,
-    /// or the line has a width or a colour of its own, drawn behind it. `around`: how what's in
-    /// the box around lines up; `size`: the size of text there, in pixels (`0`: not set).
-    pub(super) fn fitted(&self, around: Align, size: u16) -> Option<Fitted> {
+    /// or the line has a width or a colour of its own, drawn behind it. `around`: how the
+    /// words around it line up, `inside`, those in it; `size`: the size of text there, in pixels (`0`: not set).
+    pub(super) fn fitted(&self, around: Align, inside: Align, size: u16) -> Option<Fitted> {
         let display = self.style("display").unwrap_or_default();
         let shrinks = matches!(display.as_str(), "inline-flex" | "inline-block" | "inline-table");
         let coloured = self.background().is_some() || self.background_image().is_some();
@@ -42,16 +42,14 @@ impl Node {
         if kids.iter().any(|k| takes_a_share(k)) {
             return None;
         }
-        // Boxes that start at the left whatever lines up the words around them: in centred words
-        // they'd be centred, as a table is there, so they keep the whole room.
-        let at_left = (shrinks || around == Align::Left).then_some(Align::Left);
         if display.ends_with("flex") {
             if kids.iter().any(|k| k.flexes()) {
                 return None;
             }
             let align = match self.style("justify-content").as_deref().map(str::trim) {
-                _ if shrinks => Align::Left,
-                None | Some("normal" | "start" | "flex-start" | "left" | "stretch" | "initial") => at_left?,
+                _ if shrinks => around,
+                // At the left, whatever lines up the words around.
+                None | Some("normal" | "start" | "flex-start" | "left" | "stretch" | "initial") => Align::Left,
                 Some("center") => Align::Center,
                 Some("end" | "flex-end" | "right") => Align::Right,
                 Some(_) => return None,
@@ -66,23 +64,9 @@ impl Node {
         let in_words =
             kids.iter().all(|k| !k.style("float").is_some_and(|f| f == "left") && k.style("display").is_some_and(|d| d.starts_with("inline")));
         if !in_words {
-            return Some(Fitted { align: at_left?, gaps: Vec::new() });
+            return Some(Fitted { align: if shrinks { around } else { Align::Left }, gaps: Vec::new() });
         }
-        let align = match self.lines_up(around) {
-            Align::Left => at_left?,
-            other => other,
-        };
-        Some(Fitted { align, gaps: self.spaces_between(&kids, size) })
-    }
-
-    /// How the words in it line up, as CSS inherits it, given how those around it do. (A table's
-    /// own place across its room is not its words'.)
-    pub(super) fn lines_up(&self, around: Align) -> Align {
-        match self.tag.as_str() {
-            "table" => Align::Left,
-            "center" => self.own_align().unwrap_or(Align::Center),
-            _ => self.own_align().unwrap_or(around),
-        }
+        Some(Fitted { align: if shrinks { around } else { inside }, gaps: self.spaces_between(&kids, size) })
     }
 
     /// Whether its style asks for a width [`Node::width`] doesn't read (`calc(…)`, `50vw`), or for

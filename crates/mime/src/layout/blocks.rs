@@ -5,10 +5,13 @@ use super::*;
 
 mod divider;
 mod gaps;
+pub(super) mod lined;
+mod marks;
 mod worth;
 
 use divider::{rule, rule_of};
 use gaps::Stack;
+use lined::{By, Lined, Place, piece, settled};
 pub use worth::background_pictures;
 pub(super) use worth::has_columns;
 
@@ -37,8 +40,12 @@ pub(super) struct Ctx {
     pub(super) bold: bool,
     /// Text here is in italics, as the boxes around set it (a cell's `font-style`).
     pub(super) italic: bool,
-    /// How words here line up, as the boxes around set it (`text-align`).
-    pub(super) lines_up: Align,
+    /// How words here line up, as what's around sets it (`text-align`, `align`).
+    pub(super) lined: Lined,
+    /// The page is read as old ones were written ([`lined::quirks`]).
+    pub(super) quirks: bool,
+    /// What the elements around, read part by part, say of how their words look.
+    pub(super) marks: Vec<marks::Mark>,
     /// Words here are justified, as the boxes around set it (`text-align: justify`, #607).
     pub(super) justify: bool,
     /// The typefaces of text here, as the boxes around write them (a cell's `font-family`).
@@ -54,10 +61,8 @@ pub(super) struct Around {
     pub(super) room: Option<u32>,
     /// The colour it's on, when that's the box's own.
     pub(super) colour: Option<[u8; 3]>,
-    /// How what's in it lines up.
+    /// How it lines up its text: text that lines up otherwise is a [`piece`] of its own.
     pub(super) align: Align,
-    /// Where a table in it sits when the table doesn't say (the cell's `align` attribute).
-    pub(super) boxes: Align,
 }
 
 impl Ctx {
@@ -69,8 +74,9 @@ impl Ctx {
         r
     }
 
-    /// The box around a table's cell `c`: its share of the table's room, less its own.
-    fn around_cell(&self, n: &Node, c: &Node, alone: bool) -> Around {
+    /// The box around a table's cell `c`, whose words line up as `lined`: its share of the table's
+    /// room, less its own.
+    fn around_cell(&self, n: &Node, c: &Node, alone: bool, lined: Lined) -> Around {
         let table = match n.width() {
             Some(Width::Px(w)) => Some(self.around.room.map_or(w, |r| r.min(w))),
             Some(Width::Percent(p)) => self.around.room.map(|r| r.saturating_mul(u32::from(p)) / 100),
@@ -83,12 +89,7 @@ impl Ctx {
         };
         let room = c.padding().unwrap_or([n.cell_padding(); 4]);
         let less = u32::from(room[1]).saturating_add(u32::from(room[3])).saturating_add(u32::from(n.cell_spacing()).saturating_mul(2));
-        Around {
-            room: cell.map(|w| w.saturating_sub(less)),
-            colour: c.background().or(n.background()),
-            align: c.own_align().unwrap_or(self.around.align),
-            boxes: c.boxes_align().unwrap_or_default(),
-        }
+        Around { room: cell.map(|w| w.saturating_sub(less)), colour: c.background().or(n.background()), align: lined.words }
     }
 
     /// Whether a box of this colour, this wide, adds nothing to the box around: a colour it's
@@ -124,7 +125,10 @@ impl Ctx {
         let no_room = c.padding().map_or(n.cell_padding() == 0, |p| p == [0; 4]);
         let colours = [n.background(), tr.background(), c.background()];
         let same_colour = colours.iter().flatten().all(|b| Some(*b) == self.around.colour);
-        let in_line = c.own_align().is_none_or(|a| a == self.around.align);
+        // (Where nothing lines up its words, they're a piece of their own in what's around.)
+        let row = n.rows_lined(self.lined_in(n), self.quirks).first().copied().unwrap_or_default();
+        let lined = c.lined(row, self.quirks);
+        let in_line = lined.by == By::Nothing || lined.words == self.around.align;
         let full = self.adds_nothing(None, n.width()) && (c.width().is_none() || self.adds_nothing(None, c.width()));
         (quiet && no_room && same_colour && in_line && full).then_some(c)
     }
@@ -139,8 +143,8 @@ pub(super) fn colored<R>(ctx: &mut Ctx, n: &Node, f: impl FnOnce(&mut Ctx) -> R)
     let saved_bold = std::mem::replace(&mut ctx.bold, bold);
     let italic = n.italic(ctx.italic);
     let saved_italic = std::mem::replace(&mut ctx.italic, italic);
-    let lines_up = n.lines_up(ctx.lines_up);
-    let saved_lines_up = std::mem::replace(&mut ctx.lines_up, lines_up);
+    let lined = ctx.lined_in(n);
+    let saved_lined = std::mem::replace(&mut ctx.lined, lined);
     let justify = n.justifies(ctx.justify);
     let saved_justify = std::mem::replace(&mut ctx.justify, justify);
     let saved_face = n.typefaces().map(|face| ctx.face.replace(face.to_string()));
@@ -148,12 +152,17 @@ pub(super) fn colored<R>(ctx: &mut Ctx, n: &Node, f: impl FnOnce(&mut Ctx) -> R)
     ctx.size = saved_size;
     ctx.bold = saved_bold;
     ctx.italic = saved_italic;
-    ctx.lines_up = saved_lines_up;
+    ctx.lined = saved_lined;
     ctx.justify = saved_justify;
     if let Some(face) = saved_face {
         ctx.face = face;
     }
     r
+}
+
+/// [`colored`], for a table.
+fn colored_table<R>(ctx: &mut Ctx, n: &Node, f: impl FnOnce(&mut Ctx) -> R) -> R {
+    ctx.in_table(n, |ctx| colored(ctx, n, f))
 }
 
 fn colored_only<R>(ctx: &mut Ctx, n: &Node, f: impl FnOnce(&mut Ctx) -> R) -> R {
@@ -233,9 +242,12 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
             return blocks(&[Kid::El(around)], ctx, depth);
         }
     }
-    let mut out = Stack::new(kids);
+    let mut out = Stack::new(kids, ctx.quirks);
     let mut pending = String::new();
-    let flush = |pending: &mut String, out: &mut Stack, ctx: &Ctx| {
+    // How what's in `pending` lines up, and how what this is in lines up its text.
+    let mut at = ctx.lined.words;
+    let within = ctx.around.align;
+    let read = |pending: &mut String, at: Align, ctx: &mut Ctx| {
         let mut text = None;
         if pending.chars().any(|c| !c.is_whitespace()) || pending.contains("<img") {
             // With the sizes the text was marked with as it was written ([`super::ready`]).
@@ -244,12 +256,19 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
             let read = ctx.css_read.get().saturating_add(ctx.css.len());
             ctx.css_read.set(read);
             let css = if crate::css::past(read, CSS_READ_MAX) { "" } else { ctx.css.as_str() };
+            let marked = ctx.marked(&marked);
             let rich = match &ctx.color {
                 Some(c) => rich(&format!("{css}<div style=\"color:{c}\">{marked}</div>")),
                 None => rich(&format!("{css}{marked}")),
             };
             if !rich.is_empty() {
-                text = Some(Block::Text(rich));
+                let words = Block::Text(rich);
+                text = Some(if at == within {
+                    words
+                } else {
+                    ctx.cells += 1;
+                    piece(at, words)
+                });
             } else if pending.contains("<br") {
                 // Line breaks alone between two boxes: the empty lines a browser leaves there.
                 let n = pending.matches("<br").count().clamp(1, 4);
@@ -257,8 +276,15 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
             }
         }
         pending.clear();
-        out.text(text);
+        text
     };
+    // What's pending, and a box after it.
+    macro_rules! flush {
+        () => {{
+            let text = read(&mut pending, at, ctx);
+            out.text(text);
+        }};
+    }
     for (i, k) in kids.iter().enumerate() {
         out.at = i;
         match k {
@@ -268,7 +294,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
             // of its own. The table came out with no link at all.
             Kid::El(n) if depth < MAX_DEPTH && n.box_link().is_some() => {
                 let Some(link) = n.box_link() else { continue };
-                flush(&mut pending, &mut out, ctx);
+                flush!();
                 let mut inner = blocks(&[Kid::El(n.unlinked())], ctx, depth + 1);
                 super::each_span(&mut inner, &mut |s| {
                     if s.link.is_none() {
@@ -281,42 +307,45 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
             // template gives, the one for Outlook and the one for the others).
             Kid::El(n) if n.rule().is_some() => {
                 let Some(line) = n.rule() else { continue };
-                flush(&mut pending, &mut out, ctx);
+                flush!();
                 if !out.last().is_some_and(|b| rule_of(b) == Some(line)) {
                     out.push(rule(line, n.width().or(Some(Width::Percent(100)))));
                 }
             }
             // Room with nothing in it, or a bar of colour.
             Kid::El(n) if n.spacer().is_some() => {
-                flush(&mut pending, &mut out, ctx);
+                flush!();
                 let cell =
                     Cell { background: n.background(), span: 1, padding: Some([0; 4]), height: n.spacer(), radius: n.radius(), ..Default::default() };
-                out.push(Block::Table(Table { rows: vec![vec![cell]], width: n.width(), align: n.table_align(), ..Default::default() }));
+                let bar = Table { rows: vec![vec![cell]], width: n.width(), ..Default::default() };
+                out.push(ctx.put(ctx.sits(n), bar));
             }
             // A table that only wraps what it holds: what it holds, at this depth.
             Kid::El(n) if n.tag == "table" && ctx.wrapped(n).is_some() => {
                 let Some(c) = ctx.wrapped(n) else { continue };
-                flush(&mut pending, &mut out, ctx);
+                flush!();
                 ctx.unwrapped += 1;
                 let inner = colored(ctx, n, |ctx| {
-                    justified_by(ctx, n.rows_justify(ctx.justify).first().copied(), |ctx| colored(ctx, c, |ctx| blocks(&c.kids, ctx, depth)))
+                    let (row, justify) = (n.rows_lined(ctx.lined, ctx.quirks).first().copied(), n.rows_justify(ctx.justify).first().copied());
+                    justified_by(ctx, justify, |ctx| ctx.in_row(row, |ctx| colored(ctx, c, |ctx| blocks(&c.kids, ctx, depth))))
                 });
                 ctx.unwrapped -= 1;
                 out.extend(inner);
             }
             Kid::El(n) if n.tag == "table" && depth < MAX_DEPTH => {
-                flush(&mut pending, &mut out, ctx);
+                flush!();
                 // Cells spanning rows (#544): what stands under one is found by counting those before
                 // it, so its empty cells and rows hold their places too.
                 let left = n.rows_left();
                 let spans = |c: &Node, left: usize| super::row_spans::rows_spanned(c.attr("rowspan"), left);
                 let spanning = n.rows().iter().zip(&left).any(|((_, row), left)| row.iter().any(|c| spans(c, *left) > 1));
-                let mut rows: Vec<Vec<Cell>> = colored(ctx, n, |ctx| {
+                let mut rows: Vec<Vec<Cell>> = colored_table(ctx, n, |ctx| {
                     n.rows()
                         .into_iter()
                         .zip(&left)
+                        .zip(n.rows_lined(ctx.lined, ctx.quirks))
                         .zip(n.rows_justify(ctx.justify))
-                        .map(|(((tr, row), left), justify)| {
+                        .map(|((((tr, row), left), row_lined), justify)| {
                             // A row's colour (`<tr bgcolor>`, a striped row's class) is its cells', as
                             // is where their content sits and how tall it is at least.
                             let row_bg = tr.background();
@@ -328,10 +357,15 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                     if ctx.cells > MAX_SHEET_CELLS {
                                         return Cell::default();
                                     }
-                                    let around = ctx.around_cell(n, c, alone);
-                                    let mut content = justified_by(ctx, Some(justify), |ctx| {
-                                        colored(ctx, c, |ctx| ctx.within(around, |ctx| blocks(&c.kids, ctx, depth + 1)))
+                                    // Its own, its row's, its group's, the table's.
+                                    let lined = c.lined(row_lined, ctx.quirks);
+                                    let around = ctx.around_cell(n, c, alone, lined);
+                                    let justify = justify && (c.tag != "th" || row_lined.by != By::Nothing);
+                                    let content = justified_by(ctx, Some(justify), |ctx| {
+                                        let inner = |ctx: &mut Ctx| ctx.within(around, |ctx| blocks(&c.kids, ctx, depth + 1));
+                                        ctx.in_row(Some(row_lined), |ctx| colored(ctx, c, inner))
                                     });
+                                    let (align, mut content) = settled(lined.words, content);
                                     // A heading cell's words: bold unless it says otherwise.
                                     if c.tag == "th" && c.style("font-weight").is_none_or(|w| w != "normal" && w != "400") {
                                         each_span(&mut content, &mut |s| s.bold = true);
@@ -341,8 +375,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                         blocks: content,
                                         background: c.background().or(row_bg),
                                         borders: c.cell_lines(tr, n),
-                                        // Its own, its row's, and a heading cell's middle.
-                                        align: c.cell_align(tr),
+                                        align,
                                         span: c.attr("colspan").and_then(|s| s.trim().parse::<u16>().ok()).unwrap_or(1).clamp(1, 50),
                                         rows: spans(c, *left),
                                         background_image: c.background_image(),
@@ -384,12 +417,13 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                 if n.collapses() {
                     super::collapse::share_lines(&mut rows);
                 }
-                out.push(Block::Table(Table {
+                // Where it says, else where the cell it's in puts its boxes (`<td align="right">`: a
+                // header's link stood at the left of its cell).
+                let at = ctx.sits(n);
+                let table = Table {
                     rows,
                     width: n.width(),
-                    // Where it says, else where the cell it's in puts its boxes (`<td
-                    // align="right">`: a header's link stood at the left of its cell).
-                    align: n.own_table_align().unwrap_or(ctx.around.boxes),
+                    align: at,
                     background: n.background(),
                     background_image: n.background_image(),
                     spacing: Some(n.cell_spacing()),
@@ -399,11 +433,12 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                     radius: n.radius(),
                     border: n.table_line(),
                     beside: [0, 0],
-                }));
+                };
+                out.push(ctx.put(at, table));
             }
             // A box with others placed over it: its content, and theirs on top.
             Kid::El(n) if depth < MAX_DEPTH && n.has_overlays() => {
-                flush(&mut pending, &mut out, ctx);
+                flush!();
                 let (placed, base): (Vec<&Kid>, Vec<&Kid>) = n.kids.iter().partition(|k| matches!(k, Kid::El(c) if c.placed()));
                 let base: Vec<Kid> = base.into_iter().map(copy).collect();
                 let overlays: Vec<Overlay> = colored(ctx, n, |ctx| {
@@ -417,6 +452,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                             // Its content: its children, or the element itself (a picture).
                             let content = colored(ctx, c, |ctx| {
                                 ctx.within(Around::default(), |ctx| {
+                                    ctx.lined = Lined::default();
                                     if c.kids.is_empty() { blocks(&[Kid::El(c.unplaced())], ctx, depth + 1) } else { blocks(&c.kids, ctx, depth + 1) }
                                 })
                             });
@@ -426,68 +462,61 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                         .collect()
                 });
                 ctx.cells += 1;
+                let align = ctx.lined_in(n).words;
                 let cell = Cell {
-                    blocks: colored(ctx, n, |ctx| ctx.within(Around::default(), |ctx| blocks(&base, ctx, depth + 1))),
+                    blocks: colored(ctx, n, |ctx| ctx.within(Around { align, ..Default::default() }, |ctx| blocks(&base, ctx, depth + 1))),
                     background: n.background(),
                     background_image: n.background_image(),
-                    align: n.align(),
+                    align,
                     span: 1,
                     overlays,
                     padding: n.padding(),
                     radius: n.radius(),
                     ..Default::default()
                 };
-                out.push(Block::Table(Table {
-                    rows: vec![vec![cell]],
-                    width: n.width(),
-                    align: n.table_align(),
-                    beside: n.side_margins(),
-                    ..Default::default()
-                }));
+                let banner = Table { rows: vec![vec![cell]], width: n.width(), beside: n.side_margins(), ..Default::default() };
+                out.push(ctx.put(ctx.sits(n), banner));
             }
             // A box with a picture behind it (a banner): one cell that carries it.
             Kid::El(n) if depth < MAX_DEPTH && !matches!(n.tag.as_str(), "img" | "td" | "th" | "tr") && n.background_image().is_some() => {
-                flush(&mut pending, &mut out, ctx);
+                flush!();
                 ctx.cells += 1;
                 // Its content is the box itself without the picture, so columns in it stay columns;
                 // else what it holds, so a box in it (its own colour, a VML banner's text) stays a box.
                 let content = if n.columns().is_some() { vec![Kid::El(n.without_background())] } else { n.kids.iter().map(copy).collect() };
+                let align = ctx.lined_in(n).words;
                 let cell = Cell {
-                    blocks: colored(ctx, n, |ctx| ctx.within(Around::default(), |ctx| blocks(&content, ctx, depth + 1))),
+                    blocks: colored(ctx, n, |ctx| ctx.within(Around { align, ..Default::default() }, |ctx| blocks(&content, ctx, depth + 1))),
                     background: n.background(),
                     background_image: n.background_image(),
-                    align: n.align(),
+                    align,
                     span: 1,
                     padding: n.padding(),
                     radius: n.radius(),
                     ..Default::default()
                 };
-                out.push(Block::Table(Table {
-                    rows: vec![vec![cell]],
-                    width: n.width(),
-                    align: n.table_align(),
-                    beside: n.side_margins(),
-                    ..Default::default()
-                }));
+                let banner = Table { rows: vec![vec![cell]], width: n.width(), beside: n.side_margins(), ..Default::default() };
+                out.push(ctx.put(ctx.sits(n), banner));
             }
             // A link drawn as a button (in wrappers that hold nothing else): a box of its own, as
             // wide as its words and room unless it sets a width, as tall as it says at least.
-            Kid::El(n) if depth < MAX_DEPTH && ctx.buttons < MAX_BUTTONS && n.only_button(0).is_some() => {
-                let Some((b, align)) = n.only_button(0) else { continue };
-                flush(&mut pending, &mut out, ctx);
+            Kid::El(n) if depth < MAX_DEPTH && ctx.buttons < MAX_BUTTONS && n.only_button(ctx.lined, ctx.quirks, 0).is_some() => {
+                let Some((b, Lined { words: align, .. })) = n.only_button(ctx.lined, ctx.quirks, 0) else { continue };
+                flush!();
                 let width = b.width();
                 let block = b.style("display").is_some_and(|d| d == "block");
                 let beside = b.side_margins();
                 let cell = button_cell(b, ctx, depth);
-                out.push(Block::Table(Table { rows: vec![vec![cell]], width, align, fit: width.is_none() && !block, beside, ..Default::default() }));
+                let button = Table { rows: vec![vec![cell]], width, fit: width.is_none() && !block, beside, ..Default::default() };
+                out.push(ctx.put(align, button));
             }
             // Boxes side by side with CSS: a table of one row per line of boxes.
             Kid::El(n) if depth < MAX_DEPTH && n.columns().is_some() => {
-                flush(&mut pending, &mut out, ctx);
+                flush!();
                 // As wide as what it holds, unless its boxes ask for the room there is.
-                let fitted = n.fitted(ctx.lines_up, ctx.size);
+                let fitted = n.fitted(ctx.lined.words, ctx.lined_in(n).words, ctx.size);
                 let beside = |i: usize, c: &Node| fitted.as_ref().map_or(c.side_margins(), |f| f.beside(i, c.side_margins()));
-                let rows: Vec<Vec<Cell>> = colored(ctx, n, |ctx| {
+                let columns = |ctx: &mut Ctx| {
                     n.columns()
                         .unwrap_or_default()
                         .into_iter()
@@ -506,17 +535,20 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                         };
                                     }
                                     // A box's own content (its children when it has them, else itself).
+                                    let align = ctx.lined_in(c).words;
                                     let content = if c.kids.is_empty() {
                                         vec![]
                                     } else {
-                                        colored(ctx, c, |ctx| ctx.within(Around::default(), |ctx| blocks(&c.kids, ctx, depth + 1)))
+                                        let around = Around { align, ..Default::default() };
+                                        colored(ctx, c, |ctx| ctx.within(around, |ctx| blocks(&c.kids, ctx, depth + 1)))
                                     };
+                                    let (align, content) = settled(align, content);
                                     Cell {
                                         blocks: if ctx.cells > MAX_SHEET_CELLS { Vec::new() } else { content },
                                         width: c.width(),
                                         borders: c.lines(),
                                         background: c.background(),
-                                        align: c.align(),
+                                        align,
                                         span: 1,
                                         rows: 1,
                                         background_image: c.background_image(),
@@ -534,17 +566,19 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                         })
                         .filter(|r| !r.is_empty())
                         .collect()
-                });
+                };
+                let rows: Vec<Vec<Cell>> = ctx.in_columns(n, |ctx| colored(ctx, n, columns));
                 if !rows.is_empty() {
-                    out.push(Block::Table(Table {
+                    let at = fitted.as_ref().map_or_else(|| ctx.sits(n), |f| f.align);
+                    let line = Table {
                         rows,
                         width: n.width(),
-                        align: fitted.as_ref().map_or_else(|| n.table_align(), |f| f.align),
                         fit: fitted.is_some(),
                         background: n.background(),
                         background_image: n.background_image(),
                         ..Default::default()
-                    }));
+                    };
+                    out.push(ctx.put(at, line));
                 }
             }
             // Pictures, or text, centred in a block of their own (a report's charts, a title
@@ -553,16 +587,18 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
             Kid::El(n)
                 if depth < MAX_DEPTH
                     && (matches!(n.tag.as_str(), "div" | "p" | "center") || n.is_title())
-                    && (n.tag == "center" || n.align() == Align::Center)
+                    && n.centres(ctx.lined, ctx.quirks)
+                    && !n.in_line()
                     && (n.has_picture(0) || n.has_text(0))
                     && (!n.has_block_inside(0) || n.holds_a_title()) =>
             {
-                flush(&mut pending, &mut out, ctx);
+                flush!();
                 ctx.cells += 1;
                 // A title stays one: itself, without what centres it, in the cell.
                 let title = n.is_title().then(|| [Kid::El(n.unaligned())]);
                 let kids = title.as_ref().map_or(n.kids.as_slice(), |t| t.as_slice());
-                let inner = colored(ctx, n, |ctx| ctx.within(Around::default(), |ctx| blocks(kids, ctx, depth + 1)));
+                let around = Around { align: Align::Center, ..Default::default() };
+                let inner = colored(ctx, n, |ctx| ctx.within(around, |ctx| blocks(kids, ctx, depth + 1)));
                 if !inner.is_empty() {
                     out.push(Block::Table(Table {
                         rows: vec![vec![Cell {
@@ -592,7 +628,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                     && n.radius().is_none()
                     && n.padding().is_none_or(|p| p == [0; 4]) =>
             {
-                flush(&mut pending, &mut out, ctx);
+                flush!();
                 ctx.unwrapped += 1;
                 let inner = colored(ctx, n, |ctx| blocks(&n.kids, ctx, depth));
                 ctx.unwrapped -= 1;
@@ -610,26 +646,26 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                         || n.has_table(0)
                         || n.kids.iter().any(|k| matches!(k, Kid::El(c) if c.rule().is_some()))) =>
             {
-                flush(&mut pending, &mut out, ctx);
+                flush!();
                 ctx.cells += 1;
                 let room = n.padding().unwrap_or_default();
                 let wide = match n.width() {
                     Some(Width::Px(w)) => Some(ctx.around.room.map_or(w, |r| r.min(w))),
                     _ => None,
                 };
+                let align = ctx.lined_in(n).words;
                 let around = Around {
                     room: wide.map(|w| w.saturating_sub(u32::from(room[1]).saturating_add(u32::from(room[3])))),
                     colour: n.background(),
-                    align: n.own_align().unwrap_or(ctx.around.align),
-                    boxes: n.boxes_align().unwrap_or(ctx.around.boxes),
+                    align,
                 };
-                let inner = colored(ctx, n, |ctx| ctx.within(around, |ctx| blocks(&n.kids, ctx, depth + 1)));
+                let inner = ctx.in_columns(n, |ctx| colored(ctx, n, |ctx| ctx.within(around, |ctx| blocks(&n.kids, ctx, depth + 1))));
                 if !inner.is_empty() {
-                    let align = if n.tag == "center" { Align::Center } else { n.table_align() };
-                    out.push(Block::Table(Table {
+                    let (words, inner) = settled(align, inner);
+                    let column = Table {
                         rows: vec![vec![Cell {
                             blocks: inner,
-                            align: n.align(),
+                            align: words,
                             background: n.background(),
                             span: 1,
                             padding: n.padding(),
@@ -638,20 +674,18 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                             ..Default::default()
                         }]],
                         width: n.width(),
-                        align,
-                        background: None,
-                        background_image: None,
                         // The room beside it, outside its line, as a box of no set width keeps.
                         beside: n.side_margins(),
                         ..Default::default()
-                    }));
+                    };
+                    out.push(ctx.put(ctx.sits(n), column));
                 }
             }
             // A box that draws something around what it holds (a card, a note, a round dot behind
             // a white check mark, issue #47): one cell that carries it. Only a box of a set width
             // kept its colour, and what was white on it couldn't be seen.
             Kid::El(n) if depth < MAX_DEPTH && n.draws_a_box(ctx.around.colour) && (n.has_text(0) || n.has_picture(0)) => {
-                flush(&mut pending, &mut out, ctx);
+                flush!();
                 ctx.cells += 1;
                 let room = n.padding().unwrap_or_default();
                 let beside = n.side_margins();
@@ -660,14 +694,14 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                     Some(Width::Percent(p)) => ctx.around.room.map(|r| r.saturating_mul(u32::from(p)) / 100),
                     None => ctx.around.room.map(|r| r.saturating_sub(u32::from(beside[0]).saturating_add(u32::from(beside[1])))),
                 };
-                let align = n.own_align().unwrap_or(ctx.around.align);
+                let align = ctx.lined_in(n).words;
                 let around = Around {
                     room: wide.map(|w| w.saturating_sub(u32::from(room[1]).saturating_add(u32::from(room[3])))),
                     colour: n.background(),
                     align,
-                    boxes: n.boxes_align().unwrap_or(ctx.around.boxes),
                 };
                 let inner = colored(ctx, n, |ctx| ctx.within(around, |ctx| blocks(&n.kids, ctx, depth + 1)));
+                let (align, inner) = settled(align, inner);
                 let cell = Cell {
                     blocks: inner,
                     align,
@@ -678,14 +712,39 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                     borders: n.lines(),
                     ..Default::default()
                 };
-                let fit = n.width().is_none() && n.style("display").is_some_and(|d| d == "inline-block");
-                out.push(Block::Table(Table { rows: vec![vec![cell]], width: n.width(), align: n.table_align(), fit, beside, ..Default::default() }));
+                let fit = n.width().is_none() && n.in_line();
+                let card = Table { rows: vec![vec![cell]], width: n.width(), fit, beside, ..Default::default() };
+                out.push(ctx.put(ctx.sits(n), card));
             }
-            // A wrapper around tables (`<div>`, `<center>`): its parts in turn.
-            Kid::El(n) if depth < MAX_DEPTH && n.has_table(0) => {
-                flush(&mut pending, &mut out, ctx);
-                let inner = colored(ctx, n, |ctx| blocks(&n.kids, ctx, depth));
-                if n.tag == "center" || n.align() == Align::Center {
+            // A box in a line of words that's more than they are: as wide as what it holds, where
+            // the line goes, what's in it lined up as it says.
+            Kid::El(n) if depth < MAX_DEPTH && ctx.stands_out(kids, i, n) => {
+                flush!();
+                ctx.cells += 1;
+                let align = ctx.lined_in(n).words;
+                let around = Around { align, colour: ctx.around.colour, ..Default::default() };
+                let inner = colored(ctx, n, |ctx| ctx.apart(n, |ctx| ctx.within(around, |ctx| blocks(&n.kids, ctx, depth + 1))));
+                let (align, inner) = settled(align, inner);
+                if !inner.is_empty() {
+                    let cell = Cell { blocks: inner, align, span: 1, padding: n.padding(), ..Default::default() };
+                    let fit = n.width().is_none();
+                    let line = Table { rows: vec![vec![cell]], width: n.width(), fit, beside: n.side_margins(), ..Default::default() };
+                    let at = ctx.lined.words;
+                    let line = ctx.put(at, line);
+                    // (In a cell that says so, it's seen to be moved: [`has_columns`].)
+                    out.push(if at == within { line } else { piece(at, line) });
+                }
+            }
+            // A wrapper around tables (`<div>`, `<center>`), or around a box that draws something:
+            // its parts in turn.
+            Kid::El(n) if depth < MAX_DEPTH && (n.has_table(0) || (n.comes_apart() && n.holds_a_box(ctx.around.colour, 0))) => {
+                flush!();
+                let centres = n.centres(ctx.lined, ctx.quirks);
+                let around = Around { align: if centres { Align::Center } else { within }, ..ctx.around };
+                let parts =
+                    |ctx: &mut Ctx| if matches!(n.tag.as_str(), "ul" | "ol") { marks::list(n, ctx, depth) } else { blocks(&n.kids, ctx, depth) };
+                let inner = colored(ctx, n, |ctx| ctx.apart(n, |ctx| ctx.within(around, parts)));
+                if centres {
                     // Centred: as a one-cell table that sits in the middle.
                     out.push(Block::Table(Table {
                         rows: vec![vec![Cell { blocks: inner, align: Align::Center, span: 1, ..Default::default() }]],
@@ -699,19 +758,41 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                     out.extend(inner);
                 }
             }
-            // A table past what's laid out: read as blocks, one cell after another. A text table
-            // here, of box-drawing lines in a monospace font, is no part of a layout.
-            Kid::El(n) if n.tag == "table" || n.has_table(0) => write_flat(k, &mut pending, ctx),
             k => {
+                let place = match k {
+                    Kid::Text(t) if t.chars().all(unseen) => Place::Wordless,
+                    Kid::Text(_) => Place::All(ctx.lined.words),
+                    Kid::El(n) => n.place(kids, i, ctx.lined, ctx.quirks, 0),
+                };
+                match (place, k) {
+                    (Place::Apart, Kid::El(n)) => {
+                        flush!();
+                        out.extend(colored(ctx, n, |ctx| ctx.apart(n, |ctx| blocks(&n.kids, ctx, depth))));
+                        continue;
+                    }
+                    (Place::All(to), _) if to != at => {
+                        if !pending.trim().is_empty() {
+                            let text = read(&mut pending, at, ctx);
+                            out.part(text);
+                        }
+                        at = to;
+                    }
+                    _ => {}
+                }
                 if matches!(k, Kid::El(n) if parted(n, &pending)) {
                     pending.push_str("<br>");
                 }
-                write_shown(k, &mut pending, ctx);
+                match k {
+                    // A table past what's laid out: read as blocks, one cell after another. A text
+                    // table here, of box-drawing lines in a monospace font, is no part of a layout.
+                    Kid::El(n) if n.tag == "table" || n.has_table(0) => write_flat(k, &mut pending, ctx),
+                    _ => write_shown(k, &mut pending, ctx),
+                }
             }
         }
     }
     out.at = kids.len();
-    flush(&mut pending, &mut out, ctx);
+    flush!();
     out.blocks
 }
 
@@ -724,12 +805,14 @@ fn button_cell(b: &Node, ctx: &mut Ctx, depth: usize) -> Cell {
     // already ([`inline_css`]), and read again for each of a newsletter's buttons they made it
     // a third slower to read.
     let sheets = std::mem::take(&mut ctx.css);
-    let words = colored(ctx, b, |ctx| blocks(&[Kid::El(link)], ctx, depth + 1));
+    let align = ctx.lined_in(b).words;
+    let around = Around { align, ..Default::default() };
+    let words = colored(ctx, b, |ctx| ctx.within(around, |ctx| blocks(&[Kid::El(link)], ctx, depth + 1)));
     ctx.css = sheets;
     Cell {
         blocks: words,
         background: b.background(),
-        align: b.align(),
+        align,
         span: 1,
         padding: Some(b.padding().unwrap_or_default()),
         valign: VAlign::Middle,

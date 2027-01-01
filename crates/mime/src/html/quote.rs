@@ -147,6 +147,7 @@ pub fn quote_html(html: &str, given: &[(String, String)], trackers: &[String]) -
         None => html,
     };
     let code = harmless_code(&layout::inline_css(html), &QUOTE_DROPPED);
+    let code = if layout::quirks(html) { code } else { tables_go_on(code) };
     let lower = code.to_ascii_lowercase();
     let mut out = String::with_capacity(code.len());
     let (mut last, mut from) = (0, 0);
@@ -181,6 +182,42 @@ pub fn quote_html(html: &str, given: &[(String, String)], trackers: &[String]) -
         behind.entry(src.as_str()).or_insert_with(|| own.replace(['"', '\'', '<', '>', '(', ')'], ""));
     }
     if behind.is_empty() { out } else { pictures_behind(&out, &behind) }
+}
+
+/// `html`, quoted without its page's doctype, with each table in it saying that its words line up as
+/// those around it: in a page with a doctype they do by themselves, in the reply they'd start at
+/// the left.
+fn tables_go_on(html: String) -> String {
+    let lower = html.to_ascii_lowercase();
+    if !lower.contains("text-align") {
+        return html;
+    }
+    const GOES_ON: &str = "text-align:inherit";
+    let mut out = String::with_capacity(html.len() + html.len() / 16);
+    let (mut last, mut from) = (0, 0);
+    while let Some(i) = lower.get(from..).and_then(|r| r.find("<table")) {
+        let name = from + i + "<table".len();
+        let Some(end) = crate::html::tag_end(lower.as_bytes(), name) else { break };
+        from = end;
+        let tag = lower.get(name - "table".len()..end).unwrap_or("");
+        if !lower.as_bytes().get(name).is_some_and(|b| b.is_ascii_whitespace() || matches!(b, b'>' | b'/')) {
+            continue;
+        }
+        let at = match tag_attr(tag, "style") {
+            Some(style) if style.contains("text-align") => continue,
+            // (Where its value starts, in the tag it's a part of.)
+            Some(style) if !style.is_empty() => (style.as_ptr() as usize).checked_sub(tag.as_ptr() as usize).map(|at| at + name - "table".len()),
+            _ => None,
+        };
+        out.push_str(html.get(last..at.unwrap_or(name)).unwrap_or(""));
+        match at {
+            Some(_) => out.push_str(&format!("{GOES_ON};")),
+            None => out.push_str(&format!(" style=\"{GOES_ON}\"")),
+        }
+        last = at.unwrap_or(name);
+    }
+    out.push_str(html.get(last..).unwrap_or(""));
+    out
 }
 
 /// `html` with each picture behind a box (`background="…"` or `'…'`, `url(…)`, `url('…')` or

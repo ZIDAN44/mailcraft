@@ -12,6 +12,7 @@ use crate::layout::{self, Block, Table};
 use crate::rich::{self, Styles};
 
 mod editing;
+mod joined;
 pub use editing::{COLUMNS_MAX, ROWS_MAX, TableCells, TableChange, kept_table};
 
 /// The text a table with nothing written in it stands as: a no-break space.
@@ -100,14 +101,9 @@ fn table_of(mut t: Table) -> Result<PastedTable, String> {
         return Err(text);
     }
     no_pictures_behind(&mut t);
+    let (t, texts) = joined::joined(t);
     let block = [Block::Table(t)];
-    let texts: Vec<String> = layout::text_blocks(&block)
-        .into_iter()
-        .map(|(lines, align)| {
-            let (text, styles) = layout::cell_text(lines, align);
-            rich::to_html(&text, &styles)
-        })
-        .collect();
+    let texts: Vec<String> = texts.iter().map(|(text, styles)| rich::to_html(text, styles)).collect();
     let code = layout::table_html(&block, &mut |n| texts.get(n).cloned().unwrap_or_default());
     if code.len() > TABLE_CODE_MAX {
         return Err(text);

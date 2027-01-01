@@ -53,7 +53,8 @@ fn what_says_otherwise_inside_is_not_justified() {
     for inside in ["<p style=\"text-align:left\">Words</p>", "<p align=\"right\">Words</p>", "<center>Words</center>"] {
         assert_eq!(shown(&format!("<div {J}>{inside}<p>More</p></div>")).first().map(String::as_str), Some("Words"), "{inside}");
     }
-    assert_eq!(shown(&format!("<table {J} width=\"300\"><tr><th>Name</th><td>Words</td></tr></table>")), ["Name", "=Words"]);
+    assert_eq!(shown(&format!("<table {J} width=\"300\"><tr><th>Name</th><td>Words</td></tr></table>")), ["=Name", "=Words"]);
+    assert_eq!(shown(&format!("<div {J}><table width=\"300\"><tr><th>Name</th><td>Words</td></tr></table></div>")), ["Name", "=Words"]);
     // A group of rows says so for its own, and a part of a line doesn't for it.
     assert_eq!(shown(&format!("<table {J} width=\"300\"><tbody style=\"text-align:left\"><tr><td>Words</td></tr></tbody></table>")), ["Words"]);
     assert_eq!(shown("<p><span style=\"text-align:justify\">Words</span></p>"), ["Words"]);
@@ -81,13 +82,16 @@ fn a_cell_that_inherits_lines_up_as_its_row() {
         let own = if align == "center" { Align::Center } else { Align::Left };
         assert_eq!(t.rows[0].iter().map(|c| c.align).collect::<Vec<_>>(), [Align::Right, own], "{align}");
     }
-    // Where its row doesn't say, its attribute still does, before a heading cell's middle.
-    let b = html_layout(
-        r#"<table width="300" style="text-align:center"><tr><td align="center" style="text-align:inherit">a</td>
-        <th align="left" style="text-align:inherit">b</th><th style="text-align:inherit">c</th><th>d</th></tr></table>"#,
-    );
-    let [Block::Table(t)] = b.as_slice() else { panic!("{b:?}") };
-    assert_eq!(t.rows[0].iter().map(|c| c.align).collect::<Vec<_>>(), [Align::Center, Align::Left, Align::Center, Align::Center]);
+    // Where neither its row nor the table says, it starts at the left, a heading cell's too (as a
+    // browser has it: its attribute doesn't count beside its style).
+    for (table, by) in [("", Align::Left), (" style=\"text-align:center\"", Align::Center)] {
+        let laid = html_layout(&format!(
+            r#"<table width="300"{table}><tr><td align="center" style="text-align:inherit">a</td>
+            <th align="left" style="text-align:inherit">b</th><th style="text-align:inherit">c</th><th>d</th></tr></table>"#
+        ));
+        let [Block::Table(t)] = laid.as_slice() else { panic!("{laid:?}") };
+        assert_eq!(t.rows[0].iter().map(|c| c.align).collect::<Vec<_>>(), [by, by, by, Align::Center]);
+    }
 }
 
 /// Found in review: each justified paragraph was made a box of its own, and the empty lines

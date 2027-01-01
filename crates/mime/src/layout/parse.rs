@@ -37,6 +37,8 @@ struct Sink {
     nesting: Nesting,
     /// More elements than are read ([`MAX_NODES`]), or nested deeper ([`MAX_OPEN`]).
     capped: Cell<bool>,
+    /// The page is one read as old ones were ([`blocks::lined::quirks`]).
+    quirks: bool,
     /// Once capped, the rest isn't read: the tree isn't used ([`parse_as`]).
     stop: bool,
 }
@@ -74,6 +76,37 @@ impl Sink {
             self.close_to(stack, i);
         } else if ended {
             self.nesting.not_ended(stack, found);
+        }
+    }
+
+    /// Whether `tag` ends a hidden paragraph in `stack`, as a browser reads it (an old page's table
+    /// stays in it).
+    fn ends_hidden(&self, stack: &[Node], tag: &str) -> bool {
+        block_tag(tag)
+            && (tag != "table" || !self.quirks)
+            && stack.iter().rev().take_while(|n| !matches!(n.tag.as_str(), "td" | "th" | "table")).any(|n| n.tag == "p" && n.hidden())
+    }
+
+    /// Ends the paragraph that's open, up to what `stop` names: what was open in it that says how
+    /// words look goes on after it, as a browser has it.
+    fn end_paragraph(&self, stack: &mut Vec<Node>, stop: &[&str]) {
+        /// Each kept at most so many times, and so many in all.
+        const SAME: usize = 3;
+        const MOST: usize = 8;
+        let goes_on =
+            |tag: &str| matches!(tag, "a" | "b" | "big" | "code" | "em" | "font" | "i" | "nobr" | "s" | "small" | "strike" | "strong" | "tt" | "u");
+        let last = |tags: &[&str]| stack.iter().rposition(|n| tags.contains(&n.tag.as_str()));
+        let Some(p) = last(&["p"]).filter(|p| last(stop).is_none_or(|s| s < *p)) else { return };
+        let mut on: Vec<Node> = Vec::new();
+        for n in stack.iter().skip(p).rev().filter(|n| goes_on(&n.tag) && !n.hidden()) {
+            if on.len() < MOST && on.iter().filter(|o| o.tag == n.tag && o.attrs == n.attrs).count() < SAME {
+                on.push(Node { tag: n.tag.clone(), attrs: n.attrs.clone(), crossed: true, ..Default::default() });
+            }
+        }
+        self.close(stack, &["p"], stop, false);
+        if stack.len().saturating_add(on.len()) < MAX_OPEN {
+            self.nodes.set(self.nodes.get().saturating_add(on.len()));
+            stack.extend(on.into_iter().rev());
         }
     }
 
@@ -164,7 +197,10 @@ impl TokenSink for Sink {
                             "td" | "th" => self.close(&mut stack, &["td", "th"], &["tr", "table"], false),
                             "tr" => self.close(&mut stack, &["tr"], &["table"], false),
                             "tbody" | "thead" | "tfoot" => self.close(&mut stack, &["tbody", "thead", "tfoot"], &["table"], false),
-                            "p" | "li" => self.close(&mut stack, &[name.as_str()], &["td", "th", "table", "ul", "ol", "div"], false),
+                            "p" => self.end_paragraph(&mut stack, &["td", "th", "table", "ul", "ol", "div"]),
+                            "li" => self.close(&mut stack, &["li"], &["td", "th", "table", "ul", "ol", "div"], false),
+                            // (A box ends a paragraph: one that hides what's in it hid the box too.)
+                            _ if self.ends_hidden(&stack, &name) => self.end_paragraph(&mut stack, &["td", "th", "table"]),
                             _ => {}
                         }
                         let crossed = self.nesting.starts(&mut stack, &name, tag.self_closing);
@@ -241,6 +277,11 @@ impl TokenSink for Sink {
                         let stop: &[&str] = match name.as_str() {
                             "td" | "th" | "tr" | "tbody" | "thead" | "tfoot" => &["table"],
                             "table" => &[],
+                            // (Across a box it ends nothing: one that hides what's in it, outside,
+                            // was ended by the end of another inside.)
+                            "span" | "sup" | "sub" | "ins" | "del" | "cite" | "q" | "label" | "abbr" | "mark" | "kbd" | "samp" | "var" => {
+                                &["td", "th", "table", "div", "p", "li", "ul", "ol", "blockquote", "center"]
+                            }
                             _ => &["td", "th", "table"],
                         };
                         self.close(&mut stack, &[name.as_str()], stop, true);
@@ -295,6 +336,7 @@ fn build(html: &str, marks: bool, stop: bool) -> (Tree, bool) {
         reshaped: Cell::new(false),
         nesting: Nesting::default(),
         capped: Cell::new(false),
+        quirks: blocks::lined::quirks(html),
         stop,
     };
     let tok = Tokenizer::new(sink, TokenizerOpts::default());

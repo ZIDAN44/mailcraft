@@ -524,7 +524,7 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 
 - **Impact:** Boxes side by side in a message are as wide as their words, as in a browser, but
   still share the whole row when the row has a width or a colour of its own, spreads its boxes
-  (`justify-content: space-between`), floats one to the right, or is a flex row in centred words.
+  (`justify-content: space-between`), or floats one to the right.
 - **Workaround:** None: everything in them can be read, only wider than in a browser.
 - **Cause:** A row is laid out as one table, as wide as its colour and its width: boxes narrower
   than it need the room left over kept beside, between or after them
