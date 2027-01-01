@@ -135,6 +135,7 @@ on GitHub.
 - An invitation a calendar service sends (Google Calendar's, say) to an Exchange address is answered from its message, where the buttons were missing or said it was sent to someone else; one answered before Exchange has put the meeting in your calendar is answered as soon as it has, and its card says so meanwhile (#385).
 - On an on-premises Exchange account, a task marked not done again here has Outlook's own marks of a finished task taken off too, which left it struck through in Outlook (#161). One already left so needs ticking and unticking once. Not yet checked with Outlook on Windows.
 - A meeting with long notes keeps **Close**, its title and time in sight in its window: the notes scroll, and the guests beside them on their own (#516).
+- Long calendar names fit the side pane without widening it when you switch between Calendar and Mail (#602).
 - A table pasted from Word or Excel with no widths of its own stays a table in a narrower reading pane, its headings wrapped, as in a browser: each row went one cell under another (#389).
 - Your own address among a meeting's guests no longer has a row of its own in the **Scheduling Assistant** saying **Asking their server…** for good: you have yours, **You** (#523).
 - In the light theme, white words on the title bar's tabs and on buttons in the app's colour are drawn as full as the dark words elsewhere: there they came out thin and grey, and Chinese characters' fine strokes looked broken (#512).

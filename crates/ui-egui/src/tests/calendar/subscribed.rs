@@ -37,6 +37,89 @@ fn with_holidays(name: &str) -> (MailApp, egui::Context, egui::Pos2, f32) {
     (a, ctx, at(&drawn, "Holidays"), pane)
 }
 
+/// Issue #602: a long calendar name used to widen the pane shared by Calendar and Mail.
+#[test]
+fn a_long_calendar_name_keeps_the_folder_pane_resizable() {
+    let (mut a, _) = app("long-calendar-name");
+    let ctx = egui::Context::default();
+    a.session.prefs.animations = false;
+    a.ui.pane_sizes.folders = Some(230.0);
+    let name = "long-calendar-address-without-spaces@calendar.example";
+    a.answer("calendar.subscribe", json!({"url": "https://calendar.example/long.ics", "name": name})).unwrap();
+    let folder_pane = |a: &MailApp| a.ui.panes.iter().find(|(p, _)| *p == crate::Pane::Folders).expect("the folder pane was drawn").1;
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let mail = folder_pane(&a);
+    a.run("view.calendar", json!({}));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let calendar = folder_pane(&a);
+    assert!((calendar.width() - mail.width()).abs() <= 1.0, "Calendar widened the pane from {mail:?} to {calendar:?}");
+
+    let edge = egui::pos2(calendar.right(), calendar.center().y);
+    let press = |pos, pressed| Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    frame(&ctx, &mut a, vec![Event::PointerMoved(edge)]);
+    frame(&ctx, &mut a, vec![press(edge, true)]);
+    let narrower = edge - egui::vec2(30.0, 0.0);
+    frame(&ctx, &mut a, vec![Event::PointerMoved(edge.lerp(narrower, 0.5))]);
+    frame(&ctx, &mut a, vec![Event::PointerMoved(narrower)]);
+    frame(&ctx, &mut a, vec![press(narrower, false)]);
+    let drawn = texts(&ctx, &mut a, vec![]);
+    let resized = folder_pane(&a);
+    assert!((resized.width() - calendar.width() + 30.0).abs() <= 2.0, "resized from {calendar:?} to {resized:?}");
+    let label = drawn.iter().find(|d| d.text == name && d.seen()).unwrap();
+    let badge = drawn.iter().find(|d| d.text == "read-only" && d.seen()).unwrap();
+    assert!(label.rect.right() <= badge.rect.left() && badge.rect.right() <= resized.right(), "{label:?}, {badge:?}, {resized:?}");
+
+    a.run("view.mail", json!({}));
+    frame(&ctx, &mut a, vec![]);
+    assert!((folder_pane(&a).width() - resized.width()).abs() <= 1.0, "Mail kept the resized width");
+}
+
+/// As #602, of everything in the side panes named by people or servers: no name, however long,
+/// widens the pane, in any module or direction.
+#[test]
+fn no_long_name_widens_the_side_pane() {
+    use mailcraft_engine::model::pim::{BookInfo, CalendarInfo, DavSync, TaskList};
+    let long = "a-very-long-name-without-any-spaces-in-it-at-all-that-goes-on-and-on";
+    let spaced = "A very long name with its spaces that goes on and on for longer than the pane is wide";
+    for lang in ["en", "de", "he"].into_iter().filter_map(crate::i18n::Lang::from_code) {
+        let (mut a, _) = app(&format!("long-names-{}", lang.code()));
+        a.ui.language = lang.code().into();
+        crate::i18n::set_current(lang);
+        let ctx = egui::Context::default();
+        a.session.prefs.animations = false;
+        a.ui.pane_sizes.folders = Some(230.0);
+        a.run("account.add", json!({"email": format!("{long}@example.org"), "username": "zoe", "password": "pw", "dav": "https://dav.example.org/"}));
+        let id = a.session.accounts.iter().find(|x| x.config.is_calendar_only()).map(|x| x.config.id.clone()).expect("the account");
+        let lists = [long, spaced].map(|n| TaskList {
+            id: format!("https://dav.example.org/{}/", n.len()),
+            name: n.into(),
+            tasks_only: true,
+            ..Default::default()
+        });
+        let sync = DavSync { task_lists: Some(lists.to_vec()), checked: a.session.clock.now, ..Default::default() };
+        a.session.apply(mailcraft_engine::model::Event::DavSynced { account: id.clone(), sync: Box::new(sync) });
+        for (n, name) in [long, spaced].into_iter().enumerate() {
+            a.answer("calendar.subscribe", json!({"url": format!("https://calendar.example/{n}.ics"), "name": name})).unwrap();
+            let pim = a.session.pim.get_mut(&id).unwrap();
+            pim.calendars.push(CalendarInfo { id: format!("https://dav.example.org/c{n}/"), name: name.into(), ..Default::default() });
+            pim.books.push(BookInfo { id: format!("https://dav.example.org/b{n}/"), name: name.into(), ..BookInfo::local() });
+        }
+        for view in ["view.calendar", "view.people", "view.tasks", "view.notes", "view.mail"] {
+            a.run(view, json!({}));
+            for _ in 0..4 {
+                frame(&ctx, &mut a, vec![]);
+            }
+            let pane = a.ui.panes.iter().find(|(p, _)| *p == crate::Pane::Folders).expect("the folder pane").1;
+            assert!((pane.width() - 230.0).abs() <= 1.0, "{} {view}: {pane:?}", lang.code());
+        }
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
 /// Issue #119: a subscribed calendar couldn't be removed. Remove is on its
 /// right-click menu, but its name, a text that could be selected, took the right-click, and the
 /// row was only as wide as its name and tag: the menu opened from nowhere one would click. It
