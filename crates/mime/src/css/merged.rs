@@ -34,7 +34,7 @@ impl Together {
         let of = |important: bool| {
             let mut style = Style::default();
             style.set(rules.iter().flat_map(|r| r.decls.iter()).filter(move |d| d.important == important));
-            style.set.into_iter().map(|(p, v)| Decl { prop: p.to_string(), value: v.to_string(), important }).collect()
+            style.set.into_iter().flatten().map(|(p, v)| Decl { prop: p.to_string(), value: v.to_string(), important }).collect()
         };
         Together { plain: of(false), important: of(true) }
     }
@@ -107,24 +107,23 @@ fn needed<'r>(rules: &[&'r Rule]) -> Vec<&'r Rule> {
     all.filter(|(i, r)| last.get(&r.decls.as_ptr()) == Some(i) || had.insert(r.decls.as_ptr())).map(|(_, r)| *r).collect()
 }
 
-/// A style as it's put together: each property where it was first set, with what it was set to
-/// last.
+/// A style as it's put together: each property where it was last set, as what sets several at
+/// once (`margin`) counts over those before it alone (a sheet's `margin-bottom` kept the place of
+/// one after the element's own `margin: 0`, which then took its room away).
 #[derive(Default)]
 struct Style<'d> {
     at: HashMap<&'d str, usize>,
-    set: Vec<(&'d str, &'d str)>,
+    /// `None` where one set again later was.
+    set: Vec<Option<(&'d str, &'d str)>>,
 }
 
 impl<'d> Style<'d> {
     fn set(&mut self, decls: impl Iterator<Item = &'d Decl>) {
         for d in decls {
-            match self.at.get(d.prop.as_str()).and_then(|i| self.set.get_mut(*i)) {
-                Some(had) => had.1 = &d.value,
-                None => {
-                    self.at.insert(&d.prop, self.set.len());
-                    self.set.push((&d.prop, &d.value));
-                }
+            if let Some(had) = self.at.insert(&d.prop, self.set.len()).and_then(|i| self.set.get_mut(i)) {
+                *had = None;
             }
+            self.set.push(Some((&d.prop, &d.value)));
         }
     }
 }
@@ -214,7 +213,7 @@ impl Sheet {
         style.set(own.iter().filter(|d| !d.important));
         style.set(of(true));
         style.set(own.iter().filter(|d| d.important));
-        let written: Arc<str> = style.set.iter().map(|(k, v)| format!("{k}: {}", closed(v))).collect::<Vec<_>>().join("; ").into();
+        let written: Arc<str> = style.set.iter().flatten().map(|(k, v)| format!("{k}: {}", closed(v))).collect::<Vec<_>>().join("; ").into();
         if !self.work.take(work::written(&written)) {
             return None;
         }
@@ -239,6 +238,20 @@ mod tests {
         let cell = [El { tag: "td".into(), classes: vec!["xl65".into()], ..El::default() }];
         let coloured = (0..20_000).filter(|_| sheet.written(&cell, &[], "border-left:none").is_some_and(|s| s.contains("color: red")));
         assert_eq!(coloured.count(), 20_000);
+    }
+
+    /// A property set again is where it was set last, as `margin` and `margin-bottom` count by
+    /// which comes after: a sheet's rule for one took away the room an element gave itself.
+    #[test]
+    fn a_property_counts_where_its_last_set() {
+        let p = [El { tag: "p".into(), ..El::default() }];
+        for (sheet, own, written) in [
+            ("p{margin-bottom:1rem;color:red}", "margin:0;margin-bottom:16px", "color: red; margin: 0; margin-bottom: 16px"),
+            ("p{padding-top:1px}p{padding:0}p{padding-top:9px}", "", "padding: 0; padding-top: 9px"),
+            ("p{margin:0 !important}", "margin-bottom:16px", "margin-bottom: 16px; margin: 0"),
+        ] {
+            assert_eq!(Sheet::parse(sheet).written(&p, &[], own).as_deref(), Some(written), "{sheet} {own}");
+        }
     }
 
     /// Found in review: once a message's styles had taken all the time there is, what a rule hides
