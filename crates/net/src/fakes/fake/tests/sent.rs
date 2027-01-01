@@ -4,7 +4,7 @@
 use super::*;
 
 /// An account on `st`, started and online, with an SMTP server that takes one message.
-fn online(st: &Arc<Mutex<State>>, name: &str) -> (crate::worker::Pool, Store, std::thread::JoinHandle<String>) {
+pub(super) fn online(st: &Arc<Mutex<State>>, name: &str) -> (crate::worker::Pool, Store, std::thread::JoinHandle<String>) {
     let imap_port = serve_tcp(st);
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let smtp_port = listener.local_addr().unwrap().port();
@@ -19,7 +19,7 @@ fn online(st: &Arc<Mutex<State>>, name: &str) -> (crate::worker::Pool, Store, st
 }
 
 /// Send one message, as the engine does when the account knows no Sent folder.
-fn send(pool: &mut crate::worker::Pool) {
+pub(super) fn send(pool: &mut crate::worker::Pool) {
     pool.submit(Job::Send {
         account: "a1".into(),
         id: 1,
@@ -32,7 +32,7 @@ fn send(pool: &mut crate::worker::Pool) {
 }
 
 /// The copy in `folder` on the server, marked read, waited for.
-fn copy_in(st: &Arc<Mutex<State>>, folder: &str) {
+pub(super) fn copy_in(st: &Arc<Mutex<State>>, folder: &str) {
     eventually(&format!("a copy in {folder}"), || st.lock().unwrap().mailbox(folder).is_some_and(|b| !b.msgs.is_empty()));
     let mut s = st.lock().unwrap();
     let m = s.mailbox(folder).and_then(|b| b.msgs.first()).unwrap();
@@ -485,7 +485,7 @@ fn a_copy_that_cant_be_kept_is_said_by_its_own_event() {
         }
         _ => false,
     });
-    assert!(said.contains("no copy was saved"), "{said}");
+    assert!(said.contains("no Sent Items folder") && said.contains("kept on this computer"), "{said}");
     assert_eq!(st.lock().unwrap().boxes.len(), 1, "nothing made");
     pool.submit(Job::Remove { account: "a1".into() });
 }

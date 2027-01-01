@@ -812,6 +812,8 @@ fn closing_counts_whats_lost_and_a_missing_password_is_asked_for() {
     s.outbox.push((a.clone(), mailcraft_store::OutboxItem { id: 3, ..Default::default() }));
     s.outbox.push(("sample".into(), mailcraft_store::OutboxItem { id: 4, ..Default::default() }));
     assert_eq!(s.lost_on_close(), (1, 1), "only the online-only account's");
+    store.sent_copy_add(&a, &mailcraft_store::SentCopy { id: 5, ..Default::default() }, b"mail").unwrap();
+    assert_eq!(s.lost_on_close(), (1, 2), "a sent message's copy not in Sent Items yet (issue #617)");
     s.run("account.onlineOnly", &json!({"account": a, "on": false})).unwrap();
     assert_eq!(s.lost_on_close(), (0, 0), "kept on this computer: nothing lost");
 

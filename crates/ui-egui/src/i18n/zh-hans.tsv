@@ -2004,6 +2004,7 @@ count	occurrences	次
 	Nothing here matches the search.	这里没有与搜索匹配的内容。
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	附件和链接来自这台电脑上的邮件：其中 {n} 封邮件尚未下载。
 	Only the newest of the mail with them is shown.	仅显示与此人的最新邮件。
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	暂时无法读取“{folders}”中的邮件。请稍后重新打开。
 	In their signature	签名中的信息
 	Add to their contact…	添加到其联系人…
 	Open the newest	打开最新的
@@ -2077,7 +2078,6 @@ count	occurrences	次
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	窗口中的一切变大或变小。Ctrl 加 + 或 − 也可以更改，Ctrl+0 恢复原样。
 	Text size: {percent}%	文字大小：{percent}%
 	{percent}%	{percent}%
-	A table, as it will be sent. Backspace after it takes it out.	表格，按发送时的样子显示。在它后面按 Backspace 可将其删除。
 	Attach messages	附加邮件
 	Attach 1 message	附加 1 封邮件
 	Attach {n} messages	附加 {n} 封邮件
@@ -3196,3 +3196,21 @@ count	occurrences	次
 	1 overdue	1 个已逾期
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	已导入 {n} 条规则；1 条因其帐户不在此计算机上而关闭
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	已导入类别：新增 {n} 个，更改 {changed} 个，略过 1 个（其关键字在此处属于另一个类别）
+	Unread in the folders inside it: {n}	其中文件夹的未读邮件：{n} 封
+	All Deleted Items	所有已删除邮件
+	All Junk Email	所有垃圾邮件
+	Show All Deleted Items in Favorites	在收藏夹中显示所有已删除邮件
+	Show All Junk Email in Favorites	在收藏夹中显示所有垃圾邮件
+	Show lines between messages	在邮件之间显示分隔线
+	Table	表格
+	Insert table	插入表格
+	Table of {columns} × {rows}	{columns} × {rows} 表格
+	Row {row}, column {column}	第 {row} 行，第 {column} 列
+	Insert row above	在上方插入行
+	Insert row below	在下方插入行
+	Insert column to the left	在左侧插入列
+	Insert column to the right	在右侧插入列
+	Delete row	删除行
+	Delete column	删除列
+	Delete table	删除表格
+	The table can't be made any bigger	表格无法再增大

@@ -101,22 +101,22 @@ fn everything_with_someone_from_their_mail() {
     assert!(!a.cut_short);
 
     // Narrowed: the mail as a search does, the rest by words.
-    let r = a.refined("from:pat");
+    let r = a.refined("from:pat", &s.person_query("from:pat"));
     assert_eq!(r.message_count(), 1);
     assert_eq!(r.threads[0].messages[0].subject, "The cut");
-    let r = a.refined("portfolio");
+    let r = a.refined("portfolio", &s.person_query("portfolio"));
     assert_eq!(r.links.len(), 1);
     assert!(r.files.is_empty() && r.people.is_empty());
     assert_eq!(r.message_count(), 1, "the message the link is in");
-    assert_eq!(a.refined("  ").message_count(), 2, "an empty search narrows nothing");
+    assert_eq!(a.refined("  ", &s.person_query("  ")).message_count(), 2, "an empty search narrows nothing");
     // A word of a message's text its summary doesn't have: found in the text read; a file's name.
-    let r = a.refined("second");
+    let r = a.refined("second", &s.person_query("second"));
     assert_eq!((r.message_count(), r.threads[0].messages[0].subject.as_str()), (1, "The cut"));
-    assert_eq!(a.refined("notes").message_count(), 1, "by its file's name");
-    assert_eq!(a.refined("attachment:notes").message_count(), 1);
-    assert_eq!(a.refined("attachment:second").message_count(), 0, "a word of the text isn't a file's name");
-    assert_eq!(a.refined("-attachment:second").message_count(), 2);
-    assert_eq!(a.refined("nowhere-word").message_count(), 0);
+    assert_eq!(a.refined("notes", &s.person_query("notes")).message_count(), 1, "by its file's name");
+    assert_eq!(a.refined("attachment:notes", &s.person_query("attachment:notes")).message_count(), 1);
+    assert_eq!(a.refined("attachment:second", &s.person_query("attachment:second")).message_count(), 0, "a word of the text isn't a file's name");
+    assert_eq!(a.refined("-attachment:second", &s.person_query("-attachment:second")).message_count(), 2);
+    assert_eq!(a.refined("nowhere-word", &s.person_query("nowhere-word")).message_count(), 0);
 
     // Someone with no mail, and no address at all.
     let none = s.person_activity("nobody@nowhere.example");
@@ -142,12 +142,13 @@ fn everything_with_someone_by_its_files_and_those_forwarded() {
     );
     s.store.as_ref().unwrap().write_body(&key, raw.as_bytes()).unwrap();
     let a = s.person_activity("pat@far.example");
-    assert_eq!(a.refined("attachment:invoice").message_count(), 1, "in the message forwarded");
-    assert_eq!(a.refined("attachment:logo").message_count(), 0, "shown in the text");
+    assert_eq!(a.refined("attachment:invoice", &s.person_query("attachment:invoice")).message_count(), 1, "in the message forwarded");
+    assert_eq!(a.refined("attachment:logo", &s.person_query("attachment:logo")).message_count(), 0, "shown in the text");
     let names: Vec<&str> = a.files.iter().map(|f| f.name.as_str()).collect();
     assert_eq!((names.len(), names[0]), (3, "plan.pdf"), "{names:?}");
     for name in names {
-        let r = a.refined(&format!("attachment:\"{name}\""));
+        let query = format!("attachment:\"{name}\"");
+        let r = a.refined(&query, &s.person_query(&query));
         assert_eq!((r.message_count(), r.files.len()), (1, 1), "{name}");
     }
 }
@@ -171,9 +172,12 @@ fn everything_with_someone_knows_what_a_message_hasnt() {
     ] {
         s.store.as_ref().unwrap().write_body(&key, raw.as_bytes()).unwrap();
         let a = s.person_activity("pat@far.example");
-        assert_eq!(a.refined("from:pat -body:absent").message_count(), 1);
-        assert_eq!(a.refined("from:pat -attachment:absent").message_count(), 1);
-        assert_eq!(a.refined("from:pat -attachment:page1099").message_count(), usize::from(a.files.is_empty()));
+        assert_eq!(a.refined("from:pat -body:absent", &s.person_query("from:pat -body:absent")).message_count(), 1);
+        assert_eq!(a.refined("from:pat -attachment:absent", &s.person_query("from:pat -attachment:absent")).message_count(), 1);
+        assert_eq!(
+            a.refined("from:pat -attachment:page1099", &s.person_query("from:pat -attachment:page1099")).message_count(),
+            usize::from(a.files.is_empty())
+        );
     }
 }
 
@@ -184,7 +188,7 @@ fn everything_with_someone_narrows_the_files_by_attachment() {
     let mut a = s.person_activity("pat@far.example");
     let other = crate::PersonFile { name: "Q3 plan.xlsx".into(), index: 1, ..a.files[0].clone() };
     a.files.push(other);
-    let names = |q: &str| a.refined(q).files.iter().map(|f| f.name.clone()).collect::<Vec<_>>();
+    let names = |q: &str| a.refined(q, &s.person_query(q)).files.iter().map(|f| f.name.clone()).collect::<Vec<_>>();
     assert_eq!(names("attachment:notes"), ["notes.pdf"]);
     assert_eq!(names("attachment:\"q3 plan\""), ["Q3 plan.xlsx"]);
     assert_eq!(names("-attachment:notes"), ["Q3 plan.xlsx"]);
@@ -221,12 +225,12 @@ fn everything_with_zoe_in_the_sample() {
     // Sam is a guest of that meeting, not its organiser.
     let sam = s.person_activity("sam@studio.example");
     assert!(sam.meetings.iter().any(|m| m.summary == "Storyboard review" && !m.theirs));
-    assert!(a.refined("kick-off").threads.iter().all(|t| t.subject == "Kick-off notes"));
+    assert!(a.refined("kick-off", &s.person_query("kick-off")).threads.iter().all(|t| t.subject == "Kick-off notes"));
     // The end of her message's text, past its preview.
-    let r = a.refined("consistent");
+    let r = a.refined("consistent", &s.person_query("consistent"));
     assert_eq!(r.message_count(), 1);
     assert_eq!(r.threads[0].messages[0].from.email, "zoe@studio.example");
-    assert_eq!(a.refined("kick-off").threads.len(), 1);
+    assert_eq!(a.refined("kick-off", &s.person_query("kick-off")).threads.len(), 1);
 }
 
 /// The command: each part's first `limit`, its count; an address it can't be is refused.
@@ -264,7 +268,7 @@ fn measure_everything_with_someone() {
         let a = s.person_activity("member0@studio.example");
         let gathered = t.elapsed();
         let t = Instant::now();
-        let r = a.refined("thank");
+        let r = a.refined("thank", &s.person_query("thank"));
         let narrowed = t.elapsed();
         println!(
             "MEASURE round {round}: gathered {} messages, {} conversations, {} files in {:.1} ms; narrowed to {} in {:.1} ms",

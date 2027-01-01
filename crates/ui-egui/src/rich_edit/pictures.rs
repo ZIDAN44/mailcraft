@@ -133,6 +133,12 @@ pub(super) fn shown(own: Option<egui::Vec2>, width: Option<u16>, wrap: f32) -> e
     vec2(w, (w * own.y / own.x).clamp(1.0, 8000.0))
 }
 
+/// The room picture `cid` of `ed`'s text takes across, at `width` (else its own).
+pub(crate) fn room(ed: Option<&Editor>, cid: &str, width: Option<u16>) -> f32 {
+    let own = ed.and_then(|e| e.pictures.get(cid)?.as_ref()).map(|p| p.size);
+    shown(own, width, f32::INFINITY).x + EDGE
+}
+
 /// Picture `cid`'s style at character `at`, `width` wide.
 fn set_width(c: &mut Compose, at: usize, width: Option<u16>) {
     let mut styles = std::mem::take(&mut c.styles);

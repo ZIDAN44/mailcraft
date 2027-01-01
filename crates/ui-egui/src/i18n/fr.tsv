@@ -1999,6 +1999,7 @@ count	occurrences	occurrences
 	Nothing here matches the search.	Rien ici ne correspond à la recherche.
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	Les pièces jointes et les liens viennent du courrier présent sur cet ordinateur : {n} de ces messages ne sont pas téléchargés.
 	Only the newest of the mail with them is shown.	Seul le courrier le plus récent avec cette personne est affiché.
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	Le courrier de ces dossiers n’a pas pu être lu pour l’instant : {folders}. Rouvrez ceci dans un instant.
 	In their signature	Dans sa signature
 	Add to their contact…	Ajouter à son contact…
 	Open the newest	Ouvrir le plus récent
@@ -2072,7 +2073,6 @@ count	occurrences	occurrences
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	Tout ce qui est dans la fenêtre, en plus grand ou plus petit. Ctrl et + ou − la changent aussi, et Ctrl+0 la rétablit.
 	Text size: {percent}%	Taille du texte : {percent} %
 	{percent}%	{percent} %
-	A table, as it will be sent. Backspace after it takes it out.	Un tableau, tel qu’il sera envoyé. Retour arrière juste après le retire.
 	Attach messages	Joindre des messages
 	Attach 1 message	Joindre 1 message
 	Attach {n} messages	Joindre {n} messages
@@ -3191,3 +3191,21 @@ count	occurrences	occurrences
 	1 overdue	1 en retard
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Règles importées : {n} ; 1 désactivée, car son compte n'est pas sur cet ordinateur
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Catégories importées. Nouvelles : {n}, modifiées : {changed}, laissées de côté : 1 (son mot-clé est celui d’une autre catégorie ici)
+	Unread in the folders inside it: {n}	Non lus dans les dossiers qu’il contient : {n}
+	All Deleted Items	Tous les éléments supprimés
+	All Junk Email	Tout le courrier indésirable
+	Show All Deleted Items in Favorites	Afficher Tous les éléments supprimés dans les Favoris
+	Show All Junk Email in Favorites	Afficher Tout le courrier indésirable dans les Favoris
+	Show lines between messages	Afficher des lignes entre les messages
+	Table	Tableau
+	Insert table	Insérer un tableau
+	Table of {columns} × {rows}	Tableau {columns} × {rows}
+	Row {row}, column {column}	Ligne {row}, colonne {column}
+	Insert row above	Insérer une ligne au-dessus
+	Insert row below	Insérer une ligne en dessous
+	Insert column to the left	Insérer une colonne à gauche
+	Insert column to the right	Insérer une colonne à droite
+	Delete row	Supprimer la ligne
+	Delete column	Supprimer la colonne
+	Delete table	Supprimer le tableau
+	The table can't be made any bigger	Le tableau ne peut pas être agrandi davantage

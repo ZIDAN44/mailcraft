@@ -429,10 +429,15 @@ fn take_back(c: &Client, id: &str, made: StoredCard, old: Option<&str>, why: Str
     }
 }
 
-/// The notes made or changed here, made again in the Notes folder, as contacts are.
+/// The notes made or changed here, made again in the Notes folder, as contacts are. One changed
+/// there too stays beside it.
 pub(super) fn push_notes(c: &Client, pim: &Pim, out: &mut DavSync) {
+    // Asked for only when there's one to compare.
+    let there = if pim.notes.iter().any(|n| n.dirty && !n.href.is_empty()) { super::reading::notes_there(c).unwrap_or_default() } else { Vec::new() };
     for n in pim.notes.iter().filter(|n| n.dirty) {
-        if let Some(old) = n.href.strip_prefix("note:")
+        let changed = there.iter().any(|t| t.href == n.href && crate::exchange::note_changed_there(n, t));
+        if !changed
+            && let Some(old) = n.href.strip_prefix("note:")
             && let Err(e) = delete(c, old)
             && !crate::ews::gone(&e)
         {

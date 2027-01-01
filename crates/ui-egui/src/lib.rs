@@ -55,7 +55,7 @@ use serde_json::{Value, json};
 pub use app::SharedApp;
 pub use app::caption::{MIN_WINDOW_SIZE, take_zooming};
 pub use app::{
-    AGENTS_OFF, Action, AgentAnswer, BootCard, ClipboardRead, EditItem, FramePart, MailApp, Monitors, PaneSizes, PrintWhat, RibbonTab,
+    AGENTS_OFF, Action, AgentAnswer, AgentBegins, BootCard, ClipboardRead, EditItem, FramePart, MailApp, Monitors, PaneSizes, PrintWhat, RibbonTab,
     SettingsTrouble, UiState, WindowPlace, after_open, alt_codes, browser_claims_key, clipboard_keys, control_click, edit_item_input, set_monitors,
     window_close_input,
 };

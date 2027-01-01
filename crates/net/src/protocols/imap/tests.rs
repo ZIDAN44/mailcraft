@@ -6,12 +6,21 @@ pub(crate) struct Script {
     pub written: Vec<u8>,
     /// The most bytes one read gives.
     step: usize,
+    /// Each time it was told how long a read may wait: after how many bytes written, and that.
+    waits: Vec<(usize, Duration)>,
+}
+
+impl Timeouts for Script {
+    fn set_read_timeout(&mut self, t: Option<Duration>) -> io::Result<()> {
+        self.waits.push((self.written.len(), t.unwrap_or_default()));
+        Ok(())
+    }
 }
 
 impl Script {
     fn new(s: &[u8]) -> Self {
         // A few bytes at a time, to exercise framing across reads.
-        Script { input: io::Cursor::new(s.to_vec()), written: Vec::new(), step: 7 }
+        Script { input: io::Cursor::new(s.to_vec()), written: Vec::new(), step: 7, waits: Vec::new() }
     }
 }
 
@@ -475,4 +484,21 @@ fn the_chosen_sign_in_is_the_one_used() {
     let mut c = Client::from_stream(Script::new(b"* OK [CAPABILITY IMAP4rev1 AUTH=GSSAPI LOGINDISABLED] ready\r\n")).unwrap();
     let e = c.login_as("riley", "pw", SignInMethod::Automatic).unwrap_err();
     assert!(matches!(&e, NetError::Auth(m) if m.contains("use TLS") && m.contains("GSSAPI")), "{e:?}");
+}
+
+/// Issue #617: a server may take a while over a big message it was given (one that checks it for
+/// viruses first), so its answer is waited for longer the bigger it is, ten minutes at most; the
+/// answer to anything else, as ever.
+#[test]
+fn the_answer_to_a_big_message_is_waited_for_longer() {
+    let secs = |size: usize| super::append::wait_for(size).as_secs();
+    assert_eq!((secs(0), secs(4 << 10), secs(5 << 20), secs(usize::MAX)), (60, 60, 140, 600));
+    let big = vec![b'x'; 5 << 20];
+    let mut c = Client::from_stream(Script::new(b"* OK hi\r\n+ go\r\nM1 OK done\r\nM2 OK done\r\n")).unwrap();
+    c.append("Sent", "\\Seen", &big).unwrap();
+    c.noop().unwrap();
+    let s = c.conn.into_inner();
+    // The longer wait begins once the server has the whole of it, and ends with its answer.
+    assert_eq!(s.waits.iter().map(|(_, t)| t.as_secs()).collect::<Vec<_>>(), [140, 60]);
+    assert!(s.waits.first().is_some_and(|(at, _)| *at > big.len() && s.written.get(..*at).is_some_and(|w| w.ends_with(b"x\r\n"))));
 }

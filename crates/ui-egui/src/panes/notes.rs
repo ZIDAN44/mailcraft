@@ -1,6 +1,7 @@
 //! Notes, as Outlook's Notes module: coloured sticky notes, written straight onto. A click on a
 //! note writes on it (the text is saved when the note is left); right-click gives its colours
-//! and Delete. Exchange accounts keep them in the mailbox's Notes folder, others on this computer.
+//! and Delete. Exchange, Microsoft 365 and Outlook.com accounts keep them in the mailbox's Notes
+//! folder, others on this computer.
 //! A note from an Outlook data file may carry files: a paperclip at its foot lists them, each to
 //! open or save.
 

@@ -115,6 +115,9 @@ fn tags_templates_and_dates() {
     assert_eq!(lang_from_tag("tr").map(Lang::code), Some("tr"));
     assert_eq!(lang_from_tag("tr-TR").map(Lang::code), Some("tr"));
     assert_eq!(lang_from_tag("tr_TR.UTF-8").map(Lang::code), Some("tr"));
+    assert_eq!(lang_from_tag("cs").map(Lang::code), Some("cs"));
+    assert_eq!(lang_from_tag("cs-CZ").map(Lang::code), Some("cs"));
+    assert_eq!(lang_from_tag("cs_CZ.UTF-8").map(Lang::code), Some("cs"));
     assert_eq!(lang_from_tag("sk").map(Lang::code), Some("sk"));
     assert_eq!(lang_from_tag("sk-SK").map(Lang::code), Some("sk"));
     assert_eq!(lang_from_tag("sk_SK.UTF-8").map(Lang::code), Some("sk"));
@@ -162,6 +165,9 @@ fn tags_templates_and_dates() {
     assert_eq!(number(25_000), "25\u{a0}000", "Swedish groups thousands with non-breaking spaces");
     assert_eq!(date("Sat 14 Nov"), "lör 14 nov");
     assert_eq!((t("Archive"), tc("folder", "Archive")), ("Arkivera", "Arkiv"), "the command, then the folder");
+    set_current(Lang::from_code("cs").unwrap_or(Lang::EN));
+    assert_eq!(number(25_000), "25\u{a0}000", "Czech groups thousands with non-breaking spaces");
+    assert_eq!((t("Archive"), tc("folder", "Archive")), ("Archivovat", "Archiv"), "the command, then the folder");
     set_current(Lang::from_code("hr").unwrap_or(Lang::EN));
     assert_eq!(number(25_000), "25.000", "Croatian groups thousands with dots");
     assert_eq!(date("Sat 14 Nov"), "sub 14 stu");
@@ -273,6 +279,7 @@ fn the_language_list_reads_in_order() {
     assert_eq!(names.len(), LANGUAGES.len());
     let latin = [
         "English",
+        "Čeština",
         "Dansk",
         "Deutsch",
         "Español",
@@ -463,7 +470,10 @@ fn the_file_rail_names_each_place_apart() {
 /// can name a folder or a feature in passing.
 #[test]
 fn labels_are_in_sentence_case() {
-    const NAMES: [&str; 18] = [
+    const NAMES: [&str; 20] = [
+        // The longer first: taken out whole.
+        "All Deleted Items",
+        "All Junk Email",
         "Search Folder",
         "Search Folders",
         "Quick Step",

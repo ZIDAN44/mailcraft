@@ -4,6 +4,7 @@
 use super::*;
 
 mod measure;
+mod sheet;
 mod spans;
 #[cfg(test)]
 pub(crate) use measure::measured;
@@ -24,8 +25,8 @@ pub(crate) struct Rows<'a> {
     pub(super) room: Room,
     /// How deep the table is ([`MAX_NESTED`]).
     pub(super) depth: usize,
-    /// The table's values rather than a page's columns ([`values_in_grid`]): its rows don't
-    /// stack.
+    /// The table's values rather than a page's columns ([`values_in_grid`]), or a table of the
+    /// message being written ([`CellEdit::own_table`]): its rows don't stack.
     pub(super) values: bool,
     /// Its cells go one under the other, whatever its rows have room for: those of a table with
     /// cells spanning rows do all together ([`spans`]).
@@ -43,9 +44,16 @@ impl Body<'_> {
         let (widths, stack) = cell_widths(row, columns, content, width, room.spacing, values);
         let stack = stack || stacked;
         let heights_id = ui.next_auto_id().with("cell-heights");
-        let known: Vec<f32> = ui.ctx().data(|d| d.get_temp(heights_id)).unwrap_or_default();
+        let kept: Vec<f32> = ui.ctx().data(|d| d.get_temp(heights_id)).unwrap_or_default();
         // Each cell's padding: its own, else its table's.
         let pads: Vec<[f32; 4]> = row.iter().map(|c| c.padding.map_or([room.padding; 4], |p| p.map(f32::from))).collect();
+        // Out of view, a row is laid out to be measured: as its content is now, not as tall as it
+        // was when its columns were narrower.
+        let was = |i: usize, p: &[f32; 4]| kept.get(i).copied().unwrap_or(0.0) + p[0] + p[2];
+        let tall = pads.iter().zip(row).enumerate().map(|(i, (p, c))| was(i, p).max(c.height.map_or(0.0, f32::from))).fold(0.0, f32::max);
+        let place = egui::Rangef::new(ui.cursor().top(), ui.cursor().top() + tall);
+        let measured = self.own_table() && !ui.clip_rect().y_range().intersects(place);
+        let known: &[f32] = if measured { &[] } else { &kept };
         let outer: Vec<f32> = pads.iter().enumerate().map(|(i, p)| known.get(i).copied().unwrap_or(0.0) + p[0] + p[2]).collect();
         let asked: Vec<f32> = row.iter().map(|c| c.height.map_or(0.0, f32::from)).collect();
         let valigns: Vec<mime::layout::VAlign> = row.iter().map(|c| c.valign).collect();
@@ -87,10 +95,15 @@ impl Body<'_> {
         }
         // Heights that changed (the first frame, a picture come, a narrower window): the row is
         // laid out again with them.
-        if !ui.is_sizing_pass() && (took.len() != known.len() || took.iter().zip(&known).any(|(a, b)| (a - b).abs() > 0.5)) {
+        if !ui.is_sizing_pass() && (took.len() != kept.len() || took.iter().zip(&kept).any(|(a, b)| (a - b).abs() > 0.5)) {
             ui.ctx().data_mut(|d| d.insert_temp(heights_id, took));
             ui.ctx().request_repaint();
         }
+    }
+
+    /// Whether what's drawn is a table of the message being written.
+    fn own_table(&self) -> bool {
+        self.cells.as_deref().is_some_and(CellEdit::own_table)
     }
 
     /// A cell in the box it's given: how tall its content came out.

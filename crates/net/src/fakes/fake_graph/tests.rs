@@ -784,3 +784,40 @@ fn a_delete_of_an_id_that_isnt_one_is_said_once() {
     assert_eq!(third.deleted, ["B1"]);
     assert!(!server.data.lock().unwrap().events.iter().any(|e| e["id"] == "B1"));
 }
+
+/// For looking at the app against Microsoft 365, on 127.0.0.1:8086 without TLS (its token
+/// `test-token` as the password): add the account with `"graph": "http://127.0.0.1:8086/v1.0"`.
+/// `MAILCRAFT_FAKE_COUNT`: that many messages in Afgehandeld ("Message 1" the oldest).
+/// Run: `cargo test -p mailcraft-net serve_graph_for_the_app -- --ignored`.
+#[test]
+#[ignore = "a server for looking at the app, run by hand: it never ends"]
+fn serve_graph_for_the_app() {
+    let mut d = Data::default();
+    let inbox = d.folder("Postvak IN", None, Some("inbox"));
+    for (name, known) in [
+        ("Concepten", "drafts"),
+        ("Verzonden items", "sentitems"),
+        ("Verwijderde items", "deleteditems"),
+        ("Ongewenste e-mail", "junkemail"),
+        ("Archief", "archive"),
+        ("Postvak UIT", "outbox"),
+    ] {
+        d.folder(name, None, Some(known));
+    }
+    let done = d.folder("Afgehandeld", None, None);
+    let mail = |subject: &str, id: &str| {
+        format!(
+            "From: Zoe Park <zoe@contoso.example>\r\nTo: riley@contoso.example\r\nSubject: {subject}\r\nMessage-ID: <{id}@x>\r\n\r\nAs we said.\r\n"
+        )
+    };
+    d.deliver(&inbox, mail("Weekly report", "o1").as_bytes(), false, "2026-10-19T08:00:00Z");
+    let count: u32 = std::env::var("MAILCRAFT_FAKE_COUNT").ok().and_then(|n| n.parse().ok()).unwrap_or(0);
+    for n in 1..=count.min(20_000) {
+        let at = format!("2025-01-{:02}T{:02}:{:02}:00Z", 1 + n / 1440, n / 60 % 24, n % 60);
+        d.deliver(&done, mail(&format!("Message {n}"), &format!("old{n}")).as_bytes(), false, &at);
+    }
+    let _server = serve_at(d, "127.0.0.1:8086");
+    loop {
+        std::thread::park();
+    }
+}

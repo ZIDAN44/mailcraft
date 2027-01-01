@@ -2012,6 +2012,7 @@ count	occurrences	повторений
 	Nothing here matches the search.	Здесь ничего не соответствует поиску.
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	Вложения и ссылки взяты из почты на этом компьютере: не загружено сообщений: {n}.
 	Only the newest of the mail with them is shown.	Показана только самая новая почта с этим человеком.
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	Сейчас не удалось прочитать почту в папках: {folders}. Откройте это окно ещё раз чуть позже.
 	In their signature	В подписи
 	Add to their contact…	Добавить в контакт…
 	Open the newest	Открыть самое новое
@@ -2085,7 +2086,6 @@ count	occurrences	повторений
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	Всё в окне крупнее или мельче. Его меняют и Ctrl с + или −, а Ctrl+0 возвращает прежний.
 	Text size: {percent}%	Размер текста: {percent}%
 	{percent}%	{percent}%
-	A table, as it will be sent. Backspace after it takes it out.	Таблица в том виде, в каком она будет отправлена. Backspace сразу после неё удаляет её.
 	Attach messages	Вложить письма
 	Attach 1 message	Вложить 1 письмо
 	Attach {n} messages	Вложить письма: {n}
@@ -3204,3 +3204,21 @@ count	occurrences	повторений
 	1 overdue	Просрочено: 1
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Импортировано правил: {n}; выключено: 1, так как его учётной записи нет на этом компьютере
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Категории импортированы: новых {n}, изменено {changed}, пропущено 1 (её ключевое слово здесь у другой категории)
+	Unread in the folders inside it: {n}	Непрочитанных во вложенных папках: {n}
+	All Deleted Items	Все удалённые
+	All Junk Email	Вся нежелательная почта
+	Show All Deleted Items in Favorites	Показывать «Все удалённые» в избранном
+	Show All Junk Email in Favorites	Показывать «Вся нежелательная почта» в избранном
+	Show lines between messages	Показывать линии между сообщениями
+	Table	Таблица
+	Insert table	Вставить таблицу
+	Table of {columns} × {rows}	Таблица {columns} × {rows}
+	Row {row}, column {column}	Строка {row}, столбец {column}
+	Insert row above	Вставить строку выше
+	Insert row below	Вставить строку ниже
+	Insert column to the left	Вставить столбец слева
+	Insert column to the right	Вставить столбец справа
+	Delete row	Удалить строку
+	Delete column	Удалить столбец
+	Delete table	Удалить таблицу
+	The table can't be made any bigger	Таблицу больше нельзя увеличить

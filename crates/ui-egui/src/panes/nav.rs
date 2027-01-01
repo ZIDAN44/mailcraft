@@ -65,18 +65,51 @@ struct Tree<'a> {
     parents: std::collections::HashSet<&'a str>,
     /// The account's folders collapsed (`Prefs::collapsed`'s `folder:{account}/{path}`).
     collapsed: std::collections::HashSet<&'a str>,
+    /// The unread mail in each collapsed folder's folders, out of sight in it ([`waits_inside`]).
+    inside: std::collections::HashMap<&'a str, u32>,
+}
+
+/// A folder with folders in it, as its row shows it.
+#[derive(Clone, Copy)]
+struct Fold {
+    collapsed: bool,
+    /// The unread mail in the folders it hides; 0 for one that's open.
+    inside: u32,
+}
+
+/// Whether a folder's unread mail is counted on the collapsed folder it's hidden in (issue #622):
+/// not junk, nor a folder that was deleted (`trash`, the account's Deleted Items); nor Gmail's
+/// own folders beside those (Starred, Important), which list mail that's in the Inbox too.
+fn waits_inside(f: &Folder, trash: &std::collections::HashSet<&str>) -> bool {
+    f.look() != FolderRole::Junk
+        && !["[Gmail]/", "[Google Mail]/"].iter().any(|top| f.path.starts_with(top))
+        && !f.ancestors().any(|up| trash.contains(up))
 }
 
 impl<'a> Tree<'a> {
     fn new(s: &'a Session, a: &'a mailcraft_engine::AccountState) -> Self {
         let id = a.config.id.as_str();
-        let collapsed = s
+        let collapsed: std::collections::HashSet<&str> = s
             .prefs
             .collapsed
             .iter()
             .filter_map(|k| k.strip_prefix("folder:").and_then(|k| k.strip_prefix(id)).and_then(|k| k.strip_prefix('/')))
             .collect();
-        Tree { parents: a.folders.iter().flat_map(Folder::ancestors).collect(), collapsed }
+        let mut inside = std::collections::HashMap::new();
+        if !collapsed.is_empty() {
+            let trash = a.folders.iter().filter(|f| f.look() == FolderRole::Trash).map(|f| f.path.as_str()).collect();
+            for f in &a.folders {
+                let unread = crate::list::unread_of(f);
+                if unread == 0 || !waits_inside(f, &trash) {
+                    continue;
+                }
+                for up in f.ancestors().filter(|up| collapsed.contains(up)) {
+                    let n = inside.entry(up).or_insert(0u32);
+                    *n = n.saturating_add(unread);
+                }
+            }
+        }
+        Tree { parents: a.folders.iter().flat_map(Folder::ancestors).collect(), collapsed, inside }
     }
 
     /// Whether a folder is inside a collapsed one.
@@ -84,9 +117,11 @@ impl<'a> Tree<'a> {
         !self.collapsed.is_empty() && f.ancestors().any(|up| self.collapsed.contains(up))
     }
 
-    /// For a folder with folders in it, whether it's collapsed.
-    fn collapse(&self, f: &Folder) -> Option<bool> {
-        self.parents.contains(f.path.as_str()).then(|| self.collapsed.contains(f.path.as_str()))
+    /// For a folder with folders in it, whether it's collapsed and what's unread in them.
+    fn fold(&self, f: &Folder) -> Option<Fold> {
+        let path = f.path.as_str();
+        let inside = self.inside.get(path).copied().unwrap_or(0);
+        self.parents.contains(path).then(|| Fold { collapsed: self.collapsed.contains(path), inside })
     }
 }
 
@@ -354,7 +389,7 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, minimize: bool, acts: &mut Vec
                     if tree.hidden(f) {
                         continue;
                     }
-                    folder_row(s, t, ui, acts, f, f.depth() + 1, false, tree.collapse(f));
+                    folder_row(s, t, ui, acts, f, f.depth() + 1, false, tree.fold(f));
                 }
                 // The folders its import will bring in, not in yet.
                 crate::app::importing::outline(s, t, ui, &a.config.id, &a.folders);
@@ -391,12 +426,24 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, minimize: bool, acts: &mut Vec
     }
 }
 
-/// All Inboxes and All Sent, in Favorites with several accounts: each comes off with its
-/// right-click menu, and back with the heading's (issue #408).
+/// The commands that put every account's Deleted Items, or Junk Email, together in Favorites.
+fn all_command(role: FolderRole) -> Option<(&'static str, &'static str)> {
+    match role {
+        FolderRole::Trash => Some(("view.allDeleted", "Show All Deleted Items in Favorites")),
+        FolderRole::Junk => Some(("view.allJunk", "Show All Junk Email in Favorites")),
+        _ => None,
+    }
+}
+
+/// All Inboxes and All Sent, in Favorites with several accounts, and All Deleted Items and All
+/// Junk Email once they're asked for (issue #606): each comes off with its right-click menu, and
+/// back with the heading's (issue #408).
 fn all_accounts(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>, heading: &egui::Response, open: bool) {
     let rows = [
         (s.prefs.all_inboxes, "view.allInboxes", "All Inboxes", Icon::Inbox, FolderRole::Inbox, "inbox"),
         (s.prefs.all_sent, "view.allSent", "All Sent", Icon::Sent, FolderRole::Sent, "sent"),
+        (s.prefs.all_deleted, "view.allDeleted", "All Deleted Items", Icon::Delete, FolderRole::Trash, "trash"),
+        (s.prefs.all_junk, "view.allJunk", "All Junk Email", Icon::Junk, FolderRole::Junk, "junk"),
     ];
     // Held by the organisation: greyed.
     let free = |id: &str| s.command_locked(id).is_none();
@@ -410,8 +457,8 @@ fn all_accounts(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>, he
         }
     });
     for (_, id, name, icon, role, param) in rows.into_iter().filter(|r| open && r.0) {
-        // Mail sent isn't counted as unread.
-        let unread = if role == FolderRole::Inbox { s.accounts.iter().filter_map(|a| a.folder(role)).map(|f| f.unread).sum() } else { 0 };
+        // As each folder's own row counts it: mail sent or deleted isn't.
+        let unread = s.accounts.iter().filter_map(|a| a.folder(role)).fold(0u32, |n, f| n.saturating_add(crate::list::unread_of(f)));
         let selected = s.view == View::Unified { role } && s.search.is_none();
         let r = row(ui, t, icon, tl!(name), Count::Unread(unread), 0, RowIs::selected(selected));
         if r.clicked() {

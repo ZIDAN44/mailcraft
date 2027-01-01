@@ -202,22 +202,27 @@ pub fn runs_code(name: &str) -> bool {
 /// Whether a file of this name and content is safe to open without Windows' mark that it came from
 /// the internet: a picture that is the picture its name says (opened in a viewer, it shows pixels
 /// and nothing else) or plain text. Windows picks the program by the last extension, so that's
-/// the one that counts, and the bytes must agree with it. Everything else keeps the mark:
-/// documents (macros, Protected View), PDFs, web pages and SVG (scripts), archives, programs.
+/// the one that counts. The bytes must be a picture's, but may be another kind's than the name
+/// says: an iPhone's photo texted to an address comes as `image000000.heic` with a JPEG in it, and
+/// Photos asked about each (issue #614). Everything else keeps the mark: documents (macros,
+/// Protected View), PDFs, web pages and SVG (scripts), archives, programs.
 pub fn harmless_to_open(name: &str, data: &[u8]) -> bool {
     let cleaned = sanitize_filename(name).to_ascii_lowercase();
     let Some((_, extension)) = cleaned.rsplit_once('.') else { return false };
     match extension.trim() {
-        "png" => data.starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]),
-        "jpg" | "jpeg" | "jfif" => data.starts_with(&[0xFF, 0xD8, 0xFF]),
-        "gif" => data.starts_with(b"GIF87a") || data.starts_with(b"GIF89a"),
-        "bmp" => data.starts_with(b"BM"),
-        "webp" => matches!(data, [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..]),
-        "tif" | "tiff" => data.starts_with(b"II*\0") || data.starts_with(b"MM\0*"),
-        "heic" | "heif" | "avif" => matches!(data, [_, _, _, _, b'f', b't', b'y', b'p', ..]),
+        "png" | "jpg" | "jpeg" | "jfif" | "gif" | "webp" | "tif" | "tiff" | "heic" | "heif" | "avif" => is_picture(data),
+        // Two letters say little, so only of a file called one.
+        "bmp" => data.starts_with(b"BM") || is_picture(data),
         "txt" => true,
         _ => false,
     }
+}
+
+/// Whether `data` starts as a picture of a kind every viewer knows does.
+fn is_picture(data: &[u8]) -> bool {
+    const STARTS: [&[u8]; 6] = [b"\x89PNG\r\n\x1a\n", b"\xFF\xD8\xFF", b"GIF87a", b"GIF89a", b"II*\0", b"MM\0*"];
+    STARTS.iter().any(|s| data.starts_with(s))
+        || matches!(data, [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] | [_, _, _, _, b'f', b't', b'y', b'p', ..])
 }
 
 /// File types: an extension (with its dot) and its MIME type. A type's first extension is the one an attachment
@@ -308,7 +313,17 @@ mod tests {
         assert!(harmless_to_open("PHOTO.JPG", &[0xFF, 0xD8, 0xFF, 0xE0]));
         assert!(harmless_to_open("scan.tiff", b"II*\0rest"));
         assert!(harmless_to_open("notes.txt", b"anything"));
-        // The name and the bytes must agree, and the last extension decides.
+        // A photo of another kind than its name says (issue #614: an iPhone's, texted).
+        let heic = b"\0\0\0\x18ftypheic\0\0\0\0mif1heic";
+        for name in ["image000000.heic", "image000000.HEIF", "photo.png", "photo.jpg", "photo.bmp"] {
+            assert!(harmless_to_open(name, &[0xFF, 0xD8, 0xFF, 0xE1]), "{name}");
+            assert!(harmless_to_open(name, heic), "{name}");
+            assert!(!harmless_to_open(name, b"MZ\x90\0"), "{name}");
+            assert!(!harmless_to_open(name, b"<html>"), "{name}");
+            assert!(!harmless_to_open(name, b""), "{name}");
+        }
+        assert!(!harmless_to_open("photo.heic", b"BMfoo"), "two letters are no picture under another name");
+        // The bytes must be a picture's, and the last extension decides.
         assert!(!harmless_to_open("photo.png", b"MZ\x90\0"));
         assert!(!harmless_to_open("photo.png.exe", &png));
         assert!(!harmless_to_open("photo.png.html", &png));

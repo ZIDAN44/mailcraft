@@ -74,8 +74,9 @@ pub(crate) fn has_dictionary(lang: ProofLang) -> bool {
 #[derive(Default)]
 pub(crate) struct Marks {
     /// What the marks are for: the text's hash, the language, the dictionary's generation and
-    /// the word left alone while it's typed.
+    /// the word left alone while it's typed; and the parts left out.
     key: Option<(u64, String, u64, Option<usize>)>,
+    unseen: Vec<Range<usize>>,
     /// The misspelled words, by character.
     pub(super) marks: Vec<Range<usize>>,
     /// Each line's misspelled words (bytes of the line), by its text.
@@ -87,8 +88,9 @@ pub(crate) struct Marks {
 impl Marks {
     /// Work the marks out for `text` when it changed: every misspelled word but the one at
     /// `typing` (a character position, while a word is being typed there), and none in a line
-    /// quoted with `>` or in a quoted original's header (its From, Sent and To are names).
-    pub(super) fn follow(&mut self, text: &str, typing: Option<usize>) {
+    /// quoted with `>` or in a quoted original's header (its From, Sent and To are names). None in
+    /// the parts `unseen`, in order: a table's words are checked in its cells.
+    pub(super) fn follow(&mut self, text: &str, typing: Option<usize>, unseen: Vec<Range<usize>>) {
         let lang = language();
         if !on() || !has_dictionary(lang) {
             self.marks.clear();
@@ -97,18 +99,25 @@ impl Marks {
         }
         let generation = craft_proof::dictionary_generation();
         let key = (hash(text), lang.tag().into_owned(), generation, typing);
-        if self.key.as_ref() == Some(&key) {
+        if self.key.as_ref() == Some(&key) && self.unseen == unseen {
             return;
         }
         if self.key.as_ref().is_some_and(|k| k.1 != key.1 || k.2 != key.2) || self.lines.len() > LINES_KEPT {
             self.lines.clear();
         }
         self.key = Some(key);
+        self.unseen = unseen;
         self.marks.clear();
         let mut at = 0usize;
         let header = mailcraft_engine::mime::markup::header_lines(text);
+        let mut unseen = self.unseen.iter().peekable();
         for (i, line) in text.split('\n').enumerate() {
             let n = line.chars().count();
+            while unseen.next_if(|r| r.end < at + n).is_some() {}
+            if unseen.peek().is_some_and(|r| r.start <= at) {
+                at += n + 1;
+                continue;
+            }
             let quoted = line.trim_start().starts_with('>') || header.get(i).copied().unwrap_or(false);
             if !quoted && line.len() <= LINE_MAX && self.marks.len() < MARKS_MAX {
                 let found = self.lines.entry(line.to_string()).or_insert_with(|| {
@@ -141,6 +150,14 @@ fn hash(text: &str) -> u64 {
     h.finish()
 }
 
+#[cfg(test)]
+impl Editor {
+    /// The words marked in it, by character.
+    pub(crate) fn misspelled(&self) -> &[Range<usize>] {
+        &self.spelling.marks
+    }
+}
+
 /// What the right-click menu offers for a misspelled word: the word (its characters and
 /// text) and the dictionary's suggestions.
 #[derive(Clone, Debug, Default)]
@@ -168,12 +185,15 @@ pub(super) fn ignore(word: &str) {
 /// The editor's misspelled words, once its text is laid out: worked out, underlined, and the one
 /// right-clicked kept for the menu. The one being typed (the text changed under the cursor a
 /// moment ago) waits until it's left, or the moment is over. Not in the original under a reply
-/// (its blocks are text boxes of their own), as Outlook leaves it alone.
+/// (its blocks are text boxes of their own), as Outlook leaves it alone; the cells of the
+/// message's own tables are checked in their boxes, not in their text unseen under them.
 pub(super) fn marked(ui: &Ui, t: &Tokens, ed: &mut Editor, c: &Compose, out: &egui::text_edit::TextEditOutput, right_press: bool) {
     let now = ui.input(|i| i.time);
     let typing = (out.response.has_focus() && now - ed.last_change < TYPING_SECS).then_some(ed.sel.end);
-    if ed.min_height.is_none() {
-        ed.spelling.follow(&c.body, typing);
+    if ed.min_height.is_none() || ed.in_table.is_some() {
+        let mut unseen: Vec<Range<usize>> = ed.cards.iter().filter(|_| !c.plain).map(|k| k.whole.clone()).collect();
+        unseen.sort_by_key(|r| r.start);
+        ed.spelling.follow(&c.body, typing, unseen);
     } else {
         ed.spelling.marks.clear();
     }
@@ -253,7 +273,7 @@ mod tests {
 
     fn marks(text: &str, typing: Option<usize>) -> Vec<String> {
         let mut m = Marks::default();
-        m.follow(text, typing);
+        m.follow(text, typing, Vec::new());
         m.marks.iter().map(|r| text.chars().skip(r.start).take(r.end - r.start).collect()).collect()
     }
 
@@ -323,7 +343,7 @@ Can you send the framess?";
         follow(true, &BTreeSet::new());
         let text = "See you tomorow.";
         let mut m = Marks::default();
-        m.follow(text, None);
+        m.follow(text, None, Vec::new());
         let o = Offer::at(&m, text, 10).expect("a misspelled word there");
         assert_eq!((o.word.as_str(), o.range.clone()), ("tomorow", 8..15));
         assert!(o.suggestions.iter().any(|s| s == "tomorrow"), "{:?}", o.suggestions);

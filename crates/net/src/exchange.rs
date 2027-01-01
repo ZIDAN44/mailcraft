@@ -12,6 +12,8 @@ pub mod ntlm;
 pub(crate) mod window;
 pub mod work_time;
 
+use mailcraft_model::pim::StoredNote;
+
 /// An automatic reply's text as the HTML both transports send it as: the text's own `&`, `<`
 /// and `>` escaped (a reply saying `Back <soon>` or `R&D` isn't taken for markup), its lines
 /// parted by `<br>`.
@@ -92,4 +94,20 @@ pub(crate) fn birthday(stamp: &str) -> String {
         .map(|t| mailcraft_model::dates::day_string(t.saturating_add(12 * 3600 - 1).div_euclid(86_400)))
         .and_then(|b| mailcraft_model::vcard::birthday_of(&b))
         .unwrap_or_default()
+}
+
+/// Whether note `n`, changed here, was changed on the server too (`there`) since it was read:
+/// the two are kept then, rather than one written over.
+pub(crate) fn note_changed_there(n: &StoredNote, there: &StoredNote) -> bool {
+    !n.etag.is_empty() && n.etag != there.etag && !there.note.text.split_whitespace().eq(n.note.text.split_whitespace())
+}
+
+/// The versions of notes just stored, as the server lists them: a note's own can change as its
+/// pictures are given to it, and would look changed there.
+pub(crate) fn versions_read(pushed: &mut [StoredNote], there: &[StoredNote]) {
+    for n in pushed {
+        if let Some(t) = there.iter().find(|t| t.href == n.href) {
+            n.etag = t.etag.clone();
+        }
+    }
 }

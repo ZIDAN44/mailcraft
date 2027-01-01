@@ -50,7 +50,9 @@ impl MailApp {
         let now = ctx.input(|i| i.time);
         let keymap = &self.ui.keymap;
         let known = |c: &str| keymap.key(c).is_some() || keymap.in_pair(c) || reg.by_shortcut(c).is_some();
-        let runs = runs(|c| step_of(&reg, keymap, c), pressed(ctx, known));
+        // Held down, New mail opens one window, not one for each repeat of the key.
+        let once = |c: &str| id_of(&reg, keymap, c) == Some("mail.new");
+        let runs = runs(|c| step_of(&reg, keymap, c), pressed(ctx, known, once));
         for (key, m, combo, n) in runs {
             if self.key_taken(ctx, key, m, &combo, keyboard) {
                 self.ui.second_key = None;
@@ -320,15 +322,16 @@ impl MailApp {
     }
 }
 
-/// The keys pressed this frame, with their modifiers.
-fn pressed(ctx: &egui::Context, known: impl Fn(&str) -> bool) -> Vec<(Key, egui::Modifiers)> {
+/// The keys pressed this frame, with their modifiers; a key held down counts once for those that
+/// go `once` a press.
+fn pressed(ctx: &egui::Context, known: impl Fn(&str) -> bool, once: impl Fn(&str) -> bool) -> Vec<(Key, egui::Modifiers)> {
     ctx.input(|i| {
         i.events
             .iter()
             .filter_map(|e| match e {
                 // The digit row by where it is: with Shift, or on a layout whose top row types
                 // other characters (AZERTY), Ctrl+Shift+1 is still 1, not `!` or `&`.
-                egui::Event::Key { key, physical_key, pressed: true, modifiers, .. } => {
+                egui::Event::Key { key, physical_key, pressed: true, repeat, modifiers } => {
                     let digit = physical_key.filter(|p| {
                         matches!(
                             p,
@@ -344,7 +347,7 @@ fn pressed(ctx: &egui::Context, known: impl Fn(&str) -> bool) -> Vec<(Key, egui:
                         Some(p) if !known(&combo_of(key, *modifiers)) && known(&combo_of(p, *modifiers)) => p,
                         _ => key,
                     };
-                    Some((key, *modifiers))
+                    (!repeat || !once(&combo_of(key, *modifiers))).then_some((key, *modifiers))
                 }
                 _ => None,
             })
@@ -412,18 +415,22 @@ pub fn browser_claims_key(key: &str, ctrl: bool, alt: bool, shift: bool, meta: b
     !matches!(combo.as_str(), "Mod+C" | "Mod+X" | "Mod+V" | "Mod+Shift+V") && mailcraft_engine::cmd::registry().by_shortcut(&combo).is_some()
 }
 
-/// The command a key goes a message at a time with, the user's own or MailCraft's, if it does:
-/// none for one of two keys, each press of which goes alone.
+/// The command a key goes a message at a time with, if it does.
 fn step_of(reg: &mailcraft_engine::Registry, keymap: &keymap::Keymap, combo: &str) -> Option<&'static str> {
+    id_of(reg, keymap, combo).filter(|id| steps(id))
+}
+
+/// The command a key runs, the user's own or MailCraft's: none for one of two keys, each press of
+/// which goes alone.
+fn id_of(reg: &mailcraft_engine::Registry, keymap: &keymap::Keymap, combo: &str) -> Option<&'static str> {
     if keymap.in_pair(combo) {
         return None;
     }
-    let id = match keymap.key(combo) {
+    match keymap.key(combo) {
         Some(Bound::Run { id, params: None }) => Some(*id),
         Some(_) => None,
         None => reg.by_shortcut(combo).map(|spec| spec.id),
-    };
-    id.filter(|id| steps(id))
+    }
 }
 
 /// Whether a shortcut's command is the message list's or acts on the mail selected in it (new

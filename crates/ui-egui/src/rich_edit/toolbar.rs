@@ -128,8 +128,9 @@ pub(crate) fn ribbon(
 ) {
     let (sel, cur, para) = ribbon_state(ed, c);
     let mut ops: Vec<Op> = Vec::new();
-    // In a narrow pane (a reply in the reading pane), what's used less is in More.
-    let compact = ui.available_width() < 920.0;
+    // In a narrow pane (a reply in the reading pane), what's used less is in More: where
+    // the whole row wouldn't fit even as icons.
+    let compact = ui.available_width() < 1010.0;
     // One row, its buttons' words given up from the end as the width needs (as the main
     // ribbon's), wrapping only when even their icons don't fit: it wrapped onto three rows of a
     // reply in the reading pane, over half of it before the text.
@@ -153,6 +154,12 @@ pub(crate) fn ribbon(
             }
             if !compact && crate::widgets::tool_button(ui, Icon::Image, "Pictures", t, !c.sending && !c.plain).clicked() {
                 acts.push(Action::InsertPicture);
+            }
+            // An empty table, its size picked on squares (Outlook's Insert › Table, issue #603).
+            let tables = ed.tables && !c.sending && !c.plain;
+            if !compact {
+                let r = crate::widgets::menu_tool_button(ui, Icon::Table, "Table", t, tables);
+                crate::menus::drop_down(&r).show(|ui| table_menu::insert_menu(ui, t, ed, c));
             }
             // The account's signatures, one picked replacing the one in the message, or making
             // and changing them, from the message (Outlook's Signature menu on the Message ribbon).
@@ -184,6 +191,7 @@ pub(crate) fn ribbon(
                         acts.push(Action::InsertPicture);
                         ui.close();
                     }
+                    ui.add_enabled_ui(tables, |ui| crate::menus::submenu(ui, tl!("Table"), |ui| table_menu::insert_menu(ui, t, ed, c)));
                     ui.add_enabled_ui(!c.sending, |ui| crate::menus::submenu(ui, tl!("Signature"), |ui| signature_menu(ui, c, signatures, acts)));
                     ui.add_enabled_ui(!c.sending, |ui| {
                         crate::menus::submenu(ui, tl!("My templates"), |ui| template_menu(ui, c, templates, &sel, &mut ops, acts))

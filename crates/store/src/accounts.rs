@@ -193,7 +193,8 @@ impl Store {
                 return Err(StoreError::Io { path: path.display().to_string(), source: io::Error::new(io::ErrorKind::Interrupted, "stopped") });
             }
             // Paths come from a file: kept only when they stay inside the account. The old
-            // account's changes still to make on its server, and its unsent mail, stay behind.
+            // account's changes still to make on its server, its unsent mail and the copies its
+            // Sent Items still waits for stay behind.
             // Compressed here, away from the writer, and written as a background import writes:
             // in short batches that don't wait for the disk (the seal below makes them durable).
             let mut items: Vec<(PathBuf, Prepared)> = Vec::new();
@@ -202,7 +203,7 @@ impl Store {
                 // Nor the note an import into it kept of how far it got: this account's import
                 // is a copy, not that one going on. Nor that the file was the user's own, taken
                 // on where it was: the copy is MailCraft's.
-                if k == "ops.json" || k == "import.json" || k == crate::IN_PLACE || k.starts_with("outbox/") {
+                if k == "ops.json" || k == "import.json" || k == crate::IN_PLACE || k.starts_with("outbox/") || k.starts_with("sent-copies/") {
                     continue;
                 }
                 let Some(rel) = inner_path(&k) else { continue };

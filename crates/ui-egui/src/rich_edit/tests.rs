@@ -260,7 +260,7 @@ fn undo_steps_come_back_as_they_were() {
     let mut rand = numbers(0x9E37_79B9_7F4A_7C15);
     let mut history = undo::History::default();
     let mut whole: Vec<undo::Snap> = Vec::new();
-    let mut s = undo::Snap { text: "Hello".into(), styles: Styles::plain("Hello"), quote: None, cursor: 0, made: 0 };
+    let mut s = undo::Snap { text: "Hello".into(), styles: Styles::plain("Hello"), quote: None, tables: Default::default(), cursor: 0, made: 0 };
     let pieces = ["a", "é", "東京", "🙂", "\n", "x\ny", "", "naïve café "];
     let (mut undos, mut trimmed) = (0, false);
     for _ in 0..3_000 {
@@ -317,7 +317,14 @@ fn undo_steps_come_back_as_they_were() {
 #[test]
 fn undo_keeps_to_its_room() {
     let mut history = undo::History::default();
-    let step = |k: usize| undo::Snap { text: ["a", "b"][k % 2].repeat((3 << 20) + k), styles: Styles::default(), quote: None, cursor: k, made: 0 };
+    let step = |k: usize| undo::Snap {
+        text: ["a", "b"][k % 2].repeat((3 << 20) + k),
+        styles: Styles::default(),
+        quote: None,
+        tables: Default::default(),
+        cursor: k,
+        made: 0,
+    };
     for k in 0..30 {
         history.push(step(k));
         assert!(history.bytes() <= undo::UNDO_BYTES, "{} bytes after {k}", history.bytes());
@@ -763,4 +770,23 @@ fn the_link_dialog_reads_from_the_right_in_hebrew() {
         assert_eq!(ok.center().x > cancel.center().x, rtl == crate::dialogs::MAIN_FIRST, "{lang}: the system's order: {ok:?} {cancel:?}");
     }
     crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
+/// Lines numbered with a table between them: the table is no item (the plain copy numbered it),
+/// and numbering them again takes their numbers off.
+#[test]
+fn a_table_among_numbered_lines_is_no_item() {
+    let mut c = Compose { body: "a\n\nb".into(), ..Default::default() };
+    c.insert_table(2..2, 1, 2).unwrap();
+    let n = c.body.chars().count();
+    let mut ed = Editor::new(c.id);
+    ed.sel = 0..n;
+    apply(&mut ed, &mut c, Op::Numbers);
+    let lists = |c: &Compose| -> Vec<List> { c.styles.paras.iter().map(|p| p.list).collect() };
+    let marked = lists(&c);
+    assert_eq!((marked.first(), marked.last()), (Some(&List::Number), Some(&List::Number)));
+    assert!(marked[1..marked.len() - 1].iter().all(|l| *l == List::None), "{marked:?}");
+    ed.sel = 0..n;
+    apply(&mut ed, &mut c, Op::Numbers);
+    assert!(lists(&c).iter().all(|l| *l == List::None));
 }

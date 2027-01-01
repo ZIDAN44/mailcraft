@@ -124,7 +124,8 @@ fn the_signature_follows_from() {
     let desk = second_account(&mut s);
     s.run("account.setSignature", &json!({"account": desk, "name": "Desk", "signature": "Front desk\nStudio Lantern"})).unwrap();
     s.run("mail.new", &json!({"account": "sample"})).unwrap();
-    s.compose.as_mut().unwrap().body.insert_str(0, "Hi Ann,");
+    let c = s.compose.as_mut().unwrap();
+    mailcraft_mime::rich::splice(&mut c.body, &mut c.styles, 0..0, "Hi Ann,", &mailcraft_mime::rich::Styles::plain("Hi Ann,"));
     assert_eq!(s.compose.as_ref().unwrap().inline.len(), 1);
     s.run("compose.update", &json!({"account": desk})).unwrap();
     assert_eq!(body(&s), "Hi Ann,\n\n-- \nFront desk\nStudio Lantern");
@@ -363,8 +364,8 @@ fn a_signature_goes_in_from_the_message() {
     assert_eq!(s.compose.as_ref().unwrap().body, "Hello\n-- \nR.\n there");
     // A reply made with the old signature: that one is replaced.
     let c = s.compose.as_mut().unwrap();
-    c.body = "Hi\n\n-- \nOld\n\n> quoted".into();
     c.signature = "-- \nOld".into();
+    c.set_text("Hi\n\n-- \nOld\n\n> quoted".into());
     s.run("compose.insertSignature", &json!({})).unwrap();
     assert_eq!(s.compose.as_ref().unwrap().body, "Hi\n\n-- \nR.\n\n> quoted");
 }

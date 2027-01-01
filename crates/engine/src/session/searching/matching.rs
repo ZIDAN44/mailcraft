@@ -234,6 +234,11 @@ impl<'a> Index<'a> {
         Index { reader, terms, folder: reader.folder_number(folder) }
     }
 
+    /// Whether `m`, of the folder, is indexed as one whose source isn't kept here.
+    pub(crate) fn no_source(&self, m: &Summary) -> bool {
+        self.doc(m).is_some_and(|(_, info)| info.no_source)
+    }
+
     /// `m`'s doc and what's known of it, when it's indexed (`m` is of the folder).
     fn doc(&self, m: &Summary) -> Option<(u32, DocInfo)> {
         let d = self.reader.doc_at(self.folder?, m.key.validity, m.key.uid)?;

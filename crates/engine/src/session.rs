@@ -53,6 +53,7 @@ pub(crate) use changing::{DraftFollowUp, MOVED_IN_MAX, MovedIn, ReplyWatch, soun
 pub(crate) use opening::source_lines;
 pub use opening::{AlreadyThere, BodyWork, KEYS_ANYWHERE, PreparedBody, SOURCE_SHOWN, SourceView, Toward, brings_events, event_numbers};
 pub use photos::card_photo;
+pub(crate) use searching::{AgentFound, newest_first, query_awaits};
 pub use searching::{
     IndexPass, PersonActivity, PersonFile, PersonLink, PersonMeeting, PersonPeer, PersonThread, SearchProgress, SearchScope, SearchStats, SearchWork,
     ServerSearch,
@@ -64,12 +65,13 @@ pub use security::{
 pub use send_receive::{SendReceive, TransferRow};
 pub use updates::{UpdateCheck, newer_release};
 pub use writing::{
-    AutoSave, Compose, Drafted, OutboxGoing, Quote, Reactions, SAVE_DRAFTS_MAX, SendBlock, SendCheck, TEMPLATE_TITLE_MAX, Template, UNDO_SEND_MAX,
-    UndoHold, WrittenAs, signature_parts,
+    AutoSave, Compose, CopiedText, Drafted, OutboxGoing, Quote, Reactions, SAVE_DRAFTS_MAX, SendBlock, SendCheck, TEMPLATE_TITLE_MAX, Template,
+    UNDO_SEND_MAX, UndoHold, WrittenAs, same_text, signature_parts,
 };
 #[cfg(test)]
 pub(crate) use writing::{ROWS_READ, TEMPLATE_TEXT_MAX, TEMPLATES_MAX};
 // The message list's arrangement and rows, named here as before.
+pub(crate) use mailboxes::FolderAside;
 #[cfg(test)]
 pub(crate) use mailboxes::arrange_list;
 pub use mailboxes::{ARRANGE_HEADINGS, Arrange, FolderCopying, ListFilter, PINNED_HEADING, ROW_ACTIONS_MAX, Row, RowAction};
@@ -82,6 +84,7 @@ pub use prefs::{
     dictionary_word, offline_count, offline_mb, text_size_step,
 };
 pub mod pim;
+pub(crate) use pim::TimesUnknown;
 pub use pim::invite;
 
 /// One account and what the session knows about it.
@@ -200,11 +203,11 @@ pub enum Undo {
     Favorite(Favorite),
 }
 
-/// What's in Favorites: All Inboxes, All Sent, or a folder and its place there.
+/// What's in Favorites: every account's folder of a role together (All Inboxes, All Sent, All
+/// Deleted Items, All Junk Email), or a folder and its place there.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Favorite {
-    AllInboxes,
-    AllSent,
+    All(FolderRole),
     Folder { folder: FolderRef, at: usize },
 }
 

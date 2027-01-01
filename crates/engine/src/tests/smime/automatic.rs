@@ -98,8 +98,12 @@ fn a_draft_to_nobody_yet_is_kept_encrypted() {
 fn a_draft_to_nobody_yet_follows_its_recipients_once_opened_again() {
     let mut s = to_nobody("automatic-again");
     s.run("compose.saveDraft", &json!({})).unwrap();
-    let raw = sealed(&drafts(&mut s).0[0]);
+    let kept = drafts(&mut s).0.remove(0);
+    let raw = sealed(&kept);
     assert!(!String::from_utf8_lossy(&raw).contains("for Ann alone"));
+    // What a draft says of its signature is inside alone.
+    let note = mailcraft_mime::STATE_HEADER;
+    assert!(String::from_utf8_lossy(&kept).contains(note) && !String::from_utf8_lossy(&raw).contains(note));
     s.run("compose.discard", &json!({})).unwrap();
     assert_eq!(opened(&mut s, 9381, &raw), (false, true));
     s.run("compose.update", &json!({"to": "bob@posteo.example"})).unwrap();

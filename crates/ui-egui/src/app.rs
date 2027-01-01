@@ -24,7 +24,7 @@ pub(crate) use data_files::{compacting, importing};
 use files::dropped;
 
 pub use actions::{Action, PrintWhat};
-pub use agents::{AGENTS_OFF, AgentAnswer, Agents};
+pub use agents::{AGENTS_OFF, AgentAnswer, AgentBegins, Agents};
 pub use alt_code::alt_codes;
 pub(crate) use bodies::Bodies;
 pub use boot::BootCard;
@@ -246,11 +246,16 @@ impl MailApp {
                 self.said_with_undo(tf!("“{folder}” moved to Deleted Items", folder = name));
             }
             // Off Favorites: said by name, with Undo (issue #408).
-            Ok(v) if matches!(id, "view.allInboxes" | "view.allSent" | "folder.favorite") && v["removed"] == true => {
+            Ok(v)
+                if matches!(id, "view.allInboxes" | "view.allSent" | "view.allDeleted" | "view.allJunk" | "folder.favorite")
+                    && v["removed"] == true =>
+            {
                 let at = |key: &str| params[key].as_str().unwrap_or_default();
                 let name = match id {
                     "view.allInboxes" => tl!("All Inboxes").to_string(),
                     "view.allSent" => tl!("All Sent").to_string(),
+                    "view.allDeleted" => tl!("All Deleted Items").to_string(),
+                    "view.allJunk" => tl!("All Junk Email").to_string(),
                     _ => self.session.folder(at("account"), at("folder")).map_or_else(|| at("folder").to_string(), crate::i18n::folder),
                 };
                 self.said_with_undo(tf!("“{name}” removed from Favorites", name = name));

@@ -19,9 +19,21 @@ pub(super) struct Snap {
     pub text: String,
     pub styles: Styles,
     pub quote: Option<Arc<Quote>>,
+    /// Its tables (shared with the steps they're the same in).
+    pub tables: Tables,
     pub cursor: usize,
     /// When it was taken, among all the steps of all the text boxes ([`next_step`]).
     pub made: u64,
+}
+
+/// A message as it was before something other than its editor changed it.
+pub(crate) struct Now(Snap);
+
+/// A message's tables, as a step keeps them.
+pub(super) type Tables = Arc<Vec<mailcraft_engine::mime::PastedTable>>;
+
+fn tables_bytes(t: &Tables) -> usize {
+    t.iter().map(|t| t.code.len() + t.text.len()).sum()
 }
 
 /// The next step's place in the order steps are taken in, in every text box.
@@ -32,7 +44,7 @@ pub(super) fn next_step() -> u64 {
 
 impl Snap {
     pub(super) fn of(c: &Compose, cursor: usize) -> Snap {
-        Snap { text: c.body.clone(), styles: c.styles.clone(), quote: c.quote.clone(), cursor, made: 0 }
+        Snap { text: c.body.clone(), styles: c.styles.clone(), quote: c.quote.clone(), tables: Arc::new(c.tables.clone()), cursor, made: 0 }
     }
 
     fn bytes(&self) -> usize {
@@ -40,6 +52,7 @@ impl Snap {
             + std::mem::size_of_val(self.styles.chars.as_slice())
             + palette_bytes(&self.styles.palette)
             + std::mem::size_of_val(self.styles.paras.as_slice())
+            + tables_bytes(&self.tables)
     }
 }
 
@@ -96,8 +109,13 @@ impl History {
 
     /// Keep `s` as the newest step; the one that was is kept as what differs from it. The
     /// oldest go past [`UNDO_MAX`] steps or [`UNDO_BYTES`].
-    pub(super) fn push(&mut self, s: Snap) {
+    pub(super) fn push(&mut self, mut s: Snap) {
         if let Some(top) = self.steps.pop_back() {
+            if let Kept::Whole(top) = &top
+                && top.tables == s.tables
+            {
+                s.tables = top.tables.clone();
+            }
             self.bytes = self.bytes.saturating_sub(top.bytes());
             let kept = match top {
                 Kept::Whole(top) => Kept::Diff(Diff::between(&s, &top)),
@@ -147,6 +165,9 @@ struct Diff {
     palette: Splice<Vec<Style>>,
     paras: Splice<Vec<rich::Para>>,
     quote: Option<Arc<Quote>>,
+    tables: Tables,
+    /// The room its tables take, when they aren't the ones of the step after it.
+    tables_bytes: usize,
     cursor: usize,
     made: u64,
 }
@@ -160,6 +181,8 @@ impl Diff {
             palette: Splice::list(&new.styles.palette, &old.styles.palette),
             paras: Splice::list(&new.styles.paras, &old.styles.paras),
             quote: old.quote.clone(),
+            tables: old.tables.clone(),
+            tables_bytes: if Arc::ptr_eq(&new.tables, &old.tables) { 0 } else { tables_bytes(&old.tables) },
             cursor: old.cursor,
             made: old.made,
         }
@@ -171,7 +194,14 @@ impl Diff {
         let chars = self.chars.onto_list(&new.styles.chars)?;
         let palette = self.palette.onto_list(&new.styles.palette)?;
         let paras = self.paras.onto_list(&new.styles.paras)?;
-        Some(Snap { text, styles: Styles { chars, palette, paras }, quote: self.quote.clone(), cursor: self.cursor, made: self.made })
+        Some(Snap {
+            text,
+            styles: Styles { chars, palette, paras },
+            quote: self.quote.clone(),
+            tables: self.tables.clone(),
+            cursor: self.cursor,
+            made: self.made,
+        })
     }
 
     fn bytes(&self) -> usize {
@@ -179,6 +209,7 @@ impl Diff {
             + std::mem::size_of_val(self.chars.with.as_slice())
             + palette_bytes(&self.palette.with)
             + std::mem::size_of_val(self.paras.with.as_slice())
+            + self.tables_bytes
     }
 }
 
@@ -269,10 +300,52 @@ impl Editor {
         self.undo.newest()
     }
 
+    /// Whether the text was typed in at `now`: what's done to it otherwise (a look)
+    /// isn't typing.
+    pub(crate) fn typed_at(&self, now: f64) -> bool {
+        self.last_change == now
+    }
+
     /// Something changed in another of the message's boxes since: what's typed here next is a
     /// step of its own, however soon, and nothing undone here can be done again.
     pub(crate) fn changed_elsewhere(&mut self) {
         self.last_change = f64::NEG_INFINITY;
+        self.redo.clear();
+    }
+
+    /// A step before what's changed in cell `n` of table `i`, the message still as it was: one for
+    /// what's typed in it without a pause, as in the text (`typed`: when it was). What the ribbon
+    /// does to it is always one of its own.
+    pub(crate) fn remember_cell(&mut self, c: &Compose, (i, n): (usize, usize), typed: Option<f64>) {
+        let now = typed.unwrap_or(f64::NEG_INFINITY);
+        if typed.is_none_or(|t| t - self.last_change > 1.0) || self.last_cell != Some((i, n)) || self.undo.is_empty() {
+            self.remember(c, self.sel.start);
+        }
+        self.redo.clear();
+        self.last_change = now;
+        self.last_cell = Some((i, n));
+    }
+
+    /// A step before the message's tables are changed whole.
+    pub(crate) fn remember_table(&mut self, c: &Compose) {
+        self.remember(c, self.sel.start);
+        self.last_change = f64::NEG_INFINITY;
+    }
+
+    /// The message as it is now, for [`Editor::remember_now`] once something else changed it.
+    pub(crate) fn now(&self, c: &Compose) -> Now {
+        Now(Snap::of(c, self.sel.start))
+    }
+
+    /// A step back to `was`.
+    pub(crate) fn remember_now(&mut self, was: Now) {
+        self.remember_snap(was.0);
+        self.last_change = f64::NEG_INFINITY;
+    }
+
+    /// Its own steps let go: they're another box's.
+    pub(crate) fn forget_steps(&mut self) {
+        self.undo.clear();
         self.redo.clear();
     }
 

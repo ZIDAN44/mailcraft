@@ -602,7 +602,7 @@ fn options_gives_each_account_its_time_to_look_for_mail() {
     let id = a.session.accounts.iter().find(|x| x.config.email == "zoe@example.org").map(|x| x.config.id.clone()).unwrap();
     a.act(crate::Action::Backstage(crate::backstage::Page::Options));
     options_part(&mut a, crate::backstage::Section::Mail);
-    let tall = egui::vec2(1280.0, 3000.0);
+    let tall = egui::vec2(1280.0, 3400.0);
     drawn_text(&ctx, &mut a, tall);
     let texts = drawn_strings(&ctx, &mut a, tall);
     assert!(has(&texts, "Checking for new mail") && has(&texts, "zoe@example.org") && has(&texts, "Automatically"), "{texts:?}");
