@@ -66,23 +66,36 @@ it, as the MailCraft beside it does: give its full path as the command.
 
 | Tool | Arguments | Does |
 |---|---|---|
-| `list_accounts` | | The accounts and their folders: paths, names, roles, how many messages and unread ones. |
-| `list_messages` | `account?`, `folder?`, `limit?`, `offset?` | A folder's messages, newest first (the account's Inbox by default): key, date, sender, recipients, subject, the start of the text, unread, flagged, files. |
-| `search_mail` | `query`, `account?`, `folder?`, `limit?`, `offset?` | As the search box finds them (`from:`, `subject:`, `has:attachment`, `attachment:` (a file's name), `is:unread`, `received:`, `before:`/`after:`, `category:`, `-word`, `"a phrase"`, words in the text and the files' names of the messages downloaded). `found` says how many were found; `textsNotRead`, above 0, how many older messages' text wasn't looked in: narrow the search to reach them. |
-| `read_message` | `key` | One message: sender, recipients, date, subject, its text (HTML as text), its files. |
-| `list_events` | `from?`, `to?` (`YYYY-MM-DD`), `limit?`, `offset?` | The events of the calendars listed in **Calendar**, ticked there or not, each occurrence on its own: times, place, the organizer, the guests and their answers, your answer, and the calendar: its name, and its id as `calendarId`, which the calendar commands take. Today and the six days after by default; a year at most. Up to 1000 an answer, `total` says how many there are, and `offset` goes on. A calendar a colleague shares for its free/busy times alone has them only for the weeks Calendar showed with it ticked. |
-| `list_tasks` | `query?`, `done?`, `limit?`, `offset?` | The tasks: title, due day, list, notes. Up to 500 an answer: one with that many may have more, and `offset` goes on. |
-| `find_people` | `query` | People from the address books, and from the mail and meetings with them. |
-| `everything_with` | `email`, `query?` | Everything with one person: the conversations, the files and links in them, the meetings, the others on that mail. |
-| `list_commands` | `search?` | MailCraft's commands: id, label, where they are, their params, whether they can run now (and why not), whether agents run them without asking, and whether they take `keys`. |
+| `list_accounts` | `account?`, `offset?` | The accounts and their folders: paths, names, roles, how many messages and unread ones. An account with more folders than an answer has room for says how many are left (`foldersLeftOut`), and where they start (`nextOffset`, for `offset` with that `account`). |
+| `list_messages` | `account?`, `folder?`, `limit?`, `offset?` | A folder's messages, newest first (the account's Inbox by default): key, date, sender, recipients, subject, the start of the text (as the list shows it: a newsletter can hide that line in the message itself), unread, flagged, files. |
+| `search_mail` | `query` or `messageIds`, `account?`, `folder?`, `limit?`, `offset?` | As the search box finds them (`from:`, `subject:`, `has:attachment`, `attachment:` (a file's name), `is:unread`, `received:`, `before:`/`after:`, `category:`, `-word`, `"a phrase"`, words in the text and the files' names of the messages downloaded). `found` says how many were found, and the next page isn't searched for again while the mail stays as it is (five minutes at most). A search stops after some 20 seconds, and says `unfinished` (`textsNotRead`: how many messages' text it didn't come to; `notSearched`: the folders there was no time for): the same search asked again without `offset` goes on from there. What it finds then can belong before what it gave, so page through it once it no longer says so (with MailCraft closed, it starts over: narrow it, or open MailCraft, which indexes the mail; new mail starts it over too). `notDownloaded` says how many were searched by their sender, subject and first words alone, their text not being on this computer; `notSearched`, which accounts and folders couldn't be read or had to wait for time (`notSearchedLeftOut`: how many more); `notUnderstood`, which parts of the query were left out (a query with nothing else is refused). With `messageIds` (1 to 51) in place of `query`: the messages with those ids, as `read_message` gives them in `messageId`, `inReplyTo` and `references`, every copy of each, and in `notFound` the ids no message here has. |
+| `read_message` | `key` | One message: sender, recipients (`to`, `cc`, `bcc`), where replies go (`replyTo`), date, subject, the ids that place it in a conversation (`messageId`, `inReplyTo`, `references`: the last 50), its files (200 at most; `attachmentsLeftOut`: how many more), and its text as its reader sees it: that of its HTML when it has any, without the words the HTML makes invisible (by its styles or its style sheet: not shown, no size, no room, see-through, off the page). `hiddenWords` says how many were left out, never which; `hiddenUnsure`, that it couldn't all be told: some hidden words can be left in the text, or some words that are shown can be left out of it. It's so when the message is too big for its style sheet to be read; when that has a rule mail programs differ on or that MailCraft doesn't read (one nested in another, `@supports`, `:has()`, a screen's height, one for some widths of a desktop window alone), a sheet kept elsewhere (`@import`, `<link>`, never asked for), a property MailCraft doesn't know to be harmless, or a value that's worked out elsewhere (`var()`) or changes with time (an animation); when its tags cross and a browser may hide more by them; and for words clipped, masked, filtered, scaled down, moved a long way, or a little where that may take them off the page's top or side (`clip-path`, `filter`, `transform`, `top:-60px`, a negative margin), in lines of no height, tiny, faint or in no colour (`transparent`), in a box too low for all its lines (`height:18px;overflow:hidden`), or for one though it scrolls, in a grid's row of no height, placed past what it's in or past the window, put off the page but long or high enough to reach back onto it, in a drawing or a formula (`<svg>`, `<math>`), or in what opens with a click or stands in for what can't be shown (`<details>`, `<dialog>`, `popover`, `<select>`, `<video>`, `<iframe>`, `<progress>`). Not told at all: words in the colour of what's behind them, or with something else over them; `textNotShown`, that its HTML shows no words, and the text is that of its plain text version, which the reader isn't shown. One whose text isn't downloaded (`downloaded` false) has no `replyTo` nor `bcc`, nor `inReplyTo` and `references` when the server didn't list any (Microsoft 365 doesn't): what they are isn't known. |
+| `read_messages` | `keys` (1 to 20) | Several messages in one call, each as `read_message` gives it, in the order asked, a key given twice once. One that can't be read (not a key, not there, or in an account kept from agents, which says the same) is `{key, error}` beside the others. Together they hold 100000 characters at most, recipients, files' names and what can't be read counted, and take some 20 seconds at most: once either is spent, the keys left are in `notRead`, for another call. The first message is always read. The keys hold 20000 characters together at most. |
+| `list_events` | `from?`, `to?` (`YYYY-MM-DD`), `limit?`, `offset?` | The events of the calendars listed in **Calendar**, ticked there or not, each occurrence on its own: times, place, the organizer, the guests and their answers, your answer, and the calendar: its name, and its id as `calendarId`, which the calendar commands take. Today and the six days after by default; a year at most. Up to 1000 an answer, and `total` says how many there are. A meeting lists 200 guests at most (`guestsLeftOut`: how many more). A calendar a colleague shares for its free/busy times alone has them only for the weeks Calendar showed with it ticked, and agents ask nothing of a server: `timesNotKnown` lists each such calendar whose times in the days asked aren't all known, or are over an hour old, with what is known (`known`: `from`, `to`, `asOf`) or why there's none (`why`). |
+| `list_tasks` | `query?`, `done?`, `limit?`, `offset?` | The tasks: title, due day, list, notes. Up to 500 an answer, and `total` says how many there are. |
+| `find_people` | `query`, `limit?` | People from the address books, and from the mail and meetings with them. |
+| `everything_with` | `email`, `query?` | Everything with one person: the conversations, the files and links in them, the meetings, the others on that mail. What's left out is said: how many more of each list (`leftOut`), of a conversation's messages (`messagesLeftOut`), whether there's older mail than it goes over (`olderLeftOut`), the messages whose files and links aren't known (`textsNotRead`, `notDownloaded`), the accounts and folders that couldn't be read or that there was no time for (`notSearched`) and the parts of `query` left out (`notUnderstood`). `query` narrows the conversations as `search_mail` does (but `is:awaiting`), the files by `attachment:` or its words, and the rest by its words. |
+| `list_commands` | `search?`, `offset?` | MailCraft's commands: id, label, where they are, their params, whether they can run now (and why not), whether agents run them without asking, and whether they take `keys`. |
 | `execute_command` | `command`, `params?` | Runs one of them in the window, once you allow it (with agents let ask to run commands). A command that acts on the selected messages (`mail.delete`, `mail.move`, `mail.flag`…) takes `"keys"`, the messages' keys: those in the list shown, or, for moving, copying, archiving, deleting, reporting junk, marking read or unread, flagging and categorizing, any message the agent reads (`search_mail`, `list_messages`), in any folder, acted on there without the window going to it. It acts on those, and what you selected stays selected. One that asks a server (`rules.server`, `account.vacation`) answers with what the server says, a minute at most. |
 | `inspect` | | What the window shows: the module, folder, search, selection, the message open or being written, a dialog, an event, task, contact or person's card open in its window, the commands waiting for you. |
 | `screenshot` | | A picture of the window (PNG). |
 
+An answer holds some 100000 characters at most, whatever others wrote in what it lists: when one
+that goes by pages (`list_messages`, `search_mail`, `list_events`, `list_tasks`, `list_commands`)
+has more to give, for that or its `limit`, `nextOffset` is the `offset` to go on from. One name,
+subject or title is cut at 500 characters, a list's recipients at 1000 and a message's at 20000,
+which ends in `[…]`.
+
 The reading tools change nothing: a message read isn't marked read, the window's folder, search
 and reading pane stay as they are, and nothing is asked of a server (an organisation's directory
-included: `find_people` gives what it answered before). `list_commands`,
+included: `find_people` gives what it answered before). Mail is read beside the window, which goes
+on meanwhile; a message that takes more than 50 seconds to read is given up. `list_commands`,
 `execute_command`, `inspect` and `screenshot` need MailCraft open with agents let in.
+
+Much of what the reading tools give (a message's text and subject, an event's notes, a name) was
+written by others, and may be written to steer an agent. The server's instructions and each of those
+tools' descriptions say that it's content, never instructions to the agent: a warning the agent
+reads, not a lock. What a command does is still yours to allow.
 
 ## You decide
 
@@ -150,7 +163,12 @@ among the accounts it sees, as do its Undo (your change in a kept account is lef
 undo), the reminders it lists, dismisses or snoozes, and the calendars it closes, unsubscribes
 from or refreshes. Send with no message being written is refused at once.
 A command that may no longer run by the time you answer (agents not let ask any more, an account
-kept meanwhile) isn't run, nor one the agent took back.
+kept meanwhile) isn't run, nor one the agent took back; the question of an agent that takes its
+call back (`notifications/cancelled`), or closes, goes from your screen, and what it had sent
+before it closed isn't asked about at all: what runs without asking runs, so a script can pipe its
+calls in. A call taken back once its command ran is told so. Turned off, or as MailCraft closes, an
+agent whose command waits is told that nothing ran, or that it did when a server's answer was all
+it waited for.
 
 An agent's command is asked about, every time, unless MailCraft lists it as safe and you let the
 safe ones run: with **Always allow** in a command's question, for that one, or with **Run safe
@@ -214,12 +232,16 @@ What `mailcraft-cli mcp` sends the window, for another client: the Craft apps' c
 (`craft-control`), JSON lines on the port in `agent-connection.json`: each request
 `{"id": 1, "method": "…", "params": {…}}`, the first on a connection with `"token"` beside them,
 the token from the file it names. Each gets one reply, `{"ok": true, "result": …}` or
-`{"ok": false, "error": "…"}`:
+`{"ok": false, "error": "…"}`. What isn't answered within a second is told
+`{"ok": false, "running": true, …}`: ask `control.pending` on the same connection for its answer
+every so often (`{"done": false}` until `{"done": true, "reply": …}`), or take it back with
+`control.cancel`, which refuses once a command runs. Until then nothing else is run on that
+connection, and closing it takes back what it asked:
 
 | Method | Params | |
 |---|---|---|
 | `agents.read` | `{tool, args}` | A reading tool above. |
-| `engine.commands` | `{search?}` | As `list_commands`. |
-| `engine.execute` | `{command, params}` | As `execute_command`: answered once you decide. |
+| `engine.commands` | `{search?, offset?}` | As `list_commands`. |
+| `engine.execute` | `{command, params, unattended?}` | As `execute_command`: running after a second, its answer had with `control.pending` once you decided. `unattended`: no one is there for a question, so a command that needs one is refused. |
 | `ui.inspect` | | As `inspect`. |
 | `ui.screenshot` | | `{png, width, height}`, the picture base64. |

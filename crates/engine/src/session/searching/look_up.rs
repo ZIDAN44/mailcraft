@@ -15,6 +15,7 @@
 
 use std::collections::VecDeque;
 
+use mailcraft_store::StoreError;
 use mailcraft_store::search::{Bits, Field, PhraseFound, PhraseScan, Reader, ScanCursor};
 
 use super::run::{SearchRun, UNIT_PAGES};
@@ -53,6 +54,15 @@ impl Terms {
     /// its words' places say; `None`: not settled from them (its text must tell).
     pub(crate) fn phrase(&self, field: Field, words: &[String], doc: u32) -> Option<bool> {
         self.phrases.iter().find(|(f, w, _)| *f == field && w == words).and_then(|(_, _, p)| p.has(doc))
+    }
+
+    /// `asked` looked up in `account`'s index, all of it: for a search on a thread of its own.
+    pub(super) fn looked_up(asked: &Asked, reader: &mut Reader, store: &Store, account: &str) -> Result<Terms, StoreError> {
+        let (mut terms, mut lately) = (Terms::new(asked.0.clone(), asked.1.clone()), LookedUp::default());
+        while !terms.ready() {
+            unit(&mut lately, &mut terms, reader, store, account)?;
+        }
+        Ok(terms)
     }
 
     pub(super) fn ready(&self) -> bool {
@@ -243,59 +253,81 @@ impl Session {
             run.terms.insert(account.to_string(), Terms::new(run.words.clone(), phrases));
         }
         let Some(terms) = run.terms.get_mut(account) else { return };
-        let of = (reader.epoch(), reader.generation());
-        while terms.scanning.is_none()
-            && let Some((field, word)) = terms.todo.first().cloned()
-            && let Some(bits) = self.search_state.looked_up.get(account, of, field, &word)
-        {
-            terms.found(field, word, bits.clone());
-        }
-        let Some((field, word)) = terms.todo.first().cloned() else {
-            let read = phrase_unit(&mut self.search_state.looked_up, terms, reader, &store, account, of);
-            self.search_state.stats.reader_pages = self.search_state.stats.reader_pages.saturating_add(read.unwrap_or(0));
-            if read.is_none() {
-                run.terms.remove(account);
-                if let Some(slot) = self.search_state.readers.get_mut(account) {
-                    slot.reader = None;
-                }
-            }
-            return;
-        };
         let before = reader.pages_read();
-        let mut bits = terms.scanning.take().unwrap_or_else(|| Bits::new(reader.len()));
-        let done = reader.scan_prefix(&store, field, &word, &mut terms.cursor, &mut bits, UNIT_PAGES);
-        let read = reader.pages_read().saturating_sub(before);
-        self.search_state.stats.reader_pages = self.search_state.stats.reader_pages.saturating_add(read);
-        match done {
-            Ok(false) => terms.scanning = Some(bits),
-            Ok(true) => {
-                self.search_state.looked_up.keep(account, of, field, &word, &bits);
-                terms.found(field, word, bits);
-            }
-            Err(e) => {
-                // Read afresh by the next search; this one goes on without it (what it can't
-                // tell may be missing).
-                log::warn!("{account}: the search index couldn't be read: {e}");
-                run.terms.remove(account);
-                if let Some(slot) = self.search_state.readers.get_mut(account) {
-                    slot.reader = None;
-                }
+        let read = unit(&mut self.search_state.looked_up, terms, reader, &store, account);
+        self.search_state.stats.reader_pages = self.search_state.stats.reader_pages.saturating_add(reader.pages_read().saturating_sub(before));
+        if let Err(e) = read {
+            // Read afresh by the next search; this one goes on without it (what it can't tell may
+            // be missing).
+            log::warn!("{account}: the search index couldn't be read: {e}");
+            run.terms.remove(account);
+            if let Some(slot) = self.search_state.readers.get_mut(account) {
+                slot.reader = None;
             }
         }
     }
 }
 
+/// What `query` asks an index: its words, each with where to look it up, and its phrases.
+pub(super) type Asked = (Vec<(Field, String)>, Vec<(Field, Vec<String>)>);
+
+pub(super) fn asked(query: &Query) -> Asked {
+    let mut words: Vec<(Field, String)> = Vec::new();
+    for (tf, w, _) in query.text_words() {
+        if w.is_empty() {
+            continue;
+        }
+        let address = w.contains(['@', '.']);
+        for f in [Some(Field::from(tf)), address.then_some(Field::Address)].into_iter().flatten() {
+            if !words.iter().any(|(g, x)| *g == f && *x == w) {
+                words.push((f, w.clone()));
+            }
+        }
+    }
+    let phrases = query.text_phrases().into_iter().map(|(tf, words)| (Field::from(tf), words)).collect();
+    (words, phrases)
+}
+
+/// One unit of looking `terms` up in `account`'s index: a few pages for the next word, then for
+/// the next phrase; those looked up lately in the index as it is now, at once.
+fn unit(looked_up: &mut LookedUp, terms: &mut Terms, reader: &mut Reader, store: &Store, account: &str) -> Result<(), StoreError> {
+    let of = (reader.epoch(), reader.generation());
+    while terms.scanning.is_none()
+        && let Some((field, word)) = terms.todo.first().cloned()
+        && let Some(bits) = looked_up.get(account, of, field, &word)
+    {
+        terms.found(field, word, bits.clone());
+    }
+    let Some((field, word)) = terms.todo.first().cloned() else {
+        return phrase_unit(looked_up, terms, reader, store, account, of);
+    };
+    let mut bits = terms.scanning.take().unwrap_or_else(|| Bits::new(reader.len()));
+    if reader.scan_prefix(store, field, &word, &mut terms.cursor, &mut bits, UNIT_PAGES)? {
+        looked_up.keep(account, of, field, &word, &bits);
+        terms.found(field, word, bits);
+    } else {
+        terms.scanning = Some(bits);
+    }
+    Ok(())
+}
+
 /// One unit of settling the next phrase from its words' places (one settled lately in the index
-/// as it is, at once): the pages it read, or `None` when the index couldn't be read (read afresh
-/// by the next search; this one goes on without it, as for a word).
-fn phrase_unit(looked_up: &mut LookedUp, terms: &mut Terms, reader: &mut Reader, store: &Store, account: &str, of: (u64, u64)) -> Option<u64> {
+/// as it is, at once).
+fn phrase_unit(
+    looked_up: &mut LookedUp,
+    terms: &mut Terms,
+    reader: &mut Reader,
+    store: &Store,
+    account: &str,
+    of: (u64, u64),
+) -> Result<(), StoreError> {
     while terms.phrase_scan.is_none()
         && let Some((field, words)) = terms.phrase_todo.first().cloned()
         && let Some(found) = looked_up.phrase(account, of, field, &words)
     {
         terms.settled(field, words, Some(found.clone()));
     }
-    let Some((field, words)) = terms.phrase_todo.first().cloned() else { return Some(0) };
+    let Some((field, words)) = terms.phrase_todo.first().cloned() else { return Ok(()) };
     let (mut scan, within) = match terms.phrase_scan.take() {
         Some(s) => s,
         None => match terms.within(field, &words) {
@@ -303,24 +335,16 @@ fn phrase_unit(looked_up: &mut LookedUp, terms: &mut Terms, reader: &mut Reader,
             // A word of it not looked up (too long to index): its texts tell.
             None => {
                 terms.settled(field, words, None);
-                return Some(0);
+                return Ok(());
             }
         },
     };
-    let before = reader.pages_read();
-    let done = reader.scan_phrase(store, field, &words, &within, &mut scan, UNIT_PAGES);
-    let read = reader.pages_read().saturating_sub(before);
-    match done {
-        Ok(false) => terms.phrase_scan = Some((scan, within)),
-        Ok(true) => {
-            let found = scan.into_found();
-            looked_up.keep_phrase(account, of, field, &words, &found);
-            terms.settled(field, words, Some(found));
-        }
-        Err(e) => {
-            log::warn!("{account}: the search index couldn't be read: {e}");
-            return None;
-        }
+    if reader.scan_phrase(store, field, &words, &within, &mut scan, UNIT_PAGES)? {
+        let found = scan.into_found();
+        looked_up.keep_phrase(account, of, field, &words, &found);
+        terms.settled(field, words, Some(found));
+    } else {
+        terms.phrase_scan = Some((scan, within));
     }
-    Some(read)
+    Ok(())
 }

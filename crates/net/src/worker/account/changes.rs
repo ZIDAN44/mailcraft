@@ -6,7 +6,7 @@ mod drafts;
 mod filing;
 mod subject;
 
-pub(crate) use drafts::{DraftOrder, KeptDrafts, Order, Stopped, keep_draft};
+pub(crate) use drafts::{DraftOrder, KeptDrafts, Order, Stopped, hash_of, keep_draft};
 #[cfg(test)]
 pub(crate) use drafts::{KEPT_DRAFTS, PENDING_DRAFTS, PendingDraft, kept_raws, sweep_kept};
 pub(crate) use filing::{Filed, Filing, LOOK_ASIDE_EVERY, SetAside};
@@ -20,8 +20,10 @@ impl Worker {
     pub(crate) fn handle(&mut self, job: Job) {
         match job {
             Job::SyncAll { .. } => {
-                // Send / Receive: the drafts kept here go too, those that failed tried again now.
+                // Send / Receive: the drafts kept here go too, those that failed tried again now;
+                // and so do sent messages' copies.
                 self.kept.retry_now();
+                self.retry_sent_copies();
                 if self.conn.is_none() {
                     self.auth_failed = false;
                     self.token_retried = false;
@@ -128,7 +130,10 @@ impl Worker {
             Job::SaveDraft { raw, folder, replaces, .. } => self.save_draft(raw, folder, replaces),
             Job::FileMessages { folder, paths, .. } => self.file_messages(folder, paths),
             Job::FileCopies { folder, mail, moved, unless, .. } => self.file_copies(folder, mail, (moved, unless)),
-            Job::FlushOutbox { .. } => self.flush_outbox(),
+            Job::FlushOutbox { .. } => {
+                self.flush_outbox();
+                self.file_sent_copies();
+            }
             // The pool raises the account's flag itself, whatever its thread is doing.
             Job::CancelTransfers { .. } => {}
             Job::SyncDav { .. } => self.sync_dav(None),

@@ -21,7 +21,10 @@ pub(crate) use addresses::Suggested;
 pub use alert::ComposeAlert;
 #[cfg(test)]
 pub(crate) use options::parse_local;
-pub(crate) use tables::TableCards;
+#[cfg(test)]
+pub(crate) use tables::table_id;
+pub(crate) use tables::{TableCards, TableGo, table_cell_editor, table_cursor};
+pub(super) use tables::{in_a_table, stepped};
 
 /// Height of an attachment chip.
 pub(super) const CHIP_H: f32 = 42.0;
@@ -242,6 +245,7 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
     shortcuts(ui, s, c, &f, acts);
     super::quote::select_all(st, ui, c, &mut ed, &mut quote_eds);
     super::quote::undo_redo(st, ui, c, &mut ed, &mut quote_eds);
+    tables::keys(st, ui, c, &mut ed, acts);
     super::quote::arrows(st, ui, c, &mut ed, &mut quote_eds);
     // Whether the boxes of people take Esc (suggestions shown, chips selected).
     let mut held = false;
@@ -258,7 +262,10 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
                         rich_edit::ribbon(ui, &t, ed, c, (&f.signatures, &f.templates), &f.clock, acts)
                     })
                 });
-                if on_quote.is_none() {
+                let on_cell = on_quote.is_none().then(|| {
+                    tables::on_cell(st, c, &mut ed, |c, ed| rich_edit::ribbon(ui, &t, ed, c, (&f.signatures, &f.templates), &f.clock, acts))
+                });
+                if on_quote.is_none() && on_cell.flatten().is_none() {
                     rich_edit::ribbon(ui, &t, &mut ed, c, (&f.signatures, &f.templates), &f.clock, acts);
                 }
             });
@@ -293,8 +300,16 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
                     ui.painter().line_segment([sep.left_top(), sep.right_top()], egui::Stroke::new(1.0, t.border));
                 }
                 ui.add_space(8.0);
-                paste_picture(ui, c, acts);
-                egui::ScrollArea::vertical().auto_shrink(false).id_salt("compose-body").show(ui, |ui| {
+                paste_picture(st, ui, c, acts);
+                let mut area = egui::ScrollArea::vertical().auto_shrink(false).id_salt("compose-body");
+                if let Some(to) = st.compose_shift.remove(&c.id) {
+                    // (A place asked for wins over a finger's drag, which goes on from there.)
+                    let id = ui.make_persistent_id(egui::IdSalt::new("compose-body")).with("area");
+                    let dragged = ui.ctx().read_response(id).is_some_and(|r| r.dragged());
+                    let finger = if dragged { ui.input(|i| i.pointer.delta().y) } else { 0.0 };
+                    area = area.vertical_scroll_offset((to - finger).max(0.0));
+                }
+                let shown = area.show(ui, |ui| {
                     if light_page {
                         let light = theme::Tokens::light();
                         st.tokens = light;
@@ -311,6 +326,20 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
                         compose_body(s, st, ui, c, &mut ed, &mut quote_eds, focus_body, acts);
                     }
                 });
+                // The reader has the scroll bar, moves the message by touch or marks text: it goes
+                // where they say.
+                let bar = ui.ctx().read_response(shown.id.with(1usize)).is_some_and(|r| r.is_pointer_button_down_on() || r.dragged());
+                if ui.input(|i| i.pointer.any_down()) || shown.state.velocity().y != 0.0 {
+                    tables::let_go(st, c.id);
+                }
+                if bar {
+                    st.compose_shift.remove(&c.id);
+                }
+                // From where it is, for the next frame.
+                if let Some(to) = st.compose_shift.get_mut(&c.id) {
+                    *to = (*to + shown.state.clamped_offset().y).max(0.0);
+                    ui.ctx().request_repaint();
+                }
             });
         });
     });
@@ -319,7 +348,11 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
     quote_eds.retain(|(id, _), _| *id == taken.id || s.composes.iter().any(|c| c.id == *id));
     st.quote_editors = quote_eds;
     st.signature_cards.retain(|id, _| *id == taken.id || s.composes.iter().any(|c| c.id == *id));
-    st.table_cards.retain(|id, _| *id == taken.id || s.composes.iter().any(|c| c.id == *id));
+    let open = |id: &u64| *id == taken.id || s.composes.iter().any(|c| c.id == *id);
+    st.table_cards.retain(|id, _| open(id));
+    st.table_focus.retain(|id, _| open(id));
+    st.table_go.retain(|id, _| open(id));
+    st.compose_shift.retain(|id, _| open(id));
     let escaped = escape(ui, st, taken.id, in_window, area, held);
     s.compose = Some(taken);
     // In the main window, closed as its window would be: asked about first once written in.
@@ -353,11 +386,17 @@ fn compose_body(
     // So are the tables pasted in (issue #268).
     tables::place(st, c, ed);
     ed.tables = true;
+    let view = Some(ui.clip_rect().y_range());
+    for e in std::iter::once(&mut *ed).chain(quote_eds.iter_mut().filter(|(k, _)| k.0 == c.id).map(|(_, e)| e)) {
+        e.view = view;
+    }
     rich_edit::body(ui, &t, ed, c, focus_body.then_some(0), acts);
     super::signature_card::show(s, st, ui, c, ed, acts);
     tables::show(s, st, ui, c, ed, acts);
+    tables::one_selection(st, ui.ctx(), c, ed, quote_eds);
     if ui.memory(|m| m.has_focus(rich_edit::body_id(c))) {
         st.quote_focus = None;
+        st.table_focus.remove(&c.id);
     }
     // The original, as it came, under the text: changed where it stands.
     super::quote::show(s, st, ui, c, quote_eds, acts);
@@ -444,9 +483,10 @@ fn consume_exact(i: &mut egui::InputState, modifiers: egui::Modifiers, key: egui
 /// A picture on the clipboard is pasted as a picture. On the desktop egui takes Ctrl+V as a
 /// paste and never passes the key on: a picture alone on the clipboard comes as `PasteImage`
 /// (so Ctrl+V pasted nothing); in the browser the key itself comes.
-fn paste_picture(ui: &mut Ui, c: &mailcraft_engine::Compose, acts: &mut Vec<Action>) {
-    let body_id = rich_edit::body_id(c);
-    if ui.memory(|m| m.has_focus(body_id))
+fn paste_picture(st: &UiState, ui: &mut Ui, c: &mailcraft_engine::Compose, acts: &mut Vec<Action>) {
+    let in_text = ui.memory(|m| m.has_focus(rich_edit::body_id(c)));
+    // In a table's cell or the original under a reply too, where it goes in at the cursor.
+    if (in_text || tables::in_a_table(st, ui.ctx(), c) || super::quote::in_a_block(st, ui.ctx(), c))
         && ui.input(|i| {
             i.events.iter().any(|e| {
                 matches!(e, egui::Event::PasteImage(_))

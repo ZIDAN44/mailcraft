@@ -183,33 +183,6 @@ impl<S: Read + Write> Client<S> {
         done
     }
 
-    /// Store a message in a folder; returns its UID when the server says (UIDPLUS `APPENDUID`).
-    pub fn append(&mut self, folder: &str, flags: &str, raw: &[u8]) -> Result<Option<u32>> {
-        self.append_dated(folder, flags, None, raw)
-    }
-
-    /// [`Client::append`], the message received at `date` (Unix seconds) as far as the server
-    /// is to know: mail moved in from elsewhere keeps the day it came, where it was all new
-    /// today to every program that sorts by that.
-    pub fn append_dated(&mut self, folder: &str, flags: &str, date: Option<i64>, raw: &[u8]) -> Result<Option<u32>> {
-        let date = date.and_then(internal_date).map(|d| format!("\"{d}\" ")).unwrap_or_default();
-        let head = format!("APPEND {} ({flags}) {date}", mailbox_arg(folder));
-        self.appended = None;
-        let rs = self.cmd(&[Part::Text(&head), Part::Literal(raw)])?;
-        for r in rs {
-            if let Response::Done { outcome, .. } = r
-                && let Some(ResponseCode::AppendUid(_, uids)) = outcome.code
-            {
-                self.appended = uids.first().map(|m| match m {
-                    imap_proto::rfc4315::UidSetMember::Uid(u) => *u,
-                    imap_proto::rfc4315::UidSetMember::UidRange(r) => *r.start(),
-                });
-                break;
-            }
-        }
-        Ok(self.appended)
-    }
-
     /// The UID the message put last got, where the server said.
     pub fn last_appended(&self) -> Option<u32> {
         self.appended

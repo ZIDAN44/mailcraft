@@ -41,7 +41,7 @@ pub(super) fn with_cell<R>(
     r
 }
 
-fn cell_editor(compose: u64, n: usize) -> rich_edit::Editor {
+pub(super) fn cell_editor(compose: u64, n: usize) -> rich_edit::Editor {
     let mut ed = rich_edit::Editor::new(cell_id(compose, n));
     ed.min_height = Some(0.0);
     ed.own_lines = Some(Vec::new());
@@ -118,7 +118,9 @@ pub(super) fn select_all(st: &mut UiState, ui: &mut Ui, c: &mut Compose, ed: &mu
         let mut styles = c.styles.clone();
         styles.fit(&c.body);
         // As the plain-text copy of the message has it.
-        ctx.copy_text(format!("{}\n\n{}", mime::rich::to_text(&c.body, &styles), q.text()));
+        let all = format!("{}\n\n{}", mime::rich::to_text(&c.body, &styles), q.text());
+        rich_edit::copied::keep(&ctx, c, 0..c.body.chars().count(), all.clone(), &format!("\n\n{}", q.text()));
+        ctx.copy_text(all);
     }
     if take {
         // The text has the keyboard from now on: no block of the original keeps a selection to
@@ -129,6 +131,12 @@ pub(super) fn select_all(st: &mut UiState, ui: &mut Ui, c: &mut Compose, ed: &mu
     } else if other {
         unselect(st, &ctx, ed, eds);
     }
+}
+
+/// Whether a block of the original under `c` has the keyboard.
+pub(super) fn in_a_block(st: &UiState, ctx: &egui::Context, c: &Compose) -> bool {
+    let of = st.quote_focus.filter(|(id, _)| *id == c.id);
+    of.is_some_and(|(id, n)| ctx.memory(|m| m.has_focus(rich_edit::text_id(cell_id(id, n)))))
 }
 
 /// Ctrl, Shift, Alt or the Windows key (egui sends each as a key of its own too).
@@ -150,30 +158,46 @@ fn unselect(st: &mut UiState, ctx: &egui::Context, ed: &mut rich_edit::Editor, e
 }
 
 /// The blocks of text drawn as text boxes, as the reading pane's drawing comes to them.
-struct Cells<'a> {
-    c: &'a mut Compose,
-    /// Each block's text and styles as it is (read once a frame).
-    texts: Vec<(String, mime::rich::Styles)>,
+pub(super) struct Cells<'a> {
+    pub(super) c: &'a mut Compose,
+    /// What their ids come from ([`cell_id`]): the message's, or a table's in it.
+    pub(super) of: u64,
+    /// Each block's text and styles as it is.
+    pub(super) texts: &'a [(String, mime::rich::Styles)],
     /// Each block of text by where it is ([`block_at`]; the drawing walks the same blocks).
-    index: HashMap<usize, usize>,
-    eds: &'a mut QuoteEditors,
-    tokens: Tokens,
+    pub(super) index: HashMap<usize, usize>,
+    pub(super) eds: &'a mut QuoteEditors,
+    pub(super) tokens: Tokens,
     /// What was typed in each, and the one with the cursor.
-    changed: Vec<(usize, String, mime::rich::Styles)>,
-    focus: Option<usize>,
+    pub(super) changed: Vec<(usize, String, mime::rich::Styles)>,
+    pub(super) focus: Option<usize>,
+    /// Where the block with the keyboard is, or that gets it now.
+    pub(super) written_in: Option<usize>,
+    /// The cells of a table of the message's own: each named by its place in it.
+    pub(super) places: Option<&'a [(usize, usize)]>,
+    /// Its rows are being measured again ([`CellEdit::settling`]).
+    pub(super) settling: Option<super::long_text::Grew>,
+    /// Whether what's drawn is in a table scrolled sideways.
+    pub(super) sideways: bool,
 }
 
 impl CellEdit for Cells<'_> {
     fn edit(&mut self, ui: &mut Ui, lines: &mime::RichText, page: [u8; 3], acts: &mut Vec<Action>) -> bool {
         let Some(&n) = self.index.get(&block_at(lines)) else { return false };
         let Some((text, styles)) = self.texts.get(n).cloned() else { return false };
-        let id = self.c.id;
-        let mut ed = self.eds.remove(&(id, n)).unwrap_or_else(|| cell_editor(id, n));
+        let (id, of) = (self.c.id, self.of);
+        let mut ed = self.eds.remove(&(of, n)).unwrap_or_else(|| cell_editor(of, n));
+        if let Some((row, column)) = self.places.and_then(|p| p.get(n)) {
+            ed.in_table = Some(tf!("Row {row}, column {column}", row = row, column = column));
+        }
+        ed.sideways = self.sideways;
         // The block's text stands in for the message's while its box is drawn.
         let body = std::mem::replace(&mut self.c.body, text);
         let own = std::mem::replace(&mut self.c.styles, styles);
         let quote = self.c.quote.take();
-        self.c.id = cell_id(id, n);
+        // (None stands in a cell's text: they'd be taken for gone.)
+        let tables = std::mem::take(&mut self.c.tables);
+        self.c.id = cell_id(of, n);
         // Its colours read against its cell, as the reading pane draws them.
         let tokens = Tokens { surface: egui::Color32::from_rgb(page[0], page[1], page[2]), ..self.tokens };
         rich_edit::body(ui, &tokens, &mut ed, self.c, None, acts);
@@ -182,11 +206,29 @@ impl CellEdit for Cells<'_> {
         }
         self.c.id = id;
         self.c.quote = quote;
+        self.c.tables = tables;
         let text = std::mem::replace(&mut self.c.body, body);
         let styles = std::mem::replace(&mut self.c.styles, own);
         self.changed.push((n, text, styles));
-        self.eds.insert((id, n), ed);
+        self.eds.insert((of, n), ed);
         true
+    }
+
+    fn written_in(&self) -> Option<usize> {
+        self.written_in
+    }
+
+    fn own_table(&self) -> bool {
+        self.places.is_some()
+    }
+
+    fn sideways(&mut self, on: bool) -> bool {
+        std::mem::replace(&mut self.sideways, on)
+    }
+
+    fn settling(&mut self, grew: super::long_text::Grew) {
+        let so_far = self.settling.unwrap_or_default();
+        self.settling = Some(super::long_text::Grew { all: so_far.all + grew.all, above: so_far.above + grew.above });
     }
 }
 
@@ -217,7 +259,24 @@ pub(super) fn show(s: &Session, st: &mut UiState, ui: &mut Ui, c: &mut Compose, 
     }
     let index = cell_index(&q.blocks);
     let texts = q.cell_texts();
-    let mut cells = Cells { c, texts, index, eds, tokens: t, changed: Vec::new(), focus: None };
+    let keys = ui.memory(|m| m.focused());
+    let has_keys = |n: usize| keys == Some(rich_edit::text_id(cell_id(c.id, n))) || eds.get(&(c.id, n)).is_some_and(|ed| ed.refocus.is_some());
+    let written_in = index.iter().find(|(_, n)| has_keys(**n)).map(|(at, _)| *at);
+    let of = c.id;
+    let mut cells = Cells {
+        c,
+        of,
+        texts: &texts,
+        index,
+        eds,
+        tokens: t,
+        changed: Vec::new(),
+        focus: None,
+        written_in,
+        places: None,
+        settling: None,
+        sideways: false,
+    };
     let mut shown: Vec<String> = Vec::new();
     // Quoted (issue #572): a line at its left, but beside one's own words in it.
     let (top, left) = (ui.cursor().top(), ui.max_rect().left());
@@ -248,6 +307,7 @@ pub(super) fn show(s: &Session, st: &mut UiState, ui: &mut Ui, c: &mut Compose, 
     c.set_quote_cells(changed);
     if let Some(n) = focus {
         st.quote_focus = Some((c.id, n));
+        st.table_focus.remove(&c.id);
     }
     ui.add_space(8.0);
 }

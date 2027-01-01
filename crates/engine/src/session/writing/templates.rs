@@ -48,11 +48,20 @@ impl Template {
         Some(Template { title, text, html, organisation: false })
     }
 
+    /// A template's HTML as text and styles: as it was written, when MailCraft wrote it, else as
+    /// anyone's is read (an organisation's, or one given to a command).
+    pub(crate) fn read(html: &str) -> (String, Styles) {
+        rich::read_back(html).unwrap_or_else(|| {
+            let (text, styles, _) = mime::signature_html(html);
+            (text, styles)
+        })
+    }
+
     /// Its text and look, to put into a message: from its HTML when it has one (pictures left
     /// out), else its text as it is.
     pub fn parts(&self) -> (String, Styles) {
         if !self.html.trim().is_empty() {
-            let (text, styles, _) = mime::signature_html(&self.html);
+            let (text, styles) = Template::read(&self.html);
             let (text, mut styles) = without_pictures(&text, &styles);
             let text: String = text.trim_end().chars().take(TEMPLATE_TEXT_MAX).collect();
             if !text.trim().is_empty() {
@@ -209,11 +218,12 @@ impl Session {
         let t = self.template(title).ok_or_else(|| CmdError::Params("no template has that title".into()))?;
         let c = self.compose.as_mut().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
         let (text, styles) = t.parts();
-        let at = at.unwrap_or(0).min(c.body.chars().count());
+        let at = c.clear_of_tables(at.unwrap_or(0).min(c.body.chars().count()));
         let styles = if c.plain { Styles::plain(&text) } else { styles };
         c.styles.fit(&c.body);
+        c.settle_signature();
         rich::splice(&mut c.body, &mut c.styles, at..at, &text, &styles);
-        Ok(serde_json::json!({ "end": at.saturating_add(text.chars().count()) }))
+        Ok(serde_json::json!({ "end": c.part_tables(at.saturating_add(text.chars().count())) }))
     }
 
     /// The person's templates written to the disk, and listed again.

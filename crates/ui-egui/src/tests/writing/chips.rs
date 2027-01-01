@@ -529,6 +529,13 @@ fn an_address_typed_is_a_chip_at_enter_tab_or_on_leaving_its_box() {
         frame(&ctx, &mut a, vec![]);
     }
     assert_eq!(to(&a), "Zoe Park <zoe@studio.example>; max@field.example; ", "left with the mouse");
+    // An ending of any length is one (issue #616).
+    let (mut a, ctx) = writing_to("settled-ending", "Zoe Park <zoe@studio.example>; ");
+    into_the_text(&ctx, &mut a, "Zoe Park");
+    frame(&ctx, &mut a, vec![Event::Text("ann@north.agency".into())]);
+    frame(&ctx, &mut a, vec![key(Key::Enter, Modifiers::NONE)]);
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(to(&a), "Zoe Park <zoe@studio.example>; ann@north.agency; ");
     let (mut a, ctx) = writing_to("not-settled", "Zoe Park <zoe@studio.example>; ");
     into_the_text(&ctx, &mut a, "Zoe Park");
     frame(&ctx, &mut a, vec![Event::Text("nobody here".into())]);

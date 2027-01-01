@@ -1988,6 +1988,7 @@ count	occurrences	ponavljanja
 	Nothing here matches the search.	Ništa ovdje ne odgovara pretraživanju.
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	Datoteke i poveznice dolaze iz pošte na ovom računalu. Broj ovih poruka koje nisu preuzete: {n}.
 	Only the newest of the mail with them is shown.	Prikazuje se samo najnovija pošta razmijenjena s tom osobom.
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	Pošta u mapama {folders} trenutačno se nije mogla pročitati. Otvorite ovo ponovno za koji trenutak.
 	In their signature	U potpisu te osobe
 	Add to their contact…	Dodaj u kontakt te osobe…
 	Open the newest	Otvori najnovije
@@ -2061,7 +2062,6 @@ count	occurrences	ponavljanja
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	Povećava ili smanjuje sve u prozoru. Ctrl i + ili − također to mijenjaju, a Ctrl+0 vraća izvornu veličinu.
 	Text size: {percent}%	Veličina teksta: {percent}%
 	{percent}%	{percent}%
-	A table, as it will be sent. Backspace after it takes it out.	Tablica kako će biti poslana. Backspace iza nje uklanja je.
 	Attach messages	Priloži poruke
 	Attach 1 message	Priloži 1 poruku
 	Attach {n} messages	Priloži poruke ({n})
@@ -3204,3 +3204,21 @@ letter	Sun	Ne
 	1 overdue	Zakašnjeli: 1
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Uvezena pravila: {n} (isključeno: 1, jer njegov račun nije na ovom računalu)
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Uvezene kategorije: novih {n}, promijenjenih {changed}, izostavljeno 1 (njezina ključna riječ već pripada drugoj kategoriji)
+	Unread in the folders inside it: {n}	Nepročitano u mapama unutar nje: {n}
+	All Deleted Items	Sve izbrisane stavke
+	All Junk Email	Sva neželjena pošta
+	Show All Deleted Items in Favorites	Prikaži sve izbrisane stavke u favoritima
+	Show All Junk Email in Favorites	Prikaži svu neželjenu poštu u favoritima
+	Show lines between messages	Prikaži crte između poruka
+	Table	Tablica
+	Insert table	Umetni tablicu
+	Table of {columns} × {rows}	Tablica {columns} × {rows}
+	Row {row}, column {column}	Redak {row}, stupac {column}
+	Insert row above	Umetni redak iznad
+	Insert row below	Umetni redak ispod
+	Insert column to the left	Umetni stupac lijevo
+	Insert column to the right	Umetni stupac desno
+	Delete row	Izbriši redak
+	Delete column	Izbriši stupac
+	Delete table	Izbriši tablicu
+	The table can't be made any bigger	Tablicu nije moguće dodatno povećati

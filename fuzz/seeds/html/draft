@@ -1,0 +1,14 @@
+<div style="font-family: 'Georgia', Aptos, Calibri, 'Segoe UI', Arial, sans-serif; font-size: 14pt">
+<div style="margin-left:2em; text-align:center">To  do: <b><u>now</u></b> &amp; <span style="font-size:18pt; color:#c80000"><s>later</s></span></div>
+<ul style="margin-left:2em">
+<li style="text-align:right">one</li>
+<li><br></li>
+</ul>
+<ol>
+<li><a href="https://a.example/?a=1&amp;b=2">two</a><img src="cid:p1@x" width="240" style="max-width:100%"></li>
+</ol>
+<hr style="border:none; border-top:1px solid #e1e1e1; margin:0.5em 0">
+<blockquote class="mailcraft-cite" type="cite" style="margin:0 0 0 0.8ex; border-left:2px solid #aab2bd; padding-left:1ex">
+<div><code>quoted</code></div>
+</blockquote>
+</div>

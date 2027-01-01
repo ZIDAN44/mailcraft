@@ -259,3 +259,27 @@ fn an_address_alone_is_said_once_and_headings_show_all() {
     let texts = drawn_strings(&ctx, &mut a, size);
     assert!(texts.iter().filter(|t| *t == "Show all").count() >= 3, "a Show all for each part shown: {texts:?}");
 }
+
+/// Folders whose mail couldn't be read are said, by the names they're shown by, a few of them, with
+/// their account where there are several: "Nothing here." was all there was to see.
+#[test]
+fn folders_not_read_are_said() {
+    let (mut a, _) = app("person-not-read");
+    let ctx = egui::Context::default();
+    let said = |a: &mut MailApp, folders: &[(&str, &str)]| {
+        let mut f = crate::dialogs::PersonForm::new(&mut a.session, "nobody@nowhere.example");
+        f.all.unread = folders.iter().map(|(account, folder)| (account.to_string(), folder.to_string())).collect();
+        a.ui.dialog = Some(Dialog::Person(Box::new(f)));
+        texts(&ctx, a).join(" ")
+    };
+    assert!(!said(&mut a, &[]).contains("couldn't be read"));
+    let two = said(&mut a, &[("sample", "INBOX"), ("sample", "Projects")]);
+    assert!(two.contains("The mail in Inbox, Projects couldn't be read just now."), "{two}");
+    let many = said(&mut a, &[("sample", "Projects"); 7]);
+    assert!(many.contains("Projects, Projects, Projects, Projects, Projects, … couldn't"), "{many}");
+    let mut other = a.session.accounts[0].clone();
+    (other.config.id, other.config.email) = ("other".into(), "me@other.example".into());
+    a.session.accounts.push(other);
+    let whose = said(&mut a, &[("other", "INBOX")]);
+    assert!(whose.contains("Inbox (me@other.example)"), "{whose}");
+}

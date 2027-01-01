@@ -13,6 +13,7 @@ fuzz_target!(|raw: &[u8]| {
     let _ = mime::summary_from_full(raw, key, Flags::default(), size, 0);
     let _ = mime::search_text(raw);
     let _ = mime::html_body(raw);
+    let _ = mime::parse_seen(raw);
     if let Some(p) = mime::parse(raw) {
         for i in 0..p.attachments.len().min(8) {
             let _ = mime::attachment_data(raw, i);

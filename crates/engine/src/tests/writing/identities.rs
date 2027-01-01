@@ -113,7 +113,8 @@ fn a_message_goes_from_the_address_picked() {
     .unwrap();
     s.run("account.setAddress", &json!({"account": id, "address": "plain@example.org"})).unwrap();
     s.run("mail.new", &json!({})).unwrap();
-    s.compose.as_mut().unwrap().body.insert_str(0, "Hi Ann,");
+    let text = format!("Hi Ann,{}", body(&s));
+    s.compose.as_mut().unwrap().set_text(text);
     assert_eq!(body(&s), "Hi Ann,\n\n-- \nZoe Park\nStudio");
     s.run("compose.update", &json!({"from": "SHOP@example.org", "to": "ann@x.example", "subject": "Your order"})).unwrap();
     assert_eq!(s.compose.as_ref().unwrap().from, "shop@example.org");

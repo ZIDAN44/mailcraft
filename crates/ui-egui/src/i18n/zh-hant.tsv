@@ -2007,6 +2007,7 @@ count	occurrences	次
 	Nothing here matches the search.	這裡沒有符合搜尋的內容。
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	附件和連結來自這台電腦上的郵件：其中 {n} 封郵件尚未下載。
 	Only the newest of the mail with them is shown.	僅顯示與此人的最新郵件。
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	暫時無法讀取「{folders}」中的郵件。請稍後重新開啟。
 	In their signature	簽名中的資訊
 	Add to their contact…	新增至其連絡人…
 	Open the newest	開啟最新的
@@ -2080,7 +2081,6 @@ count	occurrences	次
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	視窗中的一切變大或變小。Ctrl 加 + 或 − 也可以變更，Ctrl+0 恢復原樣。
 	Text size: {percent}%	文字大小：{percent}%
 	{percent}%	{percent}%
-	A table, as it will be sent. Backspace after it takes it out.	表格，依傳送時的樣子顯示。在它後面按 Backspace 可將其刪除。
 	Attach messages	附加郵件
 	Attach 1 message	附加 1 封郵件
 	Attach {n} messages	附加 {n} 封郵件
@@ -3199,3 +3199,21 @@ count	occurrences	次
 	1 overdue	1 個已逾期
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	已匯入 {n} 條規則；1 條因其帳戶不在此電腦上而關閉
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	已匯入類別：新增 {n} 個，變更 {changed} 個，略過 1 個（其關鍵字在此處屬於另一個類別）
+	Unread in the folders inside it: {n}	其中資料夾的未讀郵件：{n} 封
+	All Deleted Items	所有刪除的郵件
+	All Junk Email	所有垃圾郵件
+	Show All Deleted Items in Favorites	在我的最愛中顯示所有刪除的郵件
+	Show All Junk Email in Favorites	在我的最愛中顯示所有垃圾郵件
+	Show lines between messages	在郵件之間顯示分隔線
+	Table	表格
+	Insert table	插入表格
+	Table of {columns} × {rows}	{columns} × {rows} 表格
+	Row {row}, column {column}	第 {row} 列，第 {column} 欄
+	Insert row above	在上方插入列
+	Insert row below	在下方插入列
+	Insert column to the left	在左方插入欄
+	Insert column to the right	在右方插入欄
+	Delete row	刪除列
+	Delete column	刪除欄
+	Delete table	刪除表格
+	The table can't be made any bigger	表格無法再增大

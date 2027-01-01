@@ -681,6 +681,7 @@ fn serve_ews_for_the_app() {
     d.folder("Verwijderde items", None, Some("deleteditems"), "IPF.Note");
     d.folder("Ongewenste e-mail", None, Some("junkemail"), "IPF.Note");
     d.folder("Postvak UIT", None, Some("outbox"), "IPF.Note");
+    d.folder("Archief", None, Some("archive"), "IPF.Note");
     d.folder("Afgehandeld", None, None, "IPF.Note");
     d.deliver(&inbox, &mail("Weekly report", "o1"), false, "2026-10-19T08:00:00Z");
     d.deliver(&inbox, &mail("Re: Weekly report", "o2"), false, "2026-10-19T09:00:00Z");

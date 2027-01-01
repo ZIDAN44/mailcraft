@@ -121,7 +121,8 @@ The values live in `crates/ui-egui/src/look/sizes.rs`; the helpers named here ar
 - **Ask or undo:** what can be undone happens at once, with Undo in the notice
   (`said_with_undo`). Only what can't be undone asks first, in a red button that isn't the default.
 - Nothing found or nothing yet is said plainly, with what to do about it ("No rules yet" and New
-  rule), never a blank.
+  rule), never a blank. What couldn't be read is said too, by name, with what to do: "Nothing here"
+  alone says there's nothing (`dialogs/person.rs::not_read`).
 
 ## Words
 

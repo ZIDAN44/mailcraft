@@ -4,6 +4,13 @@
 
 use super::*;
 
+mod edges;
+mod editing;
+mod picked;
+mod scrolling;
+mod signed;
+mod widths;
+
 const SIZE: egui::Vec2 = egui::vec2(1280.0, 800.0);
 
 /// Cells copied in Excel, as its clipboard HTML has them (lines and alignment in a `<style>`).

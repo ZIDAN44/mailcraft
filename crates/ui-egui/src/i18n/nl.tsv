@@ -1994,6 +1994,7 @@ count	occurrences	keer
 	Nothing here matches the search.	Hier komt niets overeen met de zoekopdracht.
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	Bijlagen en koppelingen komen uit de mail op deze computer: {n} van deze berichten zijn niet gedownload.
 	Only the newest of the mail with them is shown.	Alleen de nieuwste mail met deze persoon wordt getoond.
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	De mail in {folders} kon nu niet worden gelezen. Open dit zo meteen opnieuw.
 	In their signature	In de handtekening
 	Add to their contact…	Toevoegen aan het contact…
 	Open the newest	De nieuwste openen
@@ -2067,7 +2068,6 @@ count	occurrences	keer
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	Alles in het venster, groter of kleiner. Ctrl en + of − veranderen het ook, en Ctrl+0 zet het terug.
 	Text size: {percent}%	Tekstgrootte: {percent}%
 	{percent}%	{percent}%
-	A table, as it will be sent. Backspace after it takes it out.	Een tabel, zoals hij wordt verzonden. Backspace erna haalt hem weg.
 	Attach messages	Berichten bijvoegen
 	Attach 1 message	1 bericht bijvoegen
 	Attach {n} messages	{n} berichten bijvoegen
@@ -3186,3 +3186,21 @@ count	occurrences	keer
 	1 overdue	1 te laat
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Regels geïmporteerd: {n}; 1 uitgeschakeld, omdat het account ervan niet op deze computer staat
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Categorieën geïmporteerd: {n} nieuw, {changed} gewijzigd, 1 overgeslagen (het trefwoord ervan hoort hier bij een andere categorie)
+	Unread in the folders inside it: {n}	Ongelezen in de mappen erin: {n}
+	All Deleted Items	Alle verwijderde items
+	All Junk Email	Alle ongewenste e-mail
+	Show All Deleted Items in Favorites	Alle verwijderde items in Favorieten weergeven
+	Show All Junk Email in Favorites	Alle ongewenste e-mail in Favorieten weergeven
+	Show lines between messages	Lijnen tussen berichten weergeven
+	Table	Tabel
+	Insert table	Tabel invoegen
+	Table of {columns} × {rows}	Tabel van {columns} × {rows}
+	Row {row}, column {column}	Rij {row}, kolom {column}
+	Insert row above	Rij boven invoegen
+	Insert row below	Rij onder invoegen
+	Insert column to the left	Kolom links invoegen
+	Insert column to the right	Kolom rechts invoegen
+	Delete row	Rij verwijderen
+	Delete column	Kolom verwijderen
+	Delete table	Tabel verwijderen
+	The table can't be made any bigger	De tabel kan niet groter worden gemaakt

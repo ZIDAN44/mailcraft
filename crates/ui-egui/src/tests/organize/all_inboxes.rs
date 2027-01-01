@@ -3,6 +3,7 @@
 //! Inbox there, so each said "Inbox".
 
 use super::*;
+use mailcraft_engine::model::FolderRole;
 
 /// An account of this address with one message in its Inbox, of this subject; its id.
 fn another_account(a: &mut MailApp, email: &str, subject: &str) -> String {
@@ -140,6 +141,61 @@ fn all_inboxes_and_all_sent_come_off_favorites() {
     a.run("folder.unified", json!({"role": "inbox"}));
     assert_eq!(a.session.view, mailcraft_engine::View::Unified { role: mailcraft_engine::model::FolderRole::Inbox });
     frame(&ctx, &mut a, vec![]);
+}
+
+/// Issue #606: All Deleted Items and All Junk Email join Favorites from its heading's menu, or
+/// from the menu of an account's own Deleted Items or Junk Email; off until then.
+#[test]
+fn all_deleted_and_all_junk_join_favorites() {
+    let (mut a, _) = app("all-deleted-junk");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let size = egui::vec2(1280.0, 1400.0);
+    // `last`: the account's own row, under Favorites.
+    let find = |ctx: &egui::Context, a: &mut MailApp, label: &str, last: bool| {
+        frame(ctx, a, vec![]);
+        let all = named(ctx, a, size);
+        let mut found = all.iter().filter(|n| n.label.as_deref().is_some_and(|l| l.starts_with(label)));
+        if last { found.next_back() } else { found.next() }.and_then(|n| n.rect)
+    };
+    let click = |ctx: &egui::Context, a: &mut MailApp, label: &str, last: bool, button| {
+        let pos = find(ctx, a, label, last).unwrap_or_else(|| panic!("{label} drawn")).center();
+        for e in [
+            Event::PointerMoved(pos),
+            Event::PointerButton { pos, button, pressed: true, modifiers: Modifiers::NONE },
+            Event::PointerButton { pos, button, pressed: false, modifiers: Modifiers::NONE },
+        ] {
+            sized_frame(ctx, a, size, vec![e]);
+        }
+    };
+    use egui::PointerButton::{Primary, Secondary};
+    another_account(&mut a, "zoe@example.org", "Gallery opening");
+    // One message in each of the sample's.
+    for id in ["mail.delete", "mail.junk"] {
+        a.run("folder.open", json!({"account": "sample", "folder": "INBOX"}));
+        let key = a.session.list.first().map(|m| m.key.to_id()).unwrap();
+        a.run("list.select", json!({"key": key}));
+        a.run(id, json!({}));
+    }
+    let rows = [("All Deleted Items", "Deleted Items", FolderRole::Trash), ("All Junk Email", "Junk Email", FolderRole::Junk)];
+    for (name, own, role) in rows {
+        assert!(find(&ctx, &mut a, name, false).is_none(), "{name} off to start");
+        click(&ctx, &mut a, "Favorites", false, Secondary);
+        click(&ctx, &mut a, name, true, Primary);
+        click(&ctx, &mut a, name, false, Primary);
+        assert_eq!(a.session.view, mailcraft_engine::View::Unified { role });
+        assert_eq!(crate::view_title(&a.session), name);
+        assert!(!a.session.list.is_empty(), "the sample's own is there");
+        click(&ctx, &mut a, name, false, Secondary);
+        click(&ctx, &mut a, "Remove from Favorites", false, Primary);
+        assert!(find(&ctx, &mut a, name, false).is_none_or(|r| r.left() > 260.0), "{name} off");
+        a.run("edit.undo", json!({}));
+        a.run(if role == FolderRole::Junk { "view.allJunk" } else { "view.allDeleted" }, json!({"on": false}));
+        // From the folder's own menu.
+        click(&ctx, &mut a, own, true, Secondary);
+        click(&ctx, &mut a, &format!("Show {name} in Favorites"), false, Primary);
+        assert_eq!((a.session.prefs.all_deleted, a.session.prefs.all_junk), (true, role == FolderRole::Junk), "{name}");
+    }
 }
 
 /// Two long addresses that start the same and differ only near their ends are cut in the middle,

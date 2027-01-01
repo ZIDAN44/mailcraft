@@ -192,8 +192,8 @@ fn the_original_stands_right_under_a_short_text() {
     c.styles = mailcraft_engine::mime::rich::Styles::plain("At 9");
     frame(&ctx, &mut a, vec![]);
     frame(&ctx, &mut a, vec![]);
-    let text = a.ui.editor.as_ref().unwrap().shown().expect("drawn");
-    let top = a.ui.quote_editors.iter().filter(|((of, _), _)| *of == id).filter_map(|(_, ed)| ed.shown()).map(|r| r.min.y).min_by(f32::total_cmp);
+    let text = a.ui.editor.as_ref().unwrap().shown(&ctx).expect("drawn");
+    let top = a.ui.quote_editors.iter().filter(|((of, _), _)| *of == id).filter_map(|(_, ed)| ed.shown(&ctx)).map(|r| r.min.y).min_by(f32::total_cmp);
     let gap = top.expect("the original") - text.max.y;
     assert!((0.0..40.0).contains(&gap), "{gap} between them");
 }
@@ -292,4 +292,35 @@ fn enter_in_a_marked_original_is_ones_own_in_plain_text_too() {
         assert!(sent.contains("\nMine") && !sent.contains("> Mine"), "{plain} {selected} {id}: {sent}");
         a.run("compose.discard", json!({}));
     }
+}
+
+/// What's selected in the text, or in a block of the original, is let go once the cursor is in
+/// another of them: both stayed. Ctrl+A's selection is of them all.
+#[test]
+fn one_box_of_a_reply_has_a_selection() {
+    let (ctx, mut a, id) = reply("reply-one-selection");
+    typed_in(&ctx, &mut a, id, "Hello");
+    a.ui.editor.as_mut().unwrap().refocus = Some(0..5);
+    frame(&ctx, &mut a, vec![]);
+    frame(&ctx, &mut a, vec![]);
+    let sel = |a: &MailApp| (a.ui.editor.as_ref().unwrap().sel.clone(), a.ui.quote_editors[&(id, 0)].sel.clone());
+    assert_eq!(sel(&a).0, 0..5);
+    a.ui.quote_editors.get_mut(&(id, 0)).unwrap().refocus = Some(0..3);
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert_eq!(sel(&a), (5..5, 0..3));
+    put(&ctx, &mut a, id, None, 2);
+    frame(&ctx, &mut a, vec![]);
+    assert_eq!(sel(&a), (2..2, 3..3));
+    frame(&ctx, &mut a, vec![key(Key::A, Modifiers::COMMAND)]);
+    frame(&ctx, &mut a, vec![]);
+    let (text, block) = sel(&a);
+    assert!(!text.is_empty() && !block.is_empty(), "{text:?} {block:?}");
+}
+
+fn typed_in(ctx: &egui::Context, a: &mut MailApp, id: u64, text: &str) {
+    put(ctx, a, id, None, 0);
+    frame(ctx, a, vec![Event::Text(text.into())]);
+    frame(ctx, a, vec![]);
 }

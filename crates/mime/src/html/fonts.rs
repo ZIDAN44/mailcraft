@@ -42,7 +42,7 @@ pub(crate) fn points(px: f32) -> Option<u8> {
 fn font_of(tag: &str, name: &str) -> Option<Font> {
     let mut f = Font::default();
     if let Some(style) = attr(tag, "style") {
-        for decl in style.split(';') {
+        for decl in crate::css::pieces(style) {
             let Some((k, v)) = decl.split_once(':') else { continue };
             let v = v.trim().trim_end_matches("!important").trim();
             match k.trim().to_ascii_lowercase().as_str() {

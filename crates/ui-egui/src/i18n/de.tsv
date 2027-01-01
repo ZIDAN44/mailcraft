@@ -1999,6 +1999,7 @@ count	occurrences	Terminen
 	Nothing here matches the search.	Hier passt nichts zur Suche.
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	Anlagen und Links stammen aus den E-Mails auf diesem Computer: {n} dieser Nachrichten sind nicht heruntergeladen.
 	Only the newest of the mail with them is shown.	Es werden nur die neuesten E-Mails mit dieser Person angezeigt.
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	Die E-Mails in {folders} konnten gerade nicht gelesen werden. Öffnen Sie dies gleich noch einmal.
 	In their signature	In der Signatur
 	Add to their contact…	Zum Kontakt hinzufügen…
 	Open the newest	Die neueste öffnen
@@ -2072,7 +2073,6 @@ count	occurrences	Terminen
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	Alles im Fenster, größer oder kleiner. Strg und + oder − ändern sie ebenfalls, Strg+0 stellt sie zurück.
 	Text size: {percent}%	Textgröße: {percent} %
 	{percent}%	{percent} %
-	A table, as it will be sent. Backspace after it takes it out.	Eine Tabelle, so wie sie gesendet wird. Die Rücktaste dahinter entfernt sie.
 	Attach messages	Nachrichten anhängen
 	Attach 1 message	1 Nachricht anhängen
 	Attach {n} messages	{n} Nachrichten anhängen
@@ -3191,3 +3191,21 @@ count	occurrences	Terminen
 	1 overdue	1 überfällig
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Importierte Regeln: {n}; 1 ausgeschaltet, da ihr Konto nicht auf diesem Computer ist
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Kategorien importiert: {n} neu, {changed} geändert, 1 ausgelassen (ihr Schlüsselwort gehört hier einer anderen Kategorie)
+	Unread in the folders inside it: {n}	Ungelesen in den Ordnern darin: {n}
+	All Deleted Items	Alle gelöschten Elemente
+	All Junk Email	Alle Junk-E-Mails
+	Show All Deleted Items in Favorites	„Alle gelöschten Elemente“ in Favoriten anzeigen
+	Show All Junk Email in Favorites	„Alle Junk-E-Mails“ in Favoriten anzeigen
+	Show lines between messages	Linien zwischen Nachrichten anzeigen
+	Table	Tabelle
+	Insert table	Tabelle einfügen
+	Table of {columns} × {rows}	Tabelle mit {columns} × {rows}
+	Row {row}, column {column}	Zeile {row}, Spalte {column}
+	Insert row above	Zeile darüber einfügen
+	Insert row below	Zeile darunter einfügen
+	Insert column to the left	Spalte links einfügen
+	Insert column to the right	Spalte rechts einfügen
+	Delete row	Zeile löschen
+	Delete column	Spalte löschen
+	Delete table	Tabelle löschen
+	The table can't be made any bigger	Die Tabelle kann nicht weiter vergrößert werden

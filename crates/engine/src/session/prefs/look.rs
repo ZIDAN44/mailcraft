@@ -1,4 +1,7 @@
-//! The interface's look kept in the settings: its accent colour and its text size.
+//! The interface's look kept in the settings: its accent colour and its text size, and what
+//! Favorites gathers.
+
+use super::{FolderRole, Prefs};
 
 /// The accent colours offered by name (issue #8), each `(name, #rrggbb)`: MailCraft's teal
 /// first. Any other colour can be given as `#rrggbb`.
@@ -60,4 +63,18 @@ pub fn accent_rgb(code: &str) -> Option<[u8; 3]> {
     let hex = hex.strip_prefix('#')?;
     let byte = |i: usize| hex.get(i..i + 2).and_then(|h| u8::from_str_radix(h, 16).ok());
     Some([byte(0)?, byte(2)?, byte(4)?])
+}
+
+impl Prefs {
+    /// Whether Favorites has every account's folder of this role together (All Inboxes, All
+    /// Sent…), with several accounts; none for a role that has no such row.
+    pub(crate) fn all_of_mut(&mut self, role: FolderRole) -> Option<&mut bool> {
+        match role {
+            FolderRole::Inbox => Some(&mut self.all_inboxes),
+            FolderRole::Sent => Some(&mut self.all_sent),
+            FolderRole::Trash => Some(&mut self.all_deleted),
+            FolderRole::Junk => Some(&mut self.all_junk),
+            _ => None,
+        }
+    }
 }

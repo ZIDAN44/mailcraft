@@ -106,6 +106,10 @@ Mail that can't go right away waits in the **Outbox** (`<account>/outbox/`) and 
 - It files a copy in **Sent Items** with `APPEND (\Seen)`. Gmail files its own copy, so MailCraft
   doesn't for an account that reads Gmail's folders over IMAP. One that only sends through Gmail
   (its mail comes in with POP, or from another server) gets a copy as any other.
+- That copy is kept in `<account>/sent-copies/` until the server has it. One that didn't get there
+  is tried again at once, then after a minute, ten, an hour and each day after, and at each **Send /
+  Receive**; from the second try on it's looked for in the folder first, by its Message-ID. It's
+  never given up: a server that keeps refusing it leaves it on this computer.
 - A reply sets `In-Reply-To` and `References`. The original message gets the `\Answered` or
   `$Forwarded` flag.
 - A message waits in the Outbox when MailCraft is offline, the server times out or SMTP answers
@@ -201,6 +205,21 @@ messages with strings get stable numbers in their place, used as UIDs under UIDV
   **Decline** updates the calendar and sends the reply. One not answered yet is stored on the
   server too. SOGo mails the organizer itself for any answer changed in a copy it has, so
   MailCraft stores the copy there without its guests first, then with the answer it mails.
+
+## Notes
+
+Notes are messages of class `IPM.StickyNote` in the mailbox's Notes folder, on an Exchange server
+(`ews_pim`) and on Microsoft 365 and Outlook.com (`graph_pim/notes.rs`).
+
+- Microsoft Graph's reference doesn't mention the folder: it isn't in the list of folders, and
+  asked for itself it answers 404, but `/me/mailFolders/notes/messages` reads and takes notes. A
+  mailbox that doesn't give them keeps its notes on this computer, and nothing is said.
+- On Graph a changed note is made again and the one before deleted once the new one is there, its
+  files carried over: Microsoft's Sticky Notes takes no notice of a text changed in place.
+- A note changed in another app and here since it was read is kept as two notes. On Graph, so is
+  one with a file that can't be carried over (over 3 MB): the note before keeps it.
+- Notes written before their account kept any on its server are sent the first time it does,
+  but those that came from an Outlook data file, which stay on this computer.
 
 ## News feeds
 

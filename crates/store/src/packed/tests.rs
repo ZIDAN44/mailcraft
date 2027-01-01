@@ -166,7 +166,7 @@ fn an_account_starts_from_an_existing_data_file() {
         let tx = db.begin_write().unwrap();
         {
             let mut table = tx.open_table(super::FILES).unwrap();
-            for key in ["../escape.json", "a/../../b", "C:/x", "/root", "ok/fine.json"] {
+            for key in ["../escape.json", "a/../../b", "C:/x", "/root", "ok/fine.json", "sent-copies/1.eml", "outbox/1.eml"] {
                 table.insert(key, b"x".as_slice()).unwrap();
             }
         }
@@ -174,6 +174,10 @@ fn an_account_starts_from_an_existing_data_file() {
     }
     s.import_data_file("p9", &crafted).unwrap();
     assert!(s.files.exists(&t.join("app").join("p9").join("ok").join("fine.json")));
+    assert!(
+        s.sent_copies("p9").is_empty() && !s.files.exists(&t.join("app").join("p9").join("outbox").join("1.eml")),
+        "sent from the account it was"
+    );
     assert!(!t.join("app").join("escape.json").exists() && !t.join("escape.json").exists() && !t.join("b").exists());
 }
 #[test]

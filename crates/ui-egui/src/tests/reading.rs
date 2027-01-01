@@ -115,7 +115,9 @@ fn keyboard_shortcuts_run_commands() {
     frame(&ctx, &mut a, vec![key(Key::Delete, Modifiers::NONE)]);
     assert_eq!(a.session.list.len(), before - 1);
     frame(&ctx, &mut a, vec![key(Key::N, Modifiers::COMMAND)]);
-    assert!(a.session.compose.is_some());
+    // Held down, the key says it again and again: one message all the same.
+    frame(&ctx, &mut a, vec![key(Key::N, Modifiers::COMMAND), key(Key::N, Modifiers::COMMAND)]);
+    assert_eq!(a.session.all_composes().count(), 1);
     // The new message's To box takes focus, so Delete edits text instead of deleting mail.
     frame(&ctx, &mut a, vec![]);
     let n = a.session.list.len();

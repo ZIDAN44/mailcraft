@@ -792,6 +792,34 @@ fn a_fitted_ribbon_holds_still() {
     }
 }
 
+/// Discussion 618: lines between messages, when asked: one whole line at the foot of each row, as
+/// wide as the list, in either list; off, as it starts, none.
+#[test]
+fn lines_are_shown_between_messages_when_asked() {
+    let (mut a, _) = app("message-lines");
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 800.0);
+    let lines = |ctx: &egui::Context, a: &mut MailApp| {
+        let t = a.ui.tokens;
+        let ink = crate::motion::mix(t.border, t.faint, 0.35);
+        frame(ctx, a, vec![]);
+        let out = sized_frame(ctx, a, size, vec![]);
+        let line = |s: &egui::epaint::ClippedShape| match &s.shape {
+            egui::Shape::Rect(r) if r.fill == ink && r.rect.height() == 1.0 && s.clip_rect.contains_rect(r.rect) => Some(r.rect),
+            _ => None,
+        };
+        out.shapes.iter().filter_map(line).filter(|r| r.width() > 250.0).count()
+    };
+    assert_eq!(lines(&ctx, &mut a), 0, "off as it starts");
+    a.run("view.messageLines", json!({"on": true}));
+    for single in [false, true] {
+        a.run("view.singleLine", json!({"on": single}));
+        assert!(lines(&ctx, &mut a) >= 5, "single-line {single}");
+    }
+    a.run("view.messageLines", json!({}));
+    assert_eq!(lines(&ctx, &mut a), 0, "off again");
+}
+
 /// Shade every other message: on, the list's rows alternate with a light shade; off, as it
 /// starts, no row has it.
 #[test]

@@ -22,7 +22,9 @@ fn empty_cells_that_set_their_size_are_kept() {
         ],
         "the dots and the line between them, not the cell that says nothing"
     );
-    assert_eq!(steps.rows[1].len(), 2, "a row of names: its empty cells say nothing, and go");
+    let names: Vec<String> = steps.rows[1].iter().map(|c| format!("{:?}", c.blocks)).collect();
+    assert_eq!(names.len(), 3, "a row of names: the cell under the line holds its place, the last says nothing");
+    assert!(names[0].contains("Ordered") && names[2].contains("Shipped"), "each under its dot: {names:?}");
 }
 
 /// Bold set on the box around the words (`font-weight` on a cell or a `<div>`), not with `<b>`:

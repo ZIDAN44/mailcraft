@@ -7,19 +7,16 @@ use super::*;
 
 mod anywhere;
 mod beside;
-mod calendars;
 mod changed;
 mod free;
 mod given;
 mod later;
-mod names;
 mod occurrences;
-mod paging;
 mod params;
 mod paths;
 mod place;
+mod reading;
 mod rows;
-mod tasks;
 
 /// What the window shows, and whether each Inbox message is read: what reading must not change.
 fn shown(s: &mut Session) -> (Option<(String, SearchScope)>, Vec<String>, Vec<mailcraft_model::MessageKey>, Option<String>, Vec<bool>) {
@@ -64,7 +61,7 @@ fn agents_read_without_changing_anything() {
     assert!(zoe["messages"].as_u64().unwrap() > 0 && !zoe["conversations"].as_array().unwrap().is_empty(), "{zoe}");
 
     let tasks = s.agent_read("list_tasks", &json!({})).unwrap();
-    assert!(tasks.as_array().unwrap().iter().any(|t| t["title"] == "Book the sound stage"), "{tasks}");
+    assert!(tasks["tasks"].as_array().unwrap().iter().any(|t| t["title"] == "Book the sound stage"), "{tasks}");
     let day = |t: i64| {
         let (y, m, d) = mailcraft_model::dates::civil_from_days(s.clock.local_day(t));
         format!("{y:04}-{m:02}-{d:02}")
@@ -160,7 +157,7 @@ fn an_account_kept_from_agents_is_left_out_of_all_they_read() {
         assert_eq!(s.agent_read("search_mail", &json!({"query": q})).unwrap()["found"], 0, "{q}");
     }
     assert!(s.agent_read("list_events", &week).unwrap()["events"].as_array().unwrap().is_empty());
-    assert!(s.agent_read("list_tasks", &json!({"done": true})).unwrap().as_array().unwrap().is_empty());
+    assert!(s.agent_read("list_tasks", &json!({"done": true})).unwrap()["tasks"].as_array().unwrap().is_empty());
     let people = s.agent_read("find_people", &json!({"query": "zo"})).unwrap();
     assert!(!people.to_string().contains("studio.example"), "{people}");
     let zoe = s.agent_read("everything_with", &json!({"email": "zoe@studio.example"})).unwrap();

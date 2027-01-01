@@ -20,7 +20,7 @@ pub const BY_ORGANISATION: &str = "Set by your organisation";
 
 /// The settings an organisation may set: every one MailCraft has but the person's own state
 /// (what's open, folded, ordered or searched lately, and what names their accounts' folders).
-pub const ORG_SETTINGS: [&str; 114] = [
+pub const ORG_SETTINGS: [&str; 117] = [
     "updates",
     "readingPane",
     "conversations",
@@ -53,6 +53,7 @@ pub const ORG_SETTINGS: [&str; 114] = [
     "categoryNames",
     "categoryTint",
     "stripedList",
+    "messageLines",
     "listColumns",
     "classicRibbon",
     "ribbonHidden",
@@ -98,6 +99,8 @@ pub const ORG_SETTINGS: [&str; 114] = [
     "showFavorites",
     "allInboxes",
     "allSent",
+    "allDeleted",
+    "allJunk",
     "tentativeInvites",
     "recordAnswers",
     "agents",

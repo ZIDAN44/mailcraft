@@ -69,7 +69,8 @@ fn page_rules_without_background(css: &str) -> String {
                         !selector.trim().is_empty() && selector.split(',').all(|s| matches!(s.trim().to_ascii_lowercase().as_str(), "body" | "html"));
                     if page {
                         let block = css.get(at + 1..i).unwrap_or("");
-                        let kept: Vec<&str> = block.split(';').filter(|d| !d.trim().to_ascii_lowercase().starts_with("background")).collect();
+                        let kept: Vec<&str> =
+                            crate::css::pieces(block).filter(|d| !d.trim().to_ascii_lowercase().starts_with("background")).collect();
                         edits.push((at + 1, i, kept.join(";")));
                     }
                 }
@@ -101,7 +102,7 @@ fn without_background_attrs(tag: &str) -> String {
             "bgcolor" => (a.span, String::new()),
             "style" => {
                 let decls = tag.get(a.value.clone()).unwrap_or("");
-                let kept: Vec<&str> = decls.split(';').filter(|d| !d.trim().to_ascii_lowercase().starts_with("background")).collect();
+                let kept: Vec<&str> = crate::css::pieces(decls).filter(|d| !d.trim().to_ascii_lowercase().starts_with("background")).collect();
                 (a.value, kept.join(";"))
             }
             _ => continue,

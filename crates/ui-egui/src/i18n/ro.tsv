@@ -1997,6 +1997,7 @@ count	occurrences	apariții
 	Nothing here matches the search.	Nimic de aici nu se potrivește căutării.
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	Fișierele și linkurile provin din mailurile de pe acest computer; mesaje de aici care nu sunt descărcate: {n}.
 	Only the newest of the mail with them is shown.	Sunt afișate doar cele mai noi mailuri cu această persoană.
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	Mailurile din {folders} nu au putut fi citite acum. Deschideți din nou peste câteva momente.
 	In their signature	În semnătura lui
 	Add to their contact…	Adaugă la contactul lui…
 	Open the newest	Deschide cel mai nou
@@ -2070,7 +2071,6 @@ count	occurrences	apariții
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	Tot ce este în fereastră, mai mare sau mai mic. Ctrl și + sau − îl schimbă și ele, iar Ctrl+0 îl readuce la normal.
 	Text size: {percent}%	Dimensiunea textului: {percent}%
 	{percent}%	{percent}%
-	A table, as it will be sent. Backspace after it takes it out.	Un tabel, așa cum va fi trimis. Backspace imediat după el îl elimină.
 	Attach messages	Atașează mesaje
 	Attach 1 message	Atașează 1 mesaj
 	Attach {n} messages	Atașează mesajele ({n})
@@ -3190,3 +3190,21 @@ count	occurrences	apariții
 	1 overdue	Întârziate: 1
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Reguli importate: {n}; 1 dezactivată, deoarece contul ei nu este pe acest computer
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Categorii importate. Noi: {n}, modificate: {changed}, omise: 1 (cuvântul ei cheie aparține aici altei categorii)
+	Unread in the folders inside it: {n}	Necitite în folderele din el: {n}
+	All Deleted Items	Toate elementele șterse
+	All Junk Email	Toate mailurile nedorite
+	Show All Deleted Items in Favorites	Afișează Toate elementele șterse în Favorite
+	Show All Junk Email in Favorites	Afișează Toate mailurile nedorite în Favorite
+	Show lines between messages	Afișează linii între mesaje
+	Table	Tabel
+	Insert table	Inserează tabel
+	Table of {columns} × {rows}	Tabel de {columns} × {rows}
+	Row {row}, column {column}	Rândul {row}, coloana {column}
+	Insert row above	Inserează rând deasupra
+	Insert row below	Inserează rând dedesubt
+	Insert column to the left	Inserează coloană la stânga
+	Insert column to the right	Inserează coloană la dreapta
+	Delete row	Șterge rândul
+	Delete column	Șterge coloana
+	Delete table	Șterge tabelul
+	The table can't be made any bigger	Tabelul nu mai poate fi mărit

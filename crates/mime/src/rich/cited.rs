@@ -33,7 +33,8 @@ pub fn own_words(html: &str) -> String {
 /// reply's own are looked for when it's opened again ([`unquoted`]), and the sender's would be
 /// taken for them (their quotes lost, their words one's own).
 pub fn unmarked(html: &str) -> String {
-    html.replace(&format!("<blockquote class=\"{CITE_CLASS}\""), "<blockquote").replace(&format!("<div class=\"{OWN_CLASS}\""), "<div")
+    // (Named otherwise, not taken off: what was left of one taken off could be another.)
+    [CITE_CLASS, OWN_CLASS, super::edited::CLASS].iter().fold(html.to_string(), |h, class| h.replace(&format!("class=\"{class}"), "class=\"theirs"))
 }
 
 /// A styled text in runs of paragraphs: quoted or one's own, each as text with styles no longer
@@ -116,36 +117,68 @@ pub fn take_marks(text: &str, styles: &Styles) -> Option<(String, Styles, Vec<bo
     Some((clean, st, lines))
 }
 
+/// A part of a saved message's own HTML as text and styles, its quoted paragraphs quoted.
+pub fn written(html: &str) -> (String, Styles) {
+    let (text, styles) = super::from_written(&crate::written_rich(&mark_quoted(html)));
+    match take_marks(&text, &styles) {
+        Some((text, mut styles, lines)) => {
+            styles.paras.iter_mut().zip(lines).for_each(|(p, quoted)| p.quote = quoted);
+            (text, styles)
+        }
+        None => (text, styles),
+    }
+}
+
+/// Whether an original went out quoted ([`quoted`]).
+pub fn is_quoted(html: &str) -> bool {
+    html.contains(&format!("<blockquote class=\"{CITE_CLASS}\""))
+}
+
+/// `html` without the start of each of MailCraft's quotes.
+fn opens_off(html: &str) -> String {
+    let open = format!("<blockquote class=\"{CITE_CLASS}\"");
+    let mut out = String::with_capacity(html.len());
+    let mut rest = html;
+    while let Some((before, part)) = rest.split_once(&open) {
+        out.push_str(before);
+        rest = part.split_once('>').map_or("", |(_, r)| r);
+        rest = line_end_off(rest);
+    }
+    out.push_str(rest);
+    out
+}
+
+/// `html` without the line end a quote's start or end is written with: one more each time
+/// otherwise.
+fn line_end_off(html: &str) -> &str {
+    let rest = html.strip_prefix('\r').unwrap_or(html);
+    rest.strip_prefix('\n').unwrap_or(rest)
+}
+
+/// An original written out again (every quote in it is MailCraft's) without the line beside it.
+pub(super) fn lines_off(html: &str) -> String {
+    opens_off(html).replace("</blockquote>", "")
+}
+
 /// The original of a reply as it went out quoted: its HTML with the line beside it taken off and
 /// one's own paragraphs in it marked ([`take_marks`]), and whether there are any. `None` when it
 /// didn't go out quoted.
 pub fn unquoted(html: &str) -> Option<(String, bool)> {
-    let open = format!("<blockquote class=\"{CITE_CLASS}\"");
     let own = format!("<div class=\"{OWN_CLASS}\"");
-    if !html.contains(&open) {
+    if !is_quoted(html) {
         return None;
     }
     let with_own = html.contains(&own);
-    let strip = |html: &str| {
-        let mut out = String::with_capacity(html.len());
-        let mut rest = html;
-        while let Some((before, part)) = rest.split_once(&open) {
-            out.push_str(before);
-            rest = part.split_once('>').map_or("", |(_, r)| r);
-        }
-        out.push_str(rest);
-        out
-    };
     if !with_own {
         // Whole, as it came, its own quotes in it: the last end is this one's.
-        let out = strip(html);
+        let out = opens_off(html);
         let end = out.rfind("</blockquote>").unwrap_or(out.len());
-        let after = out.get(end..).and_then(|r| r.split_once('>')).map_or("", |(_, r)| r);
+        let after = out.get(end..).and_then(|r| r.split_once('>')).map_or("", |(_, r)| line_end_off(r));
         return Some((format!("{}{after}", out.get(..end).unwrap_or_default()), false));
     }
     // Written out again around one's own words: every quote in it is MailCraft's.
     let mut out = String::with_capacity(html.len());
-    let mut rest = strip(html).replace("</blockquote>", "");
+    let mut rest = lines_off(html);
     while let Some((before, inside, after)) = crate::split_marked(&rest, OWN_CLASS) {
         out.push_str(&before);
         marked(&format!("{own}>{inside}"), &mut out);
@@ -224,6 +257,10 @@ mod tests {
         assert_eq!(kept.matches("<blockquote").count(), 2);
         let (html, own) = unquoted(&quoted(&kept)).expect("quoted");
         assert_eq!((html.trim(), own), (kept.trim(), false));
+        // One inside another, or named twice, leaves none either.
+        for odd in ["<div class=\"mailcraft-own\" class=\"mailcraft-edit\">", "<div <div class=\"mailcraft-own\"class=\"mailcraft-edit-more\">"] {
+            assert!(!unmarked(odd).contains("class=\"mailcraft-"), "{}", unmarked(odd));
+        }
     }
 
     /// Mail is anyone's: any cut of what MailCraft writes is read without a fault.
