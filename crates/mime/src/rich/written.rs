@@ -91,3 +91,29 @@ pub(crate) fn blocks_written(html: &str) -> Vec<&str> {
     }
     out
 }
+
+impl Style {
+    /// Its typeface as it's written on a word, in a message whose own is `own`.
+    pub(super) fn font_written(&self, own: Option<&str>) -> Option<String> {
+        let clean = self.font.as_ref()?.replace(|c: char| !(c.is_alphanumeric() || matches!(c, ' ' | '-' | '_')), "");
+        let clean = clean.trim();
+        (!clean.is_empty() && Some(clean) != own).then(|| clean.to_string())
+    }
+
+    /// Its size as it's written on a word, in a message of size `base`.
+    pub(super) fn size_written(&self, base: Option<u8>) -> Option<u8> {
+        self.size.filter(|s| Some(*s) != base)
+    }
+
+    /// Its link, where it's one that's written.
+    pub(super) fn link_written(&self) -> Option<&str> {
+        self.link.as_deref().filter(|l| safe_link(l)).map(str::trim)
+    }
+
+    /// Whether `other` is written just as it is, in a message of this size and typeface: one that
+    /// has the message's own size set on it and one that has none are.
+    pub(super) fn written_as(&self, other: &Style, base: Option<u8>, own: Option<&str>) -> bool {
+        let plain = |s: &Style| (s.bold, s.italic, s.underline, s.strike, s.mono, s.size_written(base), s.color, s.highlight);
+        plain(self) == plain(other) && self.link_written() == other.link_written() && self.font_written(own) == other.font_written(own)
+    }
+}

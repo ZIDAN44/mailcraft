@@ -387,7 +387,9 @@ fn para_html(line: &str, start: usize, styles: &Styles, base: Option<u8>, own: O
     while i < chars.len() {
         let st = styles.look(start + i);
         let mut j = i + 1;
-        while j < chars.len() && styles.same(start + j, start + i) && chars.get(j) != Some(&PICTURE) && chars.get(i) != Some(&PICTURE) {
+        // (Each by the one before it: two that differ in what isn't written are one run.)
+        let goes_on = |j: usize| styles.same(start + j, start + j - 1) || st.written_as(styles.look(start + j), base, own);
+        while j < chars.len() && goes_on(j) && chars.get(j) != Some(&PICTURE) && chars.get(i) != Some(&PICTURE) {
             j += 1;
         }
         let run: String = chars.get(i..j).map(|c| c.iter().collect()).unwrap_or_default();
@@ -418,15 +420,10 @@ fn para_html(line: &str, start: usize, styles: &Styles, base: Option<u8>, own: O
         let mut css = Vec::new();
         // The message's own typeface isn't written again (a draft opened again has it on every
         // word, issue #323).
-        if let Some(f) = st
-            .font
-            .as_ref()
-            .map(|f| f.replace(|c: char| !(c.is_alphanumeric() || matches!(c, ' ' | '-' | '_')), ""))
-            .filter(|f| !f.trim().is_empty() && Some(f.trim()) != own)
-        {
-            css.push(format!("font-family:'{}',sans-serif", f.trim()));
+        if let Some(f) = st.font_written(own) {
+            css.push(format!("font-family:'{f}',sans-serif"));
         }
-        if let Some(sz) = st.size.filter(|s| Some(*s) != base) {
+        if let Some(sz) = st.size_written(base) {
             css.push(format!("font-size:{sz}pt"));
         }
         if let Some(c) = st.color {
@@ -438,8 +435,8 @@ fn para_html(line: &str, start: usize, styles: &Styles, base: Option<u8>, own: O
         if !css.is_empty() {
             h = format!("<span style=\"{}\">{h}</span>", css.join("; "));
         }
-        if let Some(l) = st.link.as_ref().filter(|l| safe_link(l)) {
-            h = format!("<a href=\"{}\">{h}</a>", escaped(l.trim()));
+        if let Some(l) = st.link_written() {
+            h = format!("<a href=\"{}\">{h}</a>", escaped(l));
         }
         out.push_str(&h);
         i = j;
