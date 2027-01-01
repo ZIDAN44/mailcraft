@@ -334,7 +334,7 @@ impl Body<'_> {
             let justified = line.iter().any(|sp| sp.justify);
             let boxes = match line.iter().any(|sp| sp.image.is_some()) {
                 false => (rtl || justified).then(Vec::new),
-                true if justified && !rtl => self.boxed(st, ui, line, width),
+                true if justified => self.boxed(st, ui, line, width),
                 true => None,
             };
             if let Some(boxes) = boxes {

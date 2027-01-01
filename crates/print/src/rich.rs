@@ -125,11 +125,14 @@ fn spread(faces: &Faces<'_>, row: Vec<Placed>, width: f32) -> Vec<Placed> {
         return row;
     }
     let mut row = letter_by_letter(faces, row);
-    // What runs on through the room (a link's underline, a highlight) goes on to the next piece.
-    let runs_on = |a: &Placed, (b, one): &(Placed, bool)| {
-        (*one || b.text.starts_with(' ')) && (a.underline, a.strike, a.background, &a.link) == (b.underline, b.strike, b.background, &b.link)
-    };
     let meet = |a: &Placed, b: &Placed| a.text.chars().next_back().zip(b.text.chars().next()).is_some_and(|(a, b)| parted(a, b));
+    // What runs on through the room (a link's underline, a highlight) goes on to the next piece;
+    // a picture stays as wide as it is.
+    let runs_on = |a: &Placed, (b, one): &(Placed, bool)| {
+        a.picture.is_none()
+            && (*one || b.text.starts_with(' ') || meet(a, b))
+            && (a.underline, a.strike, a.background, &a.link) == (b.underline, b.strike, b.background, &b.link)
+    };
     // Each piece after the first: whether there's room before it, and whether it runs on through it.
     let before: Vec<(bool, bool)> = row
         .iter()
@@ -372,7 +375,8 @@ mod tests {
             let run = |t: &str| Run { justify, ..run(t) };
             vec![
                 run("春の講習会は"),
-                Run { bold: true, underline: true, ..run("来週の木曜日から") },
+                Run { underline: true, ..run("来週の") },
+                Run { bold: true, underline: true, ..run("木曜日から") },
                 run("始まります。手帳と地図を用意してお待ちしています。"),
             ]
         };
@@ -401,6 +405,22 @@ mod tests {
                     .filter(|w| w[0].underline && w[1].underline)
                     .all(|w| (w[1].x - w[0].x - w[0].width).abs() < 0.01)
             );
+        }
+    }
+
+    /// Found in review: a picture with words after it was made as much wider as the room there.
+    #[test]
+    fn a_picture_in_a_filled_row_stays_as_wide_as_it_is() {
+        let text = |justify: bool| {
+            let picture = Run { justify, picture: Some((0, 40.0, 30.0)), ..Default::default() };
+            vec![picture, Run { justify, ..run(" and several words after it that need space to run over a few lines.") }]
+        };
+        for width in [90.0f32, 120.0, 200.0] {
+            let (plain, full) = (rows(&[text(false)], width), rows(&[text(true)], width));
+            let (was, is) = (&plain[0], &full[0]);
+            assert!(is[0].picture.is_some() && (is[0].width - 40.0).abs() < 0.01, "{width} {}", is[0].width);
+            assert!(is[1].x > was[1].x + 0.1, "the room is after it");
+            assert!((is.last().map_or(0.0, |p| p.x + p.width) - width).abs() < 0.1, "{width}");
         }
     }
 

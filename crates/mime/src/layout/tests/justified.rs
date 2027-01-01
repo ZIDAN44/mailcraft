@@ -27,6 +27,9 @@ fn justified_text_is_told_wherever_it_is_written() {
         format!("<p {J}>Words</p>"),
         "<div align=\"justify\"><p>Words</p></div>".into(),
         format!("<body {J}><p>Words</p></body>"),
+        format!("<html {J}><body><p>Words</p></body></html>"),
+        format!("<html {J}><body><table width=\"300\"><tr><td>Words</td></tr></table></body></html>"),
+        format!("<html {J}><table width=\"300\"><tr><td>Words</td></tr></table></html>"),
         format!("<table {J} width=\"300\"><tr><td>Words</td></tr></table>"),
         format!("<table width=\"300\"><tr {J}><td>Words</td></tr></table>"),
         "<table><tr align=\"justify\"><td>Words</td></tr></table>".into(),
@@ -58,9 +61,26 @@ fn what_says_otherwise_inside_is_not_justified() {
         assert_eq!(shown(&format!("<div {J}><p style=\"text-align:{to}\">Words</p></div>")), ["Words"], "{to}");
         assert_eq!(shown(&format!("<p style=\"text-align:justify;text-align:{to}\">Words</p>")), ["Words"], "{to}");
     }
+    for body in ["<p>Words</p>", "<table width=\"300\"><tr><td>Words</td></tr></table>"] {
+        assert_eq!(shown(&format!("<html {J}><body style=\"text-align:left\">{body}</body></html>")), ["Words"]);
+    }
     // What CSS doesn't know leaves it as it was; and the last it does counts.
     assert_eq!(shown(&format!("<div {J}><p style=\"text-align:justfy\">Words</p></div>")), ["=Words"]);
     assert_eq!(shown("<p style=\"text-align:justify;text-align:left\">Words</p>"), ["Words"]);
+}
+
+/// Found in review: a cell whose style says to line up as its row does, and its `align` otherwise,
+/// went by the attribute.
+#[test]
+fn a_cell_that_inherits_lines_up_as_its_row() {
+    for align in ["justify", "center", "left"] {
+        let b = html_layout(&format!(
+            r#"<table width="300"><tr align="right"><td align="{align}" style="text-align:inherit">Words</td><td align="{align}">More</td></tr></table>"#
+        ));
+        let [Block::Table(t)] = b.as_slice() else { panic!("{b:?}") };
+        let own = if align == "center" { Align::Center } else { Align::Left };
+        assert_eq!(t.rows[0].iter().map(|c| c.align).collect::<Vec<_>>(), [Align::Right, own], "{align}");
+    }
 }
 
 /// Found in review: each justified paragraph was made a box of its own, and the empty lines

@@ -198,6 +198,45 @@ fn beside_its_words(format: &mut TextFormat, tall: f32, beside: f32, own: f32) {
         if from_top <= tall { (Align::TOP, Some(from_top)) } else { (Align::BOTTOM, Some((2.0 * beside - own).max(own))) };
 }
 
+/// `galley` with its right-to-left rows at the right edge with the pictures they start or end with
+/// (`pictures`, bytes of its text): egui leaves the spaces at a row's ends outside it, and those in
+/// the place of pictures with them.
+fn with_its_pictures(mut galley: Arc<Galley>, pictures: &[usize]) -> Arc<Galley> {
+    // Each row's words and pictures: how far across it they go, and whether a picture's at an end.
+    let mut across: Vec<(f32, f32, bool)> = Vec::with_capacity(galley.rows.len());
+    let mut chars = galley.text().char_indices();
+    for row in &galley.rows {
+        let (mut left, mut right, mut first, mut last) = (f32::MAX, f32::MIN, None, false);
+        for (g, (byte, c)) in row.glyphs.iter().zip(chars.by_ref().take(row.glyphs.len())) {
+            let picture = pictures.binary_search(&byte).is_ok();
+            if picture || !c.is_whitespace() {
+                (left, right) = (left.min(g.pos.x), right.max(g.max_x()));
+                first = first.or(Some(picture));
+                last = picture;
+            }
+        }
+        if row.ends_with_newline {
+            chars.next();
+        }
+        across.push((left, right, row.rtl_paragraph && (last || first == Some(true))));
+    }
+    if !across.iter().any(|(.., ends)| *ends) {
+        return galley;
+    }
+    let had = galley.rows.iter().map(|r| r.size.x).fold(0.0f32, f32::max);
+    let edge = across.iter().filter(|(.., ends)| *ends).map(|(l, r, _)| r - l).fold(had, f32::max);
+    let g = Arc::make_mut(&mut galley);
+    // (To a whole pixel, for its letters to stay sharp.)
+    let scale = g.pixels_per_point.max(0.1);
+    let snap = |x: f32| (x * scale).round() / scale;
+    for (row, (_, right, ends)) in g.rows.iter_mut().zip(across).filter(|(row, _)| row.rtl_paragraph) {
+        row.pos.x = snap(if ends { edge - right } else { row.pos.x + edge - had });
+    }
+    g.rect.max.x = g.rect.max.x.max(g.rect.min.x + edge);
+    g.mesh_bounds = g.mesh_bounds.union(g.rect);
+    galley
+}
+
 /// Where the letters at `bytes` of `galley`'s text (in order) start: how far across it, and the
 /// bottom of their row.
 fn places(galley: &Galley, bytes: &[usize]) -> Vec<egui::Pos2> {
@@ -222,8 +261,8 @@ fn places(galley: &Galley, bytes: &[usize]) -> Vec<egui::Pos2> {
 }
 
 impl Body<'_> {
-    /// The boxes the pictures of `line` are drawn in; `None` while one is being read, or when
-    /// one not shown is written out instead.
+    /// The boxes the pictures of `line` are drawn in, or what's written for one not shown; `None`
+    /// while one is being read.
     pub(super) fn boxed(&self, st: &mut UiState, ui: &Ui, line: &[mime::Span], width: f32) -> Option<Vec<Boxed>> {
         let mut out = Vec::new();
         for (span, sp) in line.iter().enumerate() {
@@ -231,7 +270,12 @@ impl Body<'_> {
             let size = match picture_texture(self.s, st, ui.ctx(), self.key, self.p, src, self.allowed) {
                 Pic::Ready(tex) => shown_size(tex.size_vec2(), sp.image_size, width).unwrap_or_default(),
                 Pic::Loading => return None,
-                Pic::Missing => held_back_box(sp.image_size, width)?,
+                Pic::Missing => held_back_box(sp.image_size, width).unwrap_or_else(|| {
+                    let font = egui::TextStyle::Body.resolve(ui.style());
+                    // (A point more, for it not to wrap where it fits.)
+                    (ui.painter().layout(held_back_words(&sp.text), font, Color32::BLACK, width).size().ceil() + vec2(1.0, 0.0))
+                        .min(vec2(width, f32::MAX))
+                }),
             };
             out.push(Boxed { span, size });
         }
@@ -281,16 +325,18 @@ impl Body<'_> {
                 links.push((start..job.text.len(), link));
             }
         }
-        let arranged = whole(&mut st.filled, ui, &job, &of, width);
-        let places = match (&arranged, of.pictures.is_empty()) {
-            (_, true) => Vec::new(),
-            (Some(g), _) => places(g, &of.pictures),
-            (None, _) => {
+        let mut arranged = whole(&mut st.filled, ui, &job, &of, width);
+        let mut places_of = Vec::new();
+        if !of.pictures.is_empty() {
+            let g = arranged.unwrap_or_else(|| {
                 let mut flowing = job.clone();
                 flowing.wrap.max_width = width;
-                places(&ui.fonts_mut(|f| f.layout_job(flowing)), &of.pictures)
-            }
-        };
+                ui.fonts_mut(|f| f.layout_job(flowing))
+            });
+            let g = with_its_pictures(g, &of.pictures);
+            places_of = places(&g, &of.pictures);
+            arranged = Some(g);
+        }
         let r = ui
             .scope(|ui| {
                 ui.set_max_width(width);
@@ -301,7 +347,7 @@ impl Body<'_> {
             })
             .inner;
         if rtl {
-            let written: String = line.iter().map(|sp| sp.text.as_str()).collect();
+            let written: String = line.iter().filter(|sp| sp.image.is_none()).map(|sp| sp.text.as_str()).collect();
             rtl_copy_menu(&r, Some(&written), &self.p.text);
         }
         let ranges: Vec<_> = links.iter().map(|(at, _)| at.clone()).collect();
@@ -310,7 +356,7 @@ impl Body<'_> {
                 opens(r, link, self.s.prefs.clean_links, self.acts);
             }
         }
-        let mut places = places.into_iter();
+        let mut places = places_of.into_iter();
         for b in boxes {
             let place = if b.size.x >= 1.0 { places.next() } else { None };
             let place = place.map_or(egui::Vec2::ZERO, |p| egui::vec2(p.x, p.y - b.size.y));

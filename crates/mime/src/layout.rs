@@ -711,7 +711,7 @@ fn laid_out(html: &str, max: usize) -> Option<(Vec<Block>, bool)> {
             faces: Default::default(),
         };
         let body = find(&root, "body", 0).unwrap_or(&root);
-        ctx.justify = body.justifies(false);
+        ctx.justify = root.justifies_down_to(body, false, 0).unwrap_or(false);
         let out = if body.tag == "body" && strays(&root, body, 0) {
             // Words outside the body as well (#389): everything, in the order it comes.
             blocks(&opened(&root.kids, 0), &mut ctx, 0)

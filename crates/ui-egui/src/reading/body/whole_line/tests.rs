@@ -34,6 +34,10 @@ fn edges(row: &egui::epaint::text::PlacedRow) -> (f32, f32) {
     text[first..=last].iter().fold((f32::MAX, f32::MIN), |(l, r), g| (l.min(row.pos.x + g.pos.x), r.max(row.pos.x + g.max_x())))
 }
 
+/// As much as a row may be off its width: each letter is put on a whole pixel, a point wide here,
+/// and each row, a right-to-left one's twice (with GitHub's fonts a Hebrew one was 1.9 over).
+const ROUNDED: f32 = 3.0;
+
 /// Every row breaks where it did, each that wraps is as wide as the room, the last is as it was,
 /// and no letter moves from the one beside it in a word.
 #[test]
@@ -67,16 +71,16 @@ fn rows_are_filled_by_their_spaces_alone() {
             let counts = |g: &Galley| g.rows.iter().map(|r| (r.glyphs.len(), r.ends_with_newline)).collect::<Vec<_>>();
             assert_eq!(counts(&flowing), counts(&full), "{parts:?} {width}");
             assert_eq!(full.text(), flowing.text());
-            assert!(full.size().x <= width.max(flowing.size().x) + 1.5, "{} {width}", full.size().x);
+            assert!(full.size().x <= width.max(flowing.size().x) + ROUNDED, "{} {width}", full.size().x);
             for (n, (was, is)) in flowing.rows.iter().zip(&full.rows).enumerate() {
                 let (w, i) = (edges(was), edges(is));
                 let one_word = was.glyphs.iter().collect::<Vec<_>>();
                 let inside = one_word.iter().take(one_word.iter().rposition(|g| !g.chr.is_whitespace()).unwrap_or(0)).any(|g| g.chr.is_whitespace());
                 if n + 1 < flowing.rows.len() && !was.ends_with_newline && inside {
-                    assert!(i.0.abs() < 1.5 && (i.1 - width).abs() < 1.5, "{parts:?} {width} row {n}: {i:?}");
+                    assert!(i.0.abs() < ROUNDED && (i.1 - width).abs() < ROUNDED, "{parts:?} {width} row {n}: {i:?}");
                     wrapped += 1;
                 } else {
-                    assert!(((i.1 - i.0) - (w.1 - w.0)).abs() < 1.5, "{parts:?} {width} row {n}: {w:?} {i:?}");
+                    assert!(((i.1 - i.0) - (w.1 - w.0)).abs() < ROUNDED, "{parts:?} {width} row {n}: {w:?} {i:?}");
                 }
                 for (a, b) in was.glyphs.windows(2).zip(is.glyphs.windows(2)) {
                     if a.iter().all(|g| !g.chr.is_whitespace()) {
@@ -330,19 +334,85 @@ fn a_picture_among_justified_words_keeps_its_room() {
     let (texts, boxes, shown) = drawn(html, 380.0);
     let (pos, galley) = texts.iter().find(|(_, g)| g.text().starts_with("Several words")).expect("one run");
     assert_eq!(shown, ["https://p.example/a.png", "https://p.example/b.png"]);
-    let boxes: Vec<_> = boxes.iter().filter(|b| [40.0, 60.0].iter().any(|w| (b.width() - w).abs() < 1.5)).collect();
+    let boxes: Vec<_> = boxes.into_iter().filter(|b| [40.0, 60.0].iter().any(|w| (b.width() - w).abs() < 1.5)).collect();
     assert_eq!(boxes.len(), 2, "{boxes:?}");
-    for b in &boxes {
-        assert!(b.left() >= pos.x - 1.0 && b.right() <= pos.x + 301.5, "{b:?}");
-        for row in &galley.rows {
-            let rect = row.rect().translate(pos.to_vec2());
-            if rect.top() < b.bottom() - 2.0 && b.top() + 2.0 < rect.bottom() {
-                assert!(rect.height() >= b.height() - 1.0, "its row is as tall");
-                let letters = row.glyphs.iter().filter(|g| !g.chr.is_whitespace()).map(|g| pos.x + row.pos.x + g.pos.x + g.advance_width / 2.0);
-                assert!(letters.into_iter().all(|x| x < b.left() || x > b.right()), "no letter under it");
+    assert!(galley.rows.len() > 2);
+    in_their_rows(*pos, galley, &boxes, 300.0);
+}
+
+/// Each of `boxes` is in one row of `galley` (drawn at `pos`), which is as tall, with no letter
+/// under it; and the rows that wrap are `width` wide.
+fn in_their_rows(pos: egui::Pos2, galley: &Galley, boxes: &[egui::Rect], width: f32) {
+    for b in boxes {
+        assert!(b.left() >= pos.x - 1.0 && b.right() <= pos.x + width + 1.5, "{b:?}");
+        let rows = galley.rows.iter().map(|r| (r, r.rect().translate(pos.to_vec2())));
+        let at: Vec<_> = rows.filter(|(_, r)| r.top() < b.bottom() - 2.0 && b.top() + 2.0 < r.bottom()).collect();
+        let [(row, rect)] = at.as_slice() else { panic!("{b:?} is in {} rows", at.len()) };
+        assert!(rect.height() >= b.height() - 1.0, "its row is as tall");
+        let letters = row.glyphs.iter().filter(|g| !g.chr.is_whitespace()).map(|g| pos.x + row.pos.x + g.pos.x + g.advance_width / 2.0);
+        assert!(letters.into_iter().all(|x| x < b.left() || x > b.right()), "no letter under it");
+    }
+    let (last, wrapped) = galley.rows.split_last().unwrap();
+    for row in wrapped {
+        // From the first thing in it to the last, a picture too (a wide space).
+        let seen = row.glyphs.iter().filter(|g| !g.chr.is_whitespace() || g.advance_width > 20.0);
+        let (left, right) = seen.fold((f32::MAX, f32::MIN), |(l, r), g| (l.min(row.pos.x + g.pos.x), r.max(row.pos.x + g.max_x())));
+        assert!((right - left - width).abs() < 3.0, "{left} {right}");
+    }
+    assert!(last.rect().width() < width + 3.0);
+}
+
+/// Found in review: a justified paragraph with right-to-left words and a picture wasn't filled.
+#[test]
+fn a_picture_among_right_to_left_words_keeps_its_room() {
+    let hebrew = "שלום לכולם, הפגישה השבועית תתקיים ביום חמישי";
+    for (text, rtl) in [
+        (format!("{hebrew} PIC בשעה עשר בחדר הישיבות בקומה השנייה של הבניין החדש, ואחריה PIC ארוחה."), true),
+        ("PIC שלום PIC".to_string(), true),
+        (format!("PICPIC {hebrew}"), true),
+        (format!("{hebrew} abc PIC def PIC"), true),
+        ("Several words to דנה before it PIC and a few after, which need space to run over several lines, and PIC another.".to_string(), false),
+    ] {
+        let html = text.replacen("PIC", r#"<img src="https://p.example/a.png" width="40" height="30">"#, 1).replacen(
+            "PIC",
+            r#"<img src="https://p.example/b.png" width="60" height="50">"#,
+            1,
+        );
+        let dir = if rtl { "rtl" } else { "ltr" };
+        for width in (150..320).step_by(7) {
+            let html = format!(
+                r#"<table width="{width}" cellpadding="0" cellspacing="0"><tr><td><p dir="{dir}" style="text-align:justify">{html}</p></td></tr></table>"#
+            );
+            let (texts, boxes, shown) = drawn(&html, 380.0);
+            assert_eq!(shown.len(), 2);
+            let boxes: Vec<_> = boxes.into_iter().filter(|b| [40.0, 60.0].iter().any(|w| (b.width() - w).abs() < 1.5)).collect();
+            assert_eq!(boxes.len(), 2, "{boxes:?}");
+            let (pos, galley) = texts.iter().find(|(_, g)| g.text().len() > 8).expect("one run");
+            in_their_rows(*pos, galley, &boxes, width as f32);
+            if rtl {
+                // The last row ends at the right, whatever it starts with.
+                let row = galley.rows.last().unwrap();
+                let seen = row.glyphs.iter().filter(|g| !g.chr.is_whitespace() || g.advance_width > 20.0);
+                let right = seen.map(|g| pos.x + row.pos.x + g.max_x()).fold(0.0, f32::max);
+                assert!((right - width as f32).abs() < 2.0, "{width}: {right}");
             }
         }
     }
-    let (_, wrapped) = galley.rows.split_last().unwrap();
-    assert!(wrapped.iter().any(|row| (edges(row).1 - 300.0).abs() < 1.5));
+}
+
+/// Found in review: a picture not shown that says no size (its description is written) left its
+/// paragraph as it was.
+#[test]
+fn a_description_among_justified_words_keeps_its_room() {
+    for alt in ["", "Map", "A map of the way there"] {
+        let html = format!(
+            r#"<table width="300" cellpadding="0" cellspacing="0"><tr><td><p style="text-align:justify">Several words before it <img src="https://p.example/a.png" alt="{alt}"> and a few after, which need space to run over several lines here.</p></td></tr></table>"#
+        );
+        let (texts, _, shown) = drawn(&html, 380.0);
+        assert_eq!(shown, ["https://p.example/a.png"]);
+        let (pos, galley) = texts.iter().find(|(_, g)| g.text().starts_with("Several words")).expect("one run");
+        let (at, said) = texts.iter().find(|(_, g)| g.text().starts_with('[')).expect("its description");
+        assert!(said.text().ends_with(']') && said.rows.len() == 1 && galley.rows.len() > 2, "{}", said.text());
+        in_their_rows(*pos, galley, &[said.rect.translate(at.to_vec2())], 300.0);
+    }
 }

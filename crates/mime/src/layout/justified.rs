@@ -41,6 +41,17 @@ impl Node {
         }
     }
 
+    /// Whether the words in `inner`, it or something in it, are justified, given whether those
+    /// around it are; `None` when it isn't in it.
+    pub(super) fn justifies_down_to(&self, inner: &Node, around: bool, depth: usize) -> Option<bool> {
+        let here = self.justifies(around);
+        if std::ptr::eq(self, inner) {
+            return Some(here);
+        }
+        let mut kids = self.kids.iter().filter(|_| depth <= 8);
+        kids.find_map(|k| if let Kid::El(e) = k { e.justifies_down_to(inner, here, depth + 1) } else { None })
+    }
+
     /// Whether it's a box of its own, not a part of its line: as its `display` says, else its tag.
     fn is_box(&self) -> bool {
         match self.style("display").as_deref().map(str::trim) {
@@ -80,7 +91,8 @@ impl Node {
     /// How its words line up, and whether they're justified, when it says: its style's
     /// `text-align`, which a browser puts before the `align` attribute.
     pub(super) fn words_align(&self) -> Option<(Align, bool)> {
-        self.words_style().flatten().or_else(|| self.attr("align").and_then(read).flatten())
+        // (`inherit` is a style's word too: the attribute doesn't count beside it.)
+        self.words_style().or_else(|| self.attr("align").and_then(read)).flatten()
     }
 
     /// [`Node::words_align`], as its style says.
