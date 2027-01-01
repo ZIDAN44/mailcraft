@@ -30,6 +30,29 @@ fn seen(ctx: &egui::Context, a: &mut MailApp) -> Vec<(String, egui::Pos2)> {
     drawn_text(ctx, a, egui::vec2(1280.0, 800.0)).into_iter().filter(Drawn::seen).map(|d| (d.text, d.rect.min)).collect()
 }
 
+/// Removing the selected calendar returns the search to all calendars.
+#[test]
+fn calendar_search_recovers_when_its_calendar_is_removed() {
+    let (mut a, _) = app("calendar-search-removed-scope");
+    let ctx = egui::Context::default();
+    let url = "https://calendar.example/holidays.ics";
+    a.run("view.calendar", json!({}));
+    let added = a.answer("calendar.subscribe", json!({"url": url, "name": "Holidays"})).unwrap();
+    let account = added["account"].as_str().unwrap();
+    let calendar = added["calendar"].as_str().unwrap();
+    a.ui.cal_search.query = "storyboard".into();
+    a.ui.cal_search.scope = Some((account.into(), calendar.into()));
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.ui.cal_search.scope.is_some(), "the selected calendar is still there");
+    assert!(a.ui.cal_search.results(&a.session).is_empty(), "the subscription has no matching events");
+
+    a.answer("calendar.unsubscribe", json!({"calendar": calendar})).unwrap();
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.ui.cal_search.scope.is_none(), "the removed calendar is no longer selected");
+    let hits = a.ui.cal_search.results(&a.session);
+    assert_eq!(hits.iter().map(|h| h.summary.as_str()).collect::<Vec<_>>(), ["Storyboard review"]);
+}
+
 /// The results scrolled down by `by` points with the mouse wheel over them, and settled.
 fn scroll_by(ctx: &egui::Context, a: &mut MailApp, by: f32) {
     let over = egui::pos2(700.0, 500.0);
