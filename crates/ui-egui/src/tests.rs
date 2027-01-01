@@ -120,11 +120,13 @@ thread_local!(static SCRATCH: std::cell::RefCell<Scratch> = std::cell::RefCell::
 
 /// A scratch folder for the test, `mailcraft-ui-<name>-<pid>-<n>` in the temporary folder: what
 /// a run before left there is removed now, and the folder with all in it once the test is over.
-/// Asked again for the same name, a test gets a folder of its own each time: a cache it made in
-/// the first is still open, and could write in the folder as it was removed.
+/// Each time it's asked for is another folder, whichever test asks: a cache made in the first is
+/// still open, and could write in the folder as it was removed; and two tests that gave the same
+/// name removed each other's.
 pub(crate) fn scratch(name: &str) -> std::path::PathBuf {
-    let before = SCRATCH.with(|s| s.borrow().folders.len());
-    let folder = std::env::temp_dir().join(format!("mailcraft-ui-{name}-{}-{before}", std::process::id()));
+    static MADE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let folder = std::env::temp_dir().join(format!("mailcraft-ui-{name}-{}-{n}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     SCRATCH.with(|s| s.borrow_mut().folders.push(folder.clone()));
     folder
