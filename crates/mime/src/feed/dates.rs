@@ -95,10 +95,19 @@ fn words(s: &str) -> Option<i64> {
     let s = s.split_once(',').filter(|(d, _)| d.chars().all(char::is_alphabetic)).map_or(s, |(_, rest)| rest);
     let (mut day, mut month, mut year, mut seconds) = (None, None, None, 0);
     let signs = ['+', '-', '\u{2212}'];
-    // The first of each: one written against the time, an offset in numbers, a name. A comment's
-    // name (`+0000 (EST)`) never counts over the offset.
-    let (mut beside_time, mut in_numbers, mut named) = (None, None, None);
-    for w in s.split(|c: char| c.is_whitespace() || matches!(c, ',' | '(' | ')')).filter(|w| !w.is_empty()) {
+    // The first of each: one written against the time, an offset in numbers, a name; and those of
+    // a comment (`+0000 (EST)`, `EST (GMT+0100)`), which count only where there's no other.
+    let mut beside_time = None;
+    let (mut in_numbers, mut named) = ([None; 2], [None; 2]);
+    // (Each word, and 1 within brackets.)
+    let mut depth = 0usize;
+    let parts = s.split_inclusive(['(', ')']).map(|part| {
+        let within = usize::from(depth > 0);
+        depth = if part.ends_with('(') { depth + 1 } else { depth.saturating_sub(usize::from(part.ends_with(')'))) };
+        (part, within)
+    });
+    let split = |c: char| c.is_whitespace() || matches!(c, ',' | '(' | ')');
+    for (w, within) in parts.flat_map(|(part, within)| part.split(split).map(move |w| (w, within))).filter(|(w, _)| !w.is_empty()) {
         // `GMT+0100`, as JavaScript writes a date, is the offset.
         let w = ["GMT", "UTC"].iter().find_map(|z| w.strip_prefix(z)).filter(|rest| rest.starts_with(signs)).unwrap_or(w);
         if w.contains(':') && !w.starts_with(signs) {
@@ -124,8 +133,12 @@ fn words(s: &str) -> Option<i64> {
                 "PM" if seconds < 12 * 3600 => seconds += 12 * 3600,
                 "AM" if seconds >= 12 * 3600 => seconds -= 12 * 3600,
                 "AM" | "PM" => {}
-                _ if w.starts_with(signs) => in_numbers = in_numbers.or_else(|| zone(w)),
-                _ => named = named.or_else(|| zone(w)),
+                _ => {
+                    let of = if w.starts_with(signs) { &mut in_numbers } else { &mut named };
+                    if let Some(first) = of.get_mut(within) {
+                        *first = first.or_else(|| zone(w));
+                    }
+                }
             }
         } else if let Some((d, rest)) = w.split_once('-') {
             // `10-Jun-2003`.
@@ -135,7 +148,8 @@ fn words(s: &str) -> Option<i64> {
             year = number(y).map(|n| if y.len() == 2 { if n < 50 { 2000 + n } else { 1900 + n } } else { n });
         }
     }
-    moment(year?, month?, day?, seconds, beside_time.or(in_numbers).or(named).unwrap_or(0))
+    let ([number, number_within], [name, name_within]) = (in_numbers, named);
+    moment(year?, month?, day?, seconds, beside_time.or(number).or(name).or(number_within).or(name_within).unwrap_or(0))
 }
 
 #[cfg(test)]
@@ -155,6 +169,13 @@ mod tests {
             ("Tue, 10 Jun 2003 04:00:00+0000 (-0800)", 1_055_217_600),
             ("Tue, 10 Jun 2003 (EST) 04:00:00Z", 1_055_217_600),
             ("Tue, 10 Jun 2003 04:00:00 (EST) +01:xx", 1_055_235_600),
+            ("Tue, 10 Jun 2003 04:00:00 EST (GMT+0100)", 1_055_235_600),
+            ("Tue, 10 Jun 2003 04:00:00 (GMT+0100) EST", 1_055_235_600),
+            ("Tue, 10 Jun 2003 04:00:00 (near (EST)) GMT", 1_055_217_600),
+            ("Tue, 10 Jun 2003 04:00:00 (near (Leeds) -0800) GMT", 1_055_217_600),
+            ("Tue, 10 Jun 2003 04:00:00 (EST, or GMT+0100)", 1_055_214_000),
+            ("Tue, 10 Jun 2003 04:00:00 (EST)", 1_055_235_600),
+            ("Tue, 10 Jun 2003 04:00:00 )) EST (GMT", 1_055_235_600),
             ("Tue, 10 Jun 2003 04:00:00 +01", 1_055_214_000),
             ("Tue Jun 10 2003 04:00:00 GMT+0100 (British Summer Time)", 1_055_214_000),
             ("Tue, 10 Jun 2003 04:00:00 GMT+01:00", 1_055_214_000),
