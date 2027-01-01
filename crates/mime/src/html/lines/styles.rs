@@ -13,8 +13,6 @@ const USED: &[&str] =
     &["background", "background-color", "color", "content", "display", "height", "max-height", "overflow", "overflow-y", "white-space", "x-syntax"];
 /// Styles shorter than this are as quick to read as to look at.
 const SHORT: usize = 40;
-/// Elements whose text isn't tags, that [`deep::tags`](crate::html::deep) goes into.
-const TEXT: &[&str] = &["xmp", "plaintext", "iframe", "noembed", "noframes"];
 
 /// Comments never closed in one style or sheet that the converter may look for the end of.
 const NEVER_CLOSED: usize = 16;
@@ -32,10 +30,8 @@ pub(in crate::html) fn styles_used(html: &str) -> Cow<'_, str> {
         out.push_str(what);
         last = at.end;
     };
-    let mut whole = true;
     let mut sheet = None;
     crate::html::deep::tags(html, |name, end, at| {
-        whole = !TEXT.contains(&name);
         let tag = html.get(at.clone()).unwrap_or("");
         if name == "style" {
             if let Some(from) = sheet.replace(at.end).filter(|_| end)
@@ -43,7 +39,7 @@ pub(in crate::html) fn styles_used(html: &str) -> Cow<'_, str> {
             {
                 write(from..at.start, &read);
             }
-        } else if whole && !end && tag.len() > SHORT && tag.ends_with('>') {
+        } else if !end && tag.len() > SHORT && tag.ends_with('>') {
             for a in crate::html::attributes(tag).1 {
                 let style = a.name == "style";
                 if (style || matches!(a.name.as_str(), "color" | "bgcolor"))
@@ -56,9 +52,9 @@ pub(in crate::html) fn styles_used(html: &str) -> Cow<'_, str> {
                 }
             }
         }
-        whole
+        true
     });
-    if last == 0 || !whole {
+    if last == 0 {
         return Cow::Borrowed(html);
     }
     out.push_str(html.get(last..).unwrap_or(""));

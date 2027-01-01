@@ -365,13 +365,14 @@ pub fn written_rich(html: &str) -> RichText {
 /// when `hidden` ([`marked_hidden`]); `faces`, the typefaces its marks are of ([`typeface_mark`]).
 pub(crate) fn html_to_rich_within(html: &str, max: usize, hidden: bool, faces: &[String]) -> RichText {
     let html = flat_if_too_deep(crate::capped(html, max));
-    rich_of(&deep::without_slow_sheets(&html), hidden, faces)
+    let flat = matches!(html, std::borrow::Cow::Owned(_));
+    rich_of(&deep::without_slow_sheets(&html), flat, hidden, faces)
 }
 
 /// [`html_to_rich_within`] for a piece of a message that's quick to read ([`too_deep`],
 /// [`slow_sheets`]): it isn't looked through for that again, once for each piece.
 pub(crate) fn piece_to_rich(html: &str, faces: &[String]) -> RichText {
-    rich_of(crate::capped(html, HTML_MAX), false, faces)
+    rich_of(crate::capped(html, HTML_MAX), false, false, faces)
 }
 
 /// Whether the text converter would be at a message's style sheets for longer than any mail's.
@@ -385,15 +386,19 @@ const PARAGRAPH_MAX: usize = 50_000;
 /// And in a message with a table in its text.
 const TABLES_WIDE: usize = 2_000;
 
-fn rich_of(html: &str, hidden: bool, faces: &[String]) -> RichText {
-    or_flat(html, TABLES_WIDE, |html, _| rich_as_written(html, hidden, faces)).unwrap_or_default()
+fn rich_of(html: &str, flat: bool, hidden: bool, faces: &[String]) -> RichText {
+    or_flat(html, flat, TABLES_WIDE, |html, flat| rich_as_written(html, flat, hidden, faces)).unwrap_or_default()
 }
 
-fn rich_as_written(html: &str, hidden: bool, faces: &[String]) -> Option<RichText> {
+fn rich_as_written(html: &str, flat: bool, hidden: bool, faces: &[String]) -> Option<RichText> {
     let marked = close_css_rules(&mark_pictures(&mark_scripts(&mark_headings(&no_page_background(&footers_last(html))))));
     // What the text converter is given: no mark written as a number in it ([`marks`]).
     let marked = lines::styles::styles_used(&marked);
     let marked = marks::without_written(&marked);
+    // (A tag may be made of what's on either side of one left out.)
+    if !flat && deep::too_deep(&marked) {
+        return None;
+    }
     // Wide enough that paragraphs stay one line each (the UI wraps them to the pane). A table's
     // lines are as wide as they may be, so a message with one in it has less.
     let width = if marked.as_bytes().windows(6).any(|w| w.eq_ignore_ascii_case(b"<table")) { TABLES_WIDE } else { PARAGRAPH_MAX };
@@ -403,7 +408,8 @@ fn rich_as_written(html: &str, hidden: bool, faces: &[String]) -> Option<RichTex
         let all = std::rc::Rc::default();
         let plain = || html2text::config::with_decorator(lines::said::Marks::new(&all));
         let rich = || plain().add_agent_css(link_color::RULE).unwrap_or_else(|_| plain()).use_doc_css();
-        let lines = with_hidden(rich, hidden).lines_from_read(marked.as_bytes(), width).ok()?;
+        let config = with_hidden(rich, hidden);
+        let lines = config.render_to_lines(deep::built(&config, &marked, (!flat).then_some(TABLES_WIDE))?, width).ok()?;
         Some((lines, all.take()))
     });
     let (lines, said) = result.ok()??;
@@ -471,7 +477,8 @@ pub(super) fn mark_pictures(html: &str) -> String {
         let Some(end) = crate::html::tag_end(lower.as_bytes(), start + 1) else { break };
         let tag = html.get(start..end).unwrap_or("");
         let tiny = |a: &str| tag_attr(tag, a).is_some_and(|v| v.trim().trim_end_matches("px").trim().parse::<f32>().is_ok_and(|n| n <= 2.0));
-        let described = tag_attr(tag, "alt").is_some_and(|a| !a.trim().is_empty());
+        // (One of no width is no more than a space: the converter leaves the picture out.)
+        let described = tag_attr(tag, "alt").is_some_and(|a| !a.trim_matches(|c: char| c.is_whitespace() || c == '\u{200B}').is_empty());
         if !described && !tiny("width") && !tiny("height") && tag_attr(tag, "src").is_some_and(|s| !s.trim().is_empty()) {
             out.push_str(html.get(last..start + 4).unwrap_or(""));
             out.push_str(&format!(" alt=\"{PICTURE_MARK}\""));
@@ -619,13 +626,10 @@ pub fn html_images(html: &str) -> Vec<String> {
 /// An HTML body's words for a preview: as [`html_to_text`] reads it, without its marks for bold
 /// and the like.
 pub(crate) fn html_to_words(html: &str) -> String {
-    let html = flat_if_too_deep(html);
-    let html = footers_last(&html);
+    let html = footers_last(html);
     let html = plain_scripts(&html);
-    let read = |html: &str, width| {
-        std::panic::catch_unwind(|| html2text::config::plain_no_decorate().no_table_borders().string_from_read(html.as_bytes(), width)).ok()?.ok()
-    };
-    or_flat(&html, 400, read).map(|s| tidy_text(&s)).unwrap_or_default()
+    let read = |html: &str, flat| written(html2text::config::plain_no_decorate().no_table_borders(), html, flat);
+    text_of(&html, read)
 }
 
 /// HTML → readable text. Never panics; returns an empty string when conversion fails.
@@ -636,23 +640,41 @@ pub fn html_to_text(html: &str) -> String {
 /// [`html_to_text`], up to `max` characters of `html`, what's marked hidden from Outlook left
 /// out when `hidden` (as [`html_to_rich_within`]).
 pub(crate) fn html_to_text_within(html: &str, max: usize, hidden: bool) -> String {
-    let html = flat_if_too_deep(crate::capped(html, max));
-    let html = footers_last(&html);
+    let html = footers_last(crate::capped(html, max));
     let html = plain_scripts(&html);
     // Without table borders: mail lays itself out with tables, which came out boxed in `─` and
     // `│` rules (issue #41).
     let plain = || html2text::config::plain().no_table_borders();
-    let read = |html: &str, width| std::panic::catch_unwind(|| with_hidden(plain, hidden).string_from_read(html.as_bytes(), width)).ok()?.ok();
-    or_flat(&html, 400, read).map(|s| tidy_text(&s)).unwrap_or_default()
+    text_of(&html, |html, flat| written(with_hidden(plain, hidden), html, flat))
+}
+
+/// The letters of a line of a message's plain text.
+const TEXT_WIDE: usize = 400;
+
+/// What `read` makes of `html`, tidied.
+fn text_of(html: &str, read: impl Fn(&str, bool) -> Option<String>) -> String {
+    let html = flat_if_too_deep(html);
+    let flat = matches!(html, std::borrow::Cow::Owned(_));
+    or_flat(&html, flat, TEXT_WIDE, read).map(|s| tidy_text(&s)).unwrap_or_default()
+}
+
+/// What `config` writes of `html`; `None` when it can't, or, not read `flat`, it's nested too deep
+/// ([`deep::built`]).
+fn written<D: html2text::render::TextDecorator>(config: html2text::config::Config<D>, html: &str, flat: bool) -> Option<String> {
+    let write = std::panic::AssertUnwindSafe(|| {
+        let tree = deep::built(&config, html, (!flat).then_some(TEXT_WIDE))?;
+        config.render_to_string(tree, TEXT_WIDE).ok()
+    });
+    std::panic::catch_unwind(write).ok()?
 }
 
 /// What `read` makes of `html` in lines of `width` letters, or of its words and links flat when it
 /// can't: the text converter gives up where nothing is left of its lines (two hundred quotes or
 /// lists one in another, a table of two hundred columns), and all the message says was lost with
-/// it.
-fn or_flat<T>(html: &str, width: usize, read: impl Fn(&str, usize) -> Option<T>) -> Option<T> {
-    let written = if deep::leaves_room(html, width) { read(html, width) } else { None };
-    written.or_else(|| read(&deep::flattened(html), width))
+/// it. `flat`: it's flat already, as `read` is told, for its limits not to be held against it.
+fn or_flat<T>(html: &str, flat: bool, width: usize, read: impl Fn(&str, bool) -> Option<T>) -> Option<T> {
+    let written = if deep::leaves_room(html, width) { read(html, flat) } else { None };
+    written.or_else(|| read(&deep::flattened(html), true))
 }
 
 /// `html`, or its words and links flat when it nests deeper than any mail does

@@ -9,8 +9,11 @@ use crate::css::past;
 
 #[cfg(test)]
 mod big;
+mod built;
 mod open;
+mod reading;
 mod selectors;
+pub(crate) use built::built;
 pub(crate) use selectors::without_slow_sheets;
 
 /// Tables open one in another past which HTML is read flat.
@@ -21,43 +24,10 @@ const MAX_BOXES: usize = 2048;
 /// read flat: a second's.
 const MAX_THROUGH: usize = 1_000_000_000;
 
-/// The tags of `html` in order, outside comments and the text of `script`, `style`, `textarea`
-/// and `title`, each as (its name, lowercase; whether it ends an element; where it is): the one
-/// pass both [`too_deep`] and [`flattened`] make, linear in `html`.
+/// The tags of `html` in order ([`reading::pieces`]), without its comments: the one pass
+/// [`too_deep`] and [`flattened`] make.
 pub(super) fn tags(html: &str, mut each: impl FnMut(&str, bool, std::ops::Range<usize>) -> bool) {
-    let bytes = html.as_bytes();
-    let mut at = 0;
-    let mut raw: Option<&'static str> = None;
-    while let Some(lt) = bytes.get(at..).and_then(|b| scanned(b, b.iter().position(|&c| c == b'<'))).map(|p| p + at) {
-        if bytes.get(lt..lt + 4) == Some(b"<!--") {
-            at = html.get(lt + 4..).and_then(|s| scanned(s, s.find("-->"))).map_or(bytes.len(), |e| lt + 4 + e + 3);
-            continue;
-        }
-        let end = bytes.get(lt + 1).is_some_and(|&c| c == b'/');
-        let start = lt + 1 + usize::from(end);
-        let name_len = bytes.get(start..).map_or(0, |b| b.iter().take_while(|c| c.is_ascii_alphanumeric()).count());
-        // Not a tag (`<` and no name), or, inside a raw text element, not its own end tag: on
-        // from the next byte, before its end is looked for. Looked for first, a megabyte of
-        // `<<<<` was read from each `<` to the end of the message, and took minutes.
-        let name = html.get(start..start + name_len).unwrap_or_default().to_ascii_lowercase();
-        if name_len == 0 || raw.is_some_and(|r| !(end && name == r)) {
-            at = lt + 1;
-            continue;
-        }
-        // The tag's end, past quoted values (a `>` in one doesn't end it), as a browser finds it.
-        let close = crate::html::tag_end(bytes, start + name_len).unwrap_or(bytes.len());
-        let next = (close + 1).min(bytes.len());
-        if raw.is_some() {
-            // Inside a raw text element only its own end tag counts: this is it.
-            raw = None;
-        } else if !end {
-            raw = ["script", "style", "textarea", "title"].into_iter().find(|r| *r == name);
-        }
-        if !each(&name, end, lt..next) {
-            return;
-        }
-        at = next;
-    }
+    reading::pieces(html, |tag, at| tag.is_none_or(|t| each(t.name, t.end, at)));
 }
 
 /// Whether `html` nests tables, or boxes, past what any mail does, or leaves more open than can
@@ -66,14 +36,76 @@ pub(crate) fn too_deep(html: &str) -> bool {
     nests_too_deep(html) || leaves_too_many_open(html)
 }
 
+/// The most the tags in some of a message's HTML can take, were each left open.
+#[derive(Default)]
+struct Most {
+    tags: usize,
+    struck: usize,
+}
+
+impl Most {
+    fn add(&mut self, html: &str) {
+        let strikes = |w: &[u8]| matches!(w, [b'<', b's' | b'S', c] if !c.is_ascii_alphanumeric()) || w.eq_ignore_ascii_case(b"<de");
+        self.tags += html.bytes().filter(|c| *c == b'<').count();
+        self.struck += html.as_bytes().windows(3).filter(|w| strikes(w)).count();
+    }
+
+    fn past(&self, long: usize) -> bool {
+        let again = (self.tags.saturating_mul(self.tags) / 2).saturating_mul(open::AGAIN);
+        again.saturating_add(self.struck.saturating_mul(long).saturating_mul(open::STRUCK)) > MAX_THROUGH
+    }
+}
+
+/// Whether what's text in `html` from its first drawing on (`<svg>`), or isn't, holds tags enough
+/// to take long were it the other: in a drawing a `<style>` holds tags, a `<title/>` is ended and
+/// `<![CDATA[` is text, and what's in one only the parser knows.
+fn hides_too_many(html: &str) -> bool {
+    let mut hidden = Most::default();
+    let mut drawing = None;
+    // Where the text of the tag before starts; how far what follows an ended one was added; and
+    // those whose end tag comes no more.
+    let (mut text, mut added, mut no_more) = (None, 0, Vec::new());
+    reading::pieces(html, |tag, at| {
+        let Some(tag) = tag else { return true };
+        if let Some(from) = text.take() {
+            hidden.add(html.get(from..at.start).unwrap_or(""));
+        }
+        if tag.drawn && drawing.is_none() {
+            drawing = Some(at.start);
+        }
+        text = (tag.text && drawing.is_some()).then_some(at.end);
+        if tag.ended && added <= at.end && !no_more.iter().any(|n: &String| n == tag.name) {
+            let rest = html.get(at.end..).unwrap_or("");
+            let closes = |i: usize| rest.as_bytes().get(i + 2..).is_some_and(|name| reading::is_name(name, tag.name));
+            let found = rest.match_indices("</").map(|(i, _)| i).find(|i| closes(*i));
+            match scanned(rest.as_bytes(), found) {
+                Some(long) => {
+                    hidden.add(rest.get(..long).unwrap_or(""));
+                    added = at.end + long;
+                }
+                None => no_more.push(tag.name.to_string()),
+            }
+        }
+        true
+    });
+    if let Some(from) = text {
+        hidden.add(html.get(from..).unwrap_or(""));
+    }
+    for data in drawing.and_then(|d| html.get(d..)).unwrap_or("").split("<![CDATA[").skip(1) {
+        hidden.add(data.split("]]>").next().unwrap_or(""));
+    }
+    hidden.past(html.len())
+}
+
 fn leaves_too_many_open(html: &str) -> bool {
     // Too few for that, were each left open: looked at no further.
-    let most = html.as_bytes().iter().filter(|c| **c == b'<').count();
-    let strikes = |w: &[u8]| matches!(w, [b'<', b's' | b'S', c] if !c.is_ascii_alphanumeric()) || w.eq_ignore_ascii_case(b"<de");
-    let struck = html.as_bytes().windows(3).filter(|w| strikes(w)).count();
-    let most = (most.saturating_mul(most) / 2).saturating_mul(open::AGAIN);
-    if most.saturating_add(struck.saturating_mul(html.len()).saturating_mul(open::STRUCK)) <= MAX_THROUGH {
+    let mut most = Most::default();
+    most.add(html);
+    if !most.past(html.len()) {
         return false;
+    }
+    if hides_too_many(html) {
+        return true;
     }
     let mut work = open::Work::default();
     let mut before = 0;
@@ -113,17 +145,23 @@ fn nests_too_deep(html: &str) -> bool {
     deep
 }
 
+/// The letters of a line that are enough to write words in.
+const ENOUGH: usize = 40;
+
+/// The letters of a line its mark takes, of each line in an element `name`.
+fn marks(name: &str) -> usize {
+    match name {
+        "blockquote" | "ul" | "dd" => 2,
+        "ol" => 3,
+        _ => 0,
+    }
+}
+
 /// Whether the quotes and lists of `html`, one in another, leave enough of a line of `width`
 /// letters to write words in, in the text converter, which has each start its lines with a mark.
 /// (A few letters were still left of it, and words came out in pieces.)
 pub(crate) fn leaves_room(html: &str, width: usize) -> bool {
-    const ENOUGH: usize = 40;
     let most = width.saturating_sub(ENOUGH);
-    let marks = |name: &str| match name {
-        "blockquote" | "ul" | "dd" => 2,
-        "ol" => 3,
-        _ => 0,
-    };
     // Too few for that, were each left open: looked at no further.
     let starts = |w: &[u8]| ["<bl", "<ul", "<ol", "<dd"].iter().any(|m| w.eq_ignore_ascii_case(m.as_bytes()));
     if html.as_bytes().windows(3).filter(|w| starts(w)).count().saturating_mul(3) <= most {
@@ -139,18 +177,37 @@ pub(crate) fn leaves_room(html: &str, width: usize) -> bool {
 
 /// `html` with nothing nested: each block's tags a line break, links, pictures and what marks
 /// words (bold, italic…) as they were but in another of its kind, everything else left out but
-/// its text.
+/// its text. None of that is a tag: a `<` left beside what follows a tag left out made one.
 pub(crate) fn flattened(html: &str) -> String {
-    const KEPT: &[&str] = &["a", "img", "br", "head", "style", "script", "title"];
+    const KEPT: &[&str] = &["a", "img", "br", "head", "style", "title"];
     const BLOCKS: &[&str] =
         &["p", "div", "table", "tr", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "hr", "dl", "dt", "dd", "center"];
     // Those that mark words: one in another of its kind says nothing more.
     const MARKS: &[&str] = &["b", "strong", "i", "em", "u", "s", "strike", "code"];
+    // (Struck out, a long text takes as long as one nested too deep.)
+    let strikes = html.len().saturating_mul(open::STRUCK) <= MAX_THROUGH;
     let mut open = [0usize; MARKS.len()];
     let mut out = String::with_capacity(html.len() / 2);
     let mut at = 0;
-    tags(html, |name, end, range| {
-        out.push_str(html.get(at..range.start).unwrap_or_default());
+    // In a style sheet, or a script.
+    let (mut sheet, mut script) = (false, false);
+    let text = |out: &mut String, text: &str, sheet: bool, script: bool| {
+        let mut parts = text.split('<').filter(|_| !script);
+        out.push_str(parts.next().unwrap_or_default());
+        for part in parts {
+            out.push_str(if sheet { "<" } else { "&lt;" });
+            out.push_str(part);
+        }
+    };
+    reading::pieces(html, |tag, range| {
+        text(&mut out, html.get(at..range.start).unwrap_or_default(), sheet, script);
+        at = range.end;
+        let Some(reading::Tag { name, end, text, ended, .. }) = tag else { return true };
+        (sheet, script) = (name == "style" && text, name == "script" && text);
+        // One ended in a drawing isn't ended out of it: it would take all that follows as its text.
+        if ended || (!strikes && matches!(name, "s" | "strike")) {
+            return true;
+        }
         if let Some(open) = MARKS.iter().position(|m| *m == name).and_then(|i| open.get_mut(i)) {
             let had = *open;
             *open = if end { had.saturating_sub(1) } else { had.saturating_add(1) };
@@ -164,10 +221,9 @@ pub(crate) fn flattened(html: &str) -> String {
         } else if matches!(name, "td" | "th") {
             out.push(' ');
         }
-        at = range.end;
         true
     });
-    out.push_str(html.get(at..).unwrap_or_default());
+    text(&mut out, html.get(at..).unwrap_or_default(), sheet, script);
     out
 }
 
@@ -256,6 +312,100 @@ mod tests {
         assert!(!too_deep(&quiet));
     }
 
+    /// Found in review: tables one in another that the limits didn't count, and the text converter
+    /// read: a small message of them took minutes. Each is written here as few times as is too
+    /// many, and is read flat, its words kept.
+    #[test]
+    fn no_table_is_hidden_from_the_limits() {
+        let table = "<table><tr><td>a<td>link";
+        let n = MAX_TABLES + 2;
+        let after = |start: &str| format!("{start}{}", table.repeat(n));
+        let each = |html: &str| html.repeat(n);
+        for html in [
+            after("<!-->"),
+            after("<!-- --!>"),
+            after("<title-x>"),
+            after("<textarea><!--</textarea>"),
+            each(&format!("{table}</table-x>")),
+            each(&format!("{table}<! </table>")),
+            each(&format!("{table}<xmp></table></xmp>")),
+            each(&format!("{table}<template></table></template>")),
+            each("<table><tr><td>a<td>link<<tfoot></tfoot>table><tr><td>a<td>link</table>"),
+            each("<<sup>table</sup>><tr><td>a<td>link"),
+            each("<ta\u{E000}ble><tr><td>a<td>link"),
+            format!("{}{}", "<table>".repeat(n), each("<<x>table><<x>tr><<x>td>a<<x>td>link")),
+        ] {
+            let raw = format!("Content-Type: text/html; charset=utf-8\r\n\r\n{html}");
+            let read = crate::parse(raw.as_bytes()).unwrap();
+            let rich: String = read.rich.iter().flatten().map(|s| s.text.as_str()).collect();
+            assert!(rich.contains("link") && read.text.contains("link"), "{html}");
+            assert!(!rich.contains('│'), "{html}: {rich}");
+        }
+        // As many, each after the other, are tables.
+        let rich = crate::html::html_to_rich(&each("<table><tr><td>a<td>link</table>"));
+        assert!(rich.iter().flatten().any(|s| s.text.contains('│')));
+    }
+
+    /// Nor what says how words look, where only the parser knows what's text and what's tags.
+    #[test]
+    fn no_look_is_hidden_from_the_limits() {
+        let looks = "<s style=\"color:red\">x".repeat(3_000);
+        for start in ["<!-->", "<svg><style>", "<svg><title>", "<math><style>", "<svg><![CDATA[>"] {
+            assert!(too_deep(&format!("{start}{looks}")), "{start}");
+        }
+        // Ended where its end isn't read: it goes on.
+        let goes_on = |within: &str| (0..6_000).map(|i| format!("<b id={i}>{}", within.replace("END", "</b>"))).collect::<String>();
+        for within in
+            ["<select>END</select>", "<svg><desc>END</desc></svg>", "<svg><foreignObject>END</foreignObject></svg>", "<math><mi>END</mi></math>"]
+        {
+            assert!(too_deep(&goes_on(within)), "{within}");
+        }
+        assert!(too_deep(&format!("<svg><p>{}", goes_on("<style/></stylex>END</style>"))));
+        assert!(!too_deep(&goes_on("<select><option>a</select>END")) && !too_deep(&goes_on("<svg><desc>a</desc></svg>END")));
+        for apart in ["object", "template", "marquee", "applet"] {
+            assert!(too_deep(&format!("<s style=\"color:red\">x<{apart}></s></{apart}>").repeat(3_000)), "{apart}");
+        }
+        // A drawing, a sheet and a script as mail has them.
+        let mail = "<svg><title>A</title><path/></svg><p>Words</p>".repeat(1_000);
+        assert!(!too_deep(&format!("<style>a>b{{}}</style><script>if (a<b) x('<p>')</script><!--[if mso]><![CDATA[ x ]]><![endif]-->{mail}")));
+        // Code in a text box or a sheet's pictures, however much of it, is no tag.
+        for (open, close) in [("textarea", "textarea"), ("script", "script"), ("style", "style"), ("xmp", "xmp")] {
+            assert!(!too_deep(&format!("<{open}>{}</{close}>{mail}", "<s>x<div>".repeat(2_000))), "{open}");
+        }
+    }
+
+    /// Found in review: what's text in a page and ended in a drawing (`<title/>`) took all after it
+    /// with it when the message was read flat; and one read flat was held against the limits again,
+    /// and had no formatting.
+    #[test]
+    fn what_is_read_flat_is_all_there() {
+        let all = |html: &str| {
+            let read = crate::parse(format!("Content-Type: text/html\r\n\r\n{html}").as_bytes()).unwrap();
+            let rich: String = read.rich.iter().flatten().map(|s| s.text.as_str()).collect();
+            (read.text, rich)
+        };
+        let deep = "<table><tr><td>a".repeat(MAX_TABLES + 2);
+        // (One that isn't deep too.)
+        for ended in ["title", "style", "script", "textarea"] {
+            let html = format!("<p>One</p><svg><{ended}/><path/></svg><table><tr><td>The<td>last words</table>");
+            let read = crate::parse_seen(format!("Content-Type: text/html\r\n\r\n{html}").as_bytes()).unwrap();
+            assert!(read.1.text.contains("last words") && all(&html).1.contains("last words"), "{ended}");
+        }
+        for ended in ["title", "style", "script", "textarea"] {
+            for html in [format!("<svg><{ended}/></svg>{deep}<p>The last words"), format!("{deep}<svg><{ended} a=\"b\"/></svg><p>The last words")] {
+                let (text, rich) = all(&html);
+                assert!(text.contains("The last words") && rich.contains("The last words"), "{ended}: {text:?} {rich:?}");
+            }
+        }
+        let long = "some words ".repeat(40_000);
+        for html in
+            [format!("<p><s>{long}<p>The last words"), format!("<style>{}</style>{deep}<p>The last words", "a{background:url('<svg>')}".repeat(600))]
+        {
+            let (text, rich) = all(&html);
+            assert!(text.contains("The last words") && rich.contains("The last words"), "{}", crate::capped(&html, 40));
+        }
+    }
+
     /// Found in review: `<` with no name after it, and `<a` inside a `style` left open, were
     /// each read to the end of the message, a megabyte of them for minutes.
     /// Found in review: 900 sections of a digest, each a `<div>` left open, lost all their looks,
@@ -327,6 +477,11 @@ mod tests {
     fn flat_html_keeps_words_links_and_lines() {
         let flat =
             flattened(r#"<table><tr><td>One<td><b>Two</b></tr><tr><td><a href="h">Three</a></table><!-- <p>no --><script>if (a<b) x()</script>"#);
-        assert_eq!(flat, r#"<br><br> One <b>Two</b><br><br> <a href="h">Three</a><br><!-- <p>no --><script>if (a<b) x()</script>"#);
+        assert_eq!(flat, r#"<br><br> One <b>Two</b><br><br> <a href="h">Three</a><br>"#);
+        // What's text stays text.
+        assert_eq!(
+            flattened("<<x>table><<!-- -->td>1 < 2<textarea><b></textarea><style>a<b</style>"),
+            "&lt;table>&lt;td>1 &lt; 2&lt;b><style>a<b</style>"
+        );
     }
 }

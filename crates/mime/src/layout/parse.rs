@@ -219,6 +219,10 @@ impl TokenSink for Sink {
                         } else {
                             self.capped.set(true);
                         }
+                        // Written as ended in a drawing, it is, and has none.
+                        if tag.self_closing && stack.iter().any(|n| matches!(n.tag.as_str(), "svg" | "math")) {
+                            return TokenSinkResult::Continue;
+                        }
                         // Their content is text, not markup: up to their closing tag, or all the
                         // rest for `<plaintext>`, which nothing closes.
                         return match name.as_str() {

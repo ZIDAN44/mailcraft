@@ -191,6 +191,8 @@ on GitHub.
 - Going back from Microsoft's **Need admin approval** no longer says that you cancelled the sign-in, nor that a password is needed: MailCraft says that your organisation's administrator has to approve it first, and the page in the browser leads to what to ask them for (#582).
 - One of a thing is no longer said as several ("1 tasks", "Every 1 minutes", "1 messages imported"): in the counts of tasks and notes, saved attachments, settings, and what an import or export came to; nor, in some languages, one unread message or overdue task.
 - RSS items with an explicit UTC offset keep their publication time when a trailing comment names another time zone.
+- A message with tables one in another by the dozen, written so that they weren't counted, could take minutes to open; it opens at once, its words in lines.
+- A message with a drawing in it whose title or style is empty (`<svg><title/>`) shows what comes after the drawing.
 
 ### Security
 

@@ -118,6 +118,15 @@ mod tests {
         }
     }
 
+    /// A picture described by a mark alone, an icon font's letter say, keeps its place.
+    #[test]
+    fn a_picture_described_by_a_mark_has_a_place() {
+        for alt in ["\u{E000}", "\u{E001}", "\u{200B}", " ", ""] {
+            let lines = crate::html::html_to_rich(&format!("<p>One <img src=\"cid:a\" alt=\"{alt}\"> two</p>"));
+            assert!(lines.iter().flatten().any(|s| s.image.is_some()), "{alt:?}: {lines:?}");
+        }
+    }
+
     /// No two marks are one character (a signature's picture and the start of raised text were
     /// both U+E002), nor in another's range.
     #[test]

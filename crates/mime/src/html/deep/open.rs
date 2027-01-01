@@ -88,9 +88,15 @@ const LOOKS: &[&str] = &["a", "b", "big", "code", "em", "font", "i", "nobr", "s"
 /// The parts of a table, and what's in one: nothing in it ends what's around it.
 const CELLS: &[&str] = &["td", "th", "caption"];
 const PARTS: &[&str] = &["table", "tbody", "thead", "tfoot", "tr"];
+/// What looks go neither into nor past, as a cell.
+const APART: &[&str] = &["applet", "marquee", "object", "template"];
+/// What the end tag of a look started outside doesn't reach out of (it does nothing there), though
+/// the look goes on into it and past it.
+const BOUNDS: &[&str] = &["select", "foreignobject", "desc", "mi", "mo", "mn", "ms", "mtext", "annotation-xml"];
 /// Elements that aren't ended by the end of one around them that isn't a box.
 const BOXES: &[&str] = &[
     "address",
+    "applet",
     "article",
     "aside",
     "blockquote",
@@ -130,7 +136,7 @@ const BOXES: &[&str] = &[
     "ul",
 ];
 /// What a paragraph isn't ended by, though it's a box.
-const IN_PARAGRAPHS: &[&str] = &["body", "button", "head", "html", "marquee", "object", "select", "template"];
+const IN_PARAGRAPHS: &[&str] = &["applet", "body", "button", "head", "html", "marquee", "object", "select", "template"];
 /// What goes on at a message's tags takes, in nanoseconds, as measured (`too_deep`'s limit is one
 /// of them): what's plain is left alone, however much of it there is (a log of two thousand lines
 /// that each leave a `<span>` open), and what a browser too is slow at isn't.
@@ -150,8 +156,8 @@ const AGAIN_FONT: usize = 2_400;
 pub(super) const STRUCK: usize = 2_500;
 /// A line of words, for each quote or list it's in and each element that says how it looks: the
 /// converter writes it again for each it's in, with all that's said of it.
-const QUOTED: usize = 7;
-const QUOTES: &[&str] = &["blockquote", "ul", "ol", "dd"];
+pub(super) const QUOTED: usize = 7;
+pub(super) const QUOTES: &[&str] = &["blockquote", "ul", "ol", "dd"];
 /// Those alike that go on at most.
 const ALIKE: usize = 3;
 
@@ -164,7 +170,7 @@ struct Looks {
 }
 
 /// Whether the tag `written`, of an element `name`, says how its words look.
-fn styled(name: &str, written: &str) -> bool {
+pub(super) fn styled(name: &str, written: &str) -> bool {
     let says = |what: &[u8]| written.as_bytes().windows(what.len()).any(|w| w.eq_ignore_ascii_case(what));
     !matches!(name, "font" | "a" | "nobr" | "small" | "big" | "tt") && LOOKS.contains(&name) || says(b"style") || says(b"color") || says(b"href")
 }
@@ -179,7 +185,7 @@ struct Element {
     styled: bool,
     /// Ended, with elements still open in it.
     ended: bool,
-    /// A cell: nothing in it goes on past it, and nothing goes on into it.
+    /// A cell, or [`APART`]: nothing in it goes on past it, and nothing goes on into it.
     cell: bool,
 }
 
@@ -330,7 +336,8 @@ impl Work {
         {
             self.close(at);
         }
-        if celled {
+        let apart = APART.contains(&name);
+        if celled || apart {
             self.cells.push(self.open.len());
         }
         if boxed {
@@ -348,7 +355,7 @@ impl Work {
             self.does(LISTED, had);
             self.list().add(one);
         }
-        let cell = CELLS.contains(&name);
+        let cell = CELLS.contains(&name) || apart;
         if cell {
             self.within.push(List::default());
         }
@@ -366,8 +373,9 @@ impl Work {
         let parts = PARTS.contains(&name) || CELLS.contains(&name);
         // (Only the table around a part of one keeps it from being ended.)
         let cell = if parts { self.open.last("table").filter(|_| name != "table") } else { self.cells.last().copied() };
-        let at = self.open.last(name).filter(|at| cell.is_none_or(|c| c < *at));
+        let at = self.open.last(name).filter(|at| cell.is_none_or(|c| c < *at || c == *at && APART.contains(&name)));
         match at {
+            Some(at) if LOOKS.contains(&name) && self.open.last_of(BOUNDS).is_some_and(|b| at < b) => {}
             Some(_) if LOOKS.contains(&name) => self.end_alone(name),
             Some(at) if parts || BOXES.contains(&name) => self.close(at),
             Some(at) if self.boxes.last().is_none_or(|b| *b < at) => self.close(at),
