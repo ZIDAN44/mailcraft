@@ -200,7 +200,14 @@ impl MessageRow<'_> {
             p.circle_filled(mr.pos(egui::pos2(r.min.x + UNREAD_DOT_AT, middle)), UNREAD_DOT / 2.0, t.accent);
         }
         let rule = [mr.pos(r.left_bottom() + vec2(columns::ROW_LEAD, 0.0)), mr.pos(r.right_bottom() - vec2(8.0, 0.0))];
-        p.line_segment(rule, egui::Stroke::new(1.0, t.border.gamma_multiply(0.6)));
+        if self.s.prefs.message_lines {
+            // Asked for, one seen at a glance, as wide as the list (Discussion 618): whole in the
+            // row, where half of the hint's is cut off at its foot.
+            let line = Rect::from_min_max(egui::pos2(r.min.x, r.max.y - 1.0), r.max);
+            p.rect_filled(line, 0.0, crate::motion::mix(t.border, t.faint, 0.35));
+        } else {
+            p.line_segment(rule, egui::Stroke::new(1.0, t.border.gamma_multiply(0.6)));
+        }
     }
 
     /// A line between `from` and `to`, at its start: right-to-left text starts at the right, as

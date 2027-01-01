@@ -21,6 +21,8 @@ use mailcraft_model::{AccountConfig, Event, Job, SyncStatus};
 
 use crate::worker::{MemoryCredentials, Pool};
 
+mod notes;
+
 /// `url user password` from the environment, or `None` (the test is skipped).
 fn server() -> Option<(String, String, String)> {
     let v = std::env::var("MAILCRAFT_REAL_EWS").ok()?;

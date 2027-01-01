@@ -16,6 +16,7 @@ pub(in crate::worker) use once::There;
 mod opening;
 pub(super) mod remote;
 mod send;
+mod sent_copies;
 mod server_rules;
 pub(super) mod sync;
 pub(super) mod transfers;

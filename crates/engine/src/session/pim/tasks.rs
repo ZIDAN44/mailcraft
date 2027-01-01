@@ -305,7 +305,7 @@ impl Session {
     /// Tasks go to the server only where it keeps them: an on-premises Exchange account's Tasks
     /// folder (issue #161), as its notes go to its Notes folder.
     fn tasks_sync(&self, account: &str) -> bool {
-        self.notes_sync(account)
+        self.account(account).is_some_and(|a| !a.is_local() && a.config.ews.is_some())
     }
 
     /// Whether a task made in `account` (or the one a new task goes to) keeps its link to the

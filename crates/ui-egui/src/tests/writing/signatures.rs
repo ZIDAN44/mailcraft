@@ -503,3 +503,50 @@ fn press(ctx: &egui::Context, a: &mut MailApp, label: &str) {
     click(ctx, a, at.unwrap_or_else(|| panic!("no {label}")));
     frame(ctx, a, vec![]);
 }
+
+/// What's typed right beside the drawn signature, or joined to it, is on a line of its own, and the
+/// signature stays drawn: one of several lines or of one (whose words are then no sentence's).
+#[test]
+fn what_is_typed_beside_the_drawn_signature_has_its_own_line() {
+    for code in ["<p>Riley</p>", "<table><tr><td>Riley</td><td>Studio</td></tr></table>"] {
+        let (mut a, _) = app("signature-card-beside");
+        a.session.prefs.new_mail_window = false;
+        a.session.prefs.signature_line = false;
+        let ctx = egui::Context::default();
+        a.run("account.setSignature", json!({"account": "sample", "name": "Card", "signature": "", "code": code}));
+        a.run("account.signatureDefaults", json!({"account": "sample", "new": "Card", "reply": "Card"}));
+        frame(&ctx, &mut a, vec![]);
+        a.run("mail.new", json!({}));
+        a.run("compose.update", json!({"body": format!("Hi{}", a.session.compose.as_ref().unwrap().body)}));
+        let compose = |a: &MailApp| a.session.compose.clone().unwrap();
+        let (was, sig) = (compose(&a).body, compose(&a).signature);
+        let whole = compose(&a).signature_place().expect("drawn");
+        let put_cursor = |a: &mut MailApp, at: usize| {
+            frame(&ctx, a, vec![]);
+            a.ui.editor.as_mut().unwrap().refocus = Some(at..at);
+            frame(&ctx, a, vec![]);
+            frame(&ctx, a, vec![]);
+        };
+        // After it: the letters one by one, on the line under it.
+        put_cursor(&mut a, whole.end);
+        for letter in ["x", "y"] {
+            frame(&ctx, &mut a, vec![egui::Event::Text(letter.into())]);
+        }
+        assert_eq!(compose(&a).body, format!("{was}\nxy"), "{code}");
+        assert!(compose(&a).signature_card().is_some(), "{code}");
+        // The line under it joined to it stays under it.
+        put_cursor(&mut a, whole.end + 1);
+        frame(&ctx, &mut a, vec![key(Key::Backspace, Modifiers::NONE)]);
+        assert!(compose(&a).signature_card().is_some(), "{code}: {:?}", compose(&a).body);
+        // The cursor put where it starts: before one of plain words, after one that's drawn.
+        put_cursor(&mut a, whole.start);
+        for letter in ["a", "b"] {
+            frame(&ctx, &mut a, vec![egui::Event::Text(letter.into())]);
+        }
+        let now = compose(&a);
+        let (before, after) = (format!("ab\n{sig}\n"), format!("{sig}\nab\n"));
+        assert!(now.body.contains(&before) || now.body.contains(&after), "{code}: {:?}", now.body);
+        assert!(now.signature_card().is_some(), "{code}");
+        assert!(now.bodies_with(&now.signature_code).1.is_some_and(|h| h.contains(mailcraft_engine::mime::SIGNATURE_CLASS)));
+    }
+}

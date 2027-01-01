@@ -28,10 +28,13 @@ use egui::{Color32, Key, Modifiers, Pos2, Rect, Response, Sense, Stroke, Ui, pos
 
 use crate::UiState;
 
+mod copying;
 mod links;
 mod reader;
+mod rows;
 pub(crate) mod scrolling;
 pub(crate) use links::links;
+pub(crate) use rows::SheetRows;
 
 /// Within this distance of the view's top or bottom (its last pixels), or past it, a selection
 /// drag scrolls; not on the text before it, which would run away under a still pointer.
@@ -43,6 +46,9 @@ const EDGE_SPEED: f32 = 20.0;
 const MAX_SEAM: f32 = 3.0;
 /// Most line breaks copied between two runs (a paragraph's gap).
 const MAX_BREAKS: u8 = 2;
+/// A part's number leaves room under it for the rows of its sheets ([`rows`]), each a part of its
+/// own: more than a message's have.
+const ROWS_BITS: u32 = 15;
 /// Texts whose selections are kept (the reading pane's, and those of messages in their own windows).
 const KEPT: usize = 8;
 
@@ -131,6 +137,10 @@ pub(crate) struct Doc {
     layer: Option<egui::LayerId>,
     part: u32,
     n: u32,
+    /// A sheet's rows are being drawn ([`SheetRows`]).
+    in_sheet: bool,
+    /// Its selection to be copied or told, once laid out.
+    wanted: copying::Wanted,
     breaks: u8,
     tabs: u8,
     top: f32,
@@ -463,6 +473,7 @@ pub(crate) fn begin(st: &mut UiState, ui: &mut Ui, id: egui::Id, window: bool) {
     // window has nothing else to give the keys to.
     if !seen || d.pass.saturating_add(1) < ui.ctx().cumulative_pass_nr() {
         (d.anchor, d.head, d.dragging, d.h_x) = (None, None, false, None);
+        d.wanted = Default::default();
         d.active = window;
         // One opened over the main window (the browser's) takes the keys from what had them there.
         if window && ui.ctx().viewport_id() == egui::ViewportId::ROOT {
@@ -471,6 +482,8 @@ pub(crate) fn begin(st: &mut UiState, ui: &mut Ui, id: egui::Id, window: bool) {
         }
     }
     d.window = window;
+    d.in_sheet = false;
+    d.wanted.begin();
     d.runs.clear();
     d.links.clear();
     (d.part, d.n, d.breaks, d.tabs) = (0, 0, 0, 0);
@@ -489,7 +502,7 @@ pub(crate) fn begin(st: &mut UiState, ui: &mut Ui, id: egui::Id, window: bool) {
 /// The runs that follow are part `i` of a long text.
 pub(crate) fn part(st: &mut UiState, i: usize) {
     if let Some((_, d)) = &mut st.text_selection.cur {
-        d.part = u32::try_from(i).unwrap_or(u32::MAX - 1);
+        d.part = u32::try_from(i).unwrap_or(u32::MAX).min(u32::MAX >> ROWS_BITS).saturating_mul(1 << ROWS_BITS).min(u32::MAX - 1);
         d.n = 0;
     }
 }
@@ -524,14 +537,16 @@ pub(crate) fn cell(st: &mut UiState) {
     }
 }
 
-/// The parts of a long text of `n` parts the selection's ends are in, and those it spans.
-pub(crate) fn parts(st: &UiState, n: usize) -> (Vec<usize>, Range<usize>, bool) {
-    let Some((_, d)) = &st.text_selection.cur else { return (Vec::new(), 0..0, false) };
+/// The parts of a long text of `n` parts the selection's ends are in, and those it spans when
+/// they're to be laid out (copied; not all of the text, which is copied as it is).
+pub(crate) fn parts(st: &mut UiState, ui: &Ui, n: usize) -> (Vec<usize>, Range<usize>) {
+    let Some((_, d)) = &mut st.text_selection.cur else { return (Vec::new(), 0..0) };
+    let gathers = d.gathers(ui) && !d.all();
     let last = n.saturating_sub(1);
-    let part = |m: Mark| usize::try_from(m.part).map_or(last, |p| p.min(last));
+    let part = |m: Mark| usize::try_from(m.part >> ROWS_BITS).map_or(last, |p| p.min(last));
     let ends: Vec<usize> = [d.anchor, d.head].into_iter().flatten().map(part).collect();
-    let span = d.selection().map_or(0..0, |(lo, hi)| part(lo)..part(hi).saturating_add(1));
-    (ends, span, d.all())
+    let span = d.selection().filter(|_| gathers).map_or(0..0, |(lo, hi)| part(lo)..part(hi).saturating_add(1));
+    (ends, span)
 }
 
 /// A run of a message's text: laid out as a label, drawn with the selection. `link`: the colour
@@ -701,7 +716,7 @@ pub(crate) fn finish(st: &mut UiState, ui: &mut Ui, whole: Option<&str>) {
     if d.active {
         let pages = |combo: &str| caret && scrolling::takes(&st.keymap, combo, d.window);
         let pages = (pages("PageUp"), pages("PageDown"));
-        keys(&mut d, ui, rect, whole, caret, pages);
+        keys(&mut d, ui, rect, caret, pages);
         st.text_selection.text_active = true;
         if ctx.viewport_id() == egui::ViewportId::ROOT {
             st.text_selection.keys = true;
@@ -710,8 +725,9 @@ pub(crate) fn finish(st: &mut UiState, ui: &mut Ui, whole: Option<&str>) {
     if d.dragging || d.runs.iter().any(|r| !r.link && r.response.hovered()) {
         ctx.set_cursor_icon(egui::CursorIcon::Text);
     }
-    menu(&mut d, ui, id, rect, whole);
-    settled(&mut d, &ctx, whole);
+    menu(&mut d, ui, id, rect);
+    settled(&mut d, &ctx);
+    d.hand_over(&ctx, whole);
     paint(&d, ui);
     if let Some(doc) = d.document.clone() {
         reader::tell(&d, ui, &doc);
@@ -732,31 +748,28 @@ pub(crate) fn finish(st: &mut UiState, ui: &mut Ui, whole: Option<&str>) {
 /// What's selected, told once it's made (the button let go, or by the keys), as egui's own texts
 /// tell theirs: on Linux and the BSDs a middle click pastes it in any app (X11's and Wayland's
 /// PRIMARY selection), and only a copy had left the message's text.
-fn settled(d: &mut Doc, ctx: &egui::Context, whole: Option<&str>) {
+fn settled(d: &mut Doc, ctx: &egui::Context) {
     let now = d.selection();
     if now == d.told || ctx.input(|i| i.pointer.any_down() || !i.focused) {
         return;
     }
     d.told = now;
     if now.is_some() {
-        let text = d.text(whole);
-        if !text.is_empty() {
-            ctx.send_cmd(egui::OutputCommand::TextSelectionSettled(text));
-        }
+        d.tell();
     }
 }
 
 /// A right-click in the text: its menu, as Outlook's reading pane has (issue #302): Copy what's
 /// selected, and Select all. A right-click leaves the selection as it is. Not on a picture or a
 /// right-to-left line, which have menus of their own.
-fn menu(d: &mut Doc, ui: &mut Ui, id: egui::Id, rect: Rect, whole: Option<&str>) {
+fn menu(d: &mut Doc, ui: &mut Ui, id: egui::Id, rect: Rect) {
     let right = d.runs.iter().filter(|r| !r.own_menu).map(|r| &r.response).chain(&d.links).chain(&d.under).any(Response::secondary_clicked);
     // Where the menu comes from: over the runs, but taking no click or drag from them.
     let anchor = ui.interact(rect, id.with("text-menu"), Sense::hover());
     let open = right.then_some(egui::SetOpenCommand::Bool(true));
     crate::menus::drop_down(&anchor).open_memory(open).at_pointer_fixed().show(|ui| {
         if ui.add_enabled(d.selection().is_some(), egui::Button::new(tl!("Copy"))).clicked() {
-            ui.ctx().copy_text(d.text(whole));
+            d.copy();
             ui.close();
         }
         if ui.button(tl!("Select all")).clicked() {
@@ -770,7 +783,7 @@ fn menu(d: &mut Doc, ui: &mut Ui, id: egui::Id, rect: Rect, whole: Option<&str>)
 /// `caret` (a screen reader's document has the keyboard), the arrows, Home and End without Shift
 /// move it, the selection's two ends together.
 /// `pages`: Page Up and Page Down move a screen reader's caret a page.
-fn keys(d: &mut Doc, ui: &mut Ui, rect: Rect, whole: Option<&str>, caret: bool, pages: (bool, bool)) {
+fn keys(d: &mut Doc, ui: &mut Ui, rect: Rect, caret: bool, pages: (bool, bool)) {
     let moves = |key: &Key, m: &egui::Modifiers| match key {
         Key::PageUp => pages.0 && m.is_none(),
         Key::PageDown => pages.1 && m.is_none(),
@@ -799,7 +812,7 @@ fn keys(d: &mut Doc, ui: &mut Ui, rect: Rect, whole: Option<&str>, caret: bool, 
                 d.head = None;
             }
             egui::Event::Copy | egui::Event::Cut if d.selection().is_some() => {
-                ui.ctx().copy_text(d.text(whole));
+                d.copy();
                 used = true;
             }
             _ => {}

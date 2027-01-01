@@ -1,4 +1,4 @@
-//! Exchange Online calendars, contacts and tasks through Microsoft Graph, synced into the same
+//! Exchange Online calendars, contacts, tasks and notes through Microsoft Graph, synced into the same
 //! calendars, address books and task lists as CalDAV and CardDAV ([`DavSync`], which the engine
 //! merges).
 //!
@@ -446,6 +446,13 @@ fn push_deletions(c: &Client, pim: &Pim, out: &mut DavSync) {
         if tasks::is_href(&t.href) {
             continue;
         }
+        if notes::is_href(&t.href) {
+            match notes::delete(c, &t.href) {
+                Err(e) if !crate::ews::no_such_id(&e) => out.errors.push(e.to_string()),
+                _ => out.deleted.push(t.href.clone()),
+            }
+            continue;
+        }
         let id = t.href.trim_start_matches("contact:");
         // No id at all names nothing on the server (the request would be about the list itself).
         if id.is_empty() {
@@ -662,11 +669,13 @@ pub fn sync(c: &Client, pim: &Pim, now: i64, zone: Zone) -> Result<DavSync> {
         tasks::read(c, pim, lists, zone, &mut out);
         out.task_lists = Some(lists.clone());
     }
+    notes::sync(c, pim, &mut out);
     mailcraft_model::pim::separate_shared_uids(&mut out.events);
     Ok(out)
 }
 
 mod answering;
+mod notes;
 mod occurrences;
 mod reminders;
 mod tasks;

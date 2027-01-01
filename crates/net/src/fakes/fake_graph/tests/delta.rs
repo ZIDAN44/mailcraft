@@ -46,7 +46,8 @@ fn subjects(store: &Store) -> Vec<String> {
 
 /// Whether a request listed the folder's messages (not what changed in it).
 fn listing(call: &str) -> bool {
-    call.contains("/messages?$top=") && !call.contains("$skip=")
+    // Not the sticky notes', which the calendar's sync asks for.
+    call.contains("/messages?$top=") && !call.contains("$skip=") && !call.contains("/notes/")
 }
 
 /// After the first sync, a sync asks what changed and nothing else: mail read elsewhere,

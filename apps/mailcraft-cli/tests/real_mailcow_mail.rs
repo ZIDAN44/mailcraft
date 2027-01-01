@@ -312,7 +312,7 @@ fn real_mailcow_everything_with_someone() {
     // Narrowed by a word of her message's text alone (the other tests here share the run's
     // number): her message, read from its text (files and links go by their own names).
     let word = format!("rushes{tag}");
-    let r = a.refined(&word);
+    let r = a.refined(&word, &b.s.person_query(&word));
     eprintln!("narrowed to {word}: {} conversations, files {:?}, links {:?}", r.threads.len(), r.files.len(), r.links.len());
     assert_eq!(r.threads.iter().map(|t| t.subject.as_str()).collect::<Vec<_>>(), [subject.as_str()]);
     assert_eq!(r.message_count(), 1, "her message, not his answer");

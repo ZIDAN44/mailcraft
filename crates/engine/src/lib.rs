@@ -37,7 +37,7 @@ pub use mailcraft_store as store;
 pub use session::camel as setting_key;
 pub use session::{
     ACCENTS, ARRANGE_HEADINGS, AccountCheck, AccountState, AgeUnit, AlreadyThere, ArchiveRule, Arrange, AutoArchive, BY_ORGANISATION, BodyWork,
-    COLUMN_WIDTH, CardSearch, Changes, Compacting, Compaction, Compose, CtrlEnter, Drafted, Favorite, FeedDownload, Filed, FolderArchive,
+    COLUMN_WIDTH, CardSearch, Changes, Compacting, Compaction, Compose, CopiedText, CtrlEnter, Drafted, Favorite, FeedDownload, Filed, FolderArchive,
     FolderCopying, FolderDensity, FolderRef, IDLE_AFTER_S, ImportState, Imports, IndexPass, KeySource, KnownCert, KnownKey, ListColumn, ListColumns,
     ListFilter, Lock, MoveTarget, NO_HELD_KEYS, NORMAL_TEXT, NotesOrder, Notice, ORG_SETTINGS, OpenGroups, OutboxGoing, PANICS_CAUGHT, PGP_DOC,
     PINNED_HEADING, PaneSection, PersonActivity, PersonFile, PersonLink, PersonMeeting, PersonPeer, PersonThread, PgpSettings, Picture, Prefs,
@@ -60,6 +60,7 @@ pub use session::{
         TODO_BAR_WIDTH, TaskHeading, TaskLine, TaskRef, TasksOrder, TasksView, TodoBar, TodoGroup, TodoItem, TodoWhat, parse_local, side_by_side,
     },
     quick_steps::{QuickForward, QuickStep},
+    same_text,
     search_folders::SearchFolder,
     server_rules::{OUTLOOK_LIST, ServerRulesState},
     signature_parts,

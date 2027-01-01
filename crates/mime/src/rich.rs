@@ -13,7 +13,15 @@ use crate::html::escaped;
 use crate::{RichText, Span};
 
 pub mod cited;
+pub mod edited;
 pub mod markup;
+mod read_back;
+mod table_marks;
+mod written;
+
+pub use read_back::{no_breaks_kept, read_back, read_back_in, spaces_typed, written_in_face};
+pub use written::table_in_font;
+pub(crate) use written::{WRITTEN_IN, blocks_written, in_our_font};
 
 /// Where a picture sits in the text.
 pub const PICTURE: char = '\u{FFFC}';
@@ -60,6 +68,12 @@ pub struct Style {
     /// `None` at its own width.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub picture_width: Option<u16>,
+    /// Which of the message's tables this character stands for ([`Styles::table_runs`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub table: Option<u16>,
+    /// Whether this character is the signature's, as it was put in ([`Styles::signature_run`]).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub signed: bool,
 }
 
 /// [`Style::default`], to lend.
@@ -76,6 +90,8 @@ static PLAIN: Style = Style {
     link: None,
     picture: None,
     picture_width: None,
+    table: None,
+    signed: false,
 };
 
 impl Style {
@@ -85,7 +101,12 @@ impl Style {
 
     /// The same look without what belongs to one spot only (a picture).
     pub fn for_typing(&self) -> Style {
-        Style { picture: None, picture_width: None, ..self.clone() }
+        Style { picture: None, picture_width: None, table: None, signed: false, ..self.clone() }
+    }
+
+    /// Whether it looks as `other` does: whose signature it is in shows nowhere.
+    fn looks_as(&self, other: &Style) -> bool {
+        self == other || (self.signed != other.signed && Style { signed: other.signed, ..self.clone() } == *other)
     }
 }
 
@@ -188,7 +209,7 @@ impl Styles {
 
     /// Whether characters `i` and `j` look the same (the same palette entry, most often).
     fn same(&self, i: usize, j: usize) -> bool {
-        self.chars.get(i) == self.chars.get(j) || self.look(i) == self.look(j)
+        self.chars.get(i) == self.chars.get(j) || self.look(i).looks_as(self.look(j))
     }
 
     pub fn para(&self, line: usize) -> Para {
@@ -197,7 +218,7 @@ impl Styles {
 
     /// Whether anything is styled (else the text alone says it all).
     pub fn is_plain(&self) -> bool {
-        let used_plain = self.chars.iter().all(|c| self.palette.get(usize::from(*c)).is_none_or(|s| *s == Style::default()));
+        let used_plain = self.chars.iter().all(|c| self.palette.get(usize::from(*c)).is_none_or(|s| s.looks_as(&PLAIN)));
         used_plain && self.paras.iter().all(|p| *p == Para::default())
     }
 
@@ -216,20 +237,18 @@ impl Styles {
         let mut prefix = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
         let max_suffix = a.len().min(b.len()) - prefix;
         let mut suffix = a.iter().rev().zip(b.iter().rev()).take(max_suffix).take_while(|(x, y)| x == y).count();
-        // An insertion that ends at the cursor. The cursor is the editor's, so it's checked: one
-        // past the end of the text (egui 0.37 puts it there after Arabic text) matched as "nothing
-        // on either side" and the lengths below ran under zero (the window's soak test found it,
-        // typing into a message).
+        // Of the places the same change could be, the one that ends at the cursor (one of two lines
+        // that read the same taken out is the one that was, not the other, which may be a table).
+        // Never a bigger change than there was: the cursor may be past it (Shift+Tab at a line's
+        // end takes the tab at its start, and the words between kept nothing of their look). It's
+        // the editor's, so it's checked: one past the end of the text (egui 0.37 puts it there
+        // after Arabic text) ran the lengths below under zero (found by the window's soak test).
         if let Some(c) = cursor
-            && b.len() > a.len()
-            && c <= b.len()
-            && let Some(start) = c.checked_sub(b.len() - a.len())
-            && start <= a.len()
-            && b.get(..start) == a.get(..start)
-            && b.get(c..) == a.get(start..)
+            && let Some(after) = b.len().checked_sub(c)
+            && let Some(before) = (prefix + suffix).checked_sub(after).filter(|before| *before <= prefix)
+            && b.get(c..) == a.get(a.len() - after..)
         {
-            prefix = start;
-            suffix = a.len() - start;
+            (prefix, suffix) = (before, after);
         }
         let removed = prefix..a.len().saturating_sub(suffix).max(prefix);
         let inserted = b.get(prefix..b.len().saturating_sub(suffix).max(prefix)).unwrap_or_default();
@@ -258,7 +277,8 @@ impl Styles {
             let id = match changed.get(usize::from(old)).copied().flatten() {
                 Some(id) => id,
                 None => {
-                    let next = f(self.look(i));
+                    // A table stays one, and the signature, whatever their text would look like.
+                    let next = Style { table: self.look(i).table, signed: self.look(i).signed, ..f(self.look(i)) };
                     let id = self.intern(next);
                     if let Some(slot) = changed.get_mut(usize::from(old)) {
                         *slot = Some(id);
@@ -360,7 +380,7 @@ fn paragraphs(text: &str) -> Vec<(&str, usize)> {
 
 /// One paragraph's runs as HTML, in a message whose text is `base` points and in typeface `own`
 /// (as [`font_name`] writes it) where none is set.
-fn para_html(line: &str, start: usize, styles: &Styles, base: u8, own: Option<&str>) -> String {
+fn para_html(line: &str, start: usize, styles: &Styles, base: Option<u8>, own: Option<&str>) -> String {
     let mut out = String::new();
     let chars: Vec<char> = line.chars().collect();
     let mut i = 0;
@@ -379,7 +399,7 @@ fn para_html(line: &str, start: usize, styles: &Styles, base: u8, own: Option<&s
             i = j;
             continue;
         }
-        let mut h = escaped(&run.replace(PICTURE, ""));
+        let mut h = written::words(&chars, i..j);
         if st.mono {
             h = format!("<code>{h}</code>");
         }
@@ -406,7 +426,7 @@ fn para_html(line: &str, start: usize, styles: &Styles, base: u8, own: Option<&s
         {
             css.push(format!("font-family:'{}',sans-serif", f.trim()));
         }
-        if let Some(sz) = st.size.filter(|s| *s != base) {
+        if let Some(sz) = st.size.filter(|s| Some(*s) != base) {
             css.push(format!("font-size:{sz}pt"));
         }
         if let Some(c) = st.color {
@@ -444,13 +464,15 @@ pub fn font_size(size: Option<u8>) -> Option<u8> {
     size.filter(|z| SIZES.contains(z))
 }
 
-fn para_css(p: &Para) -> String {
+/// How paragraph `p` is laid out, in what lines up its text as `within`.
+fn para_css(p: &Para, within: Align) -> String {
     let mut css = Vec::new();
     if p.indent > 0 {
         css.push(format!("margin-left:{}em", u32::from(p.indent) * 2));
     }
     match p.align {
-        Align::Left => {}
+        Align::Left if within == Align::Left => {}
+        Align::Left => css.push("text-align:left".into()),
         Align::Center => css.push("text-align:center".into()),
         Align::Right => css.push("text-align:right".into()),
     }
@@ -466,12 +488,28 @@ pub fn to_html(text: &str, styles: &Styles) -> String {
 /// [`to_html`], its text in typeface `font` and `size` points where none is set on it (issues
 /// #166 and #267: the font and size chosen for new messages), else in MailCraft's own.
 pub fn to_html_in(text: &str, styles: &Styles, font: Option<&str>, size: Option<u8>) -> String {
+    let base = font_size(size).unwrap_or(DEFAULT_SIZE);
+    lines_html(text, styles, written::open(font, size), Some(base), font.and_then(font_name), Align::Left)
+}
+
+/// [`to_html`], where what it goes in lines up its text as `within` (a cell of the original under
+/// a reply): a paragraph lined up otherwise says so, one at the left too.
+pub fn to_html_within(text: &str, styles: &Styles, within: Align) -> String {
+    lines_html(text, styles, written::open(None, None), Some(DEFAULT_SIZE), None, within)
+}
+
+/// A text in a table's cell as HTML, in MailCraft's own typeface and size until the message it's
+/// in goes out ([`table_in_font`]): each size set on it written, MailCraft's own too. The cell
+/// lines up its text as `within`.
+pub(crate) fn cell_html(text: &str, styles: &Styles, within: Align) -> String {
+    lines_html(text, styles, written::open(None, None), None, None, within)
+}
+
+/// The lines of `text` as HTML in the `<div>` that `out` opens. The typeface `own` and the size
+/// `base` are the `<div>`'s: not written on a word again.
+fn lines_html(text: &str, styles: &Styles, mut out: String, base: Option<u8>, own: Option<String>, within: Align) -> String {
     let mut st = styles.clone();
     st.fit(text);
-    let own = font.and_then(font_name);
-    let first = own.as_ref().map(|f| format!("'{f}', ")).unwrap_or_default();
-    let base = font_size(size).unwrap_or(DEFAULT_SIZE);
-    let mut out = format!("<div style=\"font-family: {first}Aptos, Calibri, 'Segoe UI', Arial, sans-serif; font-size: {base}pt\">\n");
     let mut open: Option<(List, u8)> = None;
     let mut quoted = false;
     for (n, (line, start)) in paragraphs(text).into_iter().enumerate() {
@@ -498,9 +536,9 @@ pub fn to_html_in(text: &str, styles: &Styles, font: Option<&str>, size: Option<
         if p.rule {
             out.push_str("<hr style=\"border:none; border-top:1px solid #e1e1e1; margin:0.5em 0\">\n");
         } else if open.is_some() {
-            out.push_str(&format!("<li{}>{}</li>\n", para_css(&Para { indent: 0, ..p }), if body.is_empty() { "<br>".into() } else { body }));
+            out.push_str(&format!("<li{}>{}</li>\n", para_css(&Para { indent: 0, ..p }, within), if body.is_empty() { "<br>".into() } else { body }));
         } else {
-            out.push_str(&format!("<div{}>{}</div>\n", para_css(&p), if body.is_empty() { "<br>".into() } else { body }));
+            out.push_str(&format!("<div{}>{}</div>\n", para_css(&p, within), if body.is_empty() { "<br>".into() } else { body }));
         }
     }
     if let Some((l, _)) = open {
@@ -553,6 +591,13 @@ pub fn to_text(text: &str, styles: &Styles) -> String {
         out.push(format!("{quote}{indent}{mark}{s}"));
     }
     out.join("\n")
+}
+
+/// [`to_text`] without its pictures, nor its links' addresses: a signature's own text.
+pub fn words_alone(text: &str, styles: &Styles) -> String {
+    let mut st = styles.clone();
+    st.palette.iter_mut().for_each(|s| s.link = None);
+    to_text(&text.replace(PICTURE, "\0"), &st).replace('\0', "")
 }
 
 /// A received message's formatted body as editable text and styles (to reply or carry on a

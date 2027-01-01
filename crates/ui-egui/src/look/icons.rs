@@ -66,6 +66,7 @@ pub enum Icon {
     ChevronLeft,
     Star,
     Image,
+    Table,
     File,
     Send,
     Plus,
@@ -329,6 +330,13 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             pen.rect(1.5, 2.5, 14.5, 13.5);
             pen.circle(5.5, 6.0, 1.3);
             pen.line(&[(1.5, 12.0), (6.0, 8.0), (9.0, 10.5), (11.0, 9.0), (14.5, 12.0)]);
+        }
+        Icon::Table => {
+            pen.rect(1.5, 2.5, 14.5, 13.5);
+            pen.line(&[(1.5, 6.2), (14.5, 6.2)]);
+            pen.line(&[(1.5, 9.8), (14.5, 9.8)]);
+            pen.line(&[(5.8, 2.5), (5.8, 13.5)]);
+            pen.line(&[(10.2, 2.5), (10.2, 13.5)]);
         }
         Icon::File => {
             pen.closed(&[(3.0, 1.5), (10.0, 1.5), (13.0, 4.5), (13.0, 14.5), (3.0, 14.5)]);

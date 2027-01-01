@@ -7,6 +7,8 @@ use mailcraft_model::Signature;
 
 use super::*;
 
+mod opened;
+
 /// The line a signature starts with (RFC 3676's delimiter, [`signature_block`]).
 pub(super) const SIGNATURE_LINE: &str = "-- \n";
 
@@ -14,6 +16,21 @@ pub(super) const SIGNATURE_LINE: &str = "-- \n";
 /// off, #354).
 pub fn signature_block(sig: &str, line: bool) -> String {
     format!("{}{}", if line { SIGNATURE_LINE } else { "" }, sig.trim_end())
+}
+
+/// Whether a line of `text` starts at byte `at`.
+fn starts_line(text: &str, at: usize) -> bool {
+    text.get(..at).is_some_and(|b| b.is_empty() || b.ends_with('\n'))
+}
+
+/// Whether a line of `text` ends at byte `at`.
+fn ends_line(text: &str, at: usize) -> bool {
+    text.get(at..).is_some_and(|a| a.is_empty() || a.starts_with('\n'))
+}
+
+/// Whether `range` of `text` is lines of its own.
+fn whole_lines(text: &str, range: &std::ops::Range<usize>) -> bool {
+    starts_line(text, range.start) && ends_line(text, range.end)
 }
 
 /// A signature's text, look and pictures: as its HTML has them, else its plain text.
@@ -45,9 +62,7 @@ pub fn style_signature(c: &mut Compose, sig: &(String, mime::rich::Styles), pict
     if block != c.signature {
         return;
     }
-    let Some(b) = c.signature_at() else { return };
-    let start = c.body.get(..b).unwrap_or("").chars().count();
-    let n = block.chars().count();
+    let Some(std::ops::Range { start, end }) = c.signature_range() else { return };
     for (i, ch) in block.chars().enumerate() {
         let Some(p) = block_styles.style(i).picture.and_then(|cid| pictures.iter().find(|p| p.cid == cid)).filter(|_| ch == mime::rich::PICTURE)
         else {
@@ -62,18 +77,37 @@ pub fn style_signature(c: &mut Compose, sig: &(String, mime::rich::Styles), pict
         }
     }
     c.styles.fit(&c.body);
-    mime::rich::splice(&mut c.body, &mut c.styles, start..start + n, &block, &block_styles);
+    mime::rich::splice(&mut c.body, &mut c.styles, start..end, &block, &block_styles);
+    c.styles.mark_signature(&c.body, start..end);
     let shown = mime::rich::pictures(&c.body, &c.styles);
     let quoted: Vec<String> = c.quote.as_ref().map(|q| q.picture_cids()).unwrap_or_default();
     let quoted = |cid: &String| quoted.contains(cid);
     c.inline.retain(|p| mime::signature_cid_tag(&p.cid).is_none() || shown.contains(&p.cid) || quoted(&p.cid));
 }
 
-/// The line drawn over the original of a reply or forward: the character its line starts at.
+/// The line drawn over the original of a reply or forward: the character its line starts at. Not
+/// one in the signature, drawn there by whoever made it; in a message that isn't known to be a
+/// reply (a draft opened again), only one over who wrote the original.
 fn quote_line(c: &Compose) -> Option<usize> {
-    // A paragraph past the text's last line (styles not yet fitted to it) isn't there.
-    let rule = c.styles.paras.iter().position(|p| p.rule).filter(|r| *r <= c.body.matches('\n').count())?;
-    Some(if rule == 0 { 0 } else { c.body.chars().enumerate().filter(|(_, ch)| *ch == '\n').nth(rule - 1).map_or(0, |(i, _)| i + 1) })
+    let mut signed: Option<Vec<std::ops::Range<usize>>> = None;
+    let mut first = None;
+    let starts = std::iter::once(0).chain(c.body.match_indices('\n').map(|(i, _)| i + 1));
+    for (at, _) in starts.zip(&c.styles.paras).filter(|(_, p)| p.rule) {
+        let signed = signed.get_or_insert_with(|| {
+            let found = Some(c.signature.as_str()).filter(|s| !s.is_empty()).map(|s| c.body.match_indices(s));
+            found.into_iter().flatten().map(|(i, s)| i..i + s.len()).collect()
+        });
+        if signed.iter().any(|s| s.contains(&at)) {
+            continue;
+        }
+        // (On the line itself, or the one under it.)
+        if c.body.get(at..)?.split('\n').take(2).any(super::reopen::says_who) {
+            first = Some(at);
+            break;
+        }
+        first = first.or((c.mode.is_some() || c.quote.is_some()).then_some(at));
+    }
+    Some(c.body.get(..first?)?.chars().count())
 }
 
 impl Compose {
@@ -111,19 +145,98 @@ impl Compose {
         let mut styles = self.styles.clone();
         styles.fit(&self.body);
         let own = self.body.get(..self.own_text_end()).unwrap_or(&self.body);
-        mime::rich::pictures(own, &styles).iter().any(|cid| mime::signature_cid_tag(cid).is_none() && self.inline.iter().any(|p| &p.cid == cid))
+        let kept = |cid: &str| self.inline.iter().any(|p| p.cid == cid);
+        if mime::rich::pictures(own, &styles).iter().any(|cid| mime::signature_cid_tag(cid).is_none() && kept(cid)) {
+            return true;
+        }
+        // Those in the cells of its tables too.
+        let end = own.chars().count();
+        let tables: Vec<usize> = self.table_places().into_iter().filter(|(_, r)| r.end <= end).map(|(i, _)| i).collect();
+        let shown = |cid: &str| tables.iter().filter_map(|i| self.tables.get(*i)).any(|t| t.code.contains(&format!("cid:{cid}")));
+        self.inline.iter().any(|p| mime::signature_cid_tag(&p.cid).is_none() && shown(&p.cid))
     }
 
-    /// Where the signature put in stands (a byte offset), as it was put in: the last above the
-    /// quote of a reply, never in it (a reply to one's own message quotes the same signature,
-    /// and changing that one would change what was said), nor a copy of its text written above
-    /// it (a `mailto:` link's words, a message pasted in), which is the writer's.
-    pub fn signature_at(&self) -> Option<usize> {
-        if self.signature.is_empty() {
-            return None;
+    /// Where the signature put in stands, as it was put in: its characters, which are marked as
+    /// its own ([`mime::rich::Styles::signature_run`]) and go with the text, so the writer's own
+    /// words are never taken for it, nor the same signature in the original under a reply. Plain
+    /// text is on lines of its own: written on, it's the writer's. One with letters taken out and
+    /// typed again is itself again.
+    pub(super) fn signature_range(&self) -> Option<std::ops::Range<usize>> {
+        self.signature_untouched().filter(|r| self.signature_drawn() || self.on_whole_lines(r)).or_else(|| self.signature_typed_again())
+    }
+
+    /// Whether the signature is drawn from its code here.
+    fn signature_drawn(&self) -> bool {
+        !self.plain && !self.signature_code.trim().is_empty()
+    }
+
+    /// The signature's characters, all of them there and nothing among them.
+    pub(super) fn signature_untouched(&self) -> Option<std::ops::Range<usize>> {
+        let (run, whole) = self.styles.signature_run().filter(|_| !self.signature.is_empty())?;
+        let start = self.body.char_indices().nth(run.start)?.0;
+        let there = self.body.get(start..)?.starts_with(self.signature.as_str());
+        (whole && there && run.len() == self.signature.chars().count()).then_some(run)
+    }
+
+    /// Before something is put in beside it: a signature typed again in part has its marks again, so
+    /// that [`Compose::part_tables`] keeps it on lines of its own.
+    pub fn settle_signature(&mut self) {
+        if let Some(r) = self.signature_range() {
+            self.styles.mark_signature(&self.body, r);
         }
-        let end = quote_line(self).and_then(|i| self.body.char_indices().nth(i).map(|(b, _)| b)).unwrap_or(self.body.len());
-        self.body.get(..end)?.rfind(self.signature.as_str())
+    }
+
+    /// Whether characters `range` are lines of their own.
+    fn on_whole_lines(&self, range: &std::ops::Range<usize>) -> bool {
+        let mut chars = self.body.chars();
+        let before = range.start.checked_sub(1).is_none_or(|i| chars.nth(i) == Some('\n'));
+        before && chars.nth(range.len()).is_none_or(|c| c == '\n')
+    }
+
+    /// The lines that read as the signature around what's left of its characters, some of them
+    /// taken out and typed again.
+    fn signature_typed_again(&self) -> Option<std::ops::Range<usize>> {
+        let (left, _) = self.styles.signature_run().filter(|_| !self.signature.is_empty())?;
+        let n = self.signature.chars().count();
+        let (first, last) = (left.end.saturating_sub(n), left.start);
+        let mut before = first.checked_sub(1).and_then(|i| self.body.chars().nth(i));
+        for (i, (at, c)) in self.body.char_indices().enumerate().skip(first).take((last + 1).saturating_sub(first)) {
+            let starts = before.is_none_or(|b| b == '\n');
+            before = Some(c);
+            if starts && whole_lines(&self.body, &(at..at + self.signature.len())) && self.body.get(at..)?.starts_with(self.signature.as_str()) {
+                return Some(i..i + n);
+            }
+        }
+        None
+    }
+
+    /// Where the signature put in stands ([`Compose::signature_range`]), a byte offset.
+    pub fn signature_at(&self) -> Option<usize> {
+        self.signature_range().and_then(|r| self.body.char_indices().nth(r.start)).map(|(at, _)| at)
+    }
+
+    /// Mark where the signature stands by its text, for a text that comes without its marks (set
+    /// whole, or kept by a MailCraft before 0.47): the last above the original of a reply, on
+    /// lines of its own, or one of several lines drawn from its code.
+    pub fn find_signature(&mut self) {
+        self.styles.fit(&self.body);
+        self.styles.forget_signature();
+        if self.signature.is_empty() {
+            return;
+        }
+        let quote = quote_line(self).and_then(|i| self.body.char_indices().nth(i).map(|(b, _)| b));
+        // (Its line gone with the text's formatting, the original starts at who wrote it.)
+        let said = || {
+            let mut starts = std::iter::once(0).chain(self.body.match_indices('\n').map(|(i, _)| i + 1));
+            starts.find(|at| self.body.get(*at..).and_then(|l| l.split('\n').next()).is_some_and(super::reopen::says_who))
+        };
+        let end = quote.or_else(|| self.mode.and_then(|_| said())).unwrap_or(self.body.len());
+        let own = self.body.get(..end).unwrap_or(&self.body);
+        let places = || own.rmatch_indices(self.signature.as_str()).map(|(at, s)| at..at + s.len());
+        let lines = !self.plain && !self.signature_code.trim().is_empty() && self.signature.contains('\n');
+        let Some(r) = places().find(|r| whole_lines(&self.body, r)).or_else(|| places().next().filter(|_| lines)) else { return };
+        let start = own.get(..r.start).map_or(0, |b| b.chars().count());
+        self.styles.mark_signature(&self.body, start..start + self.signature.chars().count());
     }
 
     /// The characters of the text that the signature's HTML code takes the place of when the
@@ -149,9 +262,7 @@ impl Compose {
         if self.plain || self.signature_code.trim().is_empty() {
             return None;
         }
-        let at = self.body.get(..self.signature_at()?)?.chars().count();
-        let (line, end) = (self.signature_line(), self.signature.chars().count());
-        (line < end).then_some(at..at + end)
+        self.signature_range().filter(|r| self.signature_line() < r.len())
     }
 
     /// The signature's code as it goes into this message, with its pictures: what
@@ -268,6 +379,9 @@ impl Session {
         c.signature_name = sig.filter(|_| !c.signature.is_empty()).map(|s| s.name.clone()).unwrap_or_default();
         c.signature_code = sig.filter(|_| !c.signature.is_empty()).map(|s| s.code.clone()).unwrap_or_default();
         c.signature_tag = tag.clone();
+        if c.signature_range().is_none() {
+            c.find_signature();
+        }
         let Some(sig) = sig else { return };
         let (text, styles, pictures) = signature_parts(sig);
         style_signature(c, &(text, styles), &pictures, &tag);
@@ -296,7 +410,7 @@ impl Session {
             None if block.is_empty() => (n, n, String::new()),
             None => match at {
                 Some(at) => {
-                    let at = at.min(n);
+                    let at = c.clear_of_tables(at.min(n));
                     let before = if at > 0 && c.body.chars().nth(at - 1) != Some('\n') { "\n" } else { "" };
                     (at, at, format!("{before}{block}\n"))
                 }
@@ -316,6 +430,8 @@ impl Session {
                 p.rule = true;
             }
         }
+        let above = text.find(&block).and_then(|b| text.get(..b)).map_or(0, |gap| gap.chars().count());
+        c.styles.mark_signature(&c.body, start + above..start + above + block.chars().count());
         c.signature = block;
         let tag = c.signature_tag.clone();
         // Another picture where the one taken out had one (each signature's first is

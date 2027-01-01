@@ -4,10 +4,12 @@
 use crate::*;
 
 mod filing;
+mod sent;
 #[cfg(test)]
 mod tests;
 mod waiting;
 pub use filing::Filing;
+pub use sent::SentCopy;
 pub use waiting::Waiting;
 
 /// The end of the mark an Outbox message taken out leaves where its files couldn't go

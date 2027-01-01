@@ -495,6 +495,7 @@ mod offline_all;
 mod replaying;
 mod searching;
 mod sent;
+mod sent_copies;
 mod sieve_rules;
 mod subject;
 

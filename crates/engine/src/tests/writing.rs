@@ -264,15 +264,25 @@ fn new_mail_to_someone() {
 }
 
 /// Several messages written at once, as Outlook keeps every New Email window: starting another
-/// sets the one being written aside (in a window of its own), never drops it; an empty one goes.
+/// sets the one being written aside (in a window of its own), never drops it. An empty one written
+/// in the reading pane goes; one in a window of its own stays beside the new one (issue #621).
 #[test]
 fn new_mail_keeps_the_message_being_written() {
     let mut s = sample_session("several-composes");
+    let two = [s.run("mail.new", &json!({})).unwrap(), s.run("mail.new", &json!({})).unwrap()].map(|c| c["compose"].as_u64().unwrap());
+    assert_eq!(s.all_composes().map(|c| c.id).collect::<Vec<_>>(), [two[1], two[0]], "two windows, side by side");
+    for id in two {
+        s.run("compose.activate", &json!({"id": id})).unwrap();
+        s.run("compose.close", &json!({})).unwrap();
+    }
+    assert_eq!(s.all_composes().count(), 0);
+    s.prefs.new_mail_window = false;
     let first = s.run("mail.new", &json!({})).unwrap()["compose"].as_u64().unwrap();
     // Nothing typed yet: a second New mail replaces it.
     let second = s.run("mail.new", &json!({})).unwrap()["compose"].as_u64().unwrap();
     assert!(s.composes.is_empty(), "an empty message isn't kept");
     assert_ne!(first, second);
+    s.prefs.new_mail_window = true;
     s.run("compose.update", &json!({"to": "ana@soundlab.example", "subject": "One"})).unwrap();
     let third = s.run("mail.new", &json!({})).unwrap()["compose"].as_u64().unwrap();
     s.run("compose.update", &json!({"subject": "Two", "body": "Second text"})).unwrap();

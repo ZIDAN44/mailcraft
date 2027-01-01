@@ -9,6 +9,16 @@ use super::*;
 /// The header a draft's copy names the message it answers or forwards in ([`Draft::source`]).
 pub const SOURCE_HEADER: &str = "X-MailCraft-Source";
 
+/// The header a draft's copy says what its text can't in ([`Draft::state`]). Never in what's sent,
+/// nor outside one kept encrypted.
+pub const STATE_HEADER: &str = "X-MailCraft-Draft";
+
+/// What a draft's [`STATE_HEADER`] says; empty for a message without one.
+pub fn draft_state(raw: &[u8]) -> String {
+    let Some(m) = MessageParser::default().parse_headers(raw) else { return String::new() };
+    header_raw(m.root(), STATE_HEADER).map(|v| v.trim().to_string()).filter(|v| v.len() <= 80).unwrap_or_default()
+}
+
 /// The header on each copy of a draft MailCraft files on an IMAP server: a random mark of that
 /// copy's own, which tells it from another program's copy of the draft. Never in a draft opened
 /// again to be written, nor in what's sent: both are built anew from what the draft says.
@@ -117,6 +127,11 @@ pub struct Draft {
     /// which gets its flag once it's sent ([`SOURCE_HEADER`]).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub source: String,
+    /// In a draft's copy too: whether it's set to plain text, and where its signature stands, so
+    /// that it's still told from the text ([`STATE_HEADER`], [`draft_state`]): letters, digits and
+    /// spaces.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub state: String,
     /// In a draft's copy too: it's encrypted as it has no recipients yet, and its encryption
     /// follows them once it does ([`follows_recipients`]).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -259,6 +274,9 @@ pub fn build<'d>(d: &'d Draft, from: &EmailAddress, date: i64, message_id: &str)
     if d.keep_bcc && !source.trim().is_empty() {
         b = b.header(SOURCE_HEADER, mail_builder::headers::text::Text::new(source));
     }
+    if d.keep_bcc && !d.state.is_empty() && d.state.len() <= 80 && d.state.bytes().all(|b| b == b' ' || b.is_ascii_alphanumeric()) {
+        b = b.header(STATE_HEADER, mail_builder::headers::raw::Raw::new(d.state.as_str()));
+    }
     if d.keep_bcc && d.follows_recipients {
         b = b.header(FOLLOWS_HEADER, mail_builder::headers::raw::Raw::new("follows-recipients"));
     }
@@ -331,7 +349,12 @@ pub fn build<'d>(d: &'d Draft, from: &EmailAddress, date: i64, message_id: &str)
         })
         .collect();
     // The text with bare line ends (mail-builder writes CR LF): copied only when it has others.
-    let body: std::borrow::Cow<'d, str> = if d.body.contains("\r\n") { d.body.replace("\r\n", "\n").into() } else { d.body.as_str().into() };
+    let mut body: std::borrow::Cow<'d, str> = if d.body.contains("\r\n") { d.body.replace("\r\n", "\n").into() } else { d.body.as_str().into() };
+    // Plain text ends its last line (a server does where it doesn't): an empty one would be taken
+    // for that end when it's written on again ([`crate::draft_text`]).
+    if d.html.is_none() {
+        body.to_mut().push('\n');
+    }
     let text = MimePart::new("text/plain", body);
     // A meeting's calendar: the last alternative, the one a calendar program reads (RFC 6047 §2.4).
     let calendar = d.calendar.as_ref().map(calendar_part);

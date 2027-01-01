@@ -7,6 +7,7 @@
 
 use super::*;
 use crate::imap::Client;
+use crate::stream::Timeouts;
 use crate::sync::SearchArg;
 use std::io::{Read, Write};
 
@@ -40,7 +41,7 @@ fn append_flags(flags: &[String]) -> String {
 /// Give message `key` the subject `subject` on an IMAP server: its key now, `None` when it's gone
 /// from the server (nothing done then). Deleted for good with the account's `trash`, as any
 /// message is (Gmail's).
-pub(crate) fn imap_set_subject<S: Read + Write>(
+pub(crate) fn imap_set_subject<S: Read + Write + Timeouts>(
     c: &mut Client<S>,
     store: &Store,
     key: &MessageKey,

@@ -72,7 +72,7 @@ pub(crate) type Order = Arc<std::sync::Mutex<DraftOrder>>;
 
 /// A draft's source's hash, the same from run to run (a draft kept on this computer is known by it
 /// too, [`Digest::hash`]).
-fn hash_of(raw: &[u8]) -> u64 {
+pub(crate) fn hash_of(raw: &[u8]) -> u64 {
     Digest::of(raw).hash()
 }
 

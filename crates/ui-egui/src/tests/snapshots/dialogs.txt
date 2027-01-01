@@ -2859,7 +2859,38 @@ JW
 Two weeks ago
 SO
 
-## 86 AddAccount
+## 86 Person
+Home | Send / Receive | View
+New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
+Favorites | Inbox | Re: Storyboard review on Thursday
+Inbox | 2 | 7 items · 2 unread
+Sam Okafor | <sam@studio.example>
+SO | Wed Oct 14 11:48
+All | Unread | Flagged | Has files | To: | Zoe Park | ; | Riley Moreno
+Today
+riley@studio.example (sample)
+Works for me. I'll book the small screening room from 2 pm and set up the projector. /  / Sam
+SO
+Inbox | 2
+Zoe Park | nobody@nowhere.example
+ZP
+Storyboard review on Thursday | NE
+Junk Email | 1 | Send email | Add to contacts…
+PS
+Search within everything with them
+Yesterday
+Overview | Mail (0) | Files (0) | Meetings (0) | Links (0) | People (0)
+Ana Lima
+AL | Nothing here.
+Search Folders | Sound mix, version 3
+The mail in Inbox, Projects couldn't be read just now. Open this again in a moment.
+Last week | Close
+CG
+JW
+Two weeks ago
+SO
+
+## 87 AddAccount
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Your name
@@ -2903,7 +2934,7 @@ SO
 Add a CalDAV and CardDAV account
 Connect | Add anyway | Cancel
 
-## 87 AddAccount
+## 88 AddAccount
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 User name
@@ -2947,7 +2978,7 @@ SO
 Add a CalDAV and CardDAV account
 Connect | Cancel
 
-## 88 AddAccount
+## 89 AddAccount
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Add an email account | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Works with IMAP, POP, JMAP and Exchange. Your password is kept in this computer's keychain and sent only to your mail server.
@@ -2990,7 +3021,7 @@ The outgoing server has its own user name and password
 SO
 Checking the settings… | Connect | Cancel
 
-## 89 AddAccount
+## 90 AddAccount
 Home | Send / Receive | View
 Server settings
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
@@ -3037,7 +3068,7 @@ SO
 Add a CalDAV and CardDAV account
 Connect | Cancel
 
-## 90 MailboxClosed
+## 91 MailboxClosed
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Favorites | Inbox | Re: Storyboard review on Thursday
@@ -3070,7 +3101,7 @@ JW
 Two weeks ago
 SO
 
-## 91 Keys
+## 92 Keys
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Keyboard shortcuts | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Favorites | Ctrl+N | New mail
@@ -3114,7 +3145,7 @@ Home | First message
 SO
 Close
 
-## 92 GraphCalendar
+## 93 GraphCalendar
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Favorites | Inbox | Re: Storyboard review on Thursday
@@ -3144,7 +3175,7 @@ JW
 Two weeks ago
 SO
 
-## 93 SubscribeCalendar
+## 94 SubscribeCalendar
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Favorites | Inbox | Re: Storyboard review on Thursday
@@ -3179,7 +3210,7 @@ JW
 Two weeks ago
 SO
 
-## 94 Event
+## 95 Event
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Favorites | Inbox | Re: Storyboard review on Thursday
@@ -3221,7 +3252,7 @@ Close
 Two weeks ago
 SO
 
-## 95 CalendarFile
+## 96 CalendarFile
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Favorites | Inbox | Re: Storyboard review on Thursday
@@ -3257,7 +3288,7 @@ JW
 Two weeks ago
 SO
 
-## 96 ChooseCalendars
+## 97 ChooseCalendars
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Favorites | Inbox | Re: Storyboard review on Thursday
@@ -3290,7 +3321,7 @@ JW
 Two weeks ago
 SO
 
-## 97 Event
+## 98 Event
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Favorites | Inbox | Re: Storyboard review on Thursday
@@ -3329,7 +3360,7 @@ Save | Cancel
 Two weeks ago
 SO
 
-## 98 RenameAccount
+## 99 RenameAccount
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Favorites | Inbox | Re: Storyboard review on Thursday
@@ -3362,7 +3393,7 @@ JW
 Two weeks ago
 SO
 
-## 99 Password
+## 100 Password
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Favorites | Inbox | Re: Storyboard review on Thursday
@@ -3393,7 +3424,7 @@ JW
 Two weeks ago
 SO
 
-## 100 Directory
+## 101 Directory
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Favorites | Inbox | Re: Storyboard review on Thursday
@@ -3432,7 +3463,7 @@ Test | Save | Cancel
 Two weeks ago
 SO
 
-## 101 Directory
+## 102 Directory
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Directory settings
@@ -3476,7 +3507,7 @@ Give the server's name alone, such as ldap.example.org
 SO
 Test | Save | Cancel
 
-## 102 RemoveDirectory
+## 103 RemoveDirectory
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Favorites | Inbox | Re: Storyboard review on Thursday
@@ -3507,7 +3538,7 @@ JW
 Two weeks ago
 SO
 
-## 103 AddFeed
+## 104 AddFeed
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Favorites | Inbox | Re: Storyboard review on Thursday
@@ -3538,7 +3569,7 @@ JW
 Two weeks ago
 SO
 
-## 104 RemoveFeeds
+## 105 RemoveFeeds
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Favorites | Inbox | Re: Storyboard review on Thursday
@@ -3569,7 +3600,7 @@ JW
 Two weeks ago
 SO
 
-## 105 Directory
+## 106 Directory
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Directory settings
@@ -3611,7 +3642,7 @@ Two weeks ago | Studio Lantern
 SO
 Test | Save | Cancel
 
-## 106 Directory
+## 107 Directory
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Directory settings | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 People in it are found as you address mail, beside your contacts. MailCraft only reads it.
@@ -3657,7 +3688,7 @@ SO
 Studio Lantern
 Test | Save | Cancel
 
-## 107 ChooseFeed
+## 108 ChooseFeed
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Favorites | Inbox | Re: Storyboard review on Thursday
@@ -3694,7 +3725,7 @@ JW
 Two weeks ago
 SO
 
-## 108 SignInFeed
+## 109 SignInFeed
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Favorites | Inbox | Re: Storyboard review on Thursday
@@ -3727,7 +3758,7 @@ JW
 Two weeks ago
 SO
 
-## 109 SignInFeed
+## 110 SignInFeed
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Favorites | Inbox | Re: Storyboard review on Thursday
@@ -3762,7 +3793,7 @@ JW
 Two weeks ago
 SO
 
-## 110 FolderName
+## 111 FolderName
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Favorites | Inbox | Re: Storyboard review on Thursday
@@ -3797,7 +3828,7 @@ JW
 Two weeks ago
 SO
 
-## 111 DeleteFolder
+## 112 DeleteFolder
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Favorites | Inbox | Re: Storyboard review on Thursday
@@ -3832,7 +3863,7 @@ JW
 Two weeks ago
 SO
 
-## 112 CopyFolder
+## 113 CopyFolder
 Home | Send / Receive | View
 New mail | Delete | Archive | Report junk | Move to | Quick steps | Rules | Reply | Reply all | Forward | Mark unread
 Favorites | Inbox | Re: Storyboard review on Thursday

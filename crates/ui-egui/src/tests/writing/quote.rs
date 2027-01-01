@@ -1,6 +1,7 @@
 use super::*;
 
 mod across;
+mod sheet;
 
 /// The owner's report: a reply showed the original's columns as broken lines of text, then as
 /// text one column under another. The sample newsletter (a band, two columns, a label over its

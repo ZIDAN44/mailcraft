@@ -13,6 +13,8 @@ use super::*;
 /// plan), and how long after a failure.
 const FRESH: i64 = 300;
 const RETRY: i64 = 60;
+/// Times asked for longer ago than this are told to an agent as old.
+const OLD: i64 = 3600;
 /// An answer not come in this long (the account gone, a lost job): asked again.
 const WAIT_MAX: i64 = 120;
 /// The longest window asked for: what Exchange gives (42 days) less an hour, a change of clocks
@@ -101,6 +103,20 @@ pub(crate) enum Covered {
     Unknown,
     /// Not come yet.
     Asking,
+}
+
+/// A calendar shared for its free/busy time alone, some of whose times aren't known.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct TimesUnknown {
+    pub account: String,
+    pub calendar: String,
+    pub name: String,
+    /// The colleague whose it is.
+    pub person: String,
+    /// The time theirs are known for, from one instant to another, and when they came.
+    pub known: Option<(i64, i64, i64)>,
+    /// Why none could be had, the last time they were asked for.
+    pub error: Option<String>,
 }
 
 /// What a calendar shared for its free/busy time alone shows now.
@@ -276,6 +292,33 @@ impl Session {
             _ => Covered::Asking,
         };
         Some((email, covered))
+    }
+
+    /// The colleagues' calendars listed, shared for their free/busy time alone, whose times over
+    /// `[from, to)` aren't all known, or were asked for over an hour ago: what's known of each.
+    /// For AI agents, who would take the days they get nothing of to be free (issue #255).
+    pub(crate) fn free_busy_unknown(&self, from: i64, to: i64) -> Vec<TimesUnknown> {
+        let mut out = Vec::new();
+        for (account, p) in self.pim.iter().filter(|(a, _)| self.reaches(a) && self.account(a).is_some()) {
+            for cal in p.calendars.iter().filter(|c| c.free_busy && self.calendar_listed(account, &c.id)) {
+                let Some(person) = shared_calendar_owner(&cal.id) else { continue };
+                let k = self.free_busy.known.get(&(account.clone(), person.to_string())).filter(|k| k.answered.is_some());
+                let known = k.filter(|k| k.error.is_none()).and_then(|k| Some((k.from, k.to, k.answered?)));
+                if known.is_some_and(|(a, b, at)| a <= from && b >= to && self.clock.now < at.saturating_add(OLD)) {
+                    continue;
+                }
+                out.push(TimesUnknown {
+                    account: account.clone(),
+                    calendar: cal.id.clone(),
+                    name: cal.name.clone(),
+                    person: person.to_string(),
+                    known,
+                    error: k.and_then(|k| k.error.clone()),
+                });
+            }
+        }
+        out.sort_by(|a, b| (&a.account, &a.calendar).cmp(&(&b.account, &b.calendar)));
+        out
     }
 
     /// What a calendar shared for its free/busy time alone shows: `None` for any other.

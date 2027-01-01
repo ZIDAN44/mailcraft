@@ -349,8 +349,41 @@ fn notes_are_written_coloured_and_deleted() {
     let texts: Vec<String> = s.notes("").into_iter().map(|n| n.note.text.clone()).collect();
     assert_eq!(texts.len(), 2, "{texts:?}: the note sent isn't doubled");
     assert!(texts.contains(&"From Outlook".to_string()) && texts.contains(&"Sync me".to_string()));
+    // The note is still the one it was here: what's being typed on it is saved (issue #600).
+    let uid = made["uid"].as_str().unwrap();
+    s.run("note.update", &json!({"uid": uid, "text": "Sync me\nand this"})).unwrap();
+    assert!(s.pim[&id].notes.iter().any(|n| n.href == "note:X1" && n.dirty && n.note.text == "Sync me\nand this"));
     s.run("note.delete", &json!({"uid": "note:X2"})).unwrap();
     assert!(s.pim[&id].deleted.iter().any(|t| t.href == "note:X2"), "deleted on the server next time");
+}
+
+/// Issue #600: a Microsoft 365 account's notes go to its mailbox, those made before it kept them
+/// too; what was imported from a data file stays here, and a note keeps its files.
+#[test]
+fn a_microsoft_365_accounts_notes_go_to_its_mailbox() {
+    use mailcraft_model::pim::{DavSync, Note, StoredNote};
+    let mut s = Session::open(Some(temp("notes-graph")), mailcraft_model::dates::Clock::new(NOW, 0));
+    let add = json!({"email": "zoe@contoso.example", "password": "pw", "host": "imap.contoso.example", "smtpHost": "smtp.contoso.example"});
+    let id = s.run("account.add", &add).unwrap()["account"].as_str().unwrap().to_string();
+    s.accounts.iter_mut().find(|a| a.config.id == id).unwrap().config.graph = Some("https://graph.microsoft.com/v1.0".into());
+    let note = |uid: &str, href: &str, files: &[&str]| StoredNote {
+        href: href.into(),
+        note: Note { uid: uid.into(), text: uid.into(), files: files.iter().map(|f| f.to_string()).collect(), ..Default::default() },
+        ..Default::default()
+    };
+    s.pim.entry(id.clone()).or_default().notes =
+        vec![note("before", "", &[]), note("pst-1@mailcraft.invalid", "", &[]), note("kept", "note:K", &["ATTACH:x"])];
+    s.take_jobs();
+    s.run("note.create", &json!({"text": "Now"})).unwrap();
+    assert!(s.pim[&id].notes.iter().any(|n| n.note.text == "Now" && n.dirty));
+    assert!(s.take_jobs().iter().any(|j| matches!(j, Job::SyncDav { .. })), "asks for a sync");
+    s.apply_dav(&id, &DavSync { notes: Some(vec![note("note:K", "note:K", &[])]), ..Default::default() });
+    let of = |uid: &str| s.pim[&id].notes.iter().find(|n| n.note.uid == uid).unwrap_or_else(|| panic!("{uid}")).clone();
+    assert!(of("before").dirty && !of("pst-1@mailcraft.invalid").dirty);
+    assert_eq!((of("kept").note.files.len(), of("kept").dirty), (1, false));
+    // The mailbox's tasks are Microsoft To Do's lists, as they were.
+    s.run("task.create", &json!({"title": "Call"})).unwrap();
+    assert!(s.pim[&id].tasks.iter().all(|t| !t.dirty));
 }
 
 /// Issue #1: notes sort A to Z (by their first line), by colour, or the last changed first.

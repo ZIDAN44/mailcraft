@@ -306,10 +306,17 @@ pub(super) fn read_public(
 /// The notes (Outlook's sticky notes), read again. A mailbox without a Notes folder keeps notes
 /// on this computer.
 pub(super) fn read_notes(c: &Client, out: &mut DavSync) {
-    match items(c, "notes") {
-        Ok(read) => out.notes = Some(read.items.iter().filter_map(note_of).collect()),
+    match notes_there(c) {
+        Ok(there) => {
+            crate::exchange::versions_read(&mut out.pushed_notes, &there);
+            out.notes = Some(there);
+        }
         Err(e) => log::info!("no Notes folder: {e}"),
     }
+}
+
+pub(super) fn notes_there(c: &Client) -> Result<Vec<mailcraft_model::pim::StoredNote>> {
+    Ok(items(c, "notes")?.items.iter().filter_map(note_of).collect())
 }
 
 /// An appointment's recurrence, asked for by name: only of a calendar's items. Asked of a

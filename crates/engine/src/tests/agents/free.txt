@@ -24,6 +24,7 @@ compose.format	sometimes	in a message the agent began, unchanged by the user sin
 compose.hideRecipients	sometimes	in a message the agent began, unchanged by the user since; sending it asks
 compose.insertPicture	sometimes	in a message the agent began, from bytes it gives itself, never a file of this computer's; sending it asks
 compose.insertSignature	sometimes	in a message the agent began, unchanged by the user since; sending it asks
+compose.insertTable	sometimes	in a message the agent began, unchanged by the user since; sending it asks
 compose.insertTemplate	sometimes	in a message the agent began, unchanged by the user since; sending it asks
 compose.list	always	only reads what's on this computer: nothing is sent, changed or marked read
 compose.pickName	sometimes	in a message the agent began, with no account kept from agents, whose people it could name; sending it asks
@@ -91,7 +92,9 @@ task.showList	always	moves about the window and opens no message: nothing is sen
 task.view	always	changes only how the window looks, hides no warning, and is put back the same way
 templates.list	always	only reads what's on this computer: nothing is sent, changed or marked read
 view.accent	always	changes only how the window looks, hides no warning, and is put back the same way
+view.allDeleted	always	changes only how the window looks, hides no warning, and is put back the same way
 view.allInboxes	always	changes only how the window looks, hides no warning, and is put back the same way
+view.allJunk	always	changes only how the window looks, hides no warning, and is put back the same way
 view.allSent	always	changes only how the window looks, hides no warning, and is put back the same way
 view.animations	always	changes only how the window looks, hides no warning, and is put back the same way
 view.arrange	always	changes only how the window looks, hides no warning, and is put back the same way
@@ -109,6 +112,7 @@ view.groups	always	changes only how the window looks, hides no warning, and is p
 view.hideRibbon	always	changes only how the window looks, hides no warning, and is put back the same way
 view.lightMessages	always	changes only how the window looks, hides no warning, and is put back the same way
 view.mail	always	moves about the window and opens no message: nothing is sent, changed or lost
+view.messageLines	always	changes only how the window looks, hides no warning, and is put back the same way
 view.module	always	moves about the window and opens no message: nothing is sent, changed or lost
 view.notes	always	moves about the window and opens no message: nothing is sent, changed or lost
 view.people	always	moves about the window and opens no message: nothing is sent, changed or lost

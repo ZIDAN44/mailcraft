@@ -260,6 +260,12 @@ mod tests {
         assert!(!is_valid_email("@b"));
         assert!(!is_valid_email("a b@c"));
         assert!(!is_valid_email("a@.c"));
+        // Any ending there is, however long or new (issue #616).
+        for email in ["ann@north.agency", "ann@mail.north.agency", "ann@north.photography", "ann@north.xn--vermgensberatung-pwb", "ann@bücher.köln"]
+        {
+            assert!(is_valid_email(email), "{email}");
+            assert_eq!(parse_list(email).unwrap(), [EmailAddress::new("", email)]);
+        }
     }
 
     /// Two addresses with nothing but a space or a line end between them (pasted from a list)
