@@ -97,6 +97,32 @@ fn tag_full_of_javascript() -> String {
     format!("<p><a href=\"{}\">x</a></p>", "JavaScript:".repeat(JAVASCRIPTS))
 }
 
+/// What a reply writes into the original's tags goes into tags alone: a `<table` or an `<img` in
+/// another's `title` was taken for one, and what was written there ended the title, the words after
+/// it a handler (or an address) of the element's own. Found in review.
+#[test]
+fn a_tag_written_in_a_title_stays_words() {
+    let page = |b: &str| format!("<!DOCTYPE html><div style=\"text-align:center\">{b}</div>");
+    let title = quote_html(&page("<b title=\"<table onclick=alert(1) x\">hi</b>"), &[], &[]);
+    assert!(title.contains("title=\"<table onclick=alert(1) x\"") || !title.contains("onclick"), "{title}");
+    let src = "https://t.example/o.gif";
+    let alt = format!("<b title=\"<img src={src} onclick=alert(1) x\">hi</b><i>on</i>");
+    let quoted = quote_html(&page(&alt), &[(src.into(), "a\"b".into())], &[]);
+    assert!(quoted.contains("<i>on</i>") && !quoted.contains("cid:"), "{quoted}");
+    let tracked = quote_html(&page(&alt), &[], &[src.into()]);
+    assert!(tracked.contains(">hi</b><i>on</i>"), "{tracked}");
+    // A table of a page with a doctype lines up as what's around it, in a reply too: its own style
+    // kept, however it's written, and one that says so itself left alone.
+    let table = |attrs: &str| quote_html(&page(&format!("<table{attrs}><tr><td>a</td></tr></table>")), &[], &[]);
+    assert!(table("").contains("<table style=\"text-align:inherit;\">"), "{}", table(""));
+    for own in [" style=\"color:red\"", " style='color:red'", " style=color:red", " STYLE=\"color:red\" width=9"] {
+        let t = table(own).to_ascii_lowercase();
+        let style = t.split("<table").nth(1).and_then(|t| t.split('>').next()).unwrap_or("");
+        assert!(style.contains("text-align:inherit;color:red"), "{own}: {t}");
+    }
+    assert!(!table(" style=\"text-align:right\"").contains("inherit"));
+}
+
 /// Handlers and scripts as a browser reads a tag, not only as written with a space before them:
 /// after a quoted value with none (`"x"onerror=`), after a `/`, past a `>` in a quoted value, and
 /// `javascript:` behind character references or spaces a browser drops. Each went into a reply

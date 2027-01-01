@@ -14,7 +14,7 @@ fn ends_unsaid(tag: &str) -> bool {
 }
 
 /// Elements that end a paragraph left open.
-fn ends_paragraph(tag: &str) -> bool {
+pub(super) fn ends_paragraph(tag: &str) -> bool {
     block_tag(tag) && !matches!(tag, "tr" | "td" | "th" | "tbody" | "thead" | "tfoot")
         || matches!(
             tag,
@@ -30,6 +30,7 @@ fn ends_paragraph(tag: &str) -> bool {
                 | "main"
                 | "menu"
                 | "nav"
+                | "search"
                 | "listing"
                 | "summary"
                 | "li"

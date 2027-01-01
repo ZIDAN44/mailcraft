@@ -246,6 +246,10 @@ fn read(html: &str, outlook: Option<&OutlookCopy>, hide: bool) -> Option<Ready> 
                 make_headings(n, 0);
             }
             let mut out = String::with_capacity(html.len() + html.len() / 4);
+            // (How words in its tables line up goes by it: [`blocks::lined::quirks`].)
+            if !quirks(html) {
+                out.push_str("<!doctype html>");
+            }
             write_as(&root, &mut out, How::as_written());
             out
         } else {

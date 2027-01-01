@@ -430,9 +430,9 @@ fn a_page_is_counted_as_browsers_count_it() {
         assert_eq!(agent(&rows("tbody > tr:nth-child(9){display:none}", between)), Seen, "{between}");
     }
     // A cell out of any table is none to a browser, nor what it says of itself.
-    for (style, told) in [("display:none", Left), ("color:red", Seen)] {
+    for style in ["display:none", "color:red"] {
         let html = format!("<p>Dear Ana</p><tr><td style='{style}'>{WORDS}</td></tr><p>Bye</p>");
-        assert_eq!(agent(&html), told, "{style}");
+        assert_eq!(agent(&html), Seen, "{style}");
     }
     for (before, told) in
         [("<noscript><style>b{color:red}</style></noscript>", Hidden), ("<noscript></noscript>", Hidden), ("<noscript>a</noscript>", Seen)]

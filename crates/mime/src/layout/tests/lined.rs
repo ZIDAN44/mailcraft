@@ -186,6 +186,21 @@ fn an_old_page_is_read_as_a_browser_reads_one() {
     assert!(old.iter().all(|d| page(d) == 'l'));
 }
 
+/// A page with a doctype is read as one when its style sheet is written into it, or a size in it
+/// marked: it was read as an old page's, its table's words at the left.
+#[test]
+fn a_page_keeps_its_doctype_with_its_styles() {
+    let words = |doctype: &str, style: &str| {
+        let html = format!(r#"{doctype}{style}<div style="text-align:center"><table width="600"><tr><td>w1</td></tr></table></div>"#);
+        let m = crate::parse(format!("Subject: x\r\nContent-Type: text/html\r\n\r\n{html}").as_bytes()).unwrap();
+        text_blocks(&m.layout).first().map(|(_, align)| *align)
+    };
+    for style in ["", "<style>td{font-family:Arial}</style>", "<style>p{font-size:20px}</style>"] {
+        assert_eq!(words("<!DOCTYPE html>", style), Some(Align::Center), "{style}");
+        assert_eq!(words("", style), Some(Align::Left), "{style}");
+    }
+}
+
 /// A letter's date at the right stood at the left. Hebrew and Arabic stand at the right by
 /// themselves, and flow as they did.
 #[test]

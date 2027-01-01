@@ -146,17 +146,20 @@ pub fn quote_html(html: &str, given: &[(String, String)], trackers: &[String]) -
         Some((i, _)) => html.get(..i).unwrap_or(html),
         None => html,
     };
-    let code = harmless_code(&layout::inline_css(html), &QUOTE_DROPPED);
-    let code = if layout::quirks(html) { code } else { tables_go_on(code) };
-    let lower = code.to_ascii_lowercase();
+    let styled = layout::inline_css(html);
+    let styled = if layout::quirks(html) { styled } else { tables_go_on(styled) };
+    let code = harmless_code(&styled, &QUOTE_DROPPED);
     let mut out = String::with_capacity(code.len());
-    let (mut last, mut from) = (0, 0);
-    while let Some(i) = lower.get(from..).and_then(|r| r.find("<img")) {
-        let start = from + i;
-        let Some(end) = crate::html::tag_end(lower.as_bytes(), start + 1).map(|e| e + 1) else { break };
-        from = end;
+    let mut last = 0;
+    // (Its tags alone: a tracking picture written in another's `title` went with the quote that
+    // ends it, and what was in the next one was read as tags.)
+    deep::tags(&code, |name, _, at| {
+        if name != "img" {
+            return true;
+        }
+        let std::ops::Range { start, end } = at;
         let tag = code.get(start..end).unwrap_or("");
-        let Some(src) = tag_attr(tag, "src") else { continue };
+        let Some(src) = tag_attr(tag, "src") else { return true };
         let plain = decode_refs(src.trim(), Refs::Value).into_owned();
         let is = |s: &String| *s == plain || s.trim() == src.trim();
         if trackers.iter().any(is) {
@@ -169,7 +172,8 @@ pub fn quote_html(html: &str, given: &[(String, String)], trackers: &[String]) -
             out.push_str(&format!("cid:{}", cid.replace(['"', '\'', '<', '>'], "")));
             last = at + src.len();
         }
-    }
+        true
+    });
     out.push_str(code.get(last..).unwrap_or(""));
     // Pictures behind boxes, by the same `cid:`s (one kept under its own `cid:` needs none; of
     // two given for one address, the first).
@@ -184,38 +188,35 @@ pub fn quote_html(html: &str, given: &[(String, String)], trackers: &[String]) -
     if behind.is_empty() { out } else { pictures_behind(&out, &behind) }
 }
 
-/// `html`, quoted without its page's doctype, with each table in it saying that its words line up as
-/// those around it: in a page with a doctype they do by themselves, in the reply they'd start at
-/// the left.
+/// `html`, to be quoted without its page's doctype, with each table in it saying that its words
+/// line up as those around it: in a page with a doctype they do by themselves, in the reply they'd
+/// start at the left. (Before what's harmful is taken out of it: nothing's written in after.)
 fn tables_go_on(html: String) -> String {
-    let lower = html.to_ascii_lowercase();
-    if !lower.contains("text-align") {
+    if !html.to_ascii_lowercase().contains("text-align") {
         return html;
     }
     const GOES_ON: &str = "text-align:inherit";
     let mut out = String::with_capacity(html.len() + html.len() / 16);
-    let (mut last, mut from) = (0, 0);
-    while let Some(i) = lower.get(from..).and_then(|r| r.find("<table")) {
-        let name = from + i + "<table".len();
-        let Some(end) = crate::html::tag_end(lower.as_bytes(), name) else { break };
-        from = end;
-        let tag = lower.get(name - "table".len()..end).unwrap_or("");
-        if !lower.as_bytes().get(name).is_some_and(|b| b.is_ascii_whitespace() || matches!(b, b'>' | b'/')) {
-            continue;
+    let mut last = 0;
+    deep::tags(&html, |name, end, at| {
+        if name != "table" || end {
+            return true;
         }
-        let at = match tag_attr(tag, "style") {
-            Some(style) if style.contains("text-align") => continue,
-            // (Where its value starts, in the tag it's a part of.)
-            Some(style) if !style.is_empty() => (style.as_ptr() as usize).checked_sub(tag.as_ptr() as usize).map(|at| at + name - "table".len()),
-            _ => None,
+        let tag = html.get(at.clone()).unwrap_or("");
+        let (name_end, attrs) = crate::html::attributes(tag);
+        let style = attrs.iter().find(|a| a.name == "style");
+        let said = style.and_then(|a| tag.get(a.value.clone())).unwrap_or("").trim();
+        let (to, written) = match style {
+            _ if said.to_ascii_lowercase().contains("text-align") => return true,
+            Some(a) if a.quoted && !said.is_empty() => (a.value.start, format!("{GOES_ON};")),
+            // (Of two styles the first is the one read: what an unquoted one says goes into it.)
+            _ => (name_end, format!(" style=\"{GOES_ON};{}\"", said.replace('"', "&quot;"))),
         };
-        out.push_str(html.get(last..at.unwrap_or(name)).unwrap_or(""));
-        match at {
-            Some(_) => out.push_str(&format!("{GOES_ON};")),
-            None => out.push_str(&format!(" style=\"{GOES_ON}\"")),
-        }
-        last = at.unwrap_or(name);
-    }
+        out.push_str(html.get(last..at.start + to).unwrap_or(""));
+        out.push_str(&written);
+        last = at.start + to;
+        true
+    });
     out.push_str(html.get(last..).unwrap_or(""));
     out
 }

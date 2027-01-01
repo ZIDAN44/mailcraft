@@ -247,6 +247,11 @@ struct Node {
     /// ([`Node::holds_a_box`]), once they're asked for.
     something: std::cell::OnceCell<bool>,
     boxed: std::cell::Cell<Option<(Option<[u8; 3]>, bool)>>,
+    /// Whether it holds a box that stands out ([`Node::holds_apart`]), and that or a picture.
+    apart: std::cell::OnceCell<bool>,
+    pictured: std::cell::OnceCell<bool>,
+    /// Whether it's hidden ([`Node::hidden`]), once asked for as it's read.
+    hides: std::cell::OnceCell<bool>,
     /// A browser may end it elsewhere than here, later or sooner ([`settled::Nesting`]).
     crossed: bool,
 }
@@ -713,6 +718,7 @@ fn laid_out(html: &str, max: usize) -> Option<(Vec<Block>, bool)> {
         let mut ctx = Ctx {
             css,
             css_read: Default::default(),
+            copied: 0,
             cells: 0,
             buttons: 0,
             color: None,

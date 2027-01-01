@@ -53,6 +53,28 @@ pub(super) struct Tree {
     pub(super) tidy: bool,
 }
 
+/// What a paragraph outside isn't ended from: one in it is its own.
+const HOLDS_ITS_OWN: &[&str] = &["td", "th", "table", "caption", "button", "object", "applet", "marquee", "template"];
+
+/// What nothing outside is ended from.
+const HOLDS_ANY: &[&str] = &["td", "th", "table", "caption", "object", "applet", "marquee", "template"];
+
+/// Whether a paragraph is open just here, as a browser reads it: a box in one ended it there.
+fn in_paragraph(stack: &[Node]) -> bool {
+    let in_it = |n: &&Node| n.tag == "p" || !(HOLDS_ITS_OWN.contains(&n.tag.as_str()) || settled::ends_paragraph(&n.tag));
+    stack.iter().rev().take_while(in_it).any(|n| n.tag == "p")
+}
+
+/// Whether `tag` is a part of a table with none open: no tag to a browser, its end tag neither.
+fn stray_row(tag: &str, stack: &[Node]) -> bool {
+    matches!(tag, "td" | "th" | "tr" | "tbody" | "thead" | "tfoot") && !stack.iter().any(|n| n.tag == "table")
+}
+
+/// Whether what's open hides what's in it.
+fn hides(stack: &[Node]) -> bool {
+    stack.iter().any(|n| *n.hides.get_or_init(|| n.hidden()))
+}
+
 impl Sink {
     fn close_to(&self, stack: &mut Vec<Node>, depth: usize) {
         while stack.len() > depth.max(1) {
@@ -79,31 +101,30 @@ impl Sink {
         }
     }
 
-    /// Whether `tag` ends a hidden paragraph in `stack`, as a browser reads it (an old page's table
-    /// stays in it).
+    /// Whether `tag` ends a paragraph in `stack` where something hides what's in it, as a browser
+    /// reads it (an old page's table stays in it). Something around the paragraph too: left open, the
+    /// paragraph kept that from ending, and all the rest of a message was hidden with its preheader.
     fn ends_hidden(&self, stack: &[Node], tag: &str) -> bool {
-        block_tag(tag)
-            && (tag != "table" || !self.quirks)
-            && stack.iter().rev().take_while(|n| !matches!(n.tag.as_str(), "td" | "th" | "table")).any(|n| n.tag == "p" && n.hidden())
+        settled::ends_paragraph(tag) && (tag != "table" || !self.quirks) && in_paragraph(stack) && hides(stack)
     }
 
-    /// Ends the paragraph that's open, up to what `stop` names: what was open in it that says how
-    /// words look goes on after it, as a browser has it.
-    fn end_paragraph(&self, stack: &mut Vec<Node>, stop: &[&str]) {
+    /// Ends the paragraph that's open: what was open in it that says how words look goes on after
+    /// it, as a browser has it, hidden if it was.
+    fn end_paragraph(&self, stack: &mut Vec<Node>) {
         /// Each kept at most so many times, and so many in all.
         const SAME: usize = 3;
         const MOST: usize = 8;
         let goes_on =
             |tag: &str| matches!(tag, "a" | "b" | "big" | "code" | "em" | "font" | "i" | "nobr" | "s" | "small" | "strike" | "strong" | "tt" | "u");
         let last = |tags: &[&str]| stack.iter().rposition(|n| tags.contains(&n.tag.as_str()));
-        let Some(p) = last(&["p"]).filter(|p| last(stop).is_none_or(|s| s < *p)) else { return };
+        let Some(p) = last(&["p"]).filter(|p| last(HOLDS_ITS_OWN).is_none_or(|s| s < *p)) else { return };
         let mut on: Vec<Node> = Vec::new();
-        for n in stack.iter().skip(p).rev().filter(|n| goes_on(&n.tag) && !n.hidden()) {
-            if on.len() < MOST && on.iter().filter(|o| o.tag == n.tag && o.attrs == n.attrs).count() < SAME {
+        for n in stack.iter().skip(p + 1).rev().filter(|n| goes_on(&n.tag)) {
+            if (on.len() < MOST || n.hidden()) && on.iter().filter(|o| o.tag == n.tag && o.attrs == n.attrs).count() < SAME {
                 on.push(Node { tag: n.tag.clone(), attrs: n.attrs.clone(), crossed: true, ..Default::default() });
             }
         }
-        self.close(stack, &["p"], stop, false);
+        self.close(stack, &["p"], HOLDS_ITS_OWN, false);
         if stack.len().saturating_add(on.len()) < MAX_OPEN {
             self.nodes.set(self.nodes.get().saturating_add(on.len()));
             stack.extend(on.into_iter().rev());
@@ -192,15 +213,28 @@ impl TokenSink for Sink {
                         if !in_head(&name) {
                             self.close_head(&mut stack);
                         }
+                        // (In what's hidden it ended that.)
+                        let stray = stray_row(&name, &stack);
+                        if stray && hides(&stack) {
+                            return TokenSinkResult::Continue;
+                        }
                         // What a new cell, row or table part implies: the open one ends.
                         match name.as_str() {
                             "td" | "th" => self.close(&mut stack, &["td", "th"], &["tr", "table"], false),
                             "tr" => self.close(&mut stack, &["tr"], &["table"], false),
                             "tbody" | "thead" | "tfoot" => self.close(&mut stack, &["tbody", "thead", "tfoot"], &["table"], false),
-                            "p" => self.end_paragraph(&mut stack, &["td", "th", "table", "ul", "ol", "div"]),
+                            // (One in a box in a paragraph ended that, and the box with it.)
+                            "p" if in_paragraph(&stack) => self.end_paragraph(&mut stack),
+                            // (One that hides what's in it hid the next, and all after it.)
+                            "button" => self.close(&mut stack, &["button"], HOLDS_ANY, false),
+                            // (One in a term of a hidden one's ends nothing: it ended that, and was seen.)
+                            "li" if hides(&stack) => {
+                                let stop = ["td", "th", "table", "ul", "ol", "div", "dl", "dt", "dd", "blockquote", "center"];
+                                self.close(&mut stack, &["li"], &stop, false);
+                            }
                             "li" => self.close(&mut stack, &["li"], &["td", "th", "table", "ul", "ol", "div"], false),
                             // (A box ends a paragraph: one that hides what's in it hid the box too.)
-                            _ if self.ends_hidden(&stack, &name) => self.end_paragraph(&mut stack, &["td", "th", "table"]),
+                            _ if self.ends_hidden(&stack, &name) => self.end_paragraph(&mut stack),
                             _ => {}
                         }
                         let crossed = self.nesting.starts(&mut stack, &name, tag.self_closing);
@@ -243,7 +277,11 @@ impl TokenSink for Sink {
                         if outlooks {
                             attrs.push((crate::html::OUTLOOK_TABLE.to_string(), String::new()));
                         }
-                        let node = Node { tag: name.clone(), attrs, crossed, ..Default::default() };
+                        let mut node = Node { tag: name.clone(), attrs, crossed, ..Default::default() };
+                        // (Nor does one hide what's after it.)
+                        if stray && node.hidden() {
+                            node = Node { tag: name.clone(), crossed, ..Default::default() };
+                        }
                         if void(&name) || tag.self_closing {
                             if let Some(parent) = stack.last_mut() {
                                 parent.kids.push(Kid::El(node));
@@ -274,9 +312,14 @@ impl TokenSink for Sink {
                         };
                     }
                     TagKind::EndTag => {
+                        if stray_row(&name, &stack) && hides(&stack) {
+                            return TokenSinkResult::Continue;
+                        }
                         let stop: &[&str] = match name.as_str() {
                             "td" | "th" | "tr" | "tbody" | "thead" | "tfoot" => &["table"],
                             "table" => &[],
+                            // (A list's item isn't ended from a list in it.)
+                            "li" => &["td", "th", "table", "ul", "ol"],
                             // (Across a box it ends nothing: one that hides what's in it, outside,
                             // was ended by the end of another inside.)
                             "span" | "sup" | "sub" | "ins" | "del" | "cite" | "q" | "label" | "abbr" | "mark" | "kbd" | "samp" | "var" => {

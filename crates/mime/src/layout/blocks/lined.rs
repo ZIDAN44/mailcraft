@@ -217,7 +217,7 @@ impl Node {
             && self.kids.iter().any(|k| match k {
                 Kid::El(n) => {
                     let seen = |n: &Node| if n.holds_something(0) { n.draws_a_box(on) } else { n.spacer().is_some() || n.rule().is_some() };
-                    !n.hidden() && (seen(n) || (n.comes_apart() && n.holds_a_box(on, depth + 1)))
+                    !n.hidden() && (seen(n) || (n.comes_apart() && n.holds_a_box(on, depth + 1)) || n.quotes_a_box(on))
                 }
                 Kid::Text(_) => false,
             });

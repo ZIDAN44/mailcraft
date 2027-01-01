@@ -46,6 +46,8 @@ pub(super) struct Ctx {
     pub(super) quirks: bool,
     /// What the elements around, read part by part, say of how their words look.
     pub(super) marks: Vec<marks::Mark>,
+    /// The bytes written again around the items in what holds them so far ([`crate::html::COPIED`]).
+    pub(super) copied: usize,
     /// Words here are justified, as the boxes around set it (`text-align: justify`, #607).
     pub(super) justify: bool,
     /// The typefaces of text here, as the boxes around write them (a cell's `font-family`).
@@ -506,7 +508,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                 let width = b.width();
                 let block = b.style("display").is_some_and(|d| d == "block");
                 let beside = b.side_margins();
-                let cell = button_cell(b, ctx, depth);
+                let cell = ctx.in_box(b, |ctx| button_cell(b, ctx, depth));
                 let button = Table { rows: vec![vec![cell]], width, fit: width.is_none() && !block, beside, ..Default::default() };
                 out.push(ctx.put(align, button));
             }
@@ -598,7 +600,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                 let title = n.is_title().then(|| [Kid::El(n.unaligned())]);
                 let kids = title.as_ref().map_or(n.kids.as_slice(), |t| t.as_slice());
                 let around = Around { align: Align::Center, ..Default::default() };
-                let inner = colored(ctx, n, |ctx| ctx.within(around, |ctx| blocks(kids, ctx, depth + 1)));
+                let inner = ctx.in_box(n, |ctx| colored(ctx, n, |ctx| ctx.within(around, |ctx| blocks(kids, ctx, depth + 1))));
                 if !inner.is_empty() {
                     out.push(Block::Table(Table {
                         rows: vec![vec![Cell {
@@ -606,7 +608,9 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                             align: Align::Center,
                             background: n.background(),
                             span: 1,
+                            padding: n.padding(),
                             radius: n.radius(),
+                            borders: n.lines(),
                             ..Default::default()
                         }]],
                         width: None,
@@ -700,7 +704,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                     colour: n.background(),
                     align,
                 };
-                let inner = colored(ctx, n, |ctx| ctx.within(around, |ctx| blocks(&n.kids, ctx, depth + 1)));
+                let inner = ctx.in_box(n, |ctx| colored(ctx, n, |ctx| ctx.within(around, |ctx| blocks(&n.kids, ctx, depth + 1))));
                 let (align, inner) = settled(align, inner);
                 let cell = Cell {
                     blocks: inner,
@@ -737,7 +741,10 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
             }
             // A wrapper around tables (`<div>`, `<center>`), or around a box that draws something:
             // its parts in turn.
-            Kid::El(n) if depth < MAX_DEPTH && (n.has_table(0) || (n.comes_apart() && n.holds_a_box(ctx.around.colour, 0))) => {
+            Kid::El(n)
+                if depth < MAX_DEPTH
+                    && (n.has_table(0) || (n.comes_apart() && n.holds_a_box(ctx.around.colour, 0)) || n.quotes_a_box(ctx.around.colour)) =>
+            {
                 flush!();
                 let centres = n.centres(ctx.lined, ctx.quirks);
                 let around = Around { align: if centres { Align::Center } else { within }, ..ctx.around };

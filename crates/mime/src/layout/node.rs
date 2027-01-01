@@ -155,7 +155,8 @@ impl Node {
     }
 
     pub(super) fn hidden(&self) -> bool {
-        self.attr("hidden").is_some()
+        // (`hidden` is a `display: none` that any other takes the place of, as a marquee's own does.)
+        (self.attr("hidden").is_some() && self.tag != "marquee" && self.style("display").is_none_or(|d| d == "revert"))
             || self.style("display").is_some_and(|d| d == "none")
             || self.attr("style").is_some_and(crate::html::mso_hidden)
             || matches!(self.tag.as_str(), "head" | "script" | "style" | "title" | "template" | "noscript")
