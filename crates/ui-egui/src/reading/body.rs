@@ -13,6 +13,8 @@ pub(crate) use picture_source::on_the_web;
 pub(super) use picture_source::{Pic, cover, held_back_box, held_back_words, picture_texture};
 pub(crate) use picture_source::{WEB_PICTURES, shown_size};
 mod table;
+mod whole_line;
+pub(crate) use whole_line::Filled;
 mod written;
 use table::{Room, Rows, column_widths, room_margin};
 pub(super) use written::{PlainText, opens, plain};
@@ -314,7 +316,6 @@ pub(super) const BLANK: f32 = 14.0;
 impl Body<'_> {
     /// Formatted lines `width` wide, on a background of `page` (for the text's contrast).
     pub(super) fn lines(&mut self, st: &mut UiState, ui: &mut Ui, lines: &[Vec<mime::Span>], width: f32, page: [u8; 3], align: Align) {
-        let t = st.tokens;
         let opened_file = self.s.opened_file_name(self.key).is_some();
         for line in lines {
             if line.is_empty() {
@@ -328,42 +329,16 @@ impl Body<'_> {
             let says_where = opened_file && line.iter().any(|sp| sp.link.is_some());
             let linked = if says_where { None } else { written::linked(line) };
             let line = linked.as_deref().unwrap_or(line);
-            // A line with right-to-left text is laid out whole, egui putting it in order.
-            if line.iter().any(|sp| crate::bidi::has_rtl(&sp.text)) && line.iter().all(|sp| sp.image.is_none()) {
-                let mut job = egui::text::LayoutJob::default();
-                let mut links = Vec::new();
-                for sp in line {
-                    let (fg, bg) = span_colors(sp, page, &t);
-                    let format = egui::TextFormat {
-                        font_id: span_font(sp),
-                        color: fg,
-                        background: bg.unwrap_or(Color32::TRANSPARENT),
-                        italics: sp.italic,
-                        strikethrough: if sp.strike { egui::Stroke::new(1.0, fg) } else { egui::Stroke::NONE },
-                        underline: if sp.link.is_some() { egui::Stroke::new(1.0, fg) } else { egui::Stroke::NONE },
-                        valign: if sp.rise == mime::Rise::Sup { Align::TOP } else { Align::BOTTOM },
-                        ..Default::default()
-                    };
-                    let start = job.text.len();
-                    job.append(&sp.text, 0.0, format);
-                    if let Some(link) = &sp.link {
-                        links.push((start..job.text.len(), link));
-                    }
-                }
-                let r = ui
-                    .scope(|ui| {
-                        ui.set_max_width(width);
-                        text_selection::rtl_run(st, ui, job)
-                    })
-                    .inner;
-                let written: String = line.iter().map(|sp| sp.text.as_str()).collect();
-                rtl_copy_menu(&r, Some(&written), &self.p.text);
-                let ranges: Vec<_> = links.iter().map(|(at, _)| at.clone()).collect();
-                for (r, (_, link)) in text_selection::links(st, ui, &r, &ranges, t.accent).into_iter().zip(links) {
-                    if let Some(r) = r {
-                        opens(r, link, self.s.prefs.clean_links, self.acts);
-                    }
-                }
+            // One with right-to-left words, and one that's justified, is laid out whole.
+            let rtl = line.iter().any(|sp| crate::bidi::has_rtl(&sp.text));
+            let justified = line.iter().any(|sp| sp.justify);
+            let boxes = match line.iter().any(|sp| sp.image.is_some()) {
+                false => (rtl || justified).then(Vec::new),
+                true if justified => self.boxed(st, ui, line, width),
+                true => None,
+            };
+            if let Some(boxes) = boxes {
+                self.whole_line(st, ui, line, boxes, width, page);
                 continue;
             }
             // Centred or right-aligned: pictures in the middle (or at the end), and a line that

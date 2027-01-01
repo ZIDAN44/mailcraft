@@ -211,10 +211,6 @@ impl Node {
         own.or_else(shorthand).or_else(attr).or_else(gradient)
     }
 
-    pub(super) fn align(&self) -> Align {
-        self.own_align().unwrap_or_default()
-    }
-
     /// Whether it's a title (`<h1>` to `<h6>`).
     pub(super) fn is_title(&self) -> bool {
         matches!(self.tag.as_str(), "h1" | "h2" | "h3" | "h4" | "h5" | "h6")
@@ -240,15 +236,10 @@ impl Node {
         Node { tag: self.tag.clone(), attrs, kids: self.kids.iter().map(copy).collect(), ..Default::default() }
     }
 
-    /// How what's in it lines up, when it says (`align`, `text-align`).
+    /// How what's in it lines up, when it says (`text-align`, `align`). Justified words start
+    /// where they'd start at the left ([`Node::justifies`] tells them).
     pub(super) fn own_align(&self) -> Option<Align> {
-        let v = self.attr("align").map(str::to_ascii_lowercase).or_else(|| self.style("text-align"))?;
-        match v.trim() {
-            "center" | "middle" => Some(Align::Center),
-            "right" | "end" => Some(Align::Right),
-            "left" | "start" => Some(Align::Left),
-            _ => None,
-        }
+        self.words_align().map(|(a, _)| a)
     }
 
     /// Where its content sits down its row (`valign`, `vertical-align`), when it says.
@@ -541,7 +532,7 @@ impl Node {
         if margin.contains("auto") || self.style("margin-left").is_some_and(|m| m == "auto") {
             return Some(Align::Center);
         }
-        self.own_align()
+        self.boxes_align().or_else(|| self.own_align().filter(|_| !self.justifies(false)))
     }
 
     /// Where the boxes in it sit across it, when its `align` attribute says (`<td

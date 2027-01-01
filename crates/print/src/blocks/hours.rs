@@ -159,7 +159,7 @@ impl Lay<'_, '_> {
     fn boxed(&self, lines: &[Vec<Run>], (x, width): (f32, f32), (top, height): (f32, f32), rtl: bool, ops: &mut Vec<Op>) {
         let mut down = 0.0f32;
         let width = width.max(4.0);
-        rich::lay(self.faces, lines, width, |_, row, line_rtl| {
+        rich::lay(self.faces, lines, width, |_, row, rich::Reads { rtl: line_rtl, .. }| {
             // As close as small text is set (a line's room is a body line's at least there).
             let lead = row.iter().map(|p| p.size).fold(0.0f32, f32::max) * 1.2;
             if down > 0.0 && down + lead > height {

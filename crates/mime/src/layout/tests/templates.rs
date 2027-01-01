@@ -300,7 +300,7 @@ fn text_keeps_the_size_its_sender_set() {
 fn flowing_text_keeps_its_size() {
     let raw = format!(
         "From: a@shop.example\r\nSubject: s\r\nContent-Type: text/html\r\n\r\n<p style=\"font-size:10px\">Small {}</p><p>Plain</p>",
-        "word ".repeat(1000)
+        "word ".repeat(30_000)
     );
     let p = crate::parse(raw.as_bytes()).unwrap();
     assert!(p.layout.is_empty());

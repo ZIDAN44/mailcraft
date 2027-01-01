@@ -347,7 +347,7 @@ pub fn local_pictures(html: &str, mut read: impl FnMut(&str) -> Option<(String, 
 /// out is plain data. Never panics; empty when conversion fails.
 pub fn html_to_rich(html: &str) -> RichText {
     // A size is marked before ([`crate::layout::sized_html`]): none the HTML writes itself.
-    html_to_rich_within(&marks::without(html, marks::is_size), HTML_MAX, false, &[])
+    html_to_rich_within(&marks::without_written(&marks::without(html, marks::is_size)), HTML_MAX, false, &[])
 }
 
 /// A message MailCraft wrote (a draft opened again) as rich text, each run in the size and
@@ -379,20 +379,31 @@ pub(crate) fn slow_sheets(html: &str) -> bool {
     matches!(deep::without_slow_sheets(html), std::borrow::Cow::Owned(_))
 }
 
+/// How many columns a paragraph may have before it's cut into lines: some sixteen pages. (One line
+/// of 1 MB took 70 ms to draw on every frame.)
+const PARAGRAPH_MAX: usize = 50_000;
+/// And in a message with a table in its text.
+const TABLES_WIDE: usize = 2_000;
+
 fn rich_of(html: &str, hidden: bool, faces: &[String]) -> RichText {
-    // Wide enough that paragraphs stay one line each (the UI wraps them to the pane).
-    or_flat(html, 2000, |html, width| rich_as_written(html, width, hidden, faces)).unwrap_or_default()
+    or_flat(html, TABLES_WIDE, |html, _| rich_as_written(html, hidden, faces)).unwrap_or_default()
 }
 
-fn rich_as_written(html: &str, width: usize, hidden: bool, faces: &[String]) -> Option<RichText> {
+fn rich_as_written(html: &str, hidden: bool, faces: &[String]) -> Option<RichText> {
     let marked = close_css_rules(&mark_pictures(&mark_scripts(&mark_headings(&no_page_background(&footers_last(html))))));
+    // What the text converter is given: no mark written as a number in it ([`marks`]).
+    let marked = lines::styles::styles_used(&marked);
+    let marked = marks::without_written(&marked);
+    // Wide enough that paragraphs stay one line each (the UI wraps them to the pane). A table's
+    // lines are as wide as they may be, so a message with one in it has less.
+    let width = if marked.as_bytes().windows(6).any(|w| w.eq_ignore_ascii_case(b"<table")) { TABLES_WIDE } else { PARAGRAPH_MAX };
     // The message's own CSS is read for colours and hidden parts (`display: none`), nothing else.
     // The rule is MailCraft's own and is read; were it not, links would have their text's colour.
     let result = std::panic::catch_unwind(|| {
         let all = std::rc::Rc::default();
         let plain = || html2text::config::with_decorator(lines::said::Marks::new(&all));
         let rich = || plain().add_agent_css(link_color::RULE).unwrap_or_else(|_| plain()).use_doc_css();
-        let lines = with_hidden(rich, hidden).lines_from_read(lines::styles::styles_used(&marked).as_bytes(), width).ok()?;
+        let lines = with_hidden(rich, hidden).lines_from_read(marked.as_bytes(), width).ok()?;
         Some((lines, all.take()))
     });
     let (lines, said) = result.ok()??;
@@ -400,10 +411,12 @@ fn rich_as_written(html: &str, width: usize, hidden: bool, faces: &[String]) -> 
     let mut blank = 0;
     let mut size = 0u16;
     let mut face: Option<String> = None;
+    let mut justifying = false;
     // The heading the line before is a line of (0: none).
     let mut heading = 0u8;
     for line in lines.into_iter().take(RICH_MAX_LINES) {
         let mut spans = line_spans(&line, &said);
+        let justify = lines::justified(&mut spans, &mut justifying);
         if !heading_gap(&mut spans, heading) {
             heading_of(&mut spans);
             heading = spans.iter().map(|s| s.heading).max().unwrap_or(0);
@@ -415,6 +428,7 @@ fn rich_as_written(html: &str, width: usize, hidden: bool, faces: &[String]) -> 
         bullet(&mut spans);
         table_rules(&mut spans);
         spans.retain(|s| !s.text.is_empty() || s.image.is_some());
+        spans.iter_mut().for_each(|s| s.justify = justify);
         if spans.is_empty() {
             blank += 1;
             if blank > 1 || out.is_empty() {

@@ -49,10 +49,10 @@ pub(crate) use attachments::decode_pixels as picture_pixels;
 #[cfg(test)]
 pub(crate) use attachments::previewed_text;
 use attachments::*;
-pub(crate) use body::WEB_PICTURES;
 #[cfg(test)]
 pub(crate) use body::picture_menu_for_tests;
 use body::*;
+pub(crate) use body::{Filled, WEB_PICTURES};
 pub(crate) use body::{Marked, marked_job, subject_marks, text_marks};
 pub use compose::compose_window;
 #[cfg(test)]

@@ -20,6 +20,7 @@ mod box_row;
 mod collapse;
 mod drawn;
 mod flat;
+mod justified;
 mod node;
 mod note;
 mod parse;
@@ -455,6 +456,12 @@ fn sets_sizes(lower: &str) -> bool {
     lower.contains("font-size") || lower.contains("font-family") || lower.contains("<font")
 }
 
+/// Whether HTML (lower-cased) has something its rich text is marked with: sizes, typefaces, or
+/// justified text.
+fn sets_marks(lower: &str) -> bool {
+    sets_sizes(lower) || lower.contains("justify")
+}
+
 /// Whether HTML (lower-cased) has a style sheet or sets sizes: what writing styles in changes.
 fn sets_styles(lower: &str) -> bool {
     lower.contains("<style") || sets_sizes(lower)
@@ -593,13 +600,13 @@ fn write(k: &Kid, out: &mut String) {
 }
 
 /// [`write`], as it's shown ([`How::shown`]).
-fn write_shown(k: &Kid, out: &mut String, size: u16, bold: bool, italic: bool, face: Option<&str>, faces: &std::cell::RefCell<Vec<String>>) {
-    write_as(k, out, How::shown(size, bold, italic, face, faces));
+fn write_shown(k: &Kid, out: &mut String, ctx: &Ctx) {
+    write_as(k, out, How::shown(ctx));
 }
 
 /// [`write_shown`], every table in it written as blocks.
-fn write_flat(k: &Kid, out: &mut String, size: u16, bold: bool, italic: bool, face: Option<&str>, faces: &std::cell::RefCell<Vec<String>>) {
-    write_as(k, out, How::flat(size, bold, italic, face, faces));
+fn write_flat(k: &Kid, out: &mut String, ctx: &Ctx) {
+    write_as(k, out, How::flat(ctx));
 }
 
 /// A copy of a part of the tree, all of what's under it too (a deep copy).
@@ -699,10 +706,12 @@ fn laid_out(html: &str, max: usize) -> Option<(Vec<Block>, bool)> {
             bold: false,
             italic: false,
             lines_up: Align::Left,
+            justify: false,
             face: None,
             faces: Default::default(),
         };
         let body = find(&root, "body", 0).unwrap_or(&root);
+        ctx.justify = root.justifies_down_to(body, false, 0).unwrap_or(false);
         let out = if body.tag == "body" && strays(&root, body, 0) {
             // Words outside the body as well (#389): everything, in the order it comes.
             blocks(&opened(&root.kids, 0), &mut ctx, 0)

@@ -16,6 +16,8 @@ pub(crate) const CHUNK: usize = 4096;
 /// Formatted text of more lines than `MANY_LINES` is laid out in blocks of this many.
 pub(crate) const BLOCK_LINES: usize = 64;
 pub(crate) const MANY_LINES: usize = 2_000;
+/// A line this long (bytes) counts as another: a paragraph is one line, of pages even.
+const LINE: usize = 2_000;
 /// Parts not measured yet that are laid out in a frame besides those in view.
 const MEASURED_PER_FRAME: usize = 2;
 /// Texts whose parts are kept however long ago they were shown (the reading pane's, and those of
@@ -266,27 +268,51 @@ enum Unit<'a> {
 
 fn units(p: &mime::Parsed) -> Vec<Unit<'_>> {
     if p.layout.is_empty() {
-        return p.rich.chunks(BLOCK_LINES).map(Unit::Lines).collect();
+        return blocks_of(&p.rich).map(Unit::Lines).collect();
     }
     let mut out = Vec::new();
     for b in &p.layout {
         match b {
-            mime::layout::Block::Text(lines) => out.extend(lines.chunks(BLOCK_LINES).map(Unit::Lines)),
+            mime::layout::Block::Text(lines) => out.extend(blocks_of(lines).map(Unit::Lines)),
             mime::layout::Block::Table(_) => out.push(Unit::Table(b)),
         }
     }
     out
 }
 
+/// How many lines `line` counts as.
+fn counts_as(line: &[mime::Span]) -> usize {
+    1 + line.iter().map(|sp| sp.text.len()).fold(0, usize::saturating_add) / LINE
+}
+
+/// `lines` in blocks of `BLOCK_LINES` at most, as they count, or of one that counts as more.
+fn blocks_of(lines: &[Vec<mime::Span>]) -> impl Iterator<Item = &[Vec<mime::Span>]> {
+    let mut rest = lines;
+    std::iter::from_fn(move || {
+        let mut n = 0usize;
+        let fit = rest
+            .iter()
+            .take_while(|line| {
+                n = n.saturating_add(counts_as(line));
+                n <= BLOCK_LINES
+            })
+            .count();
+        let (block, after) = rest.split_at_checked(fit.max(1))?;
+        rest = after;
+        Some(block)
+    })
+}
+
 /// Whether the formatted text has lines enough (`MANY_LINES`) to be laid out by blocks.
 pub(super) fn many_lines(p: &mime::Parsed) -> bool {
+    let counted = |lines: &[Vec<mime::Span>]| lines.iter().map(|l| counts_as(l)).fold(0, usize::saturating_add);
     let n = if p.layout.is_empty() {
-        p.rich.len()
+        counted(&p.rich)
     } else {
         p.layout
             .iter()
             .map(|b| match b {
-                mime::layout::Block::Text(lines) => lines.len(),
+                mime::layout::Block::Text(lines) => counted(lines),
                 mime::layout::Block::Table(_) => 1,
             })
             .fold(0usize, usize::saturating_add)

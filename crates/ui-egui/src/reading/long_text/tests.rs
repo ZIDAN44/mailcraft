@@ -91,6 +91,29 @@ fn a_parts_pictures_are_looked_for_as_deep_as_it_is_drawn() {
     }
 }
 
+/// A text of few long paragraphs is laid out by blocks as one of many short lines is, and no
+/// block is longer than those of it; found in review: a paragraph was several lines once.
+#[test]
+fn long_paragraphs_count_as_the_lines_they_are() {
+    let line = |n: usize| vec![mime::Span { text: "a".repeat(n), ..Default::default() }];
+    let of = |rich: Vec<Vec<mime::Span>>| mime::Parsed { rich, ..Default::default() };
+    assert!(!many_lines(&of(vec![line(70); MANY_LINES])) && many_lines(&of(vec![line(70); MANY_LINES + 1])));
+    assert!(many_lines(&of(vec![line(5_000); 700])) && !many_lines(&of(vec![line(5_000); 600])));
+    for (rich, longest) in [
+        (vec![line(70); 200], 64),
+        (vec![line(5_000); 200], 21),
+        (vec![line(50_000); 9], 2),
+        (vec![line(500_000); 3], 1),
+        (vec![line(70), line(500_000), line(70), line(70)], 2),
+        (vec![Vec::new(); 65], 64),
+        (Vec::new(), 0),
+    ] {
+        let blocks: Vec<_> = blocks_of(&rich).collect();
+        assert_eq!(blocks.concat(), rich, "each line once, in its order");
+        assert_eq!(blocks.iter().map(|b| b.len()).max().unwrap_or(0), longest);
+    }
+}
+
 /// A plain text shown where another as long was (the same message, read again) is cut for
 /// itself and reads its own way: the first one's cuts were kept by its length, some of them
 /// inside a letter of the second (those chunks drew as nothing), and its direction.
