@@ -193,6 +193,7 @@ on GitHub.
 - RSS items with an explicit UTC offset keep their publication time when a trailing comment names another time zone.
 - A message with tables one in another by the dozen, written so that they weren't counted, could take minutes to open; it opens at once, its words in lines.
 - A message with a drawing in it whose title or style is empty (`<svg><title/>`) shows what comes after the drawing.
+- A message has the room its sender leaves between a paragraph and a coloured box or a table over or under it, as in a browser, on screen and printed: the text stood straight against the box, and an empty line beside it was lost.
 
 ### Security
 

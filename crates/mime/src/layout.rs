@@ -584,12 +584,14 @@ fn make_headings(n: &mut Node, depth: usize) {
             continue;
         }
         let h = format!("h{level}");
+        // (Without a title's margins: what it's made of has its own.)
+        let attrs = vec![("style".to_string(), "margin:0".to_string())];
         if block_tag(&kid.tag) {
             let inner = std::mem::take(&mut kid.kids);
-            kid.kids = vec![Kid::El(Node { tag: h, attrs: Vec::new(), kids: inner, ..Default::default() })];
+            kid.kids = vec![Kid::El(Node { tag: h, attrs, kids: inner, ..Default::default() })];
         } else if only_child && parent_is_block {
             let inner = std::mem::take(kid);
-            *kid = Node { tag: h, attrs: Vec::new(), kids: vec![Kid::El(inner)], ..Default::default() };
+            *kid = Node { tag: h, attrs, kids: vec![Kid::El(inner)], ..Default::default() };
         }
     }
 }

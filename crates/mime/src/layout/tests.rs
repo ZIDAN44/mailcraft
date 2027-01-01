@@ -316,7 +316,7 @@ fn a_centred_title_in_a_column_stays_centred_and_big() {
     // A heading isn't made one again; a tag that only looks like one (`<h7>`, no HTML heading)
     // sized as a title is, as any other element is.
     assert_eq!(inline_css(r#"<td><h2 style="font-size:30px">Hi</h2></td>"#).matches("<h2").count(), 1);
-    assert!(inline_css(r#"<td><h7 style="font-size:30px">Hi</h7></td>"#).contains("<h1><h7"));
+    assert!(inline_css(r#"<td><h7 style="font-size:30px">Hi</h7></td>"#).contains(r#"<h1 style="margin:0"><h7"#));
 }
 
 /// Issue #74: a logo and a title centred over a message that otherwise flows (`<center>`,
@@ -521,6 +521,7 @@ mod box_rows;
 mod buttons;
 mod columns;
 mod forms;
+mod gaps;
 mod justified;
 mod lines;
 mod links;

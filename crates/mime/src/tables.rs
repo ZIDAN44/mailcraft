@@ -61,7 +61,14 @@ pub fn pasted_tables(html: &str) -> Option<Vec<Pasted>> {
     let mut out = Vec::new();
     for b in blocks {
         match b {
-            Block::Text(t) => {
+            Block::Text(mut t) => {
+                // The empty line a browser leaves beside a table isn't written in: the table is on
+                // lines of its own.
+                while t.last().is_some_and(Vec::is_empty) {
+                    t.pop();
+                }
+                let first = t.iter().position(|l| !l.is_empty()).unwrap_or(t.len());
+                t.drain(..first);
                 let (text, styles) = rich::from_rich(&t);
                 if !text.trim().is_empty() {
                     out.push(Pasted::Text(text, styles));

@@ -4,9 +4,11 @@ use super::justified::justified_by;
 use super::*;
 
 mod divider;
+mod gaps;
 mod worth;
 
 use divider::{rule, rule_of};
+use gaps::Stack;
 pub use worth::background_pictures;
 pub(super) use worth::has_columns;
 
@@ -231,9 +233,10 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
             return blocks(&[Kid::El(around)], ctx, depth);
         }
     }
-    let mut out = Vec::new();
+    let mut out = Stack::new(kids);
     let mut pending = String::new();
-    let flush = |pending: &mut String, out: &mut Vec<Block>, ctx: &Ctx| {
+    let flush = |pending: &mut String, out: &mut Stack, ctx: &Ctx| {
+        let mut text = None;
         if pending.chars().any(|c| !c.is_whitespace()) || pending.contains("<img") {
             // With the sizes the text was marked with as it was written ([`super::ready`]).
             let rich = |html: &str| crate::html::piece_to_rich(html, &ctx.faces.borrow());
@@ -246,16 +249,18 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                 None => rich(&format!("{css}{marked}")),
             };
             if !rich.is_empty() {
-                out.push(Block::Text(rich));
+                text = Some(Block::Text(rich));
             } else if pending.contains("<br") {
                 // Line breaks alone between two boxes: the empty lines a browser leaves there.
                 let n = pending.matches("<br").count().clamp(1, 4);
-                out.push(Block::Text(vec![Vec::new(); n]));
+                text = Some(Block::Text(vec![Vec::new(); n]));
             }
         }
         pending.clear();
+        out.text(text);
     };
-    for k in kids {
+    for (i, k) in kids.iter().enumerate() {
+        out.at = i;
         match k {
             Kid::El(n) if n.hidden() => {}
             // A link around boxes (issue #225: an Apple Mail rich link card, a table with a
@@ -705,8 +710,9 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
             }
         }
     }
+    out.at = kids.len();
     flush(&mut pending, &mut out, ctx);
-    out
+    out.blocks
 }
 
 /// A link drawn as a button: one cell of its colour, with its room, corners and height, its words

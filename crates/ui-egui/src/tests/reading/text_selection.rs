@@ -91,7 +91,8 @@ fn a_table_is_copied_a_row_to_a_line_and_a_cell_to_a_tab() {
     click_at(&ctx, &mut a, area.left_top() + egui::vec2(4.0, 8.0), egui::PointerButton::Primary, Modifiers::NONE);
     frame(&ctx, &mut a, vec![key(Key::A, Modifiers::COMMAND)]);
     let got = copied(&ctx, &mut a, vec![Event::Copy]).expect("copied");
-    assert!(got.contains("Our figures:\na\tb\tc\n1\t\t3\n5\t6\t7\nThanks"), "{got:?}");
+    // (The paragraphs' margins beside it are an empty line, as between two paragraphs.)
+    assert!(got.contains("Our figures:\n\na\tb\tc\n1\t\t3\n5\t6\t7\n\nThanks"), "{got:?}");
 }
 
 /// With the message list clicked after the text, Ctrl+A is the list's again: every message.
