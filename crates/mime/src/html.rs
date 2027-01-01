@@ -496,6 +496,13 @@ pub(super) fn mark_pictures(html: &str) -> String {
     out
 }
 
+/// The name in a `cid:` address, as written and with its %-escapes decoded; `None` for another.
+fn cid_of(address: &str) -> Option<(&str, String)> {
+    let cid = address.get(..4).filter(|s| s.eq_ignore_ascii_case("cid:")).and_then(|_| address.get(4..))?;
+    let cid = cid.trim().trim_matches(['<', '>']);
+    Some((cid, attachments::percent_decoded(cid)))
+}
+
 /// The attachment a picture of the HTML is, by its address: `cid:` (RFC 2392, %-escapes
 /// decoded) matched to a `Content-ID`, or to a file name when there's no such id; any other
 /// address that isn't on the web (`logo.png`, `images/chart.png`) matched to a part's
@@ -510,9 +517,7 @@ pub fn picture_attachment(p: &Parsed, src: &str) -> Option<usize> {
     use attachments::percent_decoded;
     use mailcraft_model::file_name;
     let name_is = |a: &AttachmentInfo, n: &str| !n.is_empty() && a.name.eq_ignore_ascii_case(n);
-    if let Some(cid) = src.get(..4).filter(|s| s.eq_ignore_ascii_case("cid:")).and_then(|_| src.get(4..)) {
-        let cid = cid.trim().trim_matches(['<', '>']);
-        let plain = percent_decoded(cid);
+    if let Some((cid, plain)) = cid_of(src) {
         let by_id = |id: &str| p.attachments.iter().find(|a| a.content_id.as_deref().is_some_and(|c| c.eq_ignore_ascii_case(id)));
         return by_id(cid)
             .or_else(|| by_id(&plain))

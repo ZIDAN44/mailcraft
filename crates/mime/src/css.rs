@@ -29,7 +29,7 @@ pub(crate) use asks::Place;
 pub(crate) use hiding::{FAINT, declarations as hiding_declarations, length_of, number_of};
 pub(crate) use lengths::{By, Length};
 pub(crate) use media::{Is, for_screen, for_window};
-pub(crate) use pieces::pieces;
+pub(crate) use pieces::{pieces, url_in};
 pub(crate) use seen::Hides;
 #[cfg(test)]
 pub(crate) use work::limits;

@@ -438,7 +438,7 @@ pub fn quoted_pictures_given(p: &mut Parsed, raw: &[u8]) -> (Vec<InlinePicture>,
                 let cid = a
                     .content_id
                     .clone()
-                    .filter(|c| !c.is_empty())
+                    .filter(|c| crate::html::plain_cid(c))
                     .unwrap_or_else(|| format!("quoted-{}-{:012x}@mailcraft", a.index, crate::fnv(&src) & 0xFFFF_FFFF_FFFF));
                 InlinePicture { cid, name: a.name.clone(), mime: a.mime.clone(), data }
             }),

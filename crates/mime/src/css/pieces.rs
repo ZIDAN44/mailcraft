@@ -99,6 +99,24 @@ fn walk(style: &str, stops: bool, last: Option<usize>) -> (Option<usize>, Vec<ch
     (None, open)
 }
 
+/// Where the address of the next `url(…)` in `css` from `from` on is, without the quotes and
+/// spaces around it: up to its own quote where it has one (a `)` in it is part of it), else to the
+/// `)`. `None` when there's none, or it's never ended.
+pub(crate) fn url_in(css: &str, from: usize) -> Option<std::ops::Range<usize>> {
+    const URL: &[u8] = b"url(";
+    let rest = css.get(from..)?;
+    let at = mailcraft_model::work::scanned(rest, rest.as_bytes().windows(URL.len()).position(|w| w.eq_ignore_ascii_case(URL)))?;
+    let inner = rest.get(at + URL.len()..)?;
+    let spaces = inner.len() - inner.trim_start().len();
+    let inner = inner.get(spaces..)?;
+    let quote = inner.chars().next().filter(|c| matches!(c, '"' | '\''));
+    let start = usize::from(quote.is_some());
+    let address = inner.get(start..)?;
+    let long = mailcraft_model::work::scanned(address, address.find(quote.unwrap_or(')')))?;
+    let start = from + at + URL.len() + spaces + start;
+    Some(start..start + address.get(..long)?.trim_end().len())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -3,6 +3,9 @@
 
 use super::*;
 
+mod pictures;
+pub(crate) use pictures::plain_cid;
+
 /// The class of the `<div>` the original goes out in, after the reply's own text: how a message
 /// saved or taken back to change finds it again ([`split_marked`]).
 pub const QUOTE_CLASS: &str = "mailcraft-quote";
@@ -149,43 +152,7 @@ pub fn quote_html(html: &str, given: &[(String, String)], trackers: &[String]) -
     let styled = layout::inline_css(html);
     let styled = if layout::quirks(html) { styled } else { tables_go_on(styled) };
     let code = harmless_code(&styled, &QUOTE_DROPPED);
-    let mut out = String::with_capacity(code.len());
-    let mut last = 0;
-    // (Its tags alone: a tracking picture written in another's `title` went with the quote that
-    // ends it, and what was in the next one was read as tags.)
-    deep::tags(&code, |name, _, at| {
-        if name != "img" {
-            return true;
-        }
-        let std::ops::Range { start, end } = at;
-        let tag = code.get(start..end).unwrap_or("");
-        let Some(src) = tag_attr(tag, "src") else { return true };
-        let plain = decode_refs(src.trim(), Refs::Value).into_owned();
-        let is = |s: &String| *s == plain || s.trim() == src.trim();
-        if trackers.iter().any(is) {
-            out.push_str(code.get(last..start).unwrap_or(""));
-            last = end;
-        } else if let Some((_, cid)) = given.iter().find(|(s, _)| is(s))
-            && let Some(at) = tag.find(src).map(|a| start + a)
-        {
-            out.push_str(code.get(last..at).unwrap_or(""));
-            out.push_str(&format!("cid:{}", cid.replace(['"', '\'', '<', '>'], "")));
-            last = at + src.len();
-        }
-        true
-    });
-    out.push_str(code.get(last..).unwrap_or(""));
-    // Pictures behind boxes, by the same `cid:`s (one kept under its own `cid:` needs none; of
-    // two given for one address, the first).
-    let mut behind: std::collections::HashMap<&str, String> = std::collections::HashMap::new();
-    for (src, cid) in given {
-        let own = format!("cid:{cid}");
-        if src.trim().is_empty() || *src == own || src.contains(['"', '\'', '(', ')']) {
-            continue;
-        }
-        behind.entry(src.as_str()).or_insert_with(|| own.replace(['"', '\'', '<', '>', '(', ')'], ""));
-    }
-    if behind.is_empty() { out } else { pictures_behind(&out, &behind) }
+    pictures::by_cid(&code, given, trackers)
 }
 
 /// `html`, to be quoted without its page's doctype, with each table in it saying that its words
@@ -217,80 +184,6 @@ fn tables_go_on(html: String) -> String {
         last = at.start + to;
         true
     });
-    out.push_str(html.get(last..).unwrap_or(""));
-    out
-}
-
-/// `html` with each picture behind a box (`background="…"` or `'…'`, `url(…)`, `url('…')` or
-/// `url("…")`) that `behind` has an address for given that one instead, in one pass: each
-/// address looked up as it comes (a pass over the whole message for each picture and each way
-/// of writing one took 0.17 s for a 2 MB newsletter with 100 of them).
-fn pictures_behind(html: &str, behind: &std::collections::HashMap<&str, String>) -> String {
-    const OPENERS: [&str; 2] = ["background=", "url("];
-    // What ends an address: its quote and `)` for `url(`, its quote for `background=`, or `)`
-    // for an unquoted `url(`.
-    const CLOSERS: [&str; 5] = ["\")", "')", "\"", "'", ")"];
-    let next = |from: usize, opener: &str| html.get(from..).and_then(|r| work::scanned(r, r.find(opener))).map(|i| from + i);
-    let mut found = OPENERS.map(|o| next(0, o));
-    // Where each closer was last looked for from, and found: it's there still for every opener
-    // before it, and nowhere for any once it wasn't found (looked for again from each opener
-    // left open, a message of them was read through once for each).
-    let mut closed: [Option<(usize, Option<usize>)>; 5] = [None; 5];
-    // No address longer than the longest given is one of them.
-    let longest = behind.keys().map(|k| k.len()).max().unwrap_or(0);
-    let mut out = String::with_capacity(html.len());
-    let mut last = 0;
-    // The nearest opener still to come, each in turn.
-    while let Some((which, at)) = found.iter().enumerate().filter_map(|(w, f)| f.map(|at| (w, at))).min_by_key(|(_, at)| *at) {
-        let opener = OPENERS.get(which).copied().unwrap_or("");
-        // One inside an address just written over isn't one.
-        if at < last {
-            if let Some(f) = found.get_mut(which) {
-                *f = next(last, opener);
-            }
-            continue;
-        }
-        let url = which == 1;
-        let open = at + opener.len();
-        let quote = html.as_bytes().get(open).copied().filter(|q| matches!(q, b'"' | b'\''));
-        let start = open + usize::from(quote.is_some());
-        // `background=` without a quote isn't one of them.
-        let closer = match (quote, url) {
-            (Some(b'"'), true) => Some(0),
-            (Some(_), true) => Some(1),
-            (Some(b'"'), false) => Some(2),
-            (Some(_), false) => Some(3),
-            (None, true) => Some(4),
-            (None, false) => None,
-        };
-        let end = closer.and_then(|c| {
-            let kept = closed.get_mut(c)?;
-            match *kept {
-                Some((from, at)) if from <= start && at.is_none_or(|at| at >= start) => at,
-                _ => {
-                    let at = next(start, CLOSERS.get(c).copied()?);
-                    *kept = Some((start, at));
-                    at
-                }
-            }
-        });
-        let own = end.filter(|end| end.saturating_sub(start) <= longest).and_then(|end| Some((end, behind.get(html.get(start..end)?)?)));
-        // On past this one, and to the next of its kind: after an address written over, or just
-        // inside one that isn't given (an opener left open runs to another's closer, and the
-        // ones between are still to be read).
-        let on = match own {
-            Some((end, own)) => {
-                out.push_str(html.get(last..start).unwrap_or(""));
-                out.push_str(own);
-                last = end;
-                end
-            }
-            None => open,
-        };
-        if let Some(f) = found.get_mut(which) {
-            *f = next(on, opener);
-        }
-    }
     out.push_str(html.get(last..).unwrap_or(""));
     out
 }

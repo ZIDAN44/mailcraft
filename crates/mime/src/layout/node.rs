@@ -113,10 +113,7 @@ impl Node {
     pub(super) fn background_image(&self) -> Option<String> {
         let from_css = || {
             let v = self.style_as_written("background-image").or_else(|| self.style_as_written("background"))?;
-            let at = v.to_ascii_lowercase().find("url(")?;
-            let rest = v.get(at + 4..)?;
-            let inner = rest.get(..rest.find(')')?)?.trim().trim_matches(|c| c == '"' || c == '\'').trim();
-            Some(inner.to_string())
+            Some(v.get(crate::css::url_in(&v, 0)?)?.trim().to_string())
         };
         let src = self.attr("background").map(|b| b.trim().to_string()).filter(|b| !b.is_empty()).or_else(from_css)?;
         let lower = src.to_ascii_lowercase();

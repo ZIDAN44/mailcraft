@@ -46,7 +46,9 @@ pub(super) fn harmless_code(html: &str, dropped: &[&str]) -> String {
         // A `<` no name follows is text to a browser, and none of a tag here: read as one
         // (`<3 a="> <script>…">`), the script a browser finds in it went out with it.
         if !lower.as_bytes().get(i + 1).is_some_and(|c| c.is_ascii_alphabetic() || matches!(c, b'/' | b'!' | b'?')) {
-            out.push('<');
+            // (Written as one: what's left out after it would leave it beside what follows, and the
+            // two a tag.)
+            out.push_str("&lt;");
             at = i + 1;
             continue;
         }
@@ -89,12 +91,20 @@ pub(super) fn harmless_code(html: &str, dropped: &[&str]) -> String {
             let close = raw_text_end(&lower, end, &name);
             let text = inner.get(end..close).unwrap_or("");
             work::steps(text.len());
-            let b = text.as_bytes();
-            out.extend(
-                text.char_indices()
-                    .filter(|(n, c)| !(*c == '<' && b.get(n + 1).is_some_and(|d| d.is_ascii_alphabetic() || *d == b'/')))
-                    .map(|(_, c)| c),
-            );
+            // (The marks old pages put around a style sheet are none of it: with the `<` of one alone
+            // gone, what was left went with the first rule.)
+            let text: std::borrow::Cow<str> = if name == "style" { text.replace("<!--", "").into() } else { text.into() };
+            // (Each `<` of several together: the last alone left out, the one before it started it.)
+            let mut rest = text.as_ref();
+            while let Some((before, after)) = rest.split_once('<') {
+                out.push_str(before);
+                let next = after.trim_start_matches('<');
+                if !next.starts_with(|c: char| c.is_ascii_alphabetic() || matches!(c, '/' | '!' | '?')) {
+                    out.push_str(rest.get(before.len()..rest.len() - next.len()).unwrap_or(""));
+                }
+                rest = next;
+            }
+            out.push_str(rest);
             at = close;
         }
     }
@@ -124,7 +134,8 @@ fn raw_text_end(lower: &str, from: usize, name: &str) -> usize {
 /// space (`src="x"onerror=…`), or after a `/` (`<img/onerror=…>`), is one; and an address whose
 /// scheme comes out as `javascript:` or `vbscript:` once its character references are read and
 /// the spaces a browser drops are gone (`java&#x09;script:`) goes whole. Every `javascript:`
-/// written as it is is then emptied, as before.
+/// written as it is is then emptied, as before. (Once one is gone, a name that starts with `=`
+/// would be the value of the name before it, unread: it says nothing, and goes too.)
 fn harmless_tag(tag: &str) -> String {
     let (name_end, attrs) = crate::html::attributes(tag);
     let value = |a: &crate::html::Attribute| tag.get(a.value.clone()).unwrap_or("");
@@ -133,7 +144,7 @@ fn harmless_tag(tag: &str) -> String {
     } else {
         let mut out = String::with_capacity(tag.len());
         out.push_str(tag.get(..name_end).unwrap_or(""));
-        for a in attrs.iter().filter(|a| !a.name.starts_with("on")) {
+        for a in attrs.iter().filter(|a| !a.name.starts_with("on") && !a.name.starts_with('=')) {
             out.push(' ');
             if hidden_script(value(a)) {
                 out.push_str(tag.get(a.span.start..a.name_end).unwrap_or(""));

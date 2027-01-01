@@ -187,9 +187,253 @@ fn nothing_hides_in_a_tag_a_browser_ends_sooner() {
         let kept = signature_code(code);
         assert!(!kept.contains("<img"), "{code} -> {kept}");
     }
-    // What isn't hidden stays as it was: a `<` in text, a style sheet, a value with a `>`.
-    for code in ["<p>1 < 2 and a<b</p>", "<style>p > a { color: #c03 }</style><p title=\"a>b\">x</p>", "<p=\">x</p>", "<textarea>a < b</textarea>"] {
+    // What isn't hidden stays as it was: a `<` in text (written as one), a style sheet, a value
+    // with a `>`.
+    assert_eq!(signature_code("<p>1 < 2 and a<b</p>"), "<p>1 &lt; 2 and a<b</p>");
+    for code in ["<style>p > a { color: #c03 }</style><p title=\"a>b\">x</p>", "<p=\">x</p>", "<textarea>a < b</textarea>"] {
         assert_eq!(signature_code(code), code);
+    }
+}
+
+/// What a browser would run of `html`, in the tree it makes of it: an element that runs or
+/// sends, a handler, an address that's a script.
+fn live_in(html: &str) -> Option<String> {
+    use html2text::{Element, RcDom};
+    use html5ever::tendril::TendrilSink;
+    let dom = html5ever::parse_document(RcDom::default(), Default::default()).one(format!("<!DOCTYPE html><body>{html}"));
+    let mut left = vec![dom.document.clone()];
+    while let Some(node) = left.pop() {
+        if let Element { name, attrs, .. } = &node.data {
+            if ["script", "iframe", "object", "embed", "form"].contains(&&*name.local) {
+                return Some(name.local.to_string());
+            }
+            for a in attrs.borrow().iter() {
+                let scheme: String = a.value.chars().filter(|c| !c.is_ascii_whitespace() && !c.is_ascii_control()).collect();
+                if a.name.local.starts_with("on") || scheme.to_ascii_lowercase().starts_with("javascript:") {
+                    return Some(format!("{}={}", a.name.local, a.value));
+                }
+            }
+        }
+        left.extend(node.children.borrow().iter().cloned());
+    }
+    None
+}
+
+/// What's left out of a message leaves nothing that runs of what stood either side of it: a `<`
+/// of its own before a comment, and a tag's words after it, were a tag once the comment was gone.
+#[test]
+fn what_is_left_out_makes_no_tag_of_its_neighbours() {
+    let tracker = "https://t.example/o.gif";
+    let gone =
+        ["<!-- -->", "<!x>", "<meta>", "<link>", "<script></script>", "<base>", "<noscript></noscript>", "<img src=\"https://t.example/o.gif\">"];
+    for out in gone {
+        for code in [
+            format!("<{out}img src=x onerror=alert(1)>"),
+            format!("<{out}script>alert(1)</script>"),
+            format!("<<{out}script>alert(1)</script>"),
+            format!("<{out}{out}/p><{out}iframe src=x></iframe>"),
+            format!("<svg><style><<img src=x onerror=alert(1)></style></svg>{out}"),
+            format!("<svg><style><<{out}img src=x onerror=alert(1)></style></svg>"),
+        ] {
+            for kept in [signature_code(&code), quote_html(&code, &[], &[tracker.into()])] {
+                assert_eq!(live_in(&kept), None, "{code} -> {kept}");
+            }
+        }
+    }
+}
+
+/// A picture goes into a reply by an address that ends nothing it's written in, whatever its
+/// sender named it, and only its address is changed for it.
+#[test]
+fn a_pictures_name_is_no_part_of_its_tag() {
+    for id in ["x onerror=alert(1) y", "x\tonerror=alert(1)", "a>b<script>alert(1)</script>", "a\" onerror=\"alert(1)", "a)' onclick='b"] {
+        let given = [("logo.png".to_string(), id.to_string())];
+        for code in [
+            "<img src=logo.png width=90>",
+            "<img src='logo.png' width=90>",
+            "<div style=background:url(logo.png)>a</div>",
+            "<div style=\"background:url('logo.png')\">a</div>",
+            "<td background=\"logo.png\">a",
+        ] {
+            let kept = quote_html(code, &given, &[]);
+            assert!(kept.contains("cid:"), "{code} -> {kept}");
+            assert_eq!(live_in(&kept), None, "{id}: {code} -> {kept}");
+        }
+        let raw = format!(
+            "From: a@b.example\r\nMIME-Version: 1.0\r\nContent-Type: multipart/related; boundary=b\r\n\r\n--b\r\nContent-Type: text/html\r\n\r\n\
+             <p>Hello</p><img src=logo.png width=90>\r\n--b\r\nContent-Type: image/png; name=logo.png\r\nContent-ID: <{id}>\r\n\
+             Content-Location: logo.png\r\nContent-Transfer-Encoding: base64\r\n\r\n{PNG_1X1}\r\n--b--\r\n"
+        );
+        let mut p = parse(raw.as_bytes()).unwrap();
+        let (pictures, _, given) = crate::quoted_pictures_given(&mut p, raw.as_bytes());
+        let cid = &pictures.first().expect(id).cid;
+        let kept = quote_html("<img src=logo.png width=90>", &given, &[]);
+        assert_eq!(kept, format!("<img src=cid:{cid} width=90>"), "the picture sent is the one shown");
+    }
+    let given = [("logo.png".to_string(), "a@x".to_string())];
+    assert_eq!(quote_html("<img alt=\"logo.png\" src=\"logo.png\">", &given, &[]), "<img alt=\"logo.png\" src=\"cid:a@x\">");
+}
+
+/// An address with part of a tag in it is changed only where it's an address: taken from the
+/// words that held it, it left what was in a quoted value as tags.
+#[test]
+fn an_address_is_changed_in_its_own_attribute_alone() {
+    for address in ["cid:x<b/title=y", "x<b/title=y"] {
+        let code = format!("<img src=\"{address}\" width=50>url({address}) c=\"<img src=x onerror=alert(1)>\">");
+        let kept = quote_html(&code, &[(address.to_string(), "a@b".into())], &[]);
+        assert!(kept.starts_with("<img src=\"cid:a@b\" width=50>"), "{kept}");
+        assert_eq!(live_in(&kept), None, "{code} -> {kept}");
+    }
+    // As a message brings it: its part's own name, and its own place.
+    for part in ["Content-ID: <x<b/title=y>", "Content-Location: x<b/title=y"] {
+        let address = if part.contains("ID") { "cid:x<b/title=y" } else { "x<b/title=y" };
+        let html = format!("<p>Hi</p><img src=\"{address}\" width=50>url({address}) c=\"<img src=x onerror=alert(1)>\">");
+        let raw = format!(
+            "From: a@b.example\r\nMIME-Version: 1.0\r\nContent-Type: multipart/related; boundary=b\r\n\r\n--b\r\nContent-Type: text/html\r\n\r\n\
+             {html}\r\n--b\r\nContent-Type: image/png\r\n{part}\r\nContent-Transfer-Encoding: base64\r\n\r\n{PNG_1X1}\r\n--b--\r\n"
+        );
+        let mut p = parse(raw.as_bytes()).unwrap();
+        let (_, _, given) = crate::quoted_pictures_given(&mut p, raw.as_bytes());
+        assert_eq!(given.len(), 1, "{part}");
+        let kept = quote_html(&html, &given, &[]);
+        assert_eq!(live_in(&kept), None, "{part} -> {kept}");
+    }
+}
+
+/// A picture behind a box is the one sent, whatever its sender named it and however that is
+/// written where it's shown.
+#[test]
+fn a_picture_with_any_name_is_found_behind_a_box() {
+    for (id, written) in [
+        ("My Logo.png", "<TD BACKGROUND=\"cid:My Logo.png\">a"),
+        ("My Logo.png", "<td background = 'CID:My%20Logo.png'>a"),
+        ("My Logo.png", "<div style=\"color:red;background:#eee URL( 'cid:My Logo.png' ) repeat\">a</div>"),
+        ("My Logo.png", "<div style='background:url(&quot;cid:My Logo.png&quot;)'>a</div>"),
+        ("a&b@x", "<td background=\"cid:a&amp;b@x\">a"),
+        ("a&b@x", "<div style=\"background:url(cid:a&amp;b@x)\">a</div>"),
+        ("h (1)@x", "<td background=\"cid:h (1)@x\">a"),
+        ("h (1)@x", "<div style=\"background:url('cid:h (1)@x')\">a</div>"),
+        ("h'1@x", "<td background=\"cid:h'1@x\">a"),
+    ] {
+        let given = [(format!("cid:{id}"), "sent@x".to_string())];
+        let kept = quote_html(written, &given, &[]);
+        assert!(kept.contains("cid:sent@x") && !kept.contains("ogo") && !kept.contains("b@x") && !kept.contains("1)"), "{written} -> {kept}");
+    }
+    // Written again, a style says what it said.
+    let given = [("a.png".to_string(), "a@x".to_string())];
+    for (code, kept) in [
+        ("<i style=\"font-family:&quot;A&quot;;background:url(a.png)\">", "<i style=\"font-family:&quot;A&quot;;background:url(cid:a@x)\">"),
+        ("<i style=background:url(a.png)>", "<i style=\"background:url(cid:a@x)\">"),
+        ("<i style=\"background:url(a.png),url(b.png),url(a.png)\">", "<i style=\"background:url(cid:a@x),url(b.png),url(cid:a@x)\">"),
+        ("<i title=\"url(a.png)\" style=\"background:url(a.png\">url(a.png)", "<i title=\"url(a.png)\" style=\"background:url(a.png\">url(a.png)"),
+    ] {
+        let (code, kept) = (format!("{code}x</i>"), format!("{kept}x</i>"));
+        assert_eq!(quote_html(&code, &given, &[]), kept, "{code}");
+    }
+}
+
+/// A script address isn't put out of sight by the handler taken from beside it: the name before
+/// that took what came after for its value.
+#[test]
+fn a_handler_taken_out_leaves_no_address_unread() {
+    for code in
+        ["<a href onx=1 =\"java&#115;cript:alert(1)\">c</a>", "<a href onx=1 = \"java&#115;cript:alert(1)\">c</a>", "<a onx=1 href\n=\"#\">c</a>"]
+    {
+        for kept in [signature_code(code), quote_html(code, &[], &[])] {
+            assert_eq!(live_in(&kept), None, "{code} -> {kept}");
+        }
+    }
+    assert_eq!(signature_code("<input disabled onclick=x value=1>"), "<input disabled value=1>");
+}
+
+/// A style sheet in the marks old pages put around one keeps its first rule, and hides nothing
+/// that runs.
+#[test]
+fn a_style_sheet_in_marks_keeps_its_rules() {
+    assert_eq!(
+        signature_code("<style><!-- p{color:red} b{color:blue} --></style><p>x</p>"),
+        "<style> p{color:red} b{color:blue} --></style><p>x</p>"
+    );
+    for code in [
+        "<svg><style><!--</style><b title=\"--><img src=x onerror=alert(1)>\">",
+        "<svg><style><<!--!--</style><b title=\"--><img src=x onerror=alert(1)>\">",
+    ] {
+        assert_eq!(live_in(&signature_code(code)), None, "{code} -> {}", signature_code(code));
+    }
+}
+
+/// However a message is put together, nothing of it runs in a reply or a signature.
+#[test]
+fn nothing_ever_runs_in_what_is_kept() {
+    const PARTS: [&str; 52] = [
+        "<",
+        "<<",
+        ">",
+        "/",
+        "!",
+        "<!-- -->",
+        "<!--",
+        "-->",
+        "<!x>",
+        "<?x>",
+        "</ x>",
+        "<meta>",
+        "<link>",
+        "<base>",
+        "<script>",
+        "</script>",
+        "<noscript>",
+        "</noscript>",
+        "<style>",
+        "</style>",
+        "<textarea>",
+        "</textarea>",
+        "<svg>",
+        "</svg>",
+        "<math>",
+        "<title>",
+        "</title>",
+        "<img src=t.gif>",
+        "<img src=logo.png>",
+        "<img src=\"logo.png\" alt='",
+        "img src=x onerror=alert(1)>",
+        "script>alert(1)",
+        "<a href=java",
+        "script:alert(1)>",
+        "<b title=\"",
+        "\"",
+        "'",
+        " onclick=alert(1) ",
+        "=",
+        "<table>",
+        "<td background=\"logo.png\">",
+        "<div style=background:url(logo.png)>",
+        "a",
+        " ",
+        " href",
+        "<a href onx=1 =\"java&#115;cript:alert(1)\">",
+        " =\"java&#115;cript:alert(1)\"",
+        "url(x<b/title=y)",
+        "url(x<b/title=y) c=\"<img src=x onerror=alert(1)>\">",
+        "<b style=\"background:url(",
+        "background=",
+        "<!--</style>",
+    ];
+    let given =
+        [("logo.png".to_string(), "x onerror=alert(1) y".to_string()), ("x<b/title=y".into(), "a@b".into()), ("cid:x\"y".into(), "c@d".into())];
+    let cases: u64 = std::env::var("PROPTEST_CASES").ok().and_then(|n| n.parse().ok()).unwrap_or(3_000);
+    let mut seed = 0x9E37_79B9_7F4A_7C15_u64;
+    let mut next = |n: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed % n as u64) as usize
+    };
+    for _ in 0..cases {
+        let code: String = (0..2 + next(9)).map(|_| PARTS[next(PARTS.len())]).collect();
+        for kept in [signature_code(&code), quote_html(&code, &given, &["t.gif".into()])] {
+            assert_eq!(live_in(&kept), None, "{code:?} -> {kept:?}");
+        }
     }
 }
 
@@ -243,7 +487,7 @@ fn measure_pictures_written_in() {
 }
 
 /// Pictures behind a quoted message's boxes take the `cid:` they're sent under, however their
-/// address is written; one with none given, or written another way, stays as it was.
+/// address is written; one with none given stays as it was.
 #[test]
 fn pictures_behind_boxes_take_their_cids() {
     let html = "<td background=\"a.png\">1</td><td background='a.png'>2</td><div style=\"background:url(a.png)\">3</div>\
@@ -252,7 +496,7 @@ fn pictures_behind_boxes_take_their_cids() {
     let given = [("a.png".to_string(), "a@x".to_string()), ("b.png".to_string(), "b@x".to_string()), ("a.png".to_string(), "other@x".to_string())];
     let quoted = quote_html(html, &given, &[]);
     for kept in
-        ["background=\"cid:a@x\"", "background='cid:a@x'", "url(cid:a@x)", "url('cid:b@x')", "url(\"cid:b@x\")", "background=a.png", "url(c.png)"]
+        ["background=\"cid:a@x\"", "background='cid:a@x'", "url(cid:a@x)", "url('cid:b@x')", "url(\"cid:b@x\")", "background=cid:a@x", "url(c.png)"]
     {
         assert!(quoted.contains(kept), "{kept} in {quoted}");
     }
@@ -267,9 +511,9 @@ fn a_picture_behind_a_box_is_found_after_one_left_open() {
     let html = "<div style=\"background:url(x.png\">1</div><td background=\"a.png\">2</td><div style=\"background:url(a.png)\">3</div>";
     let quoted = quote_html(html, &given, &[]);
     assert!(quoted.contains("background=\"cid:a@x\"") && quoted.contains("url(cid:a@x)"), "{quoted}");
+    // (All of it one tag's value, up to the next quote: there's no picture of that address in it.)
     let html = "<td background=\"x.png>1</td><div style='background:url(a.png)'>2</div><td background=\"a.png\">3</td>";
-    let quoted = quote_html(html, &given, &[]);
-    assert!(quoted.contains("url(cid:a@x)") && quoted.contains("background=\"cid:a@x\""), "{quoted}");
+    assert_eq!(quote_html(html, &given, &[]), html);
 }
 
 /// Boxes whose pictures are left open by the thousand are read through once: each looked for
