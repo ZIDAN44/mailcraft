@@ -41,12 +41,13 @@ fn clock(s: &str) -> Option<i64> {
 }
 
 /// A zone as an offset from UTC in seconds: `+01:00`, `-0800`, `+01`, `Z`, or one of the names
-/// RFC 822 gives and a few feeds use.
+/// RFC 822 gives and a few feeds use; `None` when it's none of them.
 fn zone(s: &str) -> Option<i64> {
     let signed = |sign: i64, rest: &str| {
         let digits: String = rest.chars().filter(|c| *c != ':').collect();
         let hours = number(digits.get(..2)?)?;
-        let minutes = digits.get(2..4).and_then(number).unwrap_or(0);
+        // (`+01` has none; what isn't a number makes it no zone.)
+        let minutes = digits.get(2..).filter(|m| !m.is_empty()).map_or(Some(0), |m| number(m.get(..2)?))?;
         (hours <= 14 && minutes <= 59).then_some(sign * (hours * 3600 + minutes * 60))
     };
     if let Some(rest) = s.strip_prefix('+') {
@@ -94,20 +95,18 @@ fn words(s: &str) -> Option<i64> {
     let s = s.split_once(',').filter(|(d, _)| d.chars().all(char::is_alphabetic)).map_or(s, |(_, rest)| rest);
     let (mut day, mut month, mut year, mut seconds) = (None, None, None, 0);
     let signs = ['+', '-', '\u{2212}'];
-    let (mut numeric_offset, mut named_offset) = (None, None);
-    let mut read_zone = |text: &str| {
-        let offset = if text.starts_with(signs) { &mut numeric_offset } else { &mut named_offset };
-        if offset.is_none() {
-            *offset = zone(text);
-        }
-    };
+    // The first of each: one written against the time, an offset in numbers, a name. A comment's
+    // name (`+0000 (EST)`) never counts over the offset.
+    let (mut beside_time, mut in_numbers, mut named) = (None, None, None);
     for w in s.split(|c: char| c.is_whitespace() || matches!(c, ',' | '(' | ')')).filter(|w| !w.is_empty()) {
+        // `GMT+0100`, as JavaScript writes a date, is the offset.
+        let w = ["GMT", "UTC"].iter().find_map(|z| w.strip_prefix(z)).filter(|rest| rest.starts_with(signs)).unwrap_or(w);
         if w.contains(':') && !w.starts_with(signs) {
             // A zone may follow with no space: `04:00:00+0100`.
             let (time, tz) = w.split_at(w.find(['+', '-', '\u{2212}', 'Z']).unwrap_or(w.len()));
             seconds = clock(time)?;
             if !tz.is_empty() {
-                read_zone(tz);
+                beside_time = beside_time.or_else(|| zone(tz));
             }
         } else if let Some(n) = number(w) {
             match (day, year) {
@@ -125,7 +124,8 @@ fn words(s: &str) -> Option<i64> {
                 "PM" if seconds < 12 * 3600 => seconds += 12 * 3600,
                 "AM" if seconds >= 12 * 3600 => seconds -= 12 * 3600,
                 "AM" | "PM" => {}
-                _ => read_zone(w),
+                _ if w.starts_with(signs) => in_numbers = in_numbers.or_else(|| zone(w)),
+                _ => named = named.or_else(|| zone(w)),
             }
         } else if let Some((d, rest)) = w.split_once('-') {
             // `10-Jun-2003`.
@@ -135,7 +135,7 @@ fn words(s: &str) -> Option<i64> {
             year = number(y).map(|n| if y.len() == 2 { if n < 50 { 2000 + n } else { 1900 + n } } else { n });
         }
     }
-    moment(year?, month?, day?, seconds, numeric_offset.or(named_offset).unwrap_or(0))
+    moment(year?, month?, day?, seconds, beside_time.or(in_numbers).or(named).unwrap_or(0))
 }
 
 #[cfg(test)]
@@ -153,6 +153,12 @@ mod tests {
             ("Tue, 10 Jun 2003 04:00:00 (GMT) -0800", 1_055_246_400),
             ("Tue, 10 Jun 2003 04:00:00 (EST) +00:00", 1_055_217_600),
             ("Tue, 10 Jun 2003 04:00:00+0000 (-0800)", 1_055_217_600),
+            ("Tue, 10 Jun 2003 (EST) 04:00:00Z", 1_055_217_600),
+            ("Tue, 10 Jun 2003 04:00:00 (EST) +01:xx", 1_055_235_600),
+            ("Tue, 10 Jun 2003 04:00:00 +01", 1_055_214_000),
+            ("Tue Jun 10 2003 04:00:00 GMT+0100 (British Summer Time)", 1_055_214_000),
+            ("Tue, 10 Jun 2003 04:00:00 GMT+01:00", 1_055_214_000),
+            ("Tue, 10 Jun 2003 04:00:00 UTC-0800", 1_055_246_400),
             ("Tue, 10 June 2003 04:00:00 EST", 1_055_235_600),
             ("10 Jun 03 04:00 Z", 1_055_217_600),
             ("Tuesday, 10 Jun 2003 4:00:00 AM GMT", 1_055_217_600),
