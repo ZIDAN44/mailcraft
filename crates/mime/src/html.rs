@@ -21,6 +21,7 @@ mod signature;
 mod tags;
 pub use body::SeenText;
 pub(crate) use body::{html_bodies, seen_text, shown_text};
+pub(crate) use deep::COPIED;
 pub(crate) use entities::{Refs, decode_refs, escaped};
 pub use entities::{decode_xml_refs, xml_ref_char};
 pub(crate) use footers::footers_last;
@@ -36,7 +37,7 @@ pub use quote::*;
 use scripts::scripts_split;
 pub(crate) use scripts::{SIZE_END, TYPEFACE_END, mark_scripts, plain_scripts, size_mark, typeface_mark};
 pub use signature::*;
-pub(crate) use tags::{Attribute, attribute, attributes, tag_end, void};
+pub(crate) use tags::{Attribute, attribute, attributes, number, tag_end, void};
 
 /// Most lines kept of a rich rendering (the rest is shown as text).
 pub(super) const RICH_MAX_LINES: usize = 20_000;
@@ -158,7 +159,7 @@ pub(super) fn word_paragraphs(html: &str) -> String {
 /// (they'd point at the other program's files or the web) or the empty lines around it.
 pub fn pasted_html(html: &str) -> (String, rich::Styles) {
     let (marked, fonts) = fonts::mark(&word_paragraphs(html));
-    let mut lines = html_to_rich(&marked);
+    let mut lines = pasted_rich(&marked);
     for line in &mut lines {
         line.retain(|sp| sp.image.is_none());
     }
@@ -225,7 +226,7 @@ pub fn signature_html(html: &str) -> (String, rich::Styles, Vec<InlinePicture>) 
         return (text, styles, pictures);
     }
     let (marked, fonts) = fonts::mark(&word_paragraphs(&cells_in_turn(&html)));
-    let mut lines = html_to_rich(&marked);
+    let mut lines = pasted_rich(&marked);
     // The pictures in the order they're in the text, with their widths.
     let mut order: Vec<(String, Option<u16>)> = Vec::new();
     for line in &mut lines {
@@ -348,6 +349,11 @@ pub fn local_pictures(html: &str, mut read: impl FnMut(&str) -> Option<(String, 
 pub fn html_to_rich(html: &str) -> RichText {
     // A size is marked before ([`crate::layout::sized_html`]): none the HTML writes itself.
     html_to_rich_within(&marks::without_written(&marks::without(html, marks::is_size)), HTML_MAX, false, &[])
+}
+
+/// [`html_to_rich`], for HTML another program gives, its style sheets in it.
+pub fn pasted_rich(html: &str) -> RichText {
+    html_to_rich(&crate::layout::hidden_written(html))
 }
 
 /// A message MailCraft wrote (a draft opened again) as rich text, each run in the size and
@@ -573,11 +579,16 @@ pub(super) fn mark_headings(html: &str) -> String {
         while at < stop {
             let run_end = lower.get(at..stop).and_then(|r| work::scanned(r, r.find('<'))).map_or(stop, |l| at + l);
             let run = html.get(at..run_end).unwrap_or("");
-            if let Some(word) = run.find(|c: char| !c.is_whitespace()) {
-                out.push_str(html.get(last..at + word).unwrap_or(""));
-                out.push(HEADING_MARK);
-                last = at + word;
-                marked = true;
+            // (Each line of it: in a `<pre>` they stay lines.)
+            let mut line = at;
+            for written in run.split_inclusive('\n') {
+                if let Some(word) = written.find(|c: char| !c.is_whitespace()) {
+                    out.push_str(html.get(last..line + word).unwrap_or(""));
+                    out.push(HEADING_MARK);
+                    last = line + word;
+                    marked = true;
+                }
+                line += written.len();
             }
             at = lower.get(run_end..stop).and_then(|r| work::scanned(r, r.find('>'))).map_or(stop, |g| run_end + g + 1);
         }

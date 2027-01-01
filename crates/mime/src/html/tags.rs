@@ -137,9 +137,37 @@ pub(crate) fn attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
     attributes(tag).1.into_iter().find(|a| a.name == name).and_then(|a| tag.get(a.value))
 }
 
+/// The whole number an attribute says (`start`, `value`), as a browser reads it: spaces before it
+/// and anything after it aside (`3abc` is 3).
+pub(crate) fn number(value: &str) -> Option<i32> {
+    let value = value.trim_start_matches(|c: char| c.is_ascii_whitespace());
+    let digits = value.strip_prefix(['+', '-']).unwrap_or(value);
+    let end = value.len() - digits.len() + digits.bytes().take_while(u8::is_ascii_digit).count();
+    value.get(..end)?.parse().ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_number_is_read_as_a_browser_reads_it() {
+        for (value, seen) in [
+            ("3", Some(3)),
+            (" \n-4 ", Some(-4)),
+            ("+5", Some(5)),
+            ("3abc", Some(3)),
+            ("4.9", Some(4)),
+            ("", None),
+            ("-", None),
+            ("x3", None),
+            ("- 3", None),
+            ("\u{663}", None),
+            ("99999999999", None),
+        ] {
+            assert_eq!(number(value), seen, "{value:?}");
+        }
+    }
 
     #[test]
     fn a_tag_ends_where_a_browser_ends_it() {

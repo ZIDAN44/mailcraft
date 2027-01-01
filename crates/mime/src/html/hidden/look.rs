@@ -333,8 +333,8 @@ impl Look {
         let mut me = Look { room: None, above: 0.0, inside: 0.0, high: 0.0, ..*self };
         (me.beside, me.away, me.moves) = (false, None, Moves::default());
         let own = Own(decls);
-        let hidden = has(tag, "hidden");
-        // `hidden` is a `display: none` any other takes the place of.
+        // `hidden` is a `display: none` any other takes the place of, as a marquee's own does.
+        let hidden = name != "marquee" && has(tag, "hidden");
         let display = own.get("display");
         let (kind, gone) = match display {
             Some("none") => (Kind::Contents, Seen::Hidden),

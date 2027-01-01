@@ -118,6 +118,17 @@ fn a_signature_pasted_from_outlook_keeps_its_formatting() {
     assert_eq!(pasted_html("<p class=MsoNormal>Riley<o:p></o:p></p>\r\n<p class=MsoNormal>Studio</p>").0, "Riley\nStudio");
     assert_eq!(pasted_html("<p>Riley</p><p>Studio</p>").0, "Riley\n\nStudio");
     assert_eq!(pasted_html("<P CLASS=MsoNormal>a</P><pre class=MsoNormal>b</pre>").0.matches('a').count(), 1);
+    // What its style sheets hide isn't pasted: a list's parts are put right first, and the rule no longer found them.
+    let hides = |rule: &str, list: &str| pasted_html(&format!("<style>{rule}{{display:none}}</style>top{list}end")).0;
+    for (rule, list) in [
+        ("ul.x", "<ul class=x>no<li>no</li></ul>"),
+        ("ol > p", "<ol><p>no</p></ol>"),
+        ("ol > b > li", "<ol><b><li>no</li></b></ol>"),
+        ("dl > div", "<dl><div><dt>no</dt></div></dl>"),
+    ] {
+        let text = hides(rule, list);
+        assert!(text.contains("top") && text.contains("end") && !text.contains("no"), "{rule}: {text}");
+    }
     assert!(pasted_html("").0.is_empty());
     assert!(pasted_html("<img src=\"https://x.example/a.png\">").0.is_empty());
 }

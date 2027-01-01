@@ -208,13 +208,21 @@ pub(super) fn list(n: &Node, ctx: &mut Ctx, depth: usize) -> Vec<Block> {
             // What's in no item is read by itself: in a numbered list, the text converter leaves it
             // out. (And a table in a list made again here would be read so for ever.)
             k if !item && !matches!(k, Kid::Text(t) if t.chars().all(unseen)) => {
+                // (A list straight after an item stands under it.)
+                if let Kid::El(inner) = k
+                    && matches!(inner.tag.as_str(), "ul" | "ol")
+                    && !inner.is_laid_out(0)
+                    && let Some(Kid::El(above)) = between.iter_mut().rev().find(|k| matches!(k, Kid::El(_)))
+                    && !above.hidden()
+                {
+                    above.kids.push(copy(k));
+                    continue;
+                }
                 if !between.is_empty() {
                     out.extend(blocks(&[numbered(from, std::mem::take(&mut between))], ctx, depth));
                 }
                 let inner = |ctx: &mut Ctx| blocks(std::slice::from_ref(k), ctx, depth);
-                let nested = matches!(k, Kid::El(n) if matches!(n.tag.as_str(), "ul" | "ol"));
-                let mark = || Mark { open: "<dl><dd>".into(), close: "</dd></dl>".into(), goes: Goes::Words, item: None };
-                out.extend(if nested { ctx.under(mark(), inner) } else { inner(ctx) });
+                out.extend(ctx.under(Mark { open: "<dl><dd>".into(), close: "</dd></dl>".into(), goes: Goes::Words, item: None }, inner));
                 from = number;
             }
             k => between.push(copy(k)),

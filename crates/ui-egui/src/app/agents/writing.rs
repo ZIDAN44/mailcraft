@@ -130,7 +130,7 @@ impl MailApp {
             }
             "compose.pasteHtml" => {
                 let html = text("html").unwrap_or_default();
-                let (pasted, _) = mailcraft_engine::mime::rich::from_rich(&mailcraft_engine::mime::html_to_rich(html));
+                let (pasted, _) = mailcraft_engine::mime::rich::from_rich(&mailcraft_engine::mime::pasted_rich(html));
                 vec![tf!("Goes into your message: {text}", text = whole(&pasted))]
             }
             "compose.insertTemplate" => match s.template(text("title").unwrap_or_default()) {

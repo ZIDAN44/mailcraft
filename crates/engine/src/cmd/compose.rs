@@ -75,7 +75,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let at = p::u64(v, "at").map_or(n, |a| usize::try_from(a).unwrap_or(n).min(n));
             let at = c.clear_of_tables(at);
             let parts = mailcraft_mime::pasted_tables(html).unwrap_or_else(|| {
-                let (text, styles) = mailcraft_mime::rich::from_rich(&mailcraft_mime::html_to_rich(html));
+                let (text, styles) = mailcraft_mime::rich::from_rich(&mailcraft_mime::pasted_rich(html));
                 vec![mailcraft_mime::Pasted::Text(text, styles)]
             });
             let cursor = c.paste_parts(at..at, parts);

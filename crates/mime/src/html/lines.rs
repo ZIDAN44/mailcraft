@@ -99,7 +99,10 @@ pub(super) fn heading_of(spans: &mut [Span]) {
             Some(i) => {
                 hashes += sp.text.get(..i).unwrap_or("").chars().filter(|c| *c == '#').count();
                 level = u8::try_from(hashes.clamp(1, 6)).unwrap_or(1);
-                sp.text = sp.text.get(i + HEADING_MARK.len_utf8()..).unwrap_or("").to_string();
+                // (The spaces a `<pre>` keeps before its words stay.)
+                let (before, words) = (sp.text.get(..i).unwrap_or(""), sp.text.get(i + HEADING_MARK.len_utf8()..).unwrap_or(""));
+                let spaces = if before.chars().all(|c| c == ' ') { before } else { "" };
+                sp.text = format!("{spaces}{words}");
                 marked_at = at;
             }
             None => hashes += sp.text.chars().filter(|c| *c == '#').count(),

@@ -6,6 +6,7 @@ use std::io::Write;
 use html2text::config::Config;
 use html2text::render::TextDecorator;
 use html2text::{Comment, Element, Handle, RcDom, RenderTree};
+use html5ever::{Attribute, QualName, local_name, ns};
 
 use super::{ENOUGH, MAX_BOXES, MAX_TABLES, MAX_THROUGH, marks, open};
 
@@ -13,7 +14,31 @@ use super::{ENOUGH, MAX_BOXES, MAX_TABLES, MAX_THROUGH, marks, open};
 /// letters ([`super::too_deep`], [`super::leaves_room`]), to be read flat.
 pub(crate) fn built<D: TextDecorator>(config: &Config<D>, html: &str, width: Option<usize>) -> Option<RenderTree> {
     let dom = config.parse_html(html.as_bytes()).ok()?;
-    width.is_none_or(|width| within(&dom, width)).then(|| config.dom_to_render_tree(&dom).ok()).flatten()
+    hide(&dom);
+    let within = |dom: &RcDom| width.is_none_or(|width| within(dom, width));
+    (within(&dom) && (!super::lists::keep_all(&dom) || within(&dom))).then(|| config.dom_to_render_tree(&dom).ok()).flatten()
+}
+
+/// Hides what has the attribute `hidden`, which the converter shows: as a browser does, unless its
+/// style says how it's shown.
+fn hide(dom: &RcDom) {
+    let mut todo = vec![dom.document.clone()];
+    while let Some(node) = todo.pop() {
+        mailcraft_model::work::steps(1);
+        if let Element { name, attrs, .. } = &node.data
+            && &*name.local != "marquee"
+        {
+            let mut attrs = attrs.borrow_mut();
+            let shows =
+                |style: &str| crate::css::pieces(style).any(|d| d.split_once(':').is_some_and(|(p, _)| p.trim().eq_ignore_ascii_case("display")));
+            if attrs.iter().any(|a| &*a.name.local == "hidden") && !attrs.iter().any(|a| &*a.name.local == "style" && shows(&a.value)) {
+                attrs.retain(|a| &*a.name.local != "style");
+                let name = QualName::new(None, ns!(), local_name!("style"));
+                attrs.push(Attribute { name, value: "display:none".into() });
+            }
+        }
+        todo.extend(node.children.borrow().iter().cloned());
+    }
 }
 
 /// What's around an element, itself included: tables, boxes, quotes and lists, and the letters
@@ -59,6 +84,19 @@ fn within(dom: &RcDom, width: usize) -> bool {
         todo.extend(node.children.borrow().iter().map(|kid| (kid.clone(), a)));
     }
     true
+}
+
+/// Whether a text has more than spaces.
+pub(super) fn has_words(text: &Handle) -> bool {
+    words(text).bytes().any(|b| !b.is_ascii_whitespace())
+}
+
+/// What a text says, as it would be written.
+pub(super) fn words(text: &Handle) -> String {
+    let mut out = Vec::new();
+    // (Written to memory, which takes all.)
+    let _ = text.serialize(&mut out);
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// The bytes of a text. (The converter's crate keeps the text itself to itself, but writes it.)

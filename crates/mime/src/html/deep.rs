@@ -10,6 +10,8 @@ use crate::css::past;
 #[cfg(test)]
 mod big;
 mod built;
+mod lists;
+pub(crate) use lists::COPIED;
 mod open;
 mod reading;
 mod selectors;

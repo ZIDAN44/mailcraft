@@ -41,7 +41,7 @@ pub use note::note_text;
 pub(crate) use parse::void;
 use parse::{parse, parse_as};
 use ready::{How, write_as};
-pub(crate) use ready::{Ready, ready, seen, sized_html};
+pub(crate) use ready::{Ready, hidden_written, ready, seen, sized_html};
 pub use row_spans::{places, spans_rows};
 use settled::{Family, element};
 pub use sheet::is_sheet;

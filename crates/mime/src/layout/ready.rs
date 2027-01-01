@@ -308,6 +308,44 @@ pub(crate) fn sized_html(html: &str) -> Option<(String, Vec<String>)> {
     .flatten()
 }
 
+/// `html` with what its style sheets hide hidden where it is, for what's read of it before those
+/// are (pasted text: a list's parts are put right first, and a rule no longer found them).
+pub(crate) fn hidden_written(html: &str) -> Cow<'_, str> {
+    /// Hides in `n` what's hidden in `styled`, the same elements with their sheets' rules. Whether
+    /// any was.
+    fn hide(n: &mut Node, styled: &Node, depth: usize) -> bool {
+        if depth > MAX_OPEN + 2 {
+            return false;
+        }
+        if styled.hidden() && !n.hidden() {
+            n.attrs.retain(|(name, _)| name != "style");
+            n.attrs.push(("style".into(), "display:none".into()));
+            return true;
+        }
+        let pairs = n.kids.iter_mut().zip(&styled.kids);
+        pairs.fold(false, |any, (k, s)| if let (Kid::El(k), Kid::El(s)) = (k, s) { hide(k, s, depth + 1) || any } else { any })
+    }
+    let lower = html.to_ascii_lowercase();
+    if !(lower.contains("<style") && lower.contains("none")) || html.len() > crate::WRITTEN_MAX {
+        return html.into();
+    }
+    let done = std::panic::catch_unwind(|| {
+        let (mut root, mut styled) = (parse_as(html, false)?.root, parse_as(html, false)?.root);
+        // (Read from a tree of its own: those for other media are taken out of it.)
+        let mut sheets = parse_as(html, false)?.root;
+        without_others_sheets(&mut sheets, false, 0);
+        let mut text = String::new();
+        style_text(&sheets, &mut text, 0);
+        apply_css(&mut styled, &crate::css::Sheet::parse(&text), &mut Family::default(), 0);
+        hide(&mut root, &styled, 0).then(|| {
+            let mut out = String::with_capacity(html.len());
+            write_as(&Kid::El(root), &mut out, How::as_written());
+            out
+        })
+    });
+    done.ok().flatten().map_or(html.into(), Cow::Owned)
+}
+
 /// How the tree is written: nothing of it (the default) writes it as it is, without its styles.
 #[derive(Clone, Copy, Default)]
 pub(super) struct How<'a> {
