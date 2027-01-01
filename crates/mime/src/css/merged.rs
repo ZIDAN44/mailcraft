@@ -211,15 +211,9 @@ impl Sheet {
         let own = if self.reads_all() { super::hiding_declarations(own) } else { super::declarations(own) };
         let mut style = Style::default();
         style.set(of(false));
-        if self.reads_all() {
-            style.set(own.iter().filter(|d| !d.important));
-            style.set(of(true));
-            style.set(own.iter().filter(|d| d.important));
-        } else {
-            // (As the layout reads it: a sheet's `!important` over all of an element's own.)
-            style.set(own.iter());
-            style.set(of(true));
-        }
+        style.set(own.iter().filter(|d| !d.important));
+        style.set(of(true));
+        style.set(own.iter().filter(|d| d.important));
         let written: Arc<str> = style.set.iter().map(|(k, v)| format!("{k}: {}", closed(v))).collect::<Vec<_>>().join("; ").into();
         if !self.work.take(work::written(&written)) {
             return None;

@@ -100,13 +100,8 @@ impl Node {
             crate::css::pieces(style)
                 .filter_map(|d| {
                     let (k, v) = d.split_once(':')?;
-                    let v = v.trim();
-                    let marked = if v.contains('!') { v.to_ascii_lowercase().find("!important") } else { None };
-                    let (value, important) = match marked {
-                        Some(at) => (v.get(..at).unwrap_or(v).trim().to_string(), true),
-                        None => (v.to_string(), false),
-                    };
-                    Some(StyleDecl { prop: k.trim().to_ascii_lowercase(), value, important })
+                    let (value, important) = crate::css::split_priority(v);
+                    Some(StyleDecl { prop: k.trim().to_ascii_lowercase(), value: value.to_string(), important })
                 })
                 .collect()
         })
@@ -258,13 +253,14 @@ impl Node {
 
     /// Where its content sits down its row (`valign`, `vertical-align`), when it says.
     pub(super) fn valign(&self) -> Option<VAlign> {
-        let v = self.attr("valign").map(str::to_ascii_lowercase).or_else(|| self.style("vertical-align"))?;
-        match v.trim() {
+        let read = |v: &str| match v.trim().to_ascii_lowercase().as_str() {
             "top" | "baseline" | "text-top" => Some(VAlign::Top),
-            "middle" | "center" => Some(VAlign::Middle),
+            "middle" => Some(VAlign::Middle),
             "bottom" | "text-bottom" => Some(VAlign::Bottom),
             _ => None,
-        }
+        };
+        // A style's over the attribute, as a browser has it; one it doesn't know (`center`) isn't.
+        self.styles_as_written("vertical-align").iter().find_map(|v| read(v)).or_else(|| self.attr("valign").and_then(read))
     }
 
     /// How tall it asks to be at least (`height`, as a number of pixels or in its style); not a

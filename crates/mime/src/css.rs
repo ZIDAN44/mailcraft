@@ -158,6 +158,54 @@ fn without_comments(text: &str) -> String {
     out
 }
 
+/// A value, and whether it's marked `!important` (a space after the `!` or not, as CSS reads it),
+/// without the comments round either.
+pub(crate) fn split_priority(value: &str) -> (&str, bool) {
+    let value = uncommented(value);
+    match value.rsplit_once('!') {
+        Some((value, mark)) if uncommented(mark).eq_ignore_ascii_case("important") => (uncommented(value), true),
+        _ => (value, false),
+    }
+}
+
+/// `text` without the spaces and the comments it starts and ends with (`top/**/`). One inside is
+/// left, and what looks like one in an address (`url(https://x/*/a.png)`) or in quotes.
+fn uncommented(text: &str) -> &str {
+    let mut text = text.trim();
+    while let Some((_, rest)) = text.strip_prefix("/*").and_then(|t| t.split_once("*/")) {
+        text = rest.trim_start();
+    }
+    if !text.ends_with("*/") {
+        return text;
+    }
+    // From its start, as CSS reads it (a comment ends at the first `*/`): where the comments with
+    // nothing after them start.
+    let (mut last, mut quote, mut open) = (None, None, 0usize);
+    let mut chars = text.char_indices();
+    while let Some((at, c)) = chars.next() {
+        if quote.is_none() && open == 0 && text.get(at..).is_some_and(|t| t.starts_with("/*")) {
+            let Some(end) = text.get(at + 2..).and_then(|t| t.find("*/")) else { return text };
+            last = last.or(Some(at));
+            // (Its last letter is the `/` at `at + end + 3`.)
+            chars.nth(text.get(at..at + end + 4).map_or(0, |t| t.chars().count().saturating_sub(2)));
+            continue;
+        }
+        if c.is_whitespace() {
+            continue;
+        }
+        last = None;
+        match (quote, c) {
+            (_, '\\') => drop(chars.next()),
+            (Some(q), c) if q == c => quote = None,
+            (None, '\'' | '"') => quote = Some(c),
+            (None, '(') => open += 1,
+            (None, ')') => open = open.saturating_sub(1),
+            _ => {}
+        }
+    }
+    last.and_then(|at| text.get(..at)).unwrap_or(text).trim_end()
+}
+
 /// A declaration block's declarations (`color: red; font-size: 12px !important`).
 pub(crate) fn declarations(block: &str) -> Vec<Decl> {
     pieces(block).filter_map(|d| d.split_once(':').and_then(|(k, v)| declaration(k, v))).collect()
@@ -169,19 +217,26 @@ fn declaration(prop: &str, value: &str) -> Option<Decl> {
     if prop.is_empty() || !prop.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
         return None;
     }
-    let v = value.trim();
-    let lower = v.to_ascii_lowercase();
-    // `!important`, a space after the `!` or not (`! important`, as CSS reads it too).
-    let bang = lower.rfind('!').filter(|i| lower.get(i + 1..).is_some_and(|r| r.trim() == "important"));
-    let (value, important) = match bang {
-        Some(i) => (v.get(..i).unwrap_or(v).trim(), true),
-        None => (v, false),
-    };
+    let lower = value.to_ascii_lowercase();
+    let (value, important) = split_priority(value);
     // Nothing that could close the attribute it goes into, or run.
     if value.is_empty() || value.contains(['"', '<', '>', '{', '}']) || lower.contains("expression(") || lower.contains("javascript:") {
         return None;
     }
+    // (One CSS has no such value for is none: the one before it counts.)
+    if prop == "vertical-align" && !sits_down(&lower) {
+        return None;
+    }
     Some(Decl { prop, value: value.to_string(), important })
+}
+
+/// Whether `value` (lower case) is one of `vertical-align`'s: a word of its own or a length.
+fn sits_down(value: &str) -> bool {
+    let (value, _) = split_priority(value);
+    matches!(value, "top" | "middle" | "bottom" | "baseline" | "text-top" | "text-bottom" | "sub" | "super")
+        || matches!(value, "inherit" | "initial" | "unset" | "revert" | "revert-layer")
+        || value.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '-' | '+' | '.'))
+        || value.contains('(')
 }
 
 /// The value `decls` (a style's, [`declarations`]) give `prop` (lower case), as CSS picks it: the
@@ -652,5 +707,32 @@ mod tests {
         let given = sheet.matching(&[el("a", &[])], &[]);
         assert_eq!((given.len(), given.last().map(|d| d.value.as_str())), (MAX_DECLS, Some("last")));
         assert_eq!(declarations("color: red !important; x"), vec![Decl { prop: "color".into(), value: "red".into(), important: true }]);
+    }
+
+    #[test]
+    fn a_value_is_read_without_the_comments_round_it() {
+        for (value, want) in [
+            ("top/**/", ("top", false)),
+            (" /* a */ /*b*/top /* c */ ", ("top", false)),
+            ("top/* a */! /* b */ important/**/", ("top", true)),
+            ("url(https://x/*/a.png)/* a */", ("url(https://x/*/a.png)", false)),
+            ("top/*/", ("top/*/", false)),
+            ("/*", ("/*", false)),
+            ("*/", ("*/", false)),
+            ("/**/", ("", false)),
+            ("/*!important*/", ("", false)),
+            ("red/* old /* blue */", ("red", false)),
+            ("red /* \u{e9}\u{20ac} */ /* /* */ /**/", ("red", false)),
+            ("none/* a */ */", ("none/* a */ */", false)),
+            ("/* a */ */", ("*/", false)),
+            ("a/* b */c/* d */", ("a/* b */c", false)),
+            ("'/*' /* a */", ("'/*'", false)),
+            ("'/* a */", ("'/* a */", false)),
+            ("'\\'/*' /**/", ("'\\'/*'", false)),
+            ("url(x/*/a) b(c)/*/*/", ("url(x/*/a) b(c)", false)),
+        ] {
+            assert_eq!(split_priority(value), want, "{value}");
+        }
+        assert!(declarations("color:/**/").is_empty());
     }
 }

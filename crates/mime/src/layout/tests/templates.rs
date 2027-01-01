@@ -176,6 +176,65 @@ fn heading_cells_and_rows_read_as_a_browser_reads_them() {
     assert_eq!(t.rows[1][0].align, Align::Right);
 }
 
+#[test]
+fn css_vertical_alignment_takes_precedence_over_valign() {
+    let b = html_layout(&inline_css(
+        r#"<style>.caption { vertical-align: bottom }</style>
+        <table width="600"><tr valign="middle" style="vertical-align:top">
+        <td valign="top" class="caption">Caption</td>
+        <td valign="bottom" style="vertical-align:bogus">Legacy</td>
+        <td>Follows the row</td></tr></table>"#,
+    ));
+    let [Block::Table(t)] = b.as_slice() else { panic!("{b:?}") };
+    assert_eq!(t.rows[0].iter().map(|c| c.valign).collect::<Vec<_>>(), [VAlign::Bottom, VAlign::Bottom, VAlign::Top]);
+}
+
+/// Found in review: `center` is no value of `vertical-align`, so a browser leaves it out, and the
+/// cell's or its row's `valign` stays.
+#[test]
+fn a_vertical_alignment_css_doesnt_know_changes_nothing() {
+    let rows = |sheet: &str| {
+        let html = format!(
+            r#"{sheet}<table width="600"><tr valign="top"><td valign="bottom" class="c" style="vertical-align:center">a</td>
+            <td style="vertical-align:center">b</td><td style="vertical-align:MIDDLE">c</td>
+            <td class="c" valign="bottom" style="vertical-align:/* as the next */middle/**/">d</td></tr></table>"#
+        );
+        let b = html_layout(&inline_css(&html));
+        let [Block::Table(t)] = b.as_slice() else { panic!("{b:?}") };
+        t.rows[0].iter().map(|c| c.valign).collect::<Vec<_>>()
+    };
+    for sheet in ["", "<style>.c{color:red}</style>", "<style>td{vertical-align:center!important}</style>"] {
+        assert_eq!(rows(sheet), [VAlign::Bottom, VAlign::Top, VAlign::Middle, VAlign::Middle], "{sheet}");
+    }
+}
+
+#[test]
+fn css_vertical_alignment_requires_a_complete_priority() {
+    let b = html_layout(
+        r#"<table width="600"><tr>
+        <td valign="bottom" style="vertical-align:top!important-garbage">Legacy</td>
+        <td style="vertical-align:top ! ImPoRtAnT;vertical-align:bottom">Important</td>
+        </tr></table>"#,
+    );
+    let [Block::Table(t)] = b.as_slice() else { panic!("{b:?}") };
+    assert_eq!(t.rows[0].iter().map(|c| c.valign).collect::<Vec<_>>(), [VAlign::Bottom, VAlign::Top]);
+}
+
+#[test]
+fn css_vertical_alignment_keeps_priority_and_fallback_when_inlined() {
+    let b = html_layout(&inline_css(
+        r#"<style>.ink { color: red } .alignment { vertical-align: bottom !important }</style>
+        <table width="600"><tr>
+        <td class="ink" valign="bottom" style="vertical-align:top!important;vertical-align:bottom">Priority</td>
+        <td class="ink" valign="bottom" style="vertical-align:middle;vertical-align:bogus">Fallback</td>
+        <td class="alignment" style="vertical-align:top!important">Inline priority</td>
+        <td class="alignment" style="vertical-align:top">Sheet priority</td>
+        </tr></table>"#,
+    ));
+    let [Block::Table(t)] = b.as_slice() else { panic!("{b:?}") };
+    assert_eq!(t.rows[0].iter().map(|c| c.valign).collect::<Vec<_>>(), [VAlign::Top, VAlign::Middle, VAlign::Top, VAlign::Bottom]);
+}
+
 /// Outlook's copy of a picture placed behind a box (a hero's) isn't drawn again above it; a
 /// tracking pixel there still counts.
 #[test]
