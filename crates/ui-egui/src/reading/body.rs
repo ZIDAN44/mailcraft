@@ -210,7 +210,7 @@ pub(super) fn rich_body(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Messag
         // Thousands of lines: laid out by what's in view.
         long_text::rich(&mut body, st, ui, ui.scope_id().with(("long-text", key.to_id())), width, theme::surface_rgb(&t));
     } else if p.layout.is_empty() {
-        body.lines(st, ui, &p.rich, width, theme::surface_rgb(&t), mime::layout::Align::Left);
+        body.lines(st, ui, &p.rich, width, theme::surface_rgb(&t), Align::Min);
     } else {
         body.blocks(st, ui, &p.layout, width, theme::surface_rgb(&t), mime::layout::Align::Left, 0);
     }
@@ -248,6 +248,17 @@ pub(super) struct Body<'a> {
 pub(super) trait CellEdit {
     /// `page`: the colour it's on (its cell's), for its colours to read.
     fn edit(&mut self, ui: &mut Ui, lines: &mime::RichText, page: [u8; 3], acts: &mut Vec<Action>) -> bool;
+    /// Where the block with the keyboard is ([`super::quote::block_at`]): a sheet lays its row out
+    /// wherever the view is.
+    fn written_in(&self) -> Option<usize>;
+    /// Whether it's a table of the message's own that's drawn, and those inside it: its cells stay
+    /// side by side, whatever they hold.
+    fn own_table(&self) -> bool;
+    /// What's drawn from here on is in a table scrolled sideways, or no longer is; how it was.
+    fn sideways(&mut self, on: bool) -> bool;
+    /// Rows of a sheet of its own are being measured again; they take `grew` more from the
+    /// next frame on.
+    fn settling(&mut self, grew: super::long_text::Grew);
 }
 
 /// Narrower than this, a table's columns go one under the other.
@@ -302,14 +313,7 @@ pub(super) const BLANK: f32 = 14.0;
 
 impl Body<'_> {
     /// Formatted lines `width` wide, on a background of `page` (for the text's contrast).
-    pub(super) fn lines(&mut self, st: &mut UiState, ui: &mut Ui, lines: &[Vec<mime::Span>], width: f32, page: [u8; 3], align: mime::layout::Align) {
-        use mime::layout::Align as A;
-        let justify = align == A::Justify;
-        let align = match align {
-            A::Left | A::Justify => Align::Min,
-            A::Center => Align::Center,
-            A::Right => Align::Max,
-        };
+    pub(super) fn lines(&mut self, st: &mut UiState, ui: &mut Ui, lines: &[Vec<mime::Span>], width: f32, page: [u8; 3], align: Align) {
         let t = st.tokens;
         let opened_file = self.s.opened_file_name(self.key).is_some();
         for line in lines {
@@ -324,11 +328,9 @@ impl Body<'_> {
             let says_where = opened_file && line.iter().any(|sp| sp.link.is_some());
             let linked = if says_where { None } else { written::linked(line) };
             let line = linked.as_deref().unwrap_or(line);
-            // egui lays out the whole line to order right-to-left text or justify its wraps.
-            // shortcut: justification is for text-only lines, extend inline layout for pictures if needed.
-            let rtl = line.iter().any(|sp| crate::bidi::has_rtl(&sp.text));
-            if (rtl || justify) && line.iter().all(|sp| sp.image.is_none()) {
-                let mut job = egui::text::LayoutJob { justify, ..Default::default() };
+            // A line with right-to-left text is laid out whole, egui putting it in order.
+            if line.iter().any(|sp| crate::bidi::has_rtl(&sp.text)) && line.iter().all(|sp| sp.image.is_none()) {
+                let mut job = egui::text::LayoutJob::default();
                 let mut links = Vec::new();
                 for sp in line {
                     let (fg, bg) = span_colors(sp, page, &t);
@@ -338,7 +340,7 @@ impl Body<'_> {
                         background: bg.unwrap_or(Color32::TRANSPARENT),
                         italics: sp.italic,
                         strikethrough: if sp.strike { egui::Stroke::new(1.0, fg) } else { egui::Stroke::NONE },
-                        underline: if rtl && sp.link.is_some() { egui::Stroke::new(1.0, fg) } else { egui::Stroke::NONE },
+                        underline: if sp.link.is_some() { egui::Stroke::new(1.0, fg) } else { egui::Stroke::NONE },
                         valign: if sp.rise == mime::Rise::Sup { Align::TOP } else { Align::BOTTOM },
                         ..Default::default()
                     };
@@ -351,13 +353,11 @@ impl Body<'_> {
                 let r = ui
                     .scope(|ui| {
                         ui.set_max_width(width);
-                        text_selection::paragraph_run(st, ui, job)
+                        text_selection::rtl_run(st, ui, job)
                     })
                     .inner;
-                if rtl {
-                    let written: String = line.iter().map(|sp| sp.text.as_str()).collect();
-                    rtl_copy_menu(&r, Some(&written), &self.p.text);
-                }
+                let written: String = line.iter().map(|sp| sp.text.as_str()).collect();
+                rtl_copy_menu(&r, Some(&written), &self.p.text);
                 let ranges: Vec<_> = links.iter().map(|(at, _)| at.clone()).collect();
                 for (r, (_, link)) in text_selection::links(st, ui, &r, &ranges, t.accent).into_iter().zip(links) {
                     if let Some(r) = r {
@@ -466,6 +466,11 @@ impl Body<'_> {
         depth: usize,
     ) {
         use mime::layout::{Align as A, Block};
+        let main_align = |a: A| match a {
+            A::Left => Align::Min,
+            A::Center => Align::Center,
+            A::Right => Align::Max,
+        };
         // Blocks stacked straight one on another, as a browser stacks them: what parts them is
         // their own room (padding, spacing, a paragraph's lines), not the pane's (issue #41).
         let gap = std::mem::replace(&mut ui.spacing_mut().item_spacing.y, 0.0);
@@ -475,7 +480,7 @@ impl Body<'_> {
                     // A text box where it's changed: not in a pass that only measures.
                     let edited = !ui.is_sizing_pass() && self.cells.as_deref_mut().is_some_and(|c| c.edit(ui, lines, page, self.acts));
                     if !edited {
-                        self.lines(st, ui, lines, width, page, align);
+                        self.lines(st, ui, lines, width, page, main_align(align));
                     }
                 }
                 Block::Table(table) if depth < MAX_NESTED => {
@@ -508,7 +513,12 @@ impl Body<'_> {
                     };
                     // One in another table is scrolled sideways only when it's a table of values
                     // ([`table::sideways`]).
-                    let too_wide = table::sideways(table, measures.whole, inside, !(depth == 0 && outer));
+                    let own = self.cells.as_deref().is_some_and(CellEdit::own_table);
+                    let too_wide = if own {
+                        measures.whole.map(|f| f.min).filter(|least| *least > inside + 0.5)
+                    } else {
+                        table::sideways(table, measures.whole, inside, !(depth == 0 && outer))
+                    };
                     let tw = too_wide.unwrap_or(tw);
                     // In a centred or right-aligned cell (`<td align="center">`), a table is
                     // too, as browsers do.
@@ -517,13 +527,15 @@ impl Body<'_> {
                         + match at {
                             A::Center => (inside - tw) / 2.0,
                             A::Right => inside - tw,
-                            A::Left | A::Justify => 0.0,
+                            A::Left => 0.0,
                         }
                         .max(0.0);
                     let tbg = theme::box_color(table.background, page, &st.tokens);
                     let page = tbg.unwrap_or(page);
                     let behind = table.background_image.as_deref().and_then(|src| self.background(st, ui.ctx(), src));
-                    let mut draw = |ui: &mut Ui| {
+                    let mut draw = |ui: &mut Ui, sideways: bool| {
+                        // (One that fits inside one that doesn't is scrolled with it.)
+                        let was = self.cells.as_deref_mut().filter(|_| sideways).map(|cells| cells.sideways(true));
                         ui.horizontal_top(|ui| {
                             ui.add_space(indent);
                             ui.allocate_ui_with_layout(vec2(tw, 0.0), egui::Layout::top_down(Align::Min), |ui| {
@@ -546,7 +558,7 @@ impl Body<'_> {
                                         page,
                                         room,
                                         depth,
-                                        values: table::values_in_grid(table),
+                                        values: own || table::values_in_grid(table),
                                         stacked: false,
                                     };
                                     self.rows(st, ui, &table.rows, rows);
@@ -559,16 +571,19 @@ impl Body<'_> {
                                 }
                             });
                         });
+                        if let (Some(was), Some(cells)) = (was, self.cells.as_deref_mut()) {
+                            cells.sideways(was);
+                        }
                     };
                     if too_wide.is_some() {
                         let id = ui.next_auto_id().with("wide-table");
                         // Its bar under it, not over its last row (a floating one hid its numbers).
                         ui.scope(|ui| {
                             crate::theme::solid_scroll_bars(ui);
-                            egui::ScrollArea::horizontal().id_salt(id).show(ui, |ui| draw(ui));
+                            egui::ScrollArea::horizontal().id_salt(id).show(ui, |ui| draw(ui, true));
                         });
                     } else {
-                        draw(ui);
+                        draw(ui, false);
                     }
                     if outer {
                         self.held = None;
@@ -717,11 +732,11 @@ pub(super) fn rtl_copy_menu(r: &egui::Response, line: Option<&str>, whole: &str)
         if let Some(line) = line
             && ui.button(tl!("Copy")).clicked()
         {
-            ui.ctx().copy_text(line.trim().to_string());
+            ui.ctx().copy_text(mailcraft_engine::mime::rich::spaces_typed(line.trim()));
             ui.close();
         }
         if ui.button(tl!("Copy the whole message")).clicked() {
-            ui.ctx().copy_text(whole.trim().to_string());
+            ui.ctx().copy_text(mailcraft_engine::mime::rich::spaces_typed(whole.trim()));
             ui.close();
         }
     });

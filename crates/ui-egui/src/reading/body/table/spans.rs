@@ -11,9 +11,10 @@ impl Body<'_> {
     /// A table's rows: one after another, or, when cells span rows, on the table's own grid.
     pub(crate) fn rows(&mut self, st: &mut UiState, ui: &mut Ui, table: &[Vec<Cell>], rows: Rows) {
         if !mime::layout::spans_rows(table) {
-            for row in table {
-                self.row(st, ui, row, rows);
+            if self.sheet(st, ui, table, rows) {
+                return;
             }
+            self.every_row(st, ui, table, rows);
             return;
         }
         let places = mime::layout::places(table);
@@ -36,7 +37,12 @@ impl Body<'_> {
         let gap = room.spacing;
         let heights_id = ui.next_auto_id().with("grid-heights");
         let known: Vec<f32> = ui.ctx().data(|d| d.get_temp(heights_id)).unwrap_or_default();
-        let first_time = known.len() != table.iter().map(Vec::len).sum::<usize>();
+        // A sheet of the message's own whose columns changed is measured anew: its rows out of
+        // view kept the height they had.
+        let own = self.own_table() && mime::layout::is_sheet(table);
+        let (columns_id, columns) = (heights_id.with("columns"), rows.columns_stamp(ui));
+        let changed = own && ui.ctx().data(|d| d.get_temp::<u64>(columns_id)).is_some_and(|was| was != columns);
+        let first_time = changed || known.len() != table.iter().map(Vec::len).sum::<usize>();
         let pad = |c: &Cell| c.padding.map_or([room.padding; 4], |p| p.map(f32::from));
         // Every cell as tall as its content with its padding, or as it asks; by rows.
         let mut content = known.iter().copied();
@@ -52,8 +58,13 @@ impl Body<'_> {
         // The first time: where each cell spanning down to a row still to come ends, by that row.
         let mut ends: std::collections::HashMap<usize, f32> = std::collections::HashMap::new();
         let mut bottom = origin.y;
+        // A sheet's cells away from the view keep their room (issue #603), once all are measured.
+        let sheet = if ui.is_sizing_pass() { None } else { self.sheet_rows(st, ui, table) };
         for (r, (row, starts)) in table.iter().zip(places).enumerate() {
             let mut tallest = 0.0f32;
+            if let Some(s) = &sheet {
+                s.marks.row(st, r);
+            }
             // Copied a row to a line, each cell under the heading it's under (#393).
             text_selection::row(st);
             let mut copied = 0usize;
@@ -71,6 +82,12 @@ impl Body<'_> {
                 let (_, down) = row_heights(&[held + pad[0] + pad[2]], &[h], &[c.valign]);
                 let down = if first_time { 0.0 } else { down.first().copied().unwrap_or(0.0) };
                 let place = egui::Rect::from_min_size(egui::pos2(x, y), vec2(w, h));
+                if !first_time && sheet.as_ref().is_some_and(|s| !s.lays_out(r, place)) {
+                    self.passed_over(std::slice::from_ref(c));
+                    bottom = bottom.max(place.bottom());
+                    took.push(held);
+                    continue;
+                }
                 let inside = ui.scope_builder(egui::UiBuilder::new().max_rect(place).layout(egui::Layout::top_down(Align::Min)), |ui| {
                     self.cell(st, ui, c, Boxed { width: w, tall: h, down, pad }, page, depth)
                 });
@@ -80,7 +97,8 @@ impl Body<'_> {
                     match usize::from(c.rows.max(1)) {
                         1 => tallest = tallest.max(need),
                         n => {
-                            let end = ends.entry(r + n - 1).or_default();
+                            // (Not from 0: what's scrolled past is above it.)
+                            let end = ends.entry(r + n - 1).or_insert(f32::NEG_INFINITY);
                             *end = end.max(y + need);
                         }
                     }
@@ -92,8 +110,17 @@ impl Body<'_> {
             let h = if first_time { ends.get(&r).map_or(tallest, |end| tallest.max(end - y)) } else { heights.get(r).copied().unwrap_or(0.0) };
             y += h + gap;
         }
+        if let Some(s) = sheet {
+            s.marks.end(st);
+        }
         // Under it all: what the table's box is as tall as.
         ui.advance_cursor_after_rect(egui::Rect::from_min_max(origin, egui::pos2(origin.x + across, bottom.max(y - gap))));
+        if own && !ui.is_sizing_pass() {
+            ui.ctx().data_mut(|d| d.insert_temp(columns_id, columns));
+            if changed {
+                self.settling(Default::default());
+            }
+        }
         if !ui.is_sizing_pass() && (first_time || took.iter().zip(&known).any(|(a, b)| (a - b).abs() > 0.5)) {
             ui.ctx().data_mut(|d| d.insert_temp(heights_id, took));
             ui.ctx().request_repaint();

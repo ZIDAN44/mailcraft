@@ -235,6 +235,15 @@ pub struct Data {
     pub delta_refused: bool,
     /// A To Do task's repeat, sent to one already there, fails on the server.
     pub todo_repeats_down: bool,
+    /// The mailbox's sticky notes; `None`: it gives none (404).
+    pub notes: Option<Vec<Value>>,
+    /// Notes its folder doesn't list yet, and those it won't delete now.
+    pub notes_unlisted: Vec<String>,
+    pub notes_kept: Vec<String>,
+    /// What a file put in a note is refused with; 0: it's taken.
+    pub notes_take_no_files: u16,
+    /// The next note is made, and the answer that says so lost.
+    pub notes_answer_lost: bool,
     /// The bearer token and headers of the request being answered.
     bearer: String,
     headers: Vec<(String, String)>,
@@ -390,6 +399,8 @@ impl Data {
         }
         match (method, parts.as_slice()) {
             ("POST", ["$batch"]) => self.batch(&input, base),
+            (_, ["me", "mailFolders", "notes", "messages"]) => self.notes_folder(method, &input, path, query, base),
+            (_, ["me", "messages", id, ..]) if id.starts_with("SN") => self.on_note(method, &parts, &input),
             (_, ["me", "mailFolders", ..]) => self.on_mail_folders(method, &parts, &input, path, query, base),
             (_, ["me", "messages", ..]) => self.on_messages(method, &parts, &input, body, query),
             ("POST", ["me", "sendMail"]) => self.send_mail(body),
@@ -604,7 +615,12 @@ fn asks_immutable(prefer: &str) -> bool {
 
 /// Start the server; it runs until the test process ends.
 pub fn serve(data: Data) -> Server {
-    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    serve_at(data, "127.0.0.1:0")
+}
+
+/// [`serve`], at an address of its own.
+fn serve_at(data: Data, at: &str) -> Server {
+    let l = TcpListener::bind(at).unwrap();
     let base = format!("http://127.0.0.1:{}/v1.0", l.local_addr().unwrap().port());
     let data = Arc::new(Mutex::new(data));
     let (shared, b) = (data.clone(), base.clone());
@@ -667,6 +683,7 @@ mod calendars;
 mod delta;
 mod directory;
 mod mail;
+mod notes;
 #[cfg(test)]
 mod tests;
 mod todo;

@@ -221,11 +221,24 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 
 - **Impact:** With MailCraft closed, agents read its data folder but run no command and see no
   window: MailCraft isn't started for them. What they read is what's on this computer: a message
-  not downloaded yet is listed without its text, and a search reads the text of 1,000 messages
-  at most, saying how many it left.
+  not downloaded yet is listed without its text, and a search says how many it couldn't look in.
+  The times of a colleague who shares only when they're free or busy are there for the weeks
+  **Calendar** showed since MailCraft opened; for other days `list_events` says they aren't known.
+  A Microsoft 365 message not downloaded yet doesn't say which message it answers (`inReplyTo`,
+  `references`).
+  Words a message hides from its reader are left out of what agents read, but not those it only
+  makes hard to see, in the colour of what's behind them or with something else over them, nor
+  those put out of sight by many things at once, each of which hides nothing alone (moved to the
+  left a little by each of the boxes they're in), nor those in a table's cell that says nothing of
+  it itself but is left no width, by its table or by the other cells (`<col width=1>`), or in a box
+  as high as all of one with no height (`height:100%`).
 - **Workaround:** Open MailCraft for an agent to run commands; open a folder to download its
-  mail.
-- **Cause:** Only the open window asks you about a command, so nothing runs while it's closed.
+  mail, and show a colleague's weeks in **Calendar**.
+- **Cause:** Only the open window asks you about a command, so nothing runs while it's closed; and
+  what reads for an agent asks nothing of a server. Colours, and what's over what, are told where
+  text is drawn, not where it's read. Microsoft 365 lists what a message answers only with all of
+  its header, which makes a folder's list slow enough to fail, and refuses to give it alone beside
+  a folder's changes; a request for each message would slow every sync.
 - **Impact:** An organisation's profile can turn agents off, let them only read, or have every
   command asked about, but can't let them reach only some accounts (its own domain's): which
   accounts agents read is each person's choice.
@@ -283,14 +296,16 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 
 ### 20. Tables in a message being written: what isn't done yet
 
-- **Impact:** A table pasted into a message (#268) goes as it is: its cells can't be edited in
-  MailCraft, nor rows or columns added. A cell merged down several rows keeps to its first row,
-  and a picture in a cell is left out. A table can't be made from nothing (Outlook's
-  **Insert › Table**).
-- **Workaround:** Change the table where it was made (Excel, the web page) and paste it again;
-  Backspace after a table takes it out.
-- **Cause:** The message editor holds text and its formatting; a table is kept beside the text
-  as the HTML it goes out as, drawn where its text stands, which the editor doesn't edit.
+- **Impact:** In a table of a message (#603), cells can't be merged or split, columns made wider
+  by dragging, nor the lines and colours of its cells changed; what's selected stays within one
+  cell. A picture in a table that's pasted is left out. A table of many thousands of cells
+  (more than 20,000, or a megabyte of code, which some 5,000 with lines around them fill) is
+  pasted as its text, and one written in here gets no bigger than that, 1,000 rows or 50 columns.
+- **Workaround:** Change the table where it was made (Excel, the web page) and paste it again. A
+  picture goes in a cell with **Pictures**. Send a bigger sheet as a file.
+- **Cause:** Each cell is a text box of its own in the message's editor, which has no table tools
+  beyond rows and columns. The pictures of a table that's copied are on the web or in the other
+  program, and MailCraft doesn't fetch them.
 
 ### 21. A portable copy's notifications in the notification centre
 
@@ -533,6 +548,15 @@ Test builds update themselves ([how test builds update](updates.md)). These part
 - **Cause:** Exchange keeps the list as one document of Outlook's, which MailCraft reads and
   doesn't write; Microsoft Graph can't rename a category.
 
+### 40. Sticky notes: what isn't shown yet
+
+- **Impact:** Notes show and are written as plain text. The bold words and lists of a note made in
+  Microsoft's Sticky Notes go when its text is changed in MailCraft (a new colour alone keeps
+  them), and its pictures aren't shown.
+- **Workaround:** Change such a note in Sticky Notes or Outlook.
+- **Cause:** MailCraft's notes hold text and a colour. On an Exchange server a changed note is made
+  again without its pictures; on Microsoft 365 they're carried over.
+
 ## Not planned
 
 These are outside MailCraft's control, or accepted as they are.
@@ -550,6 +574,9 @@ These are outside MailCraft's control, or accepted as they are.
   name and a password as the web's own standard has it (Basic and Digest). A site that signs
   people in on a page of its own keeps them by a cookie, which only a browser has. Many such
   sites give each reader a private address for the feed, which works.
+- **Outlook's Journal** (#599). Microsoft Graph, which Microsoft 365 accounts go through, has no
+  way to it, so its entries couldn't sync. Those in a `.pst` file are imported as notes, each
+  with its time and its text.
 - **Public folders on Exchange Online.** They can only be reached through EWS (Exchange Web
   Services), which Microsoft is retiring.
 - **S/MIME revocation checks, smart cards and the system certificate store in the browser.**

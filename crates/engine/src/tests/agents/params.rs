@@ -46,3 +46,17 @@ fn a_run_takes_the_number_its_asked_about() {
     s.run_for_agent("rules.delete", &json!({"index": 1.0})).unwrap();
     assert_eq!(s.rules.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), ["One"]);
 }
+
+/// A message's key is spelt one way from here on, whatever way an agent gave it: compared as it's
+/// written by one reader and as the message it names by another, it would be two. What isn't a
+/// message's key (a reminder's, an account's) stays as given.
+#[test]
+fn a_messages_key_is_spelt_one_way() {
+    assert_eq!(formed("list.open", json!({"key": "a1:+1:0042:IN:BOX"})), Ok(json!({"key": "a1:1:42:IN:BOX"})));
+    let keys = json!({"keys": ["a1:1:42:INBOX", "a1:1:042:INBOX", "a1:01:42:INBOX", "nonsense", 7]});
+    assert_eq!(formed("mail.move", keys), Ok(json!({"keys": ["a1:1:42:INBOX", "a1:1:42:INBOX", "a1:1:42:INBOX", "nonsense", 7]})));
+    for same in [json!({"key": "a1|uid-007|1700000000"}), json!({"key": "a1:x:042:INBOX"}), json!({"key": null, "keys": "a1:1:042:INBOX"}), json!({})]
+    {
+        assert_eq!(formed("reminders.dismiss", same.clone()), Ok(same));
+    }
+}

@@ -195,6 +195,13 @@ impl Card {
             || self.emails.iter().any(|e| e.value.to_lowercase().contains(lower))
             || self.phones.iter().any(|p| p.value.replace(' ', "").contains(q.digits.as_str()))
     }
+
+    /// Whether the card matches a search of the address book as People does it: as
+    /// [`Card::matches_search`], or by its job title or what its notes say (issue #615).
+    /// Not for picking who a message goes to: a few letters are in many a note.
+    pub fn matches_with_notes(&self, q: &CardSearch) -> bool {
+        self.matches_search(q) || [&self.title, &self.note].iter().any(|x| x.to_lowercase().contains(q.lower.as_str()))
+    }
 }
 
 /// A search of the address book, made ready once: lower-cased and trimmed, and without its

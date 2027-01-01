@@ -464,7 +464,9 @@ fn a_key_that_names_no_message_isnt_asked_about() {
 fn list_commands_says_which_take_mail_of_any_folder() {
     let (mut a, _) = asking("agents-elsewhere-list");
     let AgentAnswer::Now(Ok(listed)) = a.agent_request("engine.commands", &json!({"search": "mail."})) else { panic!("listed") };
-    let keys = |id: &str| listed.as_array().unwrap().iter().find(|c| c["id"] == id).and_then(|c| c["keys"].as_str()).unwrap_or_default().to_string();
+    let keys = |id: &str| {
+        listed["commands"].as_array().unwrap().iter().find(|c| c["id"] == id).and_then(|c| c["keys"].as_str()).unwrap_or_default().to_string()
+    };
     assert!(keys("mail.move").contains("any you read"), "{listed}");
     assert!(keys("mail.ignore").contains("in the list shown"), "{listed}");
 }

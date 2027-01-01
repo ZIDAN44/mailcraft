@@ -684,39 +684,6 @@ fn a_table_where_another_was_has_its_own_measures() {
     });
 }
 
-#[test]
-fn justified_newsletter_text_fills_wrapped_rows_but_not_the_last() {
-    fn paragraph(shape: &egui::Shape) -> Option<&egui::Galley> {
-        match shape {
-            egui::Shape::Vec(shapes) => shapes.iter().find_map(paragraph),
-            egui::Shape::Text(text) if text.galley.text().starts_with("Several words") => Some(&text.galley),
-            _ => None,
-        }
-    }
-
-    let blocks = html_layout(
-        r#"<table width="196" cellpadding="0" cellspacing="0"><tr><td><p style="text-align:justify">Several words <b>in bold</b> and a few in their ordinary style need space to run over several lines here.</p></td></tr></table>"#,
-    );
-    let session = Session::open(None, mailcraft_engine::model::dates::Clock::new(0, 0));
-    let (key, parsed) = (key(), mime::Parsed::default());
-    let ctx = egui::Context::default();
-    theme::install_fonts(&ctx, &theme::UiFont::default());
-    let mut st = UiState::default();
-    let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(400.0, 300.0))), ..Default::default() };
-    let mut out = ctx.run_ui(input, |ui| {
-        let (mut shown, mut acts) = (Vec::new(), Vec::new());
-        let mut body = Body { s: &session, key: &key, p: &parsed, allowed: false, shown: &mut shown, acts: &mut acts, cells: None, held: None };
-        body.blocks(&mut st, ui, &blocks, 380.0, [255; 3], mime::layout::Align::Left, 0);
-    });
-    out.textures_delta.clear();
-    let galley = out.shapes.iter().find_map(|shape| paragraph(&shape.shape)).expect("one laid-out paragraph");
-    let (last, wrapped) = galley.rows.split_last().expect("rows");
-    assert!(galley.text().contains("in bold") && galley.job.sections.len() >= 3);
-    assert!(!wrapped.is_empty());
-    assert!(wrapped.iter().all(|row| (row.size.x - 196.0).abs() < 1.0));
-    assert!(last.size.x < 195.0);
-}
-
 /// A frame hashes what a table holds once, however deep the tables in it are, and their measures
 /// are still kept from frame to frame. Every table hashed all it holds on every frame: what's in
 /// a table fourteen tables down, fifteen times.

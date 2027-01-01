@@ -33,9 +33,18 @@ pub(crate) struct LongText {
     /// What it was made for: the text's length and its number of parts.
     of: (usize, usize),
     width_bits: u32,
+    /// What its columns were as wide as ([`LongText::columns`]).
+    columns: u64,
+    /// What's in view stays where it is while the parts above it come out another height: each takes
+    /// the room it had for that frame, and who scrolls it goes along with how much more they take
+    /// after.
+    pub(super) steady: bool,
+    pub(super) grew: Grew,
     /// Heights guessed at that width, and those measured.
     guessed: Vec<f32>,
     measured: Vec<Option<f32>>,
+    /// Whether it was laid out before at that width.
+    begun: bool,
     /// How many parts the last frame laid out, and where they were.
     pub(crate) laid: usize,
     pub(crate) shown: Vec<(usize, Rect)>,
@@ -72,12 +81,58 @@ fn stamp(text: &str) -> u64 {
     rest.iter().fold(all, |h, byte| mix(h, u64::from(*byte)))
 }
 
+/// How much more room parts take from the next frame on: all of them, and those above the view.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct Grew {
+    pub(super) all: f32,
+    pub(super) above: f32,
+}
+
 impl LongText {
     /// Fresh for a text of `len` bytes in `n` parts, unless it already is that one's.
-    fn fit(&mut self, len: usize, n: usize) {
+    pub(super) fn fit(&mut self, len: usize, n: usize) {
         if self.of != (len, n) {
             *self = LongText { of: (len, n), measured: vec![None; n], ..Default::default() };
         }
+    }
+
+    /// [`LongText::fit`] for one that's written in, whose parts come and go: each is as tall as the
+    /// one that was in its place until it's measured again. (Guessed anew, a row put in threw
+    /// what's in view thousands of points away; those over it are the ones they were.)
+    pub(super) fn changed(&mut self, len: usize, n: usize) {
+        if self.of != (len, n) && !self.guessed.is_empty() {
+            self.measure_again();
+            let last = self.guessed.last().copied().unwrap_or_default();
+            self.guessed.resize(n, last);
+            self.measured = vec![None; n];
+            self.of = (len, n);
+        }
+        self.fit(len, n);
+    }
+
+    /// The heights its parts had, laid out all at once while there were fewer of them.
+    pub(super) fn heights_are(&mut self, heights: Vec<f32>) {
+        *self = LongText { of: (0, heights.len()), measured: vec![None; heights.len()], guessed: heights, begun: true, ..Default::default() };
+    }
+
+    /// Its columns are as wide as `stamp` says: when they weren't, each part is measured again, and
+    /// as tall as it was until then.
+    pub(super) fn columns(&mut self, stamp: u64) {
+        if std::mem::replace(&mut self.columns, stamp) != stamp {
+            self.measure_again();
+        }
+    }
+
+    /// Each part is measured again, as tall as it was until then.
+    fn measure_again(&mut self) {
+        for (guess, was) in self.guessed.iter_mut().zip(&mut self.measured) {
+            *guess = was.take().unwrap_or(*guess);
+        }
+    }
+
+    /// Whether some of it is still to be measured.
+    pub(super) fn unmeasured(&self) -> bool {
+        self.measured.iter().any(Option::is_none)
     }
 
     /// Each part's guessed height, and its measured one once laid out.
@@ -144,14 +199,14 @@ fn metrics(ui: &Ui, font: &egui::FontId) -> (f32, f32) {
 }
 
 /// The state of the text shown under `id`, taken out of `st` while it's drawn.
-fn take(st: &mut UiState, id: egui::Id) -> LongText {
+pub(super) fn take(st: &mut UiState, id: egui::Id) -> LongText {
     st.long_text.remove(&id).unwrap_or_default()
 }
 
 /// Keep the state of the text shown under `id` at `now`. Past `KEPT`, those not shown for a while
 /// go, the latest first staying; never more than `MOST`. (Past eight, all went: with nine shown,
 /// each was measured anew every frame and its scroll bar never settled.)
-fn put_back(st: &mut UiState, id: egui::Id, mut v: LongText, now: f64) {
+pub(super) fn put_back(st: &mut UiState, id: egui::Id, mut v: LongText, now: f64) {
     v.shown_at = now;
     st.long_text.insert(id, v);
     if st.long_text.len() <= KEPT {
@@ -179,7 +234,7 @@ pub(super) fn plain(st: &mut UiState, ui: &mut Ui, id: egui::Id, text: &str, cle
     };
     let shown = PlainText { text, links: &links, rtl, clean };
     v.fit(text.len(), ranges.len());
-    let pins = text_selection::parts(st, ranges.len());
+    let pins = text_selection::parts(st, ui, ranges.len());
     let (row, letter) = metrics(ui, &font);
     let guess = |i: usize, width: f32| {
         let s = ranges.get(i).and_then(|r| text.get(r.clone())).unwrap_or_default();
@@ -188,7 +243,7 @@ pub(super) fn plain(st: &mut UiState, ui: &mut Ui, id: egui::Id, text: &str, cle
     ui.scope(|ui| {
         // Chunks one under the other as the lines of one text (and copied so, a line break apart).
         ui.spacing_mut().item_spacing.y = 0.0;
-        parts(ui, &mut v, pins, guess, |ui, i, lay| {
+        parts(ui, &mut v, pins, MEASURED_PER_FRAME, guess, |ui, i, lay| {
             let Some(piece) = ranges.get(i).filter(|_| lay) else { return };
             text_selection::part(st, i);
             // A chunk after a line break (cut there, the break in neither) starts a line.
@@ -248,7 +303,7 @@ pub(super) fn rich(body: &mut Body, st: &mut UiState, ui: &mut Ui, id: egui::Id,
     v.fit(p.text.len(), parts_of.len());
     let (row, letter) = metrics(ui, &theme::regular(crate::sizes::BODY));
     let gap = ui.spacing().item_spacing.y;
-    let pins = text_selection::parts(st, parts_of.len());
+    let pins = text_selection::parts(st, ui, parts_of.len());
     let guess = |i: usize, width: f32| match parts_of.get(i) {
         Some(Unit::Lines(lines)) => lines
             .iter()
@@ -265,10 +320,10 @@ pub(super) fn rich(body: &mut Body, st: &mut UiState, ui: &mut Ui, id: egui::Id,
         Some(Unit::Table(mime::layout::Block::Table(t))) => t.rows.len().min(1_000) as f32 * 3.0 * row,
         _ => 0.0,
     };
-    parts(ui, &mut v, pins, guess, |ui, i, lay| match (parts_of.get(i), lay) {
+    parts(ui, &mut v, pins, MEASURED_PER_FRAME, guess, |ui, i, lay| match (parts_of.get(i), lay) {
         (Some(Unit::Lines(lines)), true) => {
             text_selection::part(st, i);
-            body.lines(st, ui, lines, width, page, mime::layout::Align::Left);
+            body.lines(st, ui, lines, width, page, Align::Min);
         }
         (Some(Unit::Table(b)), true) => {
             text_selection::part(st, i);
@@ -287,7 +342,7 @@ fn pictures_of_lines(lines: &[Vec<mime::Span>], out: &mut Vec<String>) {
 }
 
 /// The pictures laid-out parts show (as [`Body::blocks`] goes, as deep).
-fn pictures_of_blocks(blocks: &[mime::layout::Block], out: &mut Vec<String>, depth: usize) {
+pub(super) fn pictures_of_blocks(blocks: &[mime::layout::Block], out: &mut Vec<String>, depth: usize) {
     for b in blocks {
         match b {
             mime::layout::Block::Text(lines) => pictures_of_lines(lines, out),
@@ -310,11 +365,13 @@ fn pictures_of_blocks(blocks: &[mime::layout::Block], out: &mut Vec<String>, dep
 /// in (and their neighbours, for Shift with the arrows), all a copied selection spans, and a few
 /// not measured yet. `draw(ui, i, true)` lays part `i` out; `draw(ui, i, false)` says it's passed
 /// over, its room kept by its height; `guess(i, width)` is that before it's measured. `pins`: the
-/// parts a selection's ends are in, those it spans, and whether it's all of the text.
-fn parts(
+/// parts a selection's ends are in, and those it spans that are to be laid out; `per_frame`,
+/// how many out of view are measured in a frame.
+pub(super) fn parts(
     ui: &mut Ui,
     v: &mut LongText,
-    pins: (Vec<usize>, Range<usize>, bool),
+    pins: (Vec<usize>, Range<usize>),
+    per_frame: usize,
     guess: impl Fn(usize, f32) -> f32,
     mut draw: impl FnMut(&mut Ui, usize, bool),
 ) {
@@ -322,21 +379,26 @@ fn parts(
     let width = ui.available_width();
     if v.width_bits != width.to_bits() || v.guessed.len() != n {
         v.width_bits = width.to_bits();
-        v.guessed = (0..n).map(|i| guess(i, width)).collect();
-        v.measured.iter_mut().for_each(|h| *h = None);
+        if v.steady && v.guessed.len() == n {
+            v.measure_again();
+        } else {
+            v.guessed = (0..n).map(|i| guess(i, width)).collect();
+            v.measured.iter_mut().for_each(|h| *h = None);
+            v.begun = false;
+        }
     }
-    let copying = ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Copy | egui::Event::Cut)));
     // Laid out whatever the view: the ends of a selection, and for a copy, everything between
-    // them (all of it is the whole text, copied as it is).
-    let (ends, span, all) = pins;
-    let span = if copying && !all { span } else { 0..0 };
+    // them.
+    let (ends, span) = pins;
     let clip = ui.clip_rect();
     let near = clip.expand2(vec2(0.0, clip.height()));
     let left = ui.cursor().left();
-    // None measured in the frame the text first shows, which has enough to lay out in view.
-    let mut budget = if v.measured.iter().any(Option::is_some) { MEASURED_PER_FRAME } else { 0 };
+    // None measured in the frame the text first shows, which has enough to lay out in view. (Not
+    // while none is: with all of it out of view none ever was, and it was drawn without end.)
+    let mut budget = if std::mem::replace(&mut v.begun, true) { per_frame } else { 0 };
     v.laid = 0;
     v.shown.clear();
+    v.grew = Grew::default();
     for i in 0..n {
         let top = ui.cursor().top();
         let known = v.measured.get(i).copied().flatten();
@@ -348,7 +410,17 @@ fn parts(
             budget -= 1;
         }
         let lay = in_view || pinned || measure;
+        let above = v.steady && top + h < clip.top();
+        let mut took = None;
         let r = ui.push_id(i, |ui| {
+            if lay && v.steady {
+                let mut part = ui.new_child(egui::UiBuilder::new().id_salt("part").max_rect(ui.available_rect_before_wrap()));
+                draw(&mut part, i, true);
+                let size = part.min_rect().size();
+                took = Some(size.y);
+                ui.allocate_space(vec2(size.x, if measure || above { h } else { size.y }));
+                return;
+            }
             draw(ui, i, lay);
             if !lay {
                 ui.allocate_space(vec2(width, h));
@@ -358,13 +430,18 @@ fn parts(
             continue;
         }
         let rect = Rect::from_x_y_ranges(left..=left + width, r.response.rect.y_range());
+        let took = took.unwrap_or(r.response.rect.height());
+        if v.steady && (measure || above) {
+            v.grew.all += took - h;
+            v.grew.above += if above { took - h } else { 0.0 };
+        }
         if let Some(m) = v.measured.get_mut(i) {
-            *m = Some(r.response.rect.height());
+            *m = Some(took);
         }
         v.laid += 1;
         v.shown.push((i, rect));
     }
-    if budget < MEASURED_PER_FRAME && v.measured.iter().any(Option::is_none) {
+    if budget < per_frame && v.unmeasured() {
         ui.ctx().request_repaint();
     }
 }

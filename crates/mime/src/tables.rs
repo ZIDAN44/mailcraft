@@ -11,18 +11,34 @@ use serde::{Deserialize, Serialize};
 use crate::layout::{self, Block, Table};
 use crate::rich::{self, Styles};
 
-/// The class of the `<div>` a table goes out in: a draft opened again has its tables back.
-pub const TABLE_CLASS: &str = "mailcraft-table";
+mod editing;
+pub use editing::{COLUMNS_MAX, ROWS_MAX, TableCells, TableChange, kept_table};
+
+/// The text a table with nothing written in it stands as: a no-break space.
+const BLANK: &str = "\u{a0}";
+
 /// Longest table code kept: a bigger one is pasted as its text.
 pub const TABLE_CODE_MAX: usize = 1 << 20;
 /// Most cells in one table: a bigger one is pasted as its text.
 pub const TABLE_CELLS_MAX: usize = 20_000;
 
 /// A table in a message being written: its HTML code, of MailCraft's own writing, and its text.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PastedTable {
     pub code: String,
     pub text: String,
+    /// The blocks of its text that its code, read again, doesn't give back as they were written (a
+    /// list, a line lined up on its own, an empty line at the end): which each is, and its text.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) written: Vec<(usize, (String, Styles))>,
+}
+
+/// By its code and text, and the texts its code doesn't give back (a space in an empty cell).
+impl std::hash::Hash for PastedTable {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        (&self.code, &self.text).hash(state);
+        self.written.iter().for_each(|(n, (text, _))| (n, text).hash(state));
+    }
 }
 
 /// A part of what was pasted, in its order.
@@ -36,7 +52,7 @@ pub enum Pasted {
 /// What's pasted as HTML, in parts, when it holds a table (outside any other); `None` when it
 /// holds none, and it's pasted as before.
 pub fn pasted_tables(html: &str) -> Option<Vec<Pasted>> {
-    let mut blocks = layout::pasted_layout(&layout::inline_css(html));
+    let mut blocks = layout::html_layout(&layout::inline_css(html));
     if !blocks.iter().any(|b| matches!(b, Block::Table(_))) {
         return None;
     }
@@ -85,11 +101,11 @@ fn table_of(mut t: Table) -> Result<PastedTable, String> {
             rich::to_html(&text, &styles)
         })
         .collect();
-    let code = layout::to_html(&block, &mut |n| texts.get(n).cloned().unwrap_or_default());
+    let code = layout::table_html(&block, &mut |n| texts.get(n).cloned().unwrap_or_default());
     if code.len() > TABLE_CODE_MAX {
         return Err(text);
     }
-    Ok(PastedTable { code, text })
+    Ok(PastedTable { code, text, written: Vec::new() })
 }
 
 /// No pictures behind the table or its cells: they're on the web, or nowhere.
@@ -109,10 +125,12 @@ fn no_pictures_behind(t: &mut Table) {
 /// A table's text: each row a line, its cells apart by tabs, a cell's own lines and tabs as
 /// spaces; where a cell above spans the row, a tab for each column it's in.
 fn text_of(t: &Table) -> String {
-    let cell_text = |cell: &layout::Cell| -> String {
-        let lines: Vec<String> = layout::text_blocks(&cell.blocks).into_iter().map(|(lines, _)| rich::from_rich(lines).0).collect();
-        lines.join(" ").replace(['\n', '\t', '\r'], " ").trim().to_string()
-    };
+    text_of_cells(t, &mut |cell| layout::text_blocks(&cell.blocks).into_iter().map(|(lines, _)| rich::from_rich(lines).0).collect())
+}
+
+/// [`text_of`], `written` giving what's in each cell, in their order.
+fn text_of_cells(t: &Table, written: &mut dyn FnMut(&layout::Cell) -> Vec<String>) -> String {
+    let mut cell_text = |cell: &layout::Cell| written(cell).join(" ").replace(['\n', '\t', '\r'], " ").trim().to_string();
     let spanning = layout::spans_rows(&t.rows);
     let line = |(row, starts): (&Vec<layout::Cell>, Vec<usize>)| {
         let mut line = String::new();

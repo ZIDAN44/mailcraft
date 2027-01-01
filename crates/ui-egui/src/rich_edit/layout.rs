@@ -49,7 +49,7 @@ pub(super) fn picture_format(height: f32) -> TextFormat {
 /// A part of the text with something drawn in its place (a signature's HTML code, laid out as
 /// it's sent, issue #90). The text stays in the message as it is, so what's sent and every
 /// place in the text are what they were: its letters are laid out too small to see, and its
-/// last line is as tall as what's drawn, with that much room before it (the cursor after it is
+/// last one is as tall as what's drawn, with that much room before it (the cursor after it is
 /// that tall, at its right, as after a picture).
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Card {
@@ -90,10 +90,11 @@ impl Card {
         Some(self.clone())
     }
 
-    /// The character its last line starts at: the line that keeps the room.
-    pub(super) fn last_line(&self, text: &str) -> usize {
-        let breaks = text.chars().enumerate().take(self.range.end).skip(self.range.start);
-        breaks.filter(|(_, ch)| *ch == '\n').map(|(i, _)| i + 1).last().unwrap_or(self.range.start)
+    /// The character that keeps the room: its last one; the rows of the others take none. (Its last
+    /// line did, and one of many words took it on each of the rows it's laid out in: a gap as tall
+    /// as the table under it. The rows above took a pixel each: a gap over a long one.)
+    pub(super) fn last(&self) -> usize {
+        self.range.end.saturating_sub(1).max(self.range.start)
     }
 }
 
@@ -131,15 +132,15 @@ pub(super) struct Lay<'a> {
 /// The text laid out as `lay` says; `shift` moves a paragraph right (alignment).
 pub(super) fn job(text: &str, lay: Lay<'_>, shift: &[f32]) -> LayoutJob {
     let Lay { st, plain, t, wrap, own, cards, font, size: text_size } = lay;
-    let cards: Vec<(&Card, usize)> = if plain { Vec::new() } else { cards.iter().map(|c| (c, c.last_line(text))).collect() };
-    // A card's letter at `at`: how tall its line is, and the room before it (its last line's start).
+    let cards = if plain { &[][..] } else { cards };
+    // A card's letter at `at`: how tall its line is, and the room before it (the last one's).
     let hidden = |at: usize| {
-        cards.iter().find(|(c, _)| c.range.contains(&at)).map(|(c, last)| {
+        cards.iter().find(|c| c.range.contains(&at)).map(|c| {
             let room = if wrap.is_finite() { c.size.x.min((wrap - 40.0).max(0.0)) } else { c.size.x };
-            (if at >= *last { c.size.y + 4.0 } else { 0.5 }, if at == *last { room } else { 0.0 })
+            if at == c.last() { (c.size.y + 4.0, room) } else { (0.0, 0.0) }
         })
     };
-    let edge = |at: usize| cards.iter().any(|(c, _)| at == c.range.start || at == c.range.end);
+    let edge = |at: usize| cards.iter().any(|c| at == c.range.start || at == c.last() || at == c.range.end);
     let mut job = LayoutJob::default();
     job.wrap.max_width = wrap;
     // Where a paragraph goes is decided here (`layout_aligned`), against the editor's width;

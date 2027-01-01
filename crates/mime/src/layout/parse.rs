@@ -8,6 +8,7 @@ use html5ever::TokenizerResult;
 use html5ever::tendril::StrTendril;
 use html5ever::tokenizer::{BufferQueue, TagKind, Token, TokenSink, TokenSinkResult, Tokenizer, TokenizerOpts};
 
+use super::settled::Nesting;
 use super::*;
 
 /// Elements that never have content.
@@ -32,6 +33,8 @@ struct Sink {
     marked: Cell<bool>,
     /// The tree reads otherwise than the HTML would ([`Tree::reshaped`]).
     reshaped: Cell<bool>,
+    /// Whether a browser would nest the elements as they are here.
+    nesting: Nesting,
     /// More elements than are read ([`MAX_NODES`]), or nested deeper ([`MAX_OPEN`]).
     capped: Cell<bool>,
     /// Once capped, the rest isn't read: the tree isn't used ([`parse_as`]).
@@ -44,6 +47,8 @@ pub(super) struct Tree {
     /// What's written from the tree reads otherwise than the HTML it came from: `<plaintext>`, or
     /// Outlook's marks in text.
     pub(super) reshaped: bool,
+    /// Its elements are nested as a browser has them ([`Nesting`]).
+    pub(super) tidy: bool,
 }
 
 impl Sink {
@@ -58,13 +63,17 @@ impl Sink {
     }
 
     /// Close the open elements down to (and including) the nearest `tag`, stopping at `stop`.
-    fn close(&self, stack: &mut Vec<Node>, tags: &[&str], stop: &[&str]) {
+    /// `ended`: by an end tag, of an element that should be open.
+    fn close(&self, stack: &mut Vec<Node>, tags: &[&str], stop: &[&str], ended: bool) {
         let found = stack.iter().rposition(|n| tags.contains(&n.tag.as_str()));
         let barrier = stack.iter().rposition(|n| stop.contains(&n.tag.as_str()));
         if let Some(i) = found
             && barrier.is_none_or(|b| b < i)
         {
+            self.nesting.ended(stack.get_mut(i..).unwrap_or_default());
             self.close_to(stack, i);
+        } else if ended {
+            self.nesting.not_ended(stack, found);
         }
     }
 
@@ -80,6 +89,9 @@ impl Sink {
             Some("tr") => &["td"],
             _ => &[],
         };
+        if !implied.is_empty() {
+            self.nesting.moved_out(stack);
+        }
         for tag in implied {
             if stack.len() >= MAX_OPEN {
                 return;
@@ -149,12 +161,13 @@ impl TokenSink for Sink {
                         }
                         // What a new cell, row or table part implies: the open one ends.
                         match name.as_str() {
-                            "td" | "th" => self.close(&mut stack, &["td", "th"], &["tr", "table"]),
-                            "tr" => self.close(&mut stack, &["tr"], &["table"]),
-                            "tbody" | "thead" | "tfoot" => self.close(&mut stack, &["tbody", "thead", "tfoot"], &["table"]),
-                            "p" | "li" => self.close(&mut stack, &[name.as_str()], &["td", "th", "table", "ul", "ol", "div"]),
+                            "td" | "th" => self.close(&mut stack, &["td", "th"], &["tr", "table"], false),
+                            "tr" => self.close(&mut stack, &["tr"], &["table"], false),
+                            "tbody" | "thead" | "tfoot" => self.close(&mut stack, &["tbody", "thead", "tfoot"], &["table"], false),
+                            "p" | "li" => self.close(&mut stack, &[name.as_str()], &["td", "th", "table", "ul", "ol", "div"], false),
                             _ => {}
                         }
+                        let crossed = self.nesting.starts(&mut stack, &name, tag.self_closing);
                         // What a table may hold outside its cells, as a browser leaves it there;
                         // anything else is content, put in a cell ([`Sink::cell_for_stray`]).
                         let in_table = matches!(
@@ -194,7 +207,7 @@ impl TokenSink for Sink {
                         if outlooks {
                             attrs.push((crate::html::OUTLOOK_TABLE.to_string(), String::new()));
                         }
-                        let node = Node { tag: name.clone(), attrs, kids: Vec::new(), styles: Default::default() };
+                        let node = Node { tag: name.clone(), attrs, crossed, ..Default::default() };
                         if void(&name) || tag.self_closing {
                             if let Some(parent) = stack.last_mut() {
                                 parent.kids.push(Kid::El(node));
@@ -226,7 +239,7 @@ impl TokenSink for Sink {
                             "table" => &[],
                             _ => &["td", "th", "table"],
                         };
-                        self.close(&mut stack, &[name.as_str()], stop);
+                        self.close(&mut stack, &[name.as_str()], stop, true);
                     }
                 }
             }
@@ -276,6 +289,7 @@ fn build(html: &str, marks: bool, stop: bool) -> (Tree, bool) {
         marks,
         marked: Cell::new(false),
         reshaped: Cell::new(false),
+        nesting: Nesting::default(),
         capped: Cell::new(false),
         stop,
     };
@@ -288,7 +302,7 @@ fn build(html: &str, marks: bool, stop: bool) -> (Tree, bool) {
     tok.sink.close_to(&mut stack, 1);
     let mut root = stack.pop().unwrap_or_default();
     let unmarked = marks && unmarked(&mut root);
-    (Tree { root, reshaped: tok.sink.reshaped.get() || unmarked }, tok.sink.capped.get())
+    (Tree { root, reshaped: tok.sink.reshaped.get() || unmarked, tidy: tok.sink.nesting.tidy() }, tok.sink.capped.get())
 }
 
 /// Outlook's marks ([`crate::html::OUTLOOK_MARK`]) in the tree's text: a conditional comment's

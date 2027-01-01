@@ -2,9 +2,16 @@
 
 use super::*;
 
+/// Bytes of the message's `<style>` blocks its pieces of text read in all, each piece all of
+/// them: past it, they're read without (what the sheets say is in the elements' own styles by
+/// then, [`super::inline_css`]). A thousand cells and 40 KB of rules took ten seconds.
+const CSS_READ_MAX: usize = 8 << 20;
+
 pub(super) struct Ctx {
     /// The message's `<style>` blocks, given to each piece of text (for colours and hidden parts).
     pub(super) css: String,
+    /// How much of them the pieces have read so far ([`CSS_READ_MAX`]).
+    pub(super) css_read: std::cell::Cell<usize>,
     pub(super) cells: usize,
     /// Links drawn as buttons so far ([`MAX_BUTTONS`]).
     pub(super) buttons: usize,
@@ -22,8 +29,6 @@ pub(super) struct Ctx {
     pub(super) italic: bool,
     /// How words here line up, as the boxes around set it (`text-align`).
     pub(super) lines_up: Align,
-    /// A justified text block is kept as a box when reading.
-    pub(super) justified_blocks: bool,
     /// The typefaces of text here, as the boxes around write them (a cell's `font-family`).
     pub(super) face: Option<String>,
     /// The typefaces the text's marks are of, as they came ([`crate::html::typeface_mark`]).
@@ -53,7 +58,7 @@ impl Ctx {
     }
 
     /// The box around a table's cell `c`: its share of the table's room, less its own.
-    fn around_cell(&self, n: &Node, c: &Node, alone: bool, align: Align) -> Around {
+    fn around_cell(&self, n: &Node, c: &Node, alone: bool) -> Around {
         let table = match n.width() {
             Some(Width::Px(w)) => Some(self.around.room.map_or(w, |r| r.min(w))),
             Some(Width::Percent(p)) => self.around.room.map(|r| r.saturating_mul(u32::from(p)) / 100),
@@ -69,7 +74,7 @@ impl Ctx {
         Around {
             room: cell.map(|w| w.saturating_sub(less)),
             colour: c.background().or(n.background()),
-            align,
+            align: c.own_align().unwrap_or(self.around.align),
             boxes: c.boxes_align().unwrap_or_default(),
         }
     }
@@ -107,8 +112,7 @@ impl Ctx {
         let no_room = c.padding().map_or(n.cell_padding() == 0, |p| p == [0; 4]);
         let colours = [n.background(), tr.background(), c.background()];
         let same_colour = colours.iter().flatten().all(|b| Some(*b) == self.around.colour);
-        let table_justify = n.own_align().filter(|a| *a == Align::Justify);
-        let in_line = c.own_align().or(tr.own_align()).or(table_justify).is_none_or(|a| a == self.around.align);
+        let in_line = c.own_align().is_none_or(|a| a == self.around.align);
         let full = self.adds_nothing(None, n.width()) && (c.width().is_none() || self.adds_nothing(None, c.width()));
         (quiet && no_room && same_colour && in_line && full).then_some(c)
     }
@@ -156,7 +160,7 @@ fn colored_only<R>(ctx: &mut Ctx, n: &Node, f: impl FnOnce(&mut Ctx) -> R) -> R 
 
 /// Whether a cell holds its place in its row: one with something in it or behind it, a line
 /// along it, or one that says how wide or tall it is (a spacer). An empty cell that says none of
-/// these is left out; one that does was too, and what came after it in the row moved into its
+/// these is left out ([`super::row_spans::without_idle`]); one that does was too, and what came after it in the row moved into its
 /// place (a progress bar's first step stood at its column's edge, its line gone from before it;
 /// a signature's line between its logo and its details, discussion #275).
 fn held(c: &Cell) -> bool {
@@ -199,13 +203,17 @@ fn parted(n: &Node, pending: &str) -> bool {
 }
 
 pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
+    // More cells than are laid out: none of it is used ([`super::html_layout_within`]).
+    if ctx.cells > MAX_SHEET_CELLS {
+        return Vec::new();
+    }
     mailcraft_model::work::steps(kids.len());
     // Boxes side by side (`inline-block`, floated) straight in a cell or the body, with no box
     // around them: columns as they are in any box (issue #47: a newsletter's three
     // `inline-block` notes under its products stacked one under another).
     let boxes = kids.iter().filter(|k| matches!(k, Kid::El(n) if !n.hidden())).count();
     if boxes >= 2 && depth < MAX_DEPTH {
-        let around = Node { tag: "div".into(), attrs: Vec::new(), kids: kids.iter().map(copy).collect(), styles: Default::default() };
+        let around = Node { tag: "div".into(), attrs: Vec::new(), kids: kids.iter().map(copy).collect(), ..Default::default() };
         if around.columns().is_some() {
             return blocks(&[Kid::El(around)], ctx, depth);
         }
@@ -215,11 +223,14 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
     let flush = |pending: &mut String, out: &mut Vec<Block>, ctx: &Ctx| {
         if pending.chars().any(|c| !c.is_whitespace()) || pending.contains("<img") {
             // With the sizes the text was marked with as it was written ([`super::ready`]).
-            let rich = |html: &str| crate::html::html_to_rich_within(html, crate::HTML_MAX, false, &ctx.faces.borrow());
+            let rich = |html: &str| crate::html::piece_to_rich(html, &ctx.faces.borrow());
             let marked = crate::html::link_color::mark_links(pending);
+            let read = ctx.css_read.get().saturating_add(ctx.css.len());
+            ctx.css_read.set(read);
+            let css = if crate::css::past(read, CSS_READ_MAX) { "" } else { ctx.css.as_str() };
             let rich = match &ctx.color {
-                Some(c) => rich(&format!("{}<div style=\"color:{c}\">{marked}</div>", ctx.css)),
-                None => rich(&format!("{}{marked}", ctx.css)),
+                Some(c) => rich(&format!("{css}<div style=\"color:{c}\">{marked}</div>")),
+                None => rich(&format!("{css}{marked}")),
             };
             if !rich.is_empty() {
                 out.push(Block::Text(rich));
@@ -231,7 +242,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
         }
         pending.clear();
     };
-    for (i, k) in kids.iter().enumerate() {
+    for k in kids {
         match k {
             Kid::El(n) if n.hidden() => {}
             // A link around boxes (issue #225: an Apple Mail rich link card, a table with a
@@ -280,7 +291,6 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                 let left = n.rows_left();
                 let spans = |c: &Node, left: usize| super::row_spans::rows_spanned(c.attr("rowspan"), left);
                 let spanning = n.rows().iter().zip(&left).any(|((_, row), left)| row.iter().any(|c| spans(c, *left) > 1));
-                let table_justify = n.own_align().filter(|a| *a == Align::Justify);
                 let mut rows: Vec<Vec<Cell>> = colored(ctx, n, |ctx| {
                     n.rows()
                         .into_iter()
@@ -289,23 +299,16 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                             // A row's colour (`<tr bgcolor>`, a striped row's class) is its cells', as
                             // is where their content sits and how tall it is at least.
                             let row_bg = tr.background();
-                            let row_align = tr.own_align().or(table_justify);
                             let (row_valign, row_height) = (tr.valign(), tr.min_height());
                             let alone = row.len() == 1;
                             row.into_iter()
                                 .map(|c| {
                                     ctx.cells += 1;
-                                    let align = c.own_align().or(row_align).unwrap_or(match c.tag.as_str() {
-                                        "th" => Align::Center,
-                                        _ if ctx.around.align == Align::Justify => Align::Justify,
-                                        _ => Align::Left,
-                                    });
-                                    let around = ctx.around_cell(n, c, alone, align);
-                                    let mut content = if ctx.cells > MAX_CELLS {
-                                        Vec::new()
-                                    } else {
-                                        colored(ctx, c, |ctx| ctx.within(around, |ctx| blocks(&c.kids, ctx, depth + 1)))
-                                    };
+                                    if ctx.cells > MAX_SHEET_CELLS {
+                                        return Cell::default();
+                                    }
+                                    let around = ctx.around_cell(n, c, alone);
+                                    let mut content = colored(ctx, c, |ctx| ctx.within(around, |ctx| blocks(&c.kids, ctx, depth + 1)));
                                     // A heading cell's words: bold unless it says otherwise.
                                     if c.tag == "th" && c.style("font-weight").is_none_or(|w| w != "normal" && w != "400") {
                                         each_span(&mut content, &mut |s| s.bold = true);
@@ -315,7 +318,8 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                         blocks: content,
                                         background: c.background().or(row_bg),
                                         borders: c.cell_lines(tr, n),
-                                        align,
+                                        // Its own, its row's, and a heading cell's middle.
+                                        align: c.own_align().or(tr.own_align()).unwrap_or(if c.tag == "th" { Align::Center } else { Align::Left }),
                                         span: c.attr("colspan").and_then(|s| s.trim().parse::<u16>().ok()).unwrap_or(1).clamp(1, 50),
                                         rows: spans(c, *left),
                                         background_image: c.background_image(),
@@ -328,16 +332,17 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                         beside: [0, 0],
                                     }
                                 })
-                                .filter(|c| spanning || held(c))
                                 .collect::<Vec<Cell>>()
                         })
-                        .filter(|r| spanning || !r.is_empty())
                         .collect()
                 });
+                if !spanning {
+                    super::row_spans::without_idle(&mut rows, held);
+                }
                 if !rows.iter().flatten().any(held) {
                     continue;
                 }
-                // Laid out as cells are, and counted with them ([`MAX_CELLS`]).
+                // Laid out as cells are, and counted with them ([`MAX_SHEET_CELLS`]).
                 ctx.cells += super::row_spans::without_empty(&mut rows);
                 // The widths its `<col>`s give its columns: the first row's cells', where they set
                 // none (a width in one row is its column's). Google Sheets' (sent from Gmail) sets
@@ -469,7 +474,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                 .map(|(i, c)| {
                                     ctx.cells += 1;
                                     // Buttons side by side: each its box, its words still a link.
-                                    if c.button() && ctx.buttons < MAX_BUTTONS && ctx.cells <= MAX_CELLS {
+                                    if c.button() && ctx.buttons < MAX_BUTTONS && ctx.cells <= MAX_SHEET_CELLS {
                                         return Cell {
                                             width: c.width(),
                                             valign: c.valign().unwrap_or_default(),
@@ -484,7 +489,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                         colored(ctx, c, |ctx| ctx.within(Around::default(), |ctx| blocks(&c.kids, ctx, depth + 1)))
                                     };
                                     Cell {
-                                        blocks: if ctx.cells > MAX_CELLS { Vec::new() } else { content },
+                                        blocks: if ctx.cells > MAX_SHEET_CELLS { Vec::new() } else { content },
                                         width: c.width(),
                                         borders: c.lines(),
                                         background: c.background(),
@@ -560,7 +565,6 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                     && ctx.unwrapped < MAX_UNWRAPPED
                     && n.lines().iter().all(Option::is_none)
                     && ctx.adds_nothing(n.background(), n.width())
-                    && n.own_align().is_none_or(|a| (a == Align::Justify) == (ctx.around.align == Align::Justify))
                     && n.background_image().is_none()
                     && n.radius().is_none()
                     && n.padding().is_none_or(|p| p == [0; 4]) =>
@@ -602,7 +606,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                     out.push(Block::Table(Table {
                         rows: vec![vec![Cell {
                             blocks: inner,
-                            align: if around.align == Align::Justify { Align::Justify } else { n.align() },
+                            align: n.align(),
                             background: n.background(),
                             span: 1,
                             padding: n.padding(),
@@ -621,20 +625,10 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                 }
             }
             // A box that draws something around what it holds (a card, a note, a round dot behind
-            // a white check mark, issue #47), or gives its paragraph a justified alignment (#607).
-            Kid::El(n)
-                if depth < MAX_DEPTH
-                    && (n.draws_a_box(ctx.around.colour)
-                        || (ctx.justified_blocks
-                            && matches!(n.tag.as_str(), "p" | "div" | "section" | "article")
-                            && n.own_align().is_some_and(|a| a == Align::Justify || ctx.around.align == Align::Justify)))
-                    && (n.has_text(0) || n.has_picture(0)) =>
-            {
-                let after_paragraph = n.tag == "p" && pending.trim_end().ends_with("</p>");
+            // a white check mark, issue #47): one cell that carries it. Only a box of a set width
+            // kept its colour, and what was white on it couldn't be seen.
+            Kid::El(n) if depth < MAX_DEPTH && n.draws_a_box(ctx.around.colour) && (n.has_text(0) || n.has_picture(0)) => {
                 flush(&mut pending, &mut out, ctx);
-                if after_paragraph {
-                    out.push(Block::Text(vec![Vec::new()]));
-                }
                 ctx.cells += 1;
                 let room = n.padding().unwrap_or_default();
                 let beside = n.side_margins();
@@ -663,18 +657,6 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                 };
                 let fit = n.width().is_none() && n.style("display").is_some_and(|d| d == "inline-block");
                 out.push(Block::Table(Table { rows: vec![vec![cell]], width: n.width(), align: n.table_align(), fit, beside, ..Default::default() }));
-                if n.tag == "p"
-                    && kids
-                        .iter()
-                        .skip(i + 1)
-                        .find(|k| match k {
-                            Kid::Text(text) => !text.trim().is_empty(),
-                            Kid::El(el) => !el.hidden(),
-                        })
-                        .is_some_and(|k| matches!(k, Kid::El(el) if el.tag == "p"))
-                {
-                    out.push(Block::Text(vec![Vec::new()]));
-                }
             }
             // A wrapper around tables (`<div>`, `<center>`): its parts in turn.
             Kid::El(n) if depth < MAX_DEPTH && n.has_table(0) => {
@@ -782,24 +764,19 @@ fn seen_as_a_box(c: [u8; 3]) -> bool {
 /// column), or a box of colour has round corners (a button), or centres what it holds (a logo, a
 /// title): a layout worth keeping (otherwise the text flows, the width of the window, from its
 /// start).
-pub(super) fn has_columns(b: &[Block], justified_blocks: bool) -> bool {
+pub(super) fn has_columns(b: &[Block]) -> bool {
     b.iter().any(|b| match b {
         Block::Text(_) => false,
         Block::Table(t) => {
             matches!(t.width, Some(Width::Px(_)))
-                || t.rows.iter().flatten().any(|c| {
-                    (c.align == Align::Center || (justified_blocks && c.align == Align::Justify)) && !c.blocks.is_empty()
-                })
+                || t.rows.iter().flatten().any(|c| c.align == Align::Center && !c.blocks.is_empty())
                 || t.background_image.is_some()
                 || t.rows.iter().any(|r| r.len() > 1 && r.iter().any(|c| !c.blocks.is_empty()))
                 || (t.radius.is_some() && t.background.is_some())
                 // A box of colour (a notice's bar): flowing, its colour was behind its words alone.
                 || t.rows.iter().flatten().any(|c| c.background.or(t.background).is_some_and(seen_as_a_box) && !c.blocks.is_empty())
                 || t.rows.iter().flatten().any(|c| {
-                    c.background_image.is_some()
-                        || !c.overlays.is_empty()
-                        || (c.radius.is_some() && c.background.is_some())
-                        || has_columns(&c.blocks, justified_blocks)
+                    c.background_image.is_some() || !c.overlays.is_empty() || (c.radius.is_some() && c.background.is_some()) || has_columns(&c.blocks)
                 })
         }
     })

@@ -141,7 +141,8 @@ fn an_organisation_that_turned_smtp_off_has_graph_offered_once() {
 }
 
 /// Issue #403: an account moved to Microsoft Graph takes what's waiting in its Outbox along (mail
-/// SMTP refused), to be sent through Graph, rather than leaving it behind.
+/// SMTP refused), to be sent through Graph, rather than leaving it behind; and the copies of
+/// messages sent that aren't in Sent Items yet (issue #617).
 #[test]
 fn moving_to_graph_takes_the_outbox_along() {
     let mut s = Session::open(Some(temp("graph-outbox")), mailcraft_model::dates::Clock::new(NOW, 0));
@@ -151,9 +152,14 @@ fn moving_to_graph_takes_the_outbox_along() {
         mailcraft_store::OutboxItem { id: 7, from: "ann@studio.example".into(), recipients: vec!["bo@studio.example".into()], ..Default::default() };
     let raw = b"From: ann@studio.example\r\nTo: bo@studio.example\r\nSubject: Frames\r\n\r\nHi\r\n";
     s.store.as_ref().unwrap().outbox_add(&id, &item, raw).unwrap();
+    let copy = mailcraft_store::SentCopy { id: 8, folder: Some("Sent".into()), sent: NOW, tries: 2, ..Default::default() };
+    s.store.as_ref().unwrap().sent_copy_add(&id, &copy, raw).unwrap();
     s.refresh_outbox();
     let new = s.run("account.useGraph", &json!({"account": id})).unwrap()["account"].as_str().unwrap().to_string();
     assert!(s.account(&new).is_some_and(|a| a.config.graph.is_some()));
     assert_eq!(s.outbox.iter().map(|(a, i)| (a.as_str(), i.id)).collect::<Vec<_>>(), [(new.as_str(), 7)]);
     assert_eq!(s.store.as_ref().unwrap().outbox_raw(&new, 7).as_deref(), Some(&raw[..]));
+    let store = s.store.as_ref().unwrap();
+    assert_eq!(store.sent_copies(&new), [mailcraft_store::SentCopy { folder: None, ..copy }], "for Sent Items, by whatever name there");
+    assert_eq!(store.sent_copy_raw(&new, 8).as_deref(), Some(&raw[..]));
 }

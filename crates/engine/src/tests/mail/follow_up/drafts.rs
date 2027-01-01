@@ -47,7 +47,8 @@ fn a_drafts_follow_up_comes_back_with_it() {
     let Some(Job::SaveDraft { raw, .. }) = jobs.iter().find(|j| matches!(j, Job::SaveDraft { .. })) else { panic!("{jobs:?}") };
     let raw = raw.clone();
     let mid = mailcraft_mime::written_message_id(&raw);
-    let head = String::from_utf8_lossy(&raw).to_ascii_lowercase();
+    // (All a draft says of itself: that it isn't set to plain text, and has no signature.)
+    let head = String::from_utf8_lossy(&raw).to_ascii_lowercase().replace("x-mailcraft-draft: unset\r\n", "");
     assert!(!head.contains("follow") && !head.contains("x-mailcraft"), "nothing of it in the message: {head}");
     s.apply(Event::DraftSaved { account: id.clone(), message_id: mid.clone(), error: None });
     s.run("compose.close", &json!({})).unwrap();

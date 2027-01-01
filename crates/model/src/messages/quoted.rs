@@ -71,6 +71,7 @@ const NAMES: &[(Field, &[&str])] = &[
             "Elküldve",
             "Gönderildi",
             "Odoslané",
+            "Odesláno",
             "Poslano",
             "Trimis",
             "送信日時",
@@ -147,6 +148,7 @@ const NAMES: &[(Field, &[&str])] = &[
             "Tárgy",
             "Konu",
             "Predmet",
+            "Předmět",
             "Subiect",
             "Assunto",
             "件名",
@@ -179,6 +181,7 @@ const WROTE: &[&str] = &[
     "Pe {date}, {name} a scris:",
     "{date}, {name} пишет:",
     "Dňa {date} {name} píše:",
+    "Dne {date} {name} napsal(a):",
     "{date} tarihinde {name} şunu yazdı:",
     "{name} 于 {date} 写道：",
     "{name} 於 {date} 寫道：",
@@ -285,6 +288,11 @@ mod tests {
             [Some(Field::From), Some(Field::Sent), Some(Field::To), Some(Field::Cc), Some(Field::Subject)],
             "Croatian"
         );
+        assert_eq!(
+            ["Od: x", "Odesláno: x", "Komu: x", "Kopie: x", "Předmět: x"].map(|l| label(l).map(|(f, _)| f)),
+            [Some(Field::From), Some(Field::Sent), Some(Field::To), Some(Field::Cc), Some(Field::Subject)],
+            "Czech"
+        );
         assert_eq!(label("件名：Mix"), Some((Field::Subject, "件名：".len())), "a full-width colon");
         assert_eq!(label("CC: a@x"), Some((Field::Cc, 3)));
         assert_eq!(label("\u{200f}מאת: זואי"), Some((Field::From, "\u{200f}מאת:".len())), "after a direction mark");
@@ -300,6 +308,7 @@ mod tests {
         {
             assert!(says_wrote(line), "{line}");
         }
+        assert!(says_wrote("Dne st 14.10.2026 12:00 Zoe Park napsal(a):"), "Czech");
         for line in ["", "Am Montag schrieb ich Zoe.", "Am schrieb :", "Den er god:", "Am 14. schrieb :"] {
             assert!(!says_wrote(line), "{line}");
         }

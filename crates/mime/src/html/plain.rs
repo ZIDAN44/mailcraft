@@ -26,6 +26,36 @@ pub(crate) fn plain_body(m: &Message<'_>) -> Option<String> {
     out
 }
 
+/// The text of a message saved in plain text, to go on writing it: each space and empty line in
+/// it, which the reading pane tidies ([`super::tidy_text`]). `None` for a message with HTML (but
+/// what a server made of its text, [`crate::layout::made_of_text`]), or no text.
+pub fn draft_text(raw: &[u8]) -> Option<String> {
+    let m = mail_parser::MessageParser::default().parse(raw)?;
+    if m.text_body().any(|p| crate::is_html(&p)) {
+        return None;
+    }
+    let mut text = plain_body(&m)?.replace("\r\n", "\n");
+    if m.html_body().any(|p| crate::is_html(&p)) && !crate::layout::made_of_text(&html_whole(&m)?, &text) {
+        return None;
+    }
+    // The end of its last line, which every program writes (or a server adds).
+    if text.ends_with('\n') {
+        text.pop();
+    }
+    Some(text)
+}
+
+/// The version of MailCraft that wrote a message (the first two of its numbers); `None` for
+/// another program's.
+pub fn written_by(raw: &[u8]) -> Option<(u32, u32)> {
+    version(&mail_parser::MessageParser::default().parse_headers(raw)?)
+}
+
+fn version(m: &Message<'_>) -> Option<(u32, u32)> {
+    let mut numbers = crate::header_raw(m.root(), "X-Mailer")?.trim().strip_prefix("MailCraft ")?.split('.');
+    Some((numbers.next()?.parse().ok()?, numbers.next()?.parse().ok()?))
+}
+
 /// The HTML a message shows: its HTML body, and with it the text parts that come before or
 /// after (a mailing list's footer under an HTML message, a note over one), each as a paragraph
 /// of its own. They were left out: the first part alone was shown.

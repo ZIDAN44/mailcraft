@@ -294,6 +294,9 @@ pub struct Prefs {
     /// Every other message in the list on a light shade, as a table's rows, so a row is
     /// followed across the list.
     pub striped_list: bool,
+    /// The message list's rows have a line between them that's seen at a glance (Discussion 618);
+    /// off, only a hint of one.
+    pub message_lines: bool,
     /// The single-line list's columns (issue #345): those hidden, and the widths dragged.
     #[serde(skip_serializing_if = "is_default_columns")]
     pub list_columns: ListColumns,
@@ -436,6 +439,10 @@ pub struct Prefs {
     pub all_inboxes: bool,
     /// Favorites has All Sent, with several accounts (issue #408).
     pub all_sent: bool,
+    /// Favorites has All Deleted Items and All Junk Email, with several accounts, for whoever
+    /// turns them on (issue #606).
+    pub all_deleted: bool,
+    pub all_junk: bool,
     /// Meeting invitations go into the calendar as tentative when they arrive, before they're
     /// answered, as Outlook shows them (issue #20).
     pub tentative_invites: bool,
@@ -684,6 +691,7 @@ impl Default for Prefs {
             category_names: false,
             category_tint: false,
             striped_list: false,
+            message_lines: false,
             list_columns: ListColumns::default(),
             toolbars: BTreeMap::new(),
             classic_ribbon: false,
@@ -733,6 +741,8 @@ impl Default for Prefs {
             show_favorites: true,
             all_inboxes: true,
             all_sent: true,
+            all_deleted: false,
+            all_junk: false,
             tentative_invites: true,
             record_answers: true,
             agents: false,

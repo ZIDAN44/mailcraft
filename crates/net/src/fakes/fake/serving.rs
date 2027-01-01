@@ -40,6 +40,9 @@ pub(crate) fn serve_tcp_on(listener: std::net::TcpListener, st: &Arc<Mutex<State
                                 return;
                             }
                             let _ = fake.write(&buf[..n]);
+                            if fake.gone {
+                                return;
+                            }
                         }
                     }
                 }

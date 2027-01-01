@@ -386,7 +386,7 @@ fn width(w: layout::Width) -> print::Width {
 
 fn align(a: layout::Align) -> print::Align {
     match a {
-        layout::Align::Left | layout::Align::Justify => print::Align::Left,
+        layout::Align::Left => print::Align::Left,
         layout::Align::Center => print::Align::Center,
         layout::Align::Right => print::Align::Right,
     }

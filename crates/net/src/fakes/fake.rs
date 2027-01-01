@@ -93,6 +93,8 @@ pub struct State {
     /// Any other command with this text in it is refused (`NO`): a delete in a folder the user
     /// may read but not change, say.
     pub refuse_on: Option<&'static str>,
+    /// A command containing this ends its connection, unmade and unanswered: this many of them.
+    pub hang_up_on: Option<(&'static str, usize)>,
     /// Any other command with this text in it is answered `OK` and not done: a delete in a folder
     /// the user may add to but not delete from, which a server may let go by (RFC 4314 §4).
     pub ignore_on: Option<&'static str>,
@@ -134,6 +136,7 @@ impl State {
             stamp_appends: None,
             refuse_appends: None,
             refuse_on: None,
+            hang_up_on: None,
             ignore_on: None,
             one_per_message_id: false,
             bodies_of_others: false,
@@ -241,6 +244,8 @@ pub struct Fake {
     notifying: Option<std::collections::HashMap<String, u32>>,
     /// The next command on this connection is dropped unanswered (see [`LetGo`]).
     hang_up_next: bool,
+    /// This connection is dropped now (see `State::hang_up_on`).
+    gone: bool,
     /// When the last command was answered, or the connection made (see `State::quiet`).
     answered: std::time::Instant,
 }
@@ -262,6 +267,7 @@ impl Fake {
             idling: None,
             notifying: None,
             hang_up_next: false,
+            gone: false,
             answered: std::time::Instant::now(),
         };
         f.say("* OK fake ready");
@@ -369,6 +375,14 @@ impl Fake {
         self.held(line);
         let st = self.st.clone();
         let mut st = st.lock().unwrap();
+        if let Some((text, times)) = st.hang_up_on.as_mut()
+            && *times > 0
+            && rest.contains(*text)
+        {
+            *times -= 1;
+            self.gone = true;
+            return;
+        }
         st.log.push(rest.to_string());
         st.quiet.push((rest.to_string(), quiet));
         let upper = rest.to_ascii_uppercase();
@@ -526,3 +540,10 @@ mod structure;
 pub use holding::{Hold, Holding, LetGo};
 #[cfg(test)]
 mod tests;
+
+/// Nothing here waits on a socket.
+impl crate::stream::Timeouts for Fake {
+    fn set_read_timeout(&mut self, _: Option<std::time::Duration>) -> std::io::Result<()> {
+        Ok(())
+    }
+}

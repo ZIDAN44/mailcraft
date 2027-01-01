@@ -5,27 +5,33 @@
 //! `mailcraft-cli mcp` finds it before each tool call. Turned off, or as MailCraft closes, it stops
 //! listening and the file goes.
 //!
-//! Each request is handed to the window ([`MailApp::agent_request`]): reading answers at once; a
-//! command waits for the user's Allow or Deny, its reply sent once they answered; a picture of
-//! the window is taken over the next frames. MailCraft's own switch decides, not the ArtCraft
-//! Launcher's list of Craft apps (MailCraft isn't one of them).
+//! Each request is handed to the window ([`MailApp::agent_request`]): mail is read on a thread of
+//! its own, the rest of what reads answers at once; a command waits for the user's Allow or Deny,
+//! its reply sent once they answered; a picture of the window is taken over the next frames.
+//! MailCraft's own switch decides, not the ArtCraft Launcher's list of Craft apps (MailCraft isn't
+//! one of them).
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc::{Receiver, channel};
-use std::sync::{Arc, OnceLock};
+use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use craft_control::agents::{
     CONNECTION_FILE, Connection, PROBE_TIMEOUT, TOKEN_FILE, probe, read_connection, remove_connection, remove_stale_connection, write_connection,
 };
-use craft_control::server::{Hub, Protocol, Stop, Summary, Waits};
+use craft_control::server::{Protocol, Summary, Waits};
 use craft_control::{ControlRequest, Effect};
 use mailcraft_engine::agents::record;
-use mailcraft_ui_egui::{AgentAnswer, MailApp};
+use mailcraft_ui_egui::{AgentAnswer, AgentBegins, MailApp};
 use serde_json::{Value, json};
 
 use super::state_writer::StateWriter;
+use serving::{Client, Serving};
+
+mod serving;
+#[cfg(test)]
+mod told;
 
 /// Longest request line taken (a command's params).
 const MAX_LINE: usize = 4 << 20;
@@ -33,6 +39,26 @@ const MAX_LINE: usize = 4 << 20;
 const SHOTS_MAX: usize = 4;
 /// How long a command waits for the user's answer: then it's refused, nothing run.
 const ASK_WAIT: Duration = Duration::from_secs(600);
+/// How long the channel waits for an answer before it says that it's still running, whatever is
+/// asked: the agent's side asks after it from then on, and the channel, reading the connection
+/// again, sees it end or take it back. (Waited for with the connection unread, the user was asked
+/// for ten minutes for an agent that had gone, and a picture couldn't be taken back.) Less than
+/// the agent's side reads for at the most ([`craft_control::client::READ_TIMEOUT`]), past which
+/// it's told that MailCraft stopped answering.
+const HELD: Duration = Duration::from_secs(1);
+
+/// What tells of the last answers given out as MailCraft closed ([`last_answers_out`]).
+static LAST_OUT: Mutex<Option<Receiver<()>>> = Mutex::new(None);
+
+/// Wait for the agents still connected as MailCraft closed to have their last answers: called
+/// once the window is gone, before the program ends. A second at the most, and nothing when no
+/// one waited for one.
+pub(crate) fn last_answers_out() {
+    let out = LAST_OUT.lock().unwrap_or_else(PoisonError::into_inner).take();
+    if let Some(out) = out {
+        let _ = out.recv_timeout(serving::LAST_ANSWERS);
+    }
+}
 
 /// The data folder the token file goes in, for `craft-control`'s [`craft_control::auth::App`].
 static DATA: OnceLock<PathBuf> = OnceLock::new();
@@ -64,7 +90,7 @@ impl Protocol for Mail {
         let command = params.get("command").and_then(Value::as_str).unwrap_or_default();
         let what = if method == "engine.execute" { format!("`{method}` ({command})") } else { format!("`{method}`") };
         let effect = if method == "engine.execute" { Effect::Changes } else { Effect::ReadsOnly };
-        Summary { what, effect, command: None, steps: None, long: method == "engine.execute" }
+        Summary { what, effect, command: None, steps: None, long: true }
     }
     fn document(&self) -> &'static str {
         "mailbox"
@@ -85,18 +111,28 @@ impl Protocol for Mail {
 
 /// The channel while it listens.
 struct Listening {
-    stop: Stop,
-    requests: Receiver<ControlRequest>,
+    serving: Serving,
+    /// The agents connected now.
+    clients: Vec<Client>,
     token_file: PathBuf,
     token: String,
+}
+
+/// A request waiting for the user, a server, or mail being read.
+struct Waiting {
+    /// The window's ticket for it.
+    ticket: u64,
+    request: ControlRequest,
+    since: Instant,
+    /// The connection it came on ([`Client::id`]).
+    client: u64,
 }
 
 /// The control channel, and the requests waiting for the user or for a picture.
 pub(crate) struct Channel {
     dir: Option<PathBuf>,
     listening: Option<Listening>,
-    /// Commands waiting for the user's answer, by the window's ticket, and since when.
-    asking: Vec<(u64, ControlRequest, Instant)>,
+    asking: Vec<Waiting>,
     /// Pictures of the window asked for and not taken yet.
     shots: Arc<AtomicUsize>,
     /// It couldn't listen: not tried again until the setting changes.
@@ -149,7 +185,8 @@ impl Channel {
 
     /// MailCraft closes: nothing listens any more, and what agents did last is written.
     pub(crate) fn close(&mut self, app: &mut MailApp) {
-        self.stop();
+        let out = self.stop(app, "MailCraft closed");
+        *LAST_OUT.lock().unwrap_or_else(PoisonError::into_inner) = out;
         self.keep_record(app);
         if let Some(w) = &mut self.record {
             w.close();
@@ -166,18 +203,13 @@ impl Channel {
         let wanted = app.session.prefs.agents;
         match (&self.listening, wanted) {
             (None, true) if !self.failed => self.start(ctx),
-            (Some(_), false) => {
-                self.stop();
-                app.agents_refuse_all(mailcraft_ui_egui::AGENTS_OFF);
-            }
+            (Some(_), false) => drop(self.stop(app, mailcraft_ui_egui::AGENTS_OFF)),
             (None, false) => self.failed = false,
             _ => {}
         }
         self.answer_decided(app);
-        self.withdraw_stale(app);
-        let Some(l) = &self.listening else { return };
-        let requests: Vec<ControlRequest> = l.requests.try_iter().take(64).collect();
-        for req in requests {
+        self.withdraw_stale(app, Instant::now());
+        for (client, req) in self.asked(app) {
             // One the agent cancelled on its way here isn't run (the channel answered it).
             if req.ticket.is_cancelled() {
                 continue;
@@ -200,40 +232,72 @@ impl Channel {
                 }
                 continue;
             }
-            match app.agent_request(&req.method, &req.params) {
+            // Once its command runs, a cancel says so rather than that nothing did.
+            let ticket = Arc::clone(&req.ticket);
+            match app.agent_request_until(&req.method, &req.params, AgentBegins::new(move || ticket.take())) {
                 AgentAnswer::Now(r) => reply(&req, r),
                 // Asked about (the window brings itself forward and says so, `agents_asking_window`),
-                // or a server's answer awaited: answered once decided.
-                AgentAnswer::Asking(ticket) => self.asking.push((ticket, req, Instant::now())),
+                // a server's answer awaited, or mail being read: answered once there's one.
+                AgentAnswer::Asking(ticket) => self.asking.push(Waiting { ticket, request: req, since: Instant::now(), client }),
             }
         }
+        app.agents_reads_begin(ctx);
         if !self.asking.is_empty() {
             ctx.request_repaint_after(std::time::Duration::from_millis(200));
         }
         keep_painting(&self.shots, ctx);
     }
 
+    /// What the agents connected ask now, each with its connection. What one that's gone still
+    /// waited for is taken back: no one is there to be told of it, and a question left on the
+    /// screen ran its command when it was allowed later. (What it asked just before is, too.)
+    fn asked(&mut self, app: &mut MailApp) -> Vec<(u64, ControlRequest)> {
+        let Some(l) = &mut self.listening else { return Vec::new() };
+        l.clients.extend(l.serving.clients.try_iter());
+        let mut asked = Vec::new();
+        l.clients.retain(|c| {
+            let before = asked.len();
+            loop {
+                match c.requests.try_recv() {
+                    Ok(req) => asked.push((c.id, req)),
+                    Err(TryRecvError::Empty) => return true,
+                    Err(TryRecvError::Disconnected) => {
+                        asked.truncate(before);
+                        self.asking.retain(|w| {
+                            if w.client == c.id {
+                                app.agent_withdraw(w.ticket);
+                            }
+                            w.client != c.id
+                        });
+                        return false;
+                    }
+                }
+            }
+        });
+        asked
+    }
+
     fn answer_decided(&mut self, app: &mut MailApp) {
         for (ticket, answer) in app.agent_decisions() {
-            if let Some(i) = self.asking.iter().position(|(t, ..)| *t == ticket) {
-                let (_, req, _) = self.asking.remove(i);
-                reply(&req, answer);
+            if let Some(i) = self.asking.iter().position(|w| w.ticket == ticket) {
+                reply(&self.asking.remove(i).request, answer);
             }
         }
     }
 
     /// The commands asked about that may no longer run are taken back from the window: those
-    /// the agent cancelled (`control.cancel`), and those unanswered for [`ASK_WAIT`].
-    fn withdraw_stale(&mut self, app: &mut MailApp) {
+    /// the agent cancelled (`control.cancel`), and those unanswered for [`ASK_WAIT`]. One the
+    /// user allowed ran, and is told what its server answers, however long after that is.
+    fn withdraw_stale(&mut self, app: &mut MailApp, now: Instant) {
         let mut kept = Vec::with_capacity(self.asking.len());
-        for (ticket, req, since) in self.asking.drain(..) {
-            if req.ticket.is_cancelled() {
-                app.agent_withdraw(ticket);
-            } else if since.elapsed() >= ASK_WAIT {
-                app.agent_withdraw(ticket);
-                reply(&req, Err("the user didn't answer within ten minutes: nothing ran".into()));
+        for w in self.asking.drain(..) {
+            if w.request.ticket.is_cancelled() {
+                app.agent_withdraw(w.ticket);
+            } else if now.duration_since(w.since) >= ASK_WAIT && !app.agent_ran(w.ticket) {
+                app.agent_withdraw(w.ticket);
+                reply(&w.request, Err("the user didn't answer within ten minutes: nothing ran".into()));
             } else {
-                kept.push((ticket, req, since));
+                kept.push(w);
             }
         }
         self.asking = kept;
@@ -246,7 +310,7 @@ impl Channel {
         };
         match listen(&dir, ctx) {
             Ok(l) => {
-                log::info!("AI agents: listening on 127.0.0.1:{}", l.stop.port());
+                log::info!("AI agents: listening on 127.0.0.1:{}", l.serving.port());
                 self.listening = Some(l);
             }
             Err(e) => {
@@ -256,20 +320,30 @@ impl Channel {
         }
     }
 
-    /// Stop listening: the connection file and the token go, and every request still waiting is
-    /// refused.
-    pub(crate) fn stop(&mut self) {
-        let Some(l) = self.listening.take() else { return };
-        // Answered first: stopping ends the connections they'd be answered on (once the port is
-        // closed, which gives the answers time to go out).
-        for (_, req, _) in self.asking.drain(..) {
-            reply(&req, Err(mailcraft_ui_egui::AGENTS_OFF.into()));
+    /// Stop listening: the connection file and the token go, and everything still waiting is
+    /// refused, saying `why`, or told that it ran when it did. An agent asks after its answer a few
+    /// times a second, so the connections end once it had it, or a moment later, on a thread of
+    /// their own: what's returned tells when.
+    fn stop(&mut self, app: &mut MailApp, why: &str) -> Option<Receiver<()>> {
+        // What was asked and not looked at yet, too.
+        let unseen = self.asked(app);
+        let waits: Vec<u64> = unseen.iter().map(|(client, _)| *client).chain(self.asking.iter().map(|w| w.client)).collect();
+        for (_, req) in &unseen {
+            reply(req, Err(why.into()));
         }
+        // A reading under way ends, and lets go of the mail it reads: what a data file is
+        // compacted by as MailCraft closes waits for that.
+        app.agents_refuse_all(why);
+        self.answer_decided(app);
+        for w in self.asking.drain(..) {
+            reply(&w.request, Err(why.into()));
+        }
+        let l = self.listening.take()?;
         if let Some(dir) = &self.dir {
             remove_connection(dir, std::process::id());
         }
         craft_control::auth::remove_token_file(&l.token_file, &l.token);
-        l.stop.stop();
+        Some(l.serving.stop(waits))
     }
 }
 
@@ -290,20 +364,16 @@ fn listen(dir: &Path, ctx: &egui::Context) -> Result<Listening, String> {
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     let token_file = dir.join(TOKEN_FILE);
     app().write_token_file(&token_file, &token).map_err(|e| e.to_string())?;
-    let wake = ctx.clone();
-    // Patient: a command waits for the user's answer, which comes within [`ASK_WAIT`] (refused
-    // then), so the channel waits a little longer than that rather than its usual hour.
-    let waits = Waits { long: ASK_WAIT + Duration::from_secs(60), ..Waits::default() };
-    let hub = Arc::new(Hub::new(Mail, move || mailcraft_ui_egui::wake(&wake), MAX_LINE).with_waits(waits));
-    let (tx, requests) = channel();
-    let stop = hub.listen_stoppable(listener, token.clone(), tx, true).map_err(|e| e.to_string())?;
+    let ctx = ctx.clone();
+    let waits = Waits { short: HELD, long: HELD, ..Waits::default() };
+    let serving = Serving::start(listener, token.clone(), waits, move || mailcraft_ui_egui::wake(&ctx)).map_err(|e| e.to_string())?;
     let version = format!("MailCraft {}", env!("CARGO_PKG_VERSION"));
     if let Err(e) = write_connection(dir, &Connection::new(port, token_file.clone(), version)) {
-        stop.stop();
+        drop(serving.stop(Vec::new()));
         craft_control::auth::remove_token_file(&token_file, &token);
         return Err(e.to_string());
     }
-    Ok(Listening { stop, requests, token_file, token })
+    Ok(Listening { serving, clients: Vec::new(), token_file, token })
 }
 
 fn reply(req: &ControlRequest, r: Result<Value, String>) {
@@ -419,13 +489,16 @@ mod tests {
         c.start(&ctx);
         assert!(c.listening.is_some() && !c.failed);
         assert_eq!(left(&dir), ["agent-connection.json", "agent-control.pid", "agent-control.token"]);
-        c.stop();
+        let clock = mailcraft_engine::model::dates::Clock { now: 1_800_000_000, ..Default::default() };
+        let none = Box::new(mailcraft_ui_egui::NullBackend);
+        let mut app = MailApp::new(mailcraft_engine::Session::open(None, clock), none, Box::new(mailcraft_ui_egui::NullServices(1_800_000_000)));
+        c.close(&mut app);
         assert_eq!(left(&dir), Vec::<String>::new());
         // Crashed while listening: the connection file names a port no one listens on any more.
         c.start(&ctx);
         if let Some(l) = c.listening.take() {
-            let port = l.stop.port();
-            l.stop.stop();
+            let port = l.serving.port();
+            drop(l.serving.stop(Vec::new()));
             // On Linux a program another test starts holds a copy of the closed listener until it
             // runs, and the port answers meanwhile.
             let end = Instant::now() + Duration::from_secs(10);
@@ -451,6 +524,72 @@ mod tests {
         assert_eq!(std::fs::read_to_string(dir.join(TOKEN_FILE)).unwrap(), "theirs");
         assert_eq!(read_connection(&dir).unwrap().map(|c| c.port), Some(port));
         drop(theirs);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A question answered after five minutes is one the agent still waits on: it's told the
+    /// command is running before its side stops reading.
+    #[test]
+    fn a_reply_is_held_for_less_than_the_agents_side_reads() {
+        assert!(HELD + Duration::from_secs(30) < craft_control::client::READ_TIMEOUT);
+    }
+
+    /// An agent that's gone while the user is asked about its command (closed, or its program
+    /// ended): the question goes with it, and that of another agent stays. Found in the review of
+    /// #255: it stayed for ten minutes, and allowed, its command ran for no one.
+    #[test]
+    fn a_question_goes_with_the_agent_that_asked() {
+        use mailcraft_ui_egui::{NullBackend, NullServices};
+        let dir = std::env::temp_dir().join(format!("mailcraft-agents-gone-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let clock = mailcraft_engine::model::dates::Clock { now: 1_800_000_000, ..Default::default() };
+        let mut app = MailApp::new(mailcraft_engine::Session::open(None, clock), Box::new(NullBackend), Box::new(NullServices(1_800_000_000)));
+        (app.session.prefs.agents, app.session.prefs.agents_run) = (true, true);
+        let ctx = egui::Context::default();
+        let mut c = Channel::new(Some(dir.clone()));
+        c.follow(&mut app, &ctx);
+        let (port, token) = c.listening.as_ref().map(|l| (l.serving.port(), l.token.clone())).unwrap();
+        // Each asks, and is told at once that it's still running. (A socket never cloned: on
+        // Windows a program another test starts would have the copy, and keep it open.)
+        let say = |agent: &mut std::net::TcpStream, method: &str, params: Value, token: &str| {
+            use std::io::{BufRead, Write};
+            let line = json!({"id": 1, "method": method, "params": params, "token": token});
+            agent.write_all(format!("{line}\n").as_bytes()).unwrap();
+            let mut said = String::new();
+            std::io::BufReader::new(agent).read_line(&mut said).unwrap();
+            serde_json::from_str::<Value>(&said).unwrap()
+        };
+        let asks = |name: &'static str| {
+            let (mut agent, token) = (std::net::TcpStream::connect(("127.0.0.1", port)).unwrap(), token.clone());
+            std::thread::spawn(move || {
+                let params = json!({"command": "task.create", "params": {"title": name}, "agent": name});
+                let said = say(&mut agent, "engine.execute", params, &token);
+                (agent, said)
+            })
+        };
+        let mut until = |c: &mut Channel, what: &str, done: &dyn Fn(&Channel) -> bool| {
+            let end = Instant::now() + Duration::from_secs(30);
+            while !done(c) {
+                assert!(Instant::now() < end, "{what}");
+                c.follow(&mut app, &ctx);
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            assert_eq!(app.agents_waiting(), !c.asking.is_empty(), "{what}: the window asks what's waited for");
+        };
+        let (one, other) = (asks("one"), asks("other"));
+        until(&mut c, "both ask", &|c| c.asking.len() == 2 && one.is_finished() && other.is_finished());
+        let ((one, said), (mut other, _)) = (one.join().unwrap(), other.join().unwrap());
+        assert_eq!(said["running"], true, "{said}");
+        drop(one);
+        until(&mut c, "its question goes", &|c| c.asking.len() == 1);
+        assert_eq!(c.asking[0].request.params["agent"], "other");
+        // One that takes its question back, as before.
+        let cancelled = std::thread::spawn(move || (say(&mut other, "control.cancel", json!({}), &token), other).0);
+        until(&mut c, "taken back", &|c| c.asking.is_empty() && cancelled.is_finished());
+        assert_eq!(cancelled.join().unwrap()["ok"], true);
+        assert!(app.session.tasks("").is_empty(), "nothing ran");
+        c.close(&mut app);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

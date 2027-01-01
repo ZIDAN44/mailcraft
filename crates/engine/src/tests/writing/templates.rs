@@ -156,3 +156,25 @@ fn an_organisations_templates_are_given_and_kept_as_given() {
     s.set_organisation(crate::policy::Organisation::default());
     assert_eq!(titles(&mut s), ["Mine"]);
 }
+
+/// Found in review: a template is read as it was written: its list came back as text, and its
+/// indents, sides and spaces were gone.
+#[test]
+fn a_templates_lists_and_indents_are_put_into_a_message() {
+    use mailcraft_mime::rich::{Align, List, Para, Styles};
+    let mut s = sample_session("template-lists");
+    let text = "To do:\none  two\nthree\nin\nright";
+    let mut styles = Styles::plain(text);
+    styles.paras[1].list = List::Bullet;
+    styles.paras[2].list = List::Number;
+    styles.paras[3].indent = 2;
+    styles.paras[4].align = Align::Right;
+    let html = mailcraft_mime::rich::to_html(text, &styles);
+    s.run("templates.save", &json!({"title": "To do", "text": text, "html": html})).unwrap();
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.insertTemplate", &json!({"title": "To do", "at": 0})).unwrap();
+    let c = s.compose.as_ref().unwrap();
+    assert!(c.body.starts_with(text), "{:?}", c.body);
+    let paras: Vec<Para> = c.styles.paras[..5].to_vec();
+    assert_eq!(paras, styles.paras);
+}

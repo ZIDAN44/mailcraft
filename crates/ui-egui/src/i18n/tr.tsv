@@ -1999,6 +1999,7 @@ count	occurrences	kez
 	Nothing here matches the search.	Burada aramayla eşleşen bir şey yok.
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	Ekler ve bağlantılar bu bilgisayardaki postadan gelir: bu iletilerin {n} tanesi indirilmedi.
 	Only the newest of the mail with them is shown.	Bu kişiyle yalnızca en yeni posta gösteriliyor.
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	{folders} içindeki posta şu anda okunamadı. Bunu birazdan yeniden açın.
 	In their signature	İmzasında
 	Add to their contact…	Kişi kaydına ekle…
 	Open the newest	En yenisini aç
@@ -2072,7 +2073,6 @@ count	occurrences	kez
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	Penceredeki her şey, daha büyük ya da daha küçük. Ctrl ile + veya − de değiştirir, Ctrl+0 geri alır.
 	Text size: {percent}%	Metin boyutu: %{percent}
 	{percent}%	%{percent}
-	A table, as it will be sent. Backspace after it takes it out.	Gönderileceği haliyle bir tablo. Hemen ardından Geri tuşu onu kaldırır.
 	Attach messages	İletileri ekle
 	Attach 1 message	1 iletiyi ekle
 	Attach {n} messages	{n} iletiyi ekle
@@ -3191,3 +3191,21 @@ count	occurrences	kez
 	1 overdue	1 gecikmiş
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	İçe aktarılan kural: {n} (1 tanesi kapalı, çünkü hesabı bu bilgisayarda değil)
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	İçe aktarılan kategoriler: {n} yeni, {changed} değişen, 1 dışarıda bırakılan (anahtar sözcüğü burada başka bir kategoriye ait)
+	Unread in the folders inside it: {n}	İçindeki klasörlerde okunmamış: {n}
+	All Deleted Items	Tüm Silinmiş Öğeler
+	All Junk Email	Tüm Gereksiz E-postalar
+	Show All Deleted Items in Favorites	Tüm Silinmiş Öğeler'i Sık Kullanılanlarda göster
+	Show All Junk Email in Favorites	Tüm Gereksiz E-postalar'ı Sık Kullanılanlarda göster
+	Show lines between messages	İletiler arasında çizgi göster
+	Table	Tablo
+	Insert table	Tablo ekle
+	Table of {columns} × {rows}	{columns} × {rows} tablo
+	Row {row}, column {column}	{row}. satır, {column}. sütun
+	Insert row above	Üste satır ekle
+	Insert row below	Alta satır ekle
+	Insert column to the left	Sola sütun ekle
+	Insert column to the right	Sağa sütun ekle
+	Delete row	Satırı sil
+	Delete column	Sütunu sil
+	Delete table	Tabloyu sil
+	The table can't be made any bigger	Tablo daha fazla büyütülemez

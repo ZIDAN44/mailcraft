@@ -358,3 +358,98 @@ fn down_steps_during_an_import() {
     drop(s);
     drop(store);
 }
+
+/// All of Projects from someone, whose address is returned, and room for little of it in the cache.
+fn all_from_ines(s: &mut Session, store: &Store) -> &'static str {
+    let who = "ines@studio.example";
+    let mut st = store.load_folder("sample", "Projects").unwrap();
+    for m in &mut st.messages {
+        let mut of = (**m).clone();
+        of.from.email = who.into();
+        *m = of.into();
+    }
+    store.save_folder("sample", "Projects", &st).unwrap();
+    s.cache.clear();
+    s.cache_order.clear();
+    s.set_cache_limit(100);
+    who
+}
+
+/// Everything with someone, on the window's thread, over a folder whose read marks are still
+/// being written: it isn't waited for (the window stood still for as long as they took, ten
+/// seconds at most), but left out and named, and there the next time.
+#[test]
+fn everything_with_someone_never_waits_for_a_folders_marks() {
+    let store = Store::memory();
+    let mut s = big_projects(&store, 300);
+    let who = all_from_ines(&mut s, &store);
+    let whole = s.person_activity(who).message_count();
+    s.run("folder.open", &json!({"account": "sample", "folder": "Projects"})).unwrap();
+    let first = s.row_keys()[0].to_id();
+    s.run("list.open", &json!({"key": first})).unwrap();
+    assert!(store.flush_marks());
+    // Paused by a thread of its own until this one has its answer: one that waits for the marks
+    // never sees them written before `FLUSH_WAIT` is over.
+    let (held, release) = (std::sync::mpsc::channel(), std::sync::mpsc::channel::<()>());
+    let holder = {
+        let store = store.clone();
+        let (held, release) = (held.0, release.1);
+        std::thread::spawn(move || {
+            let _paused = store.pause_marks();
+            held.send(()).unwrap();
+            let _ = release.recv_timeout(std::time::Duration::from_secs(60));
+        })
+    };
+    held.1.recv().unwrap();
+    s.run("list.next", &json!({})).unwrap();
+    s.run("folder.open", &json!({"account": "sample", "folder": "Archive"})).unwrap();
+    assert!(store.marks_waiting_for("sample", Some("Projects")));
+    let there = s.person_activity(who);
+    assert!(store.marks_waiting_for("sample", Some("Projects")), "answered with the marks still waiting");
+    assert!(there.message_count() < whole, "{} of {whole}", there.message_count());
+    assert_eq!(there.unread, [("sample".to_string(), "Projects".to_string())]);
+    let v = s.run("person.activity", &json!({"email": who})).unwrap();
+    assert_eq!(v["notSearched"], json!([{"account": "sample", "folder": "Projects"}]));
+    release.0.send(()).unwrap();
+    holder.join().unwrap();
+    assert!(store.flush_marks());
+    assert_eq!(s.person_activity(who).message_count(), whole);
+    assert_eq!(s.run("person.activity", &json!({"email": who})).unwrap()["notSearched"], json!([]));
+}
+
+/// A folder whose read marks are being written, its list there: the folders read before it had the
+/// cache let go of it, and it couldn't be read again.
+#[test]
+fn everything_with_someone_takes_what_is_there_first() {
+    let store = Store::memory();
+    let mut s = big_projects(&store, 300);
+    let who = all_from_ines(&mut s, &store);
+    let whole = s.person_activity(who).message_count();
+    assert!(whole > 0);
+    s.run("folder.open", &json!({"account": "sample", "folder": "Projects"})).unwrap();
+    let first = s.row_keys()[0].to_id();
+    assert!(store.flush_marks());
+    let _paused = store.pause_marks();
+    s.run("list.open", &json!({"key": first})).unwrap();
+    s.run("folder.open", &json!({"account": "sample", "folder": "Drafts"})).unwrap();
+    assert!(store.marks_waiting_for("sample", Some("Projects")));
+    assert!(s.cache.contains_key(&("sample".to_string(), "Projects".to_string())));
+    let there = s.person_activity(who);
+    assert_eq!((there.message_count(), there.unread), (whole, vec![]));
+}
+
+/// Everything with someone reads each folder's list once, however little the cache keeps: it let
+/// go of lists before they were looked through, and each was read again.
+#[test]
+fn everything_with_someone_reads_each_folder_once() {
+    let store = Store::memory();
+    let mut s = big_projects(&store, 300);
+    let who = s.folder_state("sample", "INBOX").messages[0].from.email.clone();
+    let whole = s.person_activity(&who).message_count();
+    s.set_cache_limit(100);
+    let work = s.person_had(&who);
+    assert!(!work.reads_lists());
+    let there = work.run(&|| true);
+    assert_eq!((there.message_count(), there.unread.len()), (whole, 0));
+    assert!(whole > 0);
+}

@@ -185,3 +185,28 @@ fn a_draft_opened_again_keeps_its_fonts() {
     let (_, own) = from_written(&crate::written_rich(&to_html(text, &Styles::plain(text))));
     assert_eq!(own.style(0).font, None);
 }
+
+/// A change is where it was, however far on the cursor is: Shift+Tab at a line's end took the look
+/// of all the line, its pictures too (found in review of #603).
+#[test]
+fn a_change_before_the_cursor_leaves_the_rest_its_look() {
+    for (old, new) in [("\tab\u{FFFC}", "ab\u{FFFC}"), ("ab\u{FFFC}", "xab\u{FFFC}")] {
+        let at = |text: &str| text.chars().position(|c| c == 'b').unwrap();
+        let mut s = Styles::plain(old);
+        s.restyle(old, at(old)..at(old) + 1, |x| Style { bold: true, ..x.clone() });
+        s.restyle(old, at(old) + 1..at(old) + 2, |x| Style { picture: Some("p@x".into()), ..x.clone() });
+        s.edit_at(old, new, &Style::default(), Some(new.chars().count()));
+        assert_eq!((s.style(at(new)).bold, s.style(at(new) + 1).picture.as_deref()), (true, Some("p@x")), "{old:?} to {new:?}");
+    }
+}
+
+/// A table's cells go out in the message's own typeface and size, what's set on a word staying.
+#[test]
+fn a_tables_text_takes_the_messages_font() {
+    let mut s = Styles::plain("a b");
+    s.restyle("a b", 2..3, |x| Style { size: Some(20), ..x.clone() });
+    let code = format!("<td>{}</td>", to_html("a b", &s));
+    let sent = table_in_font(&code, Some("Georgia"), Some(14));
+    assert_eq!(sent, format!("<td>{}</td>", to_html_in("a b", &s, Some("Georgia"), Some(14))));
+    assert_eq!(table_in_font(&code, None, None), code);
+}

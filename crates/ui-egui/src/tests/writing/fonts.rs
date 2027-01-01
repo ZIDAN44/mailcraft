@@ -283,3 +283,30 @@ fn the_font_and_size_start_the_bar_in_hebrew() {
     }
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
+
+/// However wide the message is, its ribbon is one row with the font box in it: in a window a
+/// little wider than what puts what's used less in More, its last buttons went on a second one
+/// (more of them with the Table button, issue #603).
+#[test]
+fn the_ribbon_is_one_row_at_any_width() {
+    let (mut a, ctx, _) = writing("fonts-ribbon", Some(Arc::new(OneFont)));
+    for code in ["en", "de"] {
+        crate::i18n::set_current(crate::i18n::Lang::from_pref(code));
+        a.ui.language = code.into();
+        let words = [crate::i18n::t("Undo"), crate::i18n::t("More actions")];
+        for width in (1300..2100).step_by(10) {
+            let size = egui::vec2(width as f32, 900.0);
+            for _ in 0..3 {
+                sized_frame(&ctx, &mut a, size, vec![]);
+            }
+            let all = named(&ctx, &mut a, size);
+            let area = a.ui.compose_area.map(|(_, r)| r).expect("the message's place");
+            let [undo, more] = words.map(|label| {
+                let named = all.iter().filter(|n| n.label.as_deref().is_some_and(|l| l.starts_with(label)));
+                named.filter_map(|n| n.rect).find(|r| area.contains(r.center()) && r.top() < area.top() + 90.0).expect(label)
+            });
+            assert!((undo.center().y - more.center().y).abs() < 8.0, "{code}, {} wide: {undo:?} {more:?}", area.width());
+        }
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}

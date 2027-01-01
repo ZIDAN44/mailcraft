@@ -101,7 +101,7 @@ pub(in crate::reading) fn plain(st: &mut UiState, ui: &mut Ui, p: &PlainText<'_>
     }
     job.append(shown.get(done..).unwrap_or_default(), 0.0, egui::TextFormat::simple(font, t.text));
     let run = if p.rtl {
-        let r = text_selection::paragraph_run(st, ui, job);
+        let r = text_selection::rtl_run(st, ui, job);
         rtl_copy_menu(&r, None, p.text);
         r
     } else {

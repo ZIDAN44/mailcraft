@@ -228,7 +228,6 @@ fn text_around_a_table_comes_with_it() {
     let Pasted::Text(_, styles) = &parts[0] else { panic!("text first") };
     assert!(styles.style(11).bold, "its formatting kept");
     assert_eq!(pasted_tables("<p>Hello <b>there</b></p><div>no table</div>"), None);
-    assert_eq!(pasted_tables(r#"<p style="text-align:justify">Hello <b>there</b></p>"#), None);
     assert_eq!(pasted_tables(""), None);
 }
 

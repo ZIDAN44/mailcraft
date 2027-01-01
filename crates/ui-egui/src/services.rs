@@ -116,6 +116,8 @@ pub enum Lane {
     Pictures,
     /// Getting a message ready to read.
     Reading,
+    /// Reading mail for AI agents.
+    Agents,
 }
 
 /// Work handed to a lane.

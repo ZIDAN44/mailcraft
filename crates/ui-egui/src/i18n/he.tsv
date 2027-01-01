@@ -1994,6 +1994,7 @@ count	occurrences	פעמים
 	Nothing here matches the search.	שום דבר כאן לא תואם לחיפוש.
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	הקבצים המצורפים והקישורים לקוחים מהדואר שבמחשב הזה: {n} מההודעות האלה לא הורדו.
 	Only the newest of the mail with them is shown.	מוצג רק הדואר החדש ביותר עם האדם הזה.
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	לא ניתן היה לקרוא כעת את הדואר שב-{folders}. יש לפתוח זאת שוב בעוד רגע.
 	In their signature	בחתימה שלו
 	Add to their contact…	הוספה לאיש הקשר שלו…
 	Open the newest	פתיחת החדשה ביותר
@@ -2067,7 +2068,6 @@ count	occurrences	פעמים
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	כל מה שבחלון, גדול או קטן יותר. גם Ctrl עם + או − משנים אותו, ו-Ctrl+0 מחזיר אותו.
 	Text size: {percent}%	גודל הטקסט: {percent}%
 	{percent}%	{percent}%
-	A table, as it will be sent. Backspace after it takes it out.	טבלה, כפי שתישלח. Backspace אחריה מוחק אותה.
 	Attach messages	צירוף הודעות
 	Attach 1 message	צרף הודעה אחת
 	Attach {n} messages	צרף {n} הודעות
@@ -3186,3 +3186,21 @@ count	occurrences	פעמים
 	1 overdue	1 באיחור
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	יובאו כללים: {n}; אחד כבוי, כי החשבון שלו אינו במחשב הזה
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	קטגוריות יובאו. חדשות: {n}, שונו: {changed}, הושמטו: 1 (מילת המפתח שלה שייכת כאן לקטגוריה אחרת)
+	Unread in the folders inside it: {n}	לא נקראו בתיקיות שבתוכה: {n}
+	All Deleted Items	כל הפריטים שנמחקו
+	All Junk Email	כל דואר הזבל
+	Show All Deleted Items in Favorites	הצגת כל הפריטים שנמחקו במועדפים
+	Show All Junk Email in Favorites	הצגת כל דואר הזבל במועדפים
+	Show lines between messages	הצגת קווים בין הודעות
+	Table	טבלה
+	Insert table	הוסף טבלה
+	Table of {columns} × {rows}	טבלה של {columns} × {rows}
+	Row {row}, column {column}	שורה {row}, עמודה {column}
+	Insert row above	הוסף שורה מעל
+	Insert row below	הוסף שורה מתחת
+	Insert column to the left	הוסף עמודה משמאל
+	Insert column to the right	הוסף עמודה מימין
+	Delete row	מחק שורה
+	Delete column	מחק עמודה
+	Delete table	מחק טבלה
+	The table can't be made any bigger	לא ניתן להגדיל עוד את הטבלה

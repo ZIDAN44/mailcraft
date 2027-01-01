@@ -421,6 +421,7 @@ fn quoted_printable(text: &str) -> Vec<u8> {
 /// Nor is the sender's key (`Autocrypt:`, a kilobyte or more): it's for the way, read outside.
 pub fn protect_headers(outer: &[u8], entity: &[u8], encrypted: bool, hide_subject: bool) -> (Vec<u8>, Vec<u8>) {
     const NOT_PROTECTED: [&str; 3] = ["x-mailer", "user-agent", "autocrypt"];
+    const DRAFT_STATE: &str = "x-mailcraft-draft";
     let entity = crlf(entity);
     let (head, body) = entity_parts(&entity);
     let content: Vec<(String, Vec<u8>)> = fields(head).into_iter().filter(|(n, _)| n.starts_with("content-")).collect();
@@ -435,6 +436,8 @@ pub fn protect_headers(outer: &[u8], entity: &[u8], encrypted: bool, hide_subjec
                 b"Subject: [...]".to_vec()
             }
             "comments" | "keywords" if encrypted && hide_subject => continue,
+            // (What a draft says of itself is for MailCraft alone.)
+            DRAFT_STATE if encrypted => continue,
             _ => f.clone(),
         };
         new_outer.extend_from_slice(&shown);

@@ -2,6 +2,7 @@
 //! folder's menu, and what a frame costs).
 
 use super::*;
+use mailcraft_engine::model::FolderRole;
 
 /// `parents` folders `Projects/p{n}` under `Projects`, each with `children` folders `c{m}` in it,
 /// put in the sample account.
@@ -82,6 +83,60 @@ fn the_folder_tree_collapses_and_its_menu_knows_favorites() {
         let favorite = a.session.favorites().iter().any(|r| r.folder == "Projects/p0");
         assert_eq!(favorite, said == "Show in Favorites", "after {said}");
     }
+}
+
+/// Issue #622: a collapsed folder counts the unread mail in the folders it hides, however deep,
+/// beside its own; open, each folder says its own. New mail in a hidden folder went unseen. Not
+/// counted: junk, folders in Deleted Items, and Gmail's own beside its labels.
+#[test]
+fn a_collapsed_folder_counts_the_unread_mail_it_hides() {
+    let (mut a, _) = app("folder-hidden-unread");
+    let ctx = egui::Context::default();
+    big_tree(&mut a, 2, 2);
+    let base = a.session.accounts[0].folders.iter().find(|f| f.path == "Projects").cloned().unwrap();
+    for (path, role) in [
+        ("Trash/Old", FolderRole::Other),
+        ("Projects/Spam", FolderRole::Junk),
+        ("[Gmail]", FolderRole::Other),
+        ("[Gmail]/Starred", FolderRole::Other),
+    ] {
+        a.session.accounts[0].folders.push(mailcraft_engine::model::Folder { path: path.into(), role, delimiter: Some('/'), ..base.clone() });
+    }
+    for f in &mut a.session.accounts[0].folders {
+        f.unread = match f.path.as_str() {
+            "Projects" => 1,
+            "Projects/p0/c0" => 2,
+            "Projects/p0/c1" => 4,
+            "Projects/p1" => 8,
+            "Trash/Old" | "Projects/Spam" | "[Gmail]/Starred" => 100,
+            _ => 0,
+        };
+    }
+    // The number drawn on the row of a folder (its last: Favorites is above the tree).
+    let count = |texts: &[(String, egui::Pos2)], name: &str| {
+        let y = texts.iter().rfind(|(t, _)| t == name).map(|(_, p)| p.y).unwrap_or_else(|| panic!("{name} drawn: {texts:?}"));
+        texts.iter().find(|(t, p)| (p.y - y).abs() < 6.0 && t.parse::<u32>().is_ok()).map(|(t, _)| t.clone())
+    };
+    let open = pane(&ctx, &mut a, 2000.0, vec![]);
+    assert_eq!((count(&open, "Projects"), count(&open, "p0"), count(&open, "p1")), (Some("1".into()), None, Some("8".into())));
+    for path in ["Projects/p0", "Trash", "[Gmail]"] {
+        a.run("view.collapse", json!({"key": format!("folder:sample/{path}")}));
+    }
+    let texts = pane(&ctx, &mut a, 2000.0, vec![]);
+    assert_eq!((count(&texts, "Projects"), count(&texts, "p0")), (Some("1".into()), Some("6".into())), "{texts:?}");
+    assert_eq!((count(&texts, "Deleted Items"), count(&texts, "[Gmail]")), (None, None), "{texts:?}");
+    // The one above collapsed too: all of it, each once.
+    a.run("view.collapse", json!({"key": "folder:sample/Projects"}));
+    let texts = pane(&ctx, &mut a, 2000.0, vec![]);
+    assert_eq!(count(&texts, "Projects"), Some("15".into()), "{texts:?}");
+    // Pointed at: its own items, and what's inside apart.
+    let at = texts.iter().rfind(|(t, _)| t == "Projects").map(|(_, p)| *p + egui::vec2(4.0, 6.0)).unwrap();
+    pane(&ctx, &mut a, 2000.0, vec![Event::PointerMoved(at)]);
+    let mut said = Vec::new();
+    for _ in 0..90 {
+        said = pane(&ctx, &mut a, 2000.0, vec![]);
+    }
+    assert!(said.iter().any(|(t, _)| t.contains("Unread in the folders inside it: 14")), "{said:?}");
 }
 
 /// A folder's row stays lit while its right-click menu is open and the pointer is over the menu:

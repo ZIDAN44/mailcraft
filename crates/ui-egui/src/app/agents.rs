@@ -1,21 +1,28 @@
 //! AI agents in the open window (issue #255): what MailCraft's MCP server asks of it, over the
 //! control channel the desktop app serves while the user lets agents in (File › Options › AI
-//! agents). What reads (the agents' tools, the commands there are, what the window shows) is
-//! answered at once and changes nothing. A command waits for the user, in a small window of its
-//! own above the rest (a dialog being filled in stays): Allow, Always allow (that command, from
-//! then on), or Deny. What agents asked, and what came of it, is listed in File › Info.
+//! agents). What reads (the agents' tools, the commands there are, what the window shows) asks
+//! nothing and changes nothing; mail is read away from the window's thread ([`reads`]). A command
+//! waits for the user, in a small window of its own above the rest (a dialog being filled in
+//! stays): Allow, Always allow (that command, from then on), or Deny. What agents asked, and what
+//! came of it, is listed in File › Info.
+
+use std::sync::Arc;
 
 use serde_json::{Value, json};
 
 use crate::*;
+use answers::{Settling, awaits_server};
 use mailcraft_engine::agents::record::Outcome;
+use mailcraft_engine::agents::{cut, fitting, with_next};
 
 mod acted_on;
 mod addresses;
+mod answers;
 mod asking;
 mod changed;
 mod ldap;
 pub(crate) mod noted;
+mod reads;
 mod settings;
 mod shown;
 mod turn;
@@ -24,6 +31,8 @@ mod writing;
 
 /// The most commands waiting for the user at once; past that, one is refused.
 const ASKS_MAX: usize = 8;
+/// The most characters `inspect` gives of a subject or of whom a message is to.
+const SAID: usize = 1000;
 /// The most characters of a command's params the asking window shows; past that, it says so.
 const PARAMS_SHOWN: usize = 20_000;
 
@@ -35,7 +44,8 @@ const SHOWN: usize = 5;
 pub enum AgentAnswer {
     /// Answered.
     Now(Result<Value, String>),
-    /// Waits for the user: [`MailApp::agent_decisions`] gives its answer under this ticket.
+    /// Waits for the user, a server, or mail being read ([`MailApp::agents_reads_begin`]):
+    /// [`MailApp::agent_decisions`] gives its answer under this ticket.
     Asking(u64),
 }
 
@@ -60,6 +70,30 @@ pub struct AgentAsk {
     pub held_from: Option<f64>,
     /// The name the agent gives itself, as it's shown; empty when it gave none.
     pub by: String,
+    begins: AgentBegins,
+}
+
+/// Said just before a command is run, by whoever carries its request: false when the agent took
+/// it back meanwhile, and it isn't run. From then on it can't be taken back, and an agent that
+/// tries is told it runs, not that nothing did.
+#[derive(Clone, Default)]
+pub struct AgentBegins(Option<Arc<dyn Fn() -> bool + Send + Sync>>);
+
+impl AgentBegins {
+    pub fn new(begins: impl Fn() -> bool + Send + Sync + 'static) -> AgentBegins {
+        AgentBegins(Some(Arc::new(begins)))
+    }
+
+    fn now(&self) -> Result<(), String> {
+        let runs = self.0.as_ref().is_none_or(|b| b());
+        if runs { Ok(()) } else { Err("the agent took it back: nothing ran".into()) }
+    }
+}
+
+impl std::fmt::Debug for AgentBegins {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("AgentBegins")
+    }
 }
 
 /// What agents asked of the window, and what's waiting.
@@ -68,6 +102,8 @@ pub struct Agents {
     pub(crate) asks: Vec<AgentAsk>,
     /// The agent whose request is being answered, by the name it gives itself.
     by: String,
+    /// What's said as its command is run.
+    begins: AgentBegins,
     decided: Vec<(u64, Result<Value, String>)>,
     pub(crate) noted: noted::Noted,
     next: u64,
@@ -80,35 +116,30 @@ pub struct Agents {
     front_since: f64,
     /// Commands run whose answer is the server's, awaited ([`SETTLES`]).
     settling: Vec<Settling>,
+    /// Mail being read for them.
+    reads: reads::Reads,
     /// While an agent's command is asked about or run, the message the user had at hand
     /// ([`MailApp::in_agents_turn`]).
     users_message: Option<u64>,
 }
 
-/// A command that asks a server, answering `pending` (issue #255: an agent was given only that):
-/// its answer is what it reads with `refresh` false, once that isn't pending any more.
-const SETTLES: [&str; 2] = ["rules.server", "account.vacation"];
-/// How long a server's answer is awaited, in seconds.
-const SETTLE_WAIT: i64 = 60;
-
 /// How long Allow waits, in seconds, when a question comes back changed: a second click of the
 /// first Allow isn't taken for an answer to it (found in review).
 const ALLOW_HOLD: f64 = 1.0;
-
-/// A command run whose answer is awaited from the server.
-#[derive(Clone, Debug)]
-struct Settling {
-    ticket: u64,
-    command: String,
-    params: Value,
-    /// When it was first looked at, once it has been.
-    since: Option<i64>,
-}
 
 /// A reply's error, refused because agents are off.
 pub const AGENTS_OFF: &str = "AI agents are turned off in MailCraft: File › Options › AI agents › Let AI agents use MailCraft";
 
 impl MailApp {
+    /// [`MailApp::agent_request`], `begins` said just before a command is run: at once, or as the
+    /// user allows it.
+    pub fn agent_request_until(&mut self, method: &str, params: &Value, begins: AgentBegins) -> AgentAnswer {
+        self.ui.agents.begins = begins;
+        let answer = self.agent_request(method, params);
+        self.ui.agents.begins = AgentBegins::default();
+        answer
+    }
+
     /// Answer a request an agent sent the window: `method` with `params`, as the control channel
     /// has them.
     pub fn agent_request(&mut self, method: &str, params: &Value) -> AgentAnswer {
@@ -121,19 +152,19 @@ impl MailApp {
             "agents.read" => {
                 let tool = text("tool");
                 let args = params.get("args").cloned().unwrap_or_else(|| json!({}));
-                let read = self.session.agent_read(&tool, &args);
-                let outcome = read.as_ref().map_or_else(|e| Outcome::Failed(addresses::why(e, &args)), |_| Outcome::Read);
-                self.agent_log(&tool, &args, outcome);
-                AgentAnswer::Now(read)
+                self.agent_reads(&tool, args)
             }
-            "engine.commands" => AgentAnswer::Now(Ok(self.agent_commands(&text("search")))),
+            "engine.commands" => AgentAnswer::Now(Ok(self.agent_commands(params))),
             "ui.inspect" => {
                 // What the window shows can be a message's subject and who it's from: noted.
                 self.session.agents_see_window();
                 self.agent_log("inspect", &Value::Null, Outcome::Read);
                 AgentAnswer::Now(Ok(self.agent_inspect()))
             }
-            "engine.execute" => self.agent_execute(&text("command"), params.get("params").cloned().unwrap_or_else(|| json!({}))),
+            "engine.execute" => {
+                let attended = params.get("unattended").and_then(Value::as_bool) != Some(true);
+                self.agent_execute(&text("command"), params.get("params").cloned().unwrap_or_else(|| json!({})), attended)
+            }
             other => AgentAnswer::Now(Err(format!("unknown method `{other}`"))),
         }
     }
@@ -160,14 +191,22 @@ impl MailApp {
         Ok(())
     }
 
-    /// A command an agent asks to run: at once when the user always allows it
-    /// ([`MailApp::agent_runs_unasked`]), else asked about. On the agent's own message, where
-    /// it's one on the message being written.
-    fn agent_execute(&mut self, command: &str, params: Value) -> AgentAnswer {
-        self.in_agents_turn(command, |app| app.agent_asks_or_runs(command, params))
+    /// The next answer to come later goes by this.
+    fn agent_ticket(&mut self) -> u64 {
+        self.ui.agents.next = self.ui.agents.next.wrapping_add(1);
+        self.ui.agents.next
     }
 
-    fn agent_asks_or_runs(&mut self, command: &str, params: Value) -> AgentAnswer {
+    /// A command an agent asks to run: at once when the user always allows it
+    /// ([`MailApp::agent_runs_unasked`]), else asked about. On the agent's own message, where
+    /// it's one on the message being written. Not `attended`, the agent has closed its side and
+    /// only reads what's left (a script's calls, piped in): what runs unasked runs, and nothing
+    /// is asked for one that may be gone.
+    fn agent_execute(&mut self, command: &str, params: Value, attended: bool) -> AgentAnswer {
+        self.in_agents_turn(command, |app| app.agent_asks_or_runs(command, params, attended))
+    }
+
+    fn agent_asks_or_runs(&mut self, command: &str, params: Value, attended: bool) -> AgentAnswer {
         if !params.is_object() {
             return AgentAnswer::Now(Err("a command's params are an object".into()));
         }
@@ -187,20 +226,26 @@ impl MailApp {
             Err(e) => return AgentAnswer::Now(Err(e)),
         };
         if self.agent_runs_unasked(command, Some(&params)) {
+            if let Err(e) = self.ui.agents.begins.now() {
+                return AgentAnswer::Now(Err(e));
+            }
             let ran = self.agent_run(command, &params, Outcome::Unasked);
             if awaits_server(command, &ran) {
-                self.ui.agents.next = self.ui.agents.next.wrapping_add(1);
-                let ticket = self.ui.agents.next;
+                let ticket = self.agent_ticket();
                 self.ui.agents.settling.push(Settling { ticket, command: command.to_string(), params, since: None });
                 return AgentAnswer::Asking(ticket);
             }
             return AgentAnswer::Now(ran);
         }
+        if !attended {
+            return AgentAnswer::Now(Err(format!(
+                "`{command}` waits for the user's answer, and the agent closed its side before it was asked: nothing ran (keep the agent's side open until it's answered)"
+            )));
+        }
         if self.ui.agents.asks.len() >= ASKS_MAX {
             return AgentAnswer::Now(Err("too many commands are waiting for the user's answer".into()));
         }
-        self.ui.agents.next = self.ui.agents.next.wrapping_add(1);
-        let ticket = self.ui.agents.next;
+        let ticket = self.agent_ticket();
         let shown = shown_params(&unsaid::covered(&addresses::params(&params)));
         let (about, binds) = self.agent_question(command, &params);
         // Nothing being written: nothing to ask about (found in review: one written before Allow
@@ -219,6 +264,7 @@ impl MailApp {
             changed: false,
             held_from: None,
             by: self.ui.agents.by.clone(),
+            begins: self.ui.agents.begins.clone(),
         };
         self.ui.agents.asks.push(ask);
         AgentAnswer::Asking(ticket)
@@ -443,166 +489,43 @@ impl MailApp {
         }
     }
 
-    /// The asks that may no longer run (agents let ask no more, an account kept meanwhile, the
-    /// window showing one) are refused, each said: every frame, before the user is asked.
-    pub(crate) fn agents_recheck(&mut self) {
-        let asks = std::mem::take(&mut self.ui.agents.asks);
-        for ask in asks {
-            match self.in_agents_turn(&ask.command, |app| app.agent_gate(&ask.command, &ask.params)) {
-                Ok(_) => self.ui.agents.asks.push(ask),
-                Err(e) => {
-                    self.ui.agents.by.clone_from(&ask.by);
-                    self.agent_log(&ask.command, &ask.params, Outcome::Failed(addresses::why(&e, &ask.params)));
-                    self.ui.agents.decided.push((ask.ticket, Err(e)));
-                }
-            }
-        }
-    }
-
-    /// The ask under `ticket` taken back, unanswered: the agent cancelled it or gave up waiting,
-    /// or it waited too long. Whether it was still waiting.
-    pub fn agent_withdraw(&mut self, ticket: u64) -> bool {
-        let before = self.ui.agents.asks.len() + self.ui.agents.settling.len();
-        self.ui.agents.asks.retain(|a| a.ticket != ticket);
-        self.ui.agents.settling.retain(|a| a.ticket != ticket);
-        self.ui.agents.asks.len() + self.ui.agents.settling.len() != before
-    }
-
-    /// The commands awaiting a server's answer, answered once it came, or after [`SETTLE_WAIT`]
-    /// with what there is: every frame, at `now`.
-    pub(crate) fn agents_settle(&mut self, now: i64) {
-        for mut w in std::mem::take(&mut self.ui.agents.settling) {
-            let since = *w.since.get_or_insert(now);
-            let mut asked = w.params.clone();
-            if let Some(o) = asked.as_object_mut() {
-                o.insert("refresh".into(), json!(false));
-            }
-            let read = self.session.run_for_agent(&w.command, &asked).map_err(|e| e.to_string());
-            let waiting = read.as_ref().is_ok_and(|v| v.get("pending").and_then(Value::as_bool) == Some(true));
-            if waiting && now - since < SETTLE_WAIT {
-                self.ui.agents.settling.push(w);
-                continue;
-            }
-            let answer = if waiting {
-                Err(format!("`{}`: the server didn't answer within a minute; ask again with \"refresh\": false later", w.command))
-            } else if self.session.prefs.agents_hidden.is_empty() {
-                read
-            } else {
-                read.map(|_| json!({"ran": true, "result": "not given while an account is kept from AI agents"}))
-            };
-            self.ui.agents.decided.push((w.ticket, answer));
-        }
-    }
-
-    /// Whether answers are awaited from servers for agents.
-    pub fn agents_settling(&self) -> bool {
-        !self.ui.agents.settling.is_empty()
-    }
-
-    /// The user's answer to the command waiting under `ticket`: `allow` (and, with `always`, that
-    /// command from then on), or not.
-    pub fn agent_decide(&mut self, ticket: u64, allow: bool, always: bool) {
-        let Some(i) = self.ui.agents.asks.iter().position(|a| a.ticket == ticket) else { return };
-        let ask = self.ui.agents.asks.remove(i);
-        let command = ask.command.clone();
-        self.in_agents_turn(&command, |app| app.agent_decided(ask, allow, always));
-    }
-
-    fn agent_decided(&mut self, ask: AgentAsk, allow: bool, always: bool) {
-        let ticket = ask.ticket;
-        self.ui.agents.by.clone_from(&ask.by);
-        let answer = if allow {
-            // What was asked about isn't what it would act on now, or would do (an agent, or the
-            // user, changed the message, the Quick Step or the note meanwhile): not run, asked
-            // about again as it is (GHSA-j6hp-9m89-5m2c).
-            // Each message it names still there, its folder read again: else refused, never run on another.
-            let ready = self.session.agent_keys_ready(&ask.command, &ask.params);
-            let (about, binds) = self.agent_question(&ask.command, &ask.params);
-            if ready.is_ok() && (ask.about != about || ask.binds != binds) {
-                let again = AgentAsk { about, binds, changed: true, held_from: None, ..ask };
-                self.ui.agents.asks.insert(0, again);
-                return;
-            }
-            // As things are now, not as they were when it asked.
-            match ready.and_then(|()| self.agent_gate(&ask.command, &ask.params)) {
-                Ok(_) => {
-                    if always {
-                        let _ = self.session.run("options.agentsAlways", &json!({"allow": ask.command}));
-                    }
-                    let ran = self.agent_run(&ask.command, &ask.params, Outcome::Allowed);
-                    if awaits_server(&ask.command, &ran) {
-                        self.ui.agents.settling.push(Settling { ticket, command: ask.command.clone(), params: ask.params.clone(), since: None });
-                        return;
-                    }
-                    ran
-                }
-                Err(e) => {
-                    self.agent_log(&ask.command, &ask.params, Outcome::Failed(addresses::why(&e, &ask.params)));
-                    Err(e)
-                }
-            }
-        } else {
-            self.agent_log(&ask.command, &ask.params, Outcome::Denied);
-            Err(format!("the user didn't allow `{}`", ask.command))
-        };
-        self.ui.agents.decided.push((ticket, answer));
-    }
-
-    /// The answers the user gave since the last call, each under its ticket.
-    pub fn agent_decisions(&mut self) -> Vec<(u64, Result<Value, String>)> {
-        std::mem::take(&mut self.ui.agents.decided)
-    }
-
-    /// Whether commands agents asked to run are waiting for the user.
-    pub fn agents_waiting(&self) -> bool {
-        !self.ui.agents.asks.is_empty()
-    }
-
-    /// Everything waiting is refused: agents were turned off, or the channel closed.
-    pub fn agents_refuse_all(&mut self, why: &str) {
-        for ask in std::mem::take(&mut self.ui.agents.asks) {
-            self.ui.agents.decided.push((ask.ticket, Err(why.to_string())));
-        }
-    }
-
     /// The commands there are (those whose id, label or place has `search`), as the CLI's
     /// `commands` lists them, with whether each can run now and whether agents run it without
     /// asking.
-    fn agent_commands(&self, search: &str) -> Value {
-        let s = search.trim().to_lowercase();
-        let listed: Vec<Value> = self
-            .session
-            .registry()
-            .all()
-            .iter()
-            .filter(|c| !c.id.starts_with("options.agents"))
-            .filter(|c| s.is_empty() || [c.id, c.label, c.location].iter().any(|x| x.to_lowercase().contains(&s)))
-            .map(|c| {
-                let why = (c.enabled)(&self.session);
-                let mut d = json!({
-                    "id": c.id,
-                    "label": c.label,
-                    "location": c.location,
-                    "params": c.params,
-                    "enabled": why.is_none(),
-                    "withoutAsking": self.agent_runs_unasked(c.id, None),
+    fn agent_commands(&self, args: &Value) -> Value {
+        let s = args.get("search").and_then(Value::as_str).unwrap_or_default().trim().to_lowercase();
+        let asked = |c: &&mailcraft_engine::CommandSpec| {
+            !c.id.starts_with("options.agents") && (s.is_empty() || [c.id, c.label, c.location].iter().any(|x| x.to_lowercase().contains(&s)))
+        };
+        let registry = self.session.registry();
+        let all: Vec<_> = registry.all().iter().filter(asked).collect();
+        let total = all.len();
+        let offset = args.get("offset").and_then(Value::as_u64).map_or(0, |n| usize::try_from(n).unwrap_or(usize::MAX));
+        let (commands, next) = fitting(all.into_iter(), total, (total, offset), |c| {
+            let why = (c.enabled)(&self.session);
+            let mut d = json!({
+                "id": c.id,
+                "label": c.label,
+                "location": c.location,
+                "params": c.params,
+                "enabled": why.is_none(),
+                "withoutAsking": self.agent_runs_unasked(c.id, None),
+            });
+            // Why not now, and (issue #255: "enabled: false unless something is selected")
+            // that the messages a command acts on can be named instead.
+            if let Some(why) = why {
+                d["why"] = json!(why);
+            }
+            if c.on_selection {
+                d["keys"] = json!(if mailcraft_engine::agents::KEYS_ANYWHERE.contains(&c.id) {
+                    "the messages it acts on, any you read (search_mail, list_messages), in any folder, acted on there: [key]; else those selected"
+                } else {
+                    "the messages it acts on, in the list shown: [key]; else those selected"
                 });
-                // Why not now, and (issue #255: "enabled: false unless something is selected")
-                // that the messages a command acts on can be named instead.
-                if let Some(why) = why {
-                    d["why"] = json!(why);
-                }
-                if c.on_selection {
-                    d["keys"] = json!(if mailcraft_engine::agents::KEYS_ANYWHERE.contains(&c.id) {
-                        "the messages it acts on, any you read (search_mail, list_messages), in any folder, acted on there: [key]; else those selected"
-                    } else {
-                        "the messages it acts on, in the list shown: [key]; else those selected"
-                    });
-                }
-                d
-            })
-            .collect();
-        json!(listed)
+            }
+            d
+        });
+        with_next(json!({"total": total, "commands": commands}), next)
     }
 
     /// What the window shows: where it is, what's open, what's waiting. What's of an account kept
@@ -620,8 +543,8 @@ impl MailApp {
             "search": s.search.as_ref().map(|(q, _)| q.clone()),
             "listed": s.list.iter().filter(|m| s.agent_sees(&m.key.account)).count(),
             "selected": s.selection.iter().filter(|k| s.agent_sees(&k.account)).take(100).map(|k| k.to_id()).collect::<Vec<_>>(),
-            "reading": s.reading.as_ref().filter(|r| s.agent_sees(&r.key.account)).map(|r| json!({"key": r.key.to_id(), "subject": r.parsed.as_ref().map(|m| m.subject.clone())})),
-            "writing": s.compose.as_ref().filter(|c| s.agent_sees(&c.account)).map(|c| json!({"to": c.to, "subject": c.subject})),
+            "reading": s.reading.as_ref().filter(|r| s.agent_sees(&r.key.account)).map(|r| json!({"key": r.key.to_id(), "subject": r.parsed.as_ref().map(|m| cut(&m.subject, SAID))})),
+            "writing": s.compose.as_ref().filter(|c| s.agent_sees(&c.account)).map(|c| json!({"to": cut(&c.to, SAID), "subject": cut(&c.subject, SAID)})),
             "dialog": self.ui.dialog.as_ref().map(kind),
             // An event, a task, a contact or a person's card open in its window (issue #370).
             "item": self.ui.item.as_ref().map(kind),
@@ -702,6 +625,7 @@ impl MailApp {
             | "compose.pickName"
             | "compose.attachMessages"
             | "compose.insertPicture"
+            | "compose.insertTable"
             | "compose.pasteHtml"
             | "compose.insertTemplate"
             | "compose.insertSignature"
@@ -839,11 +763,6 @@ impl MailApp {
         }
         out
     }
-}
-
-/// Whether a command's answer is a server's, still to come ([`SETTLES`]).
-fn awaits_server(command: &str, ran: &Result<Value, String>) -> bool {
-    SETTLES.contains(&command) && ran.as_ref().is_ok_and(|v| v.get("pending").and_then(Value::as_bool) == Some(true))
 }
 
 /// A command's params as the asking window shows them: every one, as JSON, up to

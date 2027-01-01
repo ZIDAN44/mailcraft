@@ -106,7 +106,7 @@ fn empty_rows_hold_a_place_only_under_a_span() {
     };
     assert_eq!(grid(&html(3, 50_000)), [vec![cell("a", 0, 3), cell("b", 1, 1)], vec![], vec![], vec![cell("c", 0, 1)]]);
     // Many under spans too: not laid out as a table at all, as one of too many cells isn't.
-    let many = html(1_000, 999).repeat(3);
+    let many = html(1_000, 999).repeat(30);
     assert!(html_layout(&many).is_empty());
 }
 

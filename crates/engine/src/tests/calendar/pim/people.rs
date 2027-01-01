@@ -22,6 +22,24 @@ fn a_contact_is_found_by_its_whole_address() {
     assert_eq!(found, ["Bea Ann", "Joann", "Zed Ann"]);
 }
 
+/// Issue #615: a search of People finds who has the words in their notes or their job title too,
+/// as Outlook's does. Picking who a message goes to doesn't: it's by name, company and address.
+#[test]
+fn people_are_found_by_their_notes() {
+    let mut s = sample_session("people-by-notes");
+    let mut card = |name: &str, email: &str, title: &str, note: &str| {
+        s.run("contact.create", &json!({"name": name, "emails": email, "title": title, "note": note})).unwrap();
+    };
+    card("Ida Quill", "ida@x.example", "", "Met at the harbour fair.\nLikes Émaux d'art");
+    card("Oskar Rune", "oskar@x.example", "Harbour pilot", "");
+    let found = |s: &Session, q: &str| s.people(q).iter().map(|p| p.card.display()).collect::<Vec<_>>();
+    assert_eq!(found(&s, "HARBOUR"), ["Ida Quill", "Oskar Rune"]);
+    assert_eq!(found(&s, "émaux"), ["Ida Quill"]);
+    assert!(found(&s, "harbour master").is_empty());
+    assert!(s.address_book("people", "harbour").is_empty(), "not to address mail");
+    assert_eq!(s.address_book("people", "quill").len(), 1);
+}
+
 /// What a frame asks of the address book and the notes, timed: the people above a message (50
 /// names, each looked up by address as the reading pane does), the People pane (everyone, A to
 /// Z) and the Notes pane searched (its count, then its notes). 5,000 contacts and 1,000 notes of
