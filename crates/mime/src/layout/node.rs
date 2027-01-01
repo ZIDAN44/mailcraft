@@ -216,10 +216,6 @@ impl Node {
         own.or_else(shorthand).or_else(attr).or_else(gradient)
     }
 
-    pub(super) fn align(&self) -> Align {
-        self.own_align().unwrap_or_default()
-    }
-
     /// Whether it's a title (`<h1>` to `<h6>`).
     pub(super) fn is_title(&self) -> bool {
         matches!(self.tag.as_str(), "h1" | "h2" | "h3" | "h4" | "h5" | "h6")

@@ -330,7 +330,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                         background: c.background().or(row_bg),
                                         borders: c.cell_lines(tr, n),
                                         // Its own, its row's, and a heading cell's middle.
-                                        align: c.own_align().or(tr.own_align()).unwrap_or(if c.tag == "th" { Align::Center } else { Align::Left }),
+                                        align: c.cell_align(tr),
                                         span: c.attr("colspan").and_then(|s| s.trim().parse::<u16>().ok()).unwrap_or(1).clamp(1, 50),
                                         rows: spans(c, *left),
                                         background_image: c.background_image(),

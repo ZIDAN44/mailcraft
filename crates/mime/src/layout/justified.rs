@@ -31,7 +31,7 @@ impl Node {
         let said = match self.tag.as_str() {
             // A table's `align` says where it sits, not how its words do.
             "table" => style,
-            _ => style.or_else(|| self.attr("align").and_then(read)),
+            _ => style.or_else(|| self.attr_align()),
         };
         match said {
             Some(Some((_, justified))) => justified,
@@ -92,7 +92,28 @@ impl Node {
     /// `text-align`, which a browser puts before the `align` attribute.
     pub(super) fn words_align(&self) -> Option<(Align, bool)> {
         // (`inherit` is a style's word too: the attribute doesn't count beside it.)
-        self.words_style().or_else(|| self.attr("align").and_then(read)).flatten()
+        self.words_style().or_else(|| self.attr_align()).flatten()
+    }
+
+    /// [`Node::words_align`], as its `align` attribute says.
+    fn attr_align(&self) -> Option<Option<(Align, bool)>> {
+        self.attr("align").and_then(read)
+    }
+
+    /// How its words line up, where it isn't known how those around it do: one that says to go by
+    /// them (`inherit`) goes by its attribute.
+    pub(super) fn align(&self) -> Align {
+        self.own_align().or_else(|| self.attr_align().flatten().map(|(a, _)| a)).unwrap_or_default()
+    }
+
+    /// How a cell's words line up: as it says, else as its `row` does (first, when it says to go
+    /// by it), else a heading cell's in the middle.
+    pub(super) fn cell_align(&self, row: &Node) -> Align {
+        match self.own_align().or(row.own_align()) {
+            Some(align) => align,
+            None if self.tag == "th" && self.attr_align().is_none() => Align::Center,
+            None => self.align(),
+        }
     }
 
     /// [`Node::words_align`], as its style says.

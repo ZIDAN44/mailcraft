@@ -81,6 +81,13 @@ fn a_cell_that_inherits_lines_up_as_its_row() {
         let own = if align == "center" { Align::Center } else { Align::Left };
         assert_eq!(t.rows[0].iter().map(|c| c.align).collect::<Vec<_>>(), [Align::Right, own], "{align}");
     }
+    // Where its row doesn't say, its attribute still does, before a heading cell's middle.
+    let b = html_layout(
+        r#"<table width="300" style="text-align:center"><tr><td align="center" style="text-align:inherit">a</td>
+        <th align="left" style="text-align:inherit">b</th><th style="text-align:inherit">c</th><th>d</th></tr></table>"#,
+    );
+    let [Block::Table(t)] = b.as_slice() else { panic!("{b:?}") };
+    assert_eq!(t.rows[0].iter().map(|c| c.align).collect::<Vec<_>>(), [Align::Center, Align::Left, Align::Center, Align::Center]);
 }
 
 /// Found in review: each justified paragraph was made a box of its own, and the empty lines
