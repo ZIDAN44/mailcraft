@@ -513,14 +513,14 @@ pub(super) fn write_as<'a>(k: &'a Kid, out: &mut String, how: How<'a>) {
 /// could start a character reference (before a letter, a digit or `#`, or at the end, where
 /// what's written next may follow it), a `<`, and a value's `"`.
 fn escaped(t: &str, out: &mut String, value: bool) {
-    let mut chars = t.chars().peekable();
+    // A size is marked as the text is written ([`sized_html`]): none the message writes, left out
+    // first, for a `&` before one not to start a reference with what's after it.
+    let mut chars = t.chars().filter(|c| !crate::html::marks::is_size(*c)).peekable();
     while let Some(c) = chars.next() {
         match c {
             '&' if chars.peek().is_none_or(|n| n.is_ascii_alphanumeric() || *n == '#') => out.push_str("&amp;"),
             '<' => out.push_str("&lt;"),
             '"' if value => out.push_str("&quot;"),
-            // A size is marked as the text is written ([`sized_html`]): none the message writes.
-            c if crate::html::marks::is_size(c) => {}
             c => out.push(c),
         }
     }
@@ -534,6 +534,9 @@ fn escaped(t: &str, out: &mut String, value: bool) {
 /// what's left is quicker for the text converter to read as a style sheet (found in review: a
 /// sheet of them took twice as long).
 fn raw(t: &str, tag: &str, out: &mut String) {
+    // None of the marks only MailCraft writes, as in [`escaped`]: first, as leaving one out may
+    // make a closing tag. (A style sheet's `content` is text too.)
+    let t = crate::html::marks::without(t, crate::html::marks::is_size);
     if matches!(tag, "style" | "script") {
         // Each `</` left out as it's written, so that none is left, not even one that leaving
         // another out makes (`<<//`).
@@ -547,6 +550,7 @@ fn raw(t: &str, tag: &str, out: &mut String) {
         }
         return;
     }
+    let t = crate::html::marks::without_written(&t);
     let lower = t.to_ascii_lowercase();
     let closing = format!("</{tag}");
     let mut from = 0;

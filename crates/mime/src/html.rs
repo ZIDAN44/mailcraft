@@ -386,21 +386,24 @@ const PARAGRAPH_MAX: usize = 50_000;
 const TABLES_WIDE: usize = 2_000;
 
 fn rich_of(html: &str, hidden: bool, faces: &[String]) -> RichText {
-    // Wide enough that paragraphs stay one line each (the UI wraps them to the pane). A table's
-    // lines are as wide as they may be, so a message with one in it has less.
-    let wide = if html.as_bytes().windows(6).any(|w| w.eq_ignore_ascii_case(b"<table")) { TABLES_WIDE } else { PARAGRAPH_MAX };
-    or_flat(html, TABLES_WIDE, |html, _| rich_as_written(html, wide, hidden, faces)).unwrap_or_default()
+    or_flat(html, TABLES_WIDE, |html, _| rich_as_written(html, hidden, faces)).unwrap_or_default()
 }
 
-fn rich_as_written(html: &str, width: usize, hidden: bool, faces: &[String]) -> Option<RichText> {
+fn rich_as_written(html: &str, hidden: bool, faces: &[String]) -> Option<RichText> {
     let marked = close_css_rules(&mark_pictures(&mark_scripts(&mark_headings(&no_page_background(&footers_last(html))))));
+    // What the text converter is given: no mark written as a number in it ([`marks`]).
+    let marked = lines::styles::styles_used(&marked);
+    let marked = marks::without_written(&marked);
+    // Wide enough that paragraphs stay one line each (the UI wraps them to the pane). A table's
+    // lines are as wide as they may be, so a message with one in it has less.
+    let width = if marked.as_bytes().windows(6).any(|w| w.eq_ignore_ascii_case(b"<table")) { TABLES_WIDE } else { PARAGRAPH_MAX };
     // The message's own CSS is read for colours and hidden parts (`display: none`), nothing else.
     // The rule is MailCraft's own and is read; were it not, links would have their text's colour.
     let result = std::panic::catch_unwind(|| {
         let all = std::rc::Rc::default();
         let plain = || html2text::config::with_decorator(lines::said::Marks::new(&all));
         let rich = || plain().add_agent_css(link_color::RULE).unwrap_or_else(|_| plain()).use_doc_css();
-        let lines = with_hidden(rich, hidden).lines_from_read(lines::styles::styles_used(&marked).as_bytes(), width).ok()?;
+        let lines = with_hidden(rich, hidden).lines_from_read(marked.as_bytes(), width).ok()?;
         Some((lines, all.take()))
     });
     let (lines, said) = result.ok()??;

@@ -154,6 +154,54 @@ fn a_message_cant_write_the_mark_as_a_number() {
     }
 }
 
+/// Nor in a text box or another part read as it's written, nor put together from two, in a
+/// message with a style sheet (written out again) or none: what came after was justified, or in
+/// the size it said.
+#[test]
+fn a_message_cant_write_the_mark_anywhere() {
+    let marks = ["\u{F0101}", "&#xF0101;", "&#983297;", "&\u{F0101}#xF0101;", "&#\u{F0102}xF0101;", "&#xF0018;", "\u{F0018}", "&\u{F0018}#xF0018;"];
+    for sheet in ["", "<style>p {color:#111}</style>", "<style>.x {text-align:left}</style><p class=x>First</p>"] {
+        for tag in ["textarea", "xmp", "title", "noembed", "button", "p", "pre", "b"] {
+            for mark in marks {
+                let html = format!("{sheet}<{tag}>Hi {mark}there</{tag}><p>More words</p><p>And more</p>");
+                let p = crate::parse(format!("Content-Type: text/html; charset=utf-8\r\n\r\n{html}").as_bytes()).unwrap();
+                let plain = |s: &crate::Span| !s.justify && s.size.is_none() && !s.text.contains(crate::html::marks::is_size);
+                assert!(p.rich.iter().flatten().all(plain), "{html}: {:?}", p.rich);
+                assert!(shown(&html).iter().any(|l| l.contains("And more")), "{html}");
+            }
+        }
+    }
+}
+
+/// Found in review: nor in a style sheet's `content`, nor in the words of a message too deep,
+/// read flat.
+#[test]
+fn a_message_cant_have_the_mark_made_for_it() {
+    let mut all = Vec::new();
+    for (literal, reference) in [("\u{F0101}", "#xF0101;"), ("\u{F0018}", "#xF0018;")] {
+        all.push(format!("<style>p::before {{content:\"{literal}\"}}</style><p>Hi</p><p>More</p>"));
+        all.push(format!("<style>td::before {{content:\"{literal}\"}}</style><table width=300><tr><td>Hi</td></tr></table><p>More</p>"));
+        all.push(format!("{}<p>Hi &<span>{reference}there</p><p>More</p>", "<table>".repeat(49)));
+    }
+    for html in all {
+        let p = crate::parse(format!("Content-Type: text/html; charset=utf-8\r\n\r\n{html}").as_bytes()).unwrap();
+        let plain = |s: &crate::Span| !s.justify && s.size.is_none() && !s.text.contains(crate::html::marks::is_size);
+        assert!(p.rich.iter().flatten().all(plain), "{html}: {:?}", p.rich);
+        assert!(shown(&html).iter().all(|l| !l.starts_with('=')), "{html}");
+    }
+}
+
+/// A table in flowing text is as narrow as one was, a paragraph beside it or not.
+#[test]
+fn a_table_is_no_wider() {
+    for tag in ["table", "TABLE"] {
+        let html = format!("<{tag}><tr><td>{}</td><td>b</td></tr></{tag}><p>{}</p>", "word ".repeat(4000), "more ".repeat(4000));
+        let lines: Vec<String> = crate::html::html_to_rich(&html).iter().map(|l| l.iter().map(|s| s.text.as_str()).collect()).collect();
+        let wide = lines.iter().filter(|l| l.contains('│')).map(|l| l.chars().count()).max();
+        assert!(wide.is_some_and(|w| w <= 2_000), "{tag}: {wide:?}");
+    }
+}
+
 /// A justified paragraph pasted with a table, and one pasted alone: text, as before.
 #[test]
 fn a_justified_paragraph_is_pasted_as_text() {
