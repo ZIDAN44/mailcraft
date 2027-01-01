@@ -3,6 +3,13 @@
 use super::justified::justified_by;
 use super::*;
 
+mod divider;
+mod worth;
+
+use divider::{rule, rule_of};
+pub use worth::background_pictures;
+pub(super) use worth::has_columns;
+
 /// Bytes of the message's `<style>` blocks its pieces of text read in all, each piece all of
 /// them: past it, they're read without (what the sheets say is in the elements' own styles by
 /// then, [`super::inline_css`]). A thousand cells and 40 KB of rules took ten seconds.
@@ -702,25 +709,6 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
     out
 }
 
-/// A divider: a line along the top of a box that holds nothing.
-fn rule(line: Line, width: Option<Width>) -> Block {
-    let mut borders = [None; 4];
-    borders[0] = Some(line);
-    let cell = Cell { span: 1, padding: Some([0; 4]), height: Some(u16::from(line.width)), borders, ..Default::default() };
-    Block::Table(Table { rows: vec![vec![cell]], width, align: Align::Center, ..Default::default() })
-}
-
-/// The line of a block that's a divider.
-fn rule_of(b: &Block) -> Option<Line> {
-    let Block::Table(t) = b else { return None };
-    let [row] = t.rows.as_slice() else { return None };
-    let [c] = row.as_slice() else { return None };
-    if !c.blocks.is_empty() || c.background.is_some() {
-        return None;
-    }
-    c.borders.first().copied().flatten().filter(|l| c.height == Some(u16::from(l.width)))
-}
-
 /// A link drawn as a button: one cell of its colour, with its room, corners and height, its words
 /// (the link, without the box's own styles) in the middle of it.
 fn button_cell(b: &Node, ctx: &mut Ctx, depth: usize) -> Cell {
@@ -760,66 +748,4 @@ fn picture_width(blocks: &[Block]) -> Option<Width> {
         }
     }
     (widest > 0).then(|| Width::Px(widest.saturating_add(16)))
-}
-
-/// Whether a colour is seen as a box on a white page.
-fn seen_as_a_box(c: [u8; 3]) -> bool {
-    c.iter().any(|v| *v < 0xf8)
-}
-
-/// Whether any table puts content side by side (or beside an empty cell that sets it in, as a web
-/// form's answers under their questions: flowing, the text drew that table in lines, #419), or a
-/// picture behind it, or boxes over it, or is a set number of pixels wide (a centred 600-pixel
-/// column), or a box of colour has round corners (a button), or centres what it holds (a logo, a
-/// title), or has justified words, which a table written in lines can't (#607): a layout worth
-/// keeping (otherwise the text flows, the width of the window, from its start).
-pub(super) fn has_columns(b: &[Block]) -> bool {
-    b.iter().any(|b| match b {
-        Block::Text(_) => false,
-        Block::Table(t) => {
-            matches!(t.width, Some(Width::Px(_)))
-                || t.rows.iter().flatten().any(|c| c.align == Align::Center && !c.blocks.is_empty())
-                || t.background_image.is_some()
-                || t.rows.iter().flatten().any(|c| c.blocks.iter().any(|b| matches!(b, Block::Text(l) if l.iter().flatten().any(|s| s.justify))))
-                || t.rows.iter().any(|r| r.len() > 1 && r.iter().any(|c| !c.blocks.is_empty()))
-                || (t.radius.is_some() && t.background.is_some())
-                // A box of colour (a notice's bar): flowing, its colour was behind its words alone.
-                || t.rows.iter().flatten().any(|c| c.background.or(t.background).is_some_and(seen_as_a_box) && !c.blocks.is_empty())
-                || t.rows.iter().flatten().any(|c| {
-                    c.background_image.is_some() || !c.overlays.is_empty() || (c.radius.is_some() && c.background.is_some()) || has_columns(&c.blocks)
-                })
-        }
-    })
-}
-
-/// The pictures behind boxes in a layout (to be shown, or held back, like the message's others).
-pub fn background_pictures(b: &[Block]) -> Vec<String> {
-    fn add(src: &Option<String>, out: &mut Vec<String>) {
-        if let Some(s) = src
-            && !out.contains(s)
-            && out.len() < 200
-        {
-            out.push(s.clone());
-        }
-    }
-    fn walk(b: &[Block], out: &mut Vec<String>, depth: usize) {
-        if depth > MAX_DEPTH * 2 {
-            return;
-        }
-        for x in b {
-            if let Block::Table(t) = x {
-                add(&t.background_image, out);
-                for c in t.rows.iter().flatten() {
-                    add(&c.background_image, out);
-                    walk(&c.blocks, out, depth + 1);
-                    for o in &c.overlays {
-                        walk(&o.blocks, out, depth + 1);
-                    }
-                }
-            }
-        }
-    }
-    let mut out = Vec::new();
-    walk(b, &mut out, 0);
-    out
 }
