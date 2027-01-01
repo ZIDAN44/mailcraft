@@ -169,16 +169,41 @@ pub(crate) fn split_priority(value: &str) -> (&str, bool) {
 }
 
 /// `text` without the spaces and the comments it starts and ends with (`top/**/`). One inside is
-/// left: what looks like one may be an address's (`url(https://x/*/a.png)`).
+/// left, and what looks like one in an address (`url(https://x/*/a.png)`) or in quotes.
 fn uncommented(text: &str) -> &str {
     let mut text = text.trim();
     while let Some((_, rest)) = text.strip_prefix("/*").and_then(|t| t.split_once("*/")) {
         text = rest.trim_start();
     }
-    while let Some((rest, _)) = text.strip_suffix("*/").and_then(|t| t.rsplit_once("/*")) {
-        text = rest.trim_end();
+    if !text.ends_with("*/") {
+        return text;
     }
-    text
+    // From its start, as CSS reads it (a comment ends at the first `*/`): where the comments with
+    // nothing after them start.
+    let (mut last, mut quote, mut open) = (None, None, 0usize);
+    let mut chars = text.char_indices();
+    while let Some((at, c)) = chars.next() {
+        if quote.is_none() && open == 0 && text.get(at..).is_some_and(|t| t.starts_with("/*")) {
+            let Some(end) = text.get(at + 2..).and_then(|t| t.find("*/")) else { return text };
+            last = last.or(Some(at));
+            // (Its last letter is the `/` at `at + end + 3`.)
+            chars.nth(text.get(at..at + end + 4).map_or(0, |t| t.chars().count().saturating_sub(2)));
+            continue;
+        }
+        if c.is_whitespace() {
+            continue;
+        }
+        last = None;
+        match (quote, c) {
+            (_, '\\') => drop(chars.next()),
+            (Some(q), c) if q == c => quote = None,
+            (None, '\'' | '"') => quote = Some(c),
+            (None, '(') => open += 1,
+            (None, ')') => open = open.saturating_sub(1),
+            _ => {}
+        }
+    }
+    last.and_then(|at| text.get(..at)).unwrap_or(text).trim_end()
 }
 
 /// A declaration block's declarations (`color: red; font-size: 12px !important`).
@@ -696,6 +721,15 @@ mod tests {
             ("*/", ("*/", false)),
             ("/**/", ("", false)),
             ("/*!important*/", ("", false)),
+            ("red/* old /* blue */", ("red", false)),
+            ("red /* \u{e9}\u{20ac} */ /* /* */ /**/", ("red", false)),
+            ("none/* a */ */", ("none/* a */ */", false)),
+            ("/* a */ */", ("*/", false)),
+            ("a/* b */c/* d */", ("a/* b */c", false)),
+            ("'/*' /* a */", ("'/*'", false)),
+            ("'/* a */", ("'/* a */", false)),
+            ("'\\'/*' /**/", ("'\\'/*'", false)),
+            ("url(x/*/a) b(c)/*/*/", ("url(x/*/a) b(c)", false)),
         ] {
             assert_eq!(split_priority(value), want, "{value}");
         }
