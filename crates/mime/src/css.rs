@@ -158,13 +158,27 @@ fn without_comments(text: &str) -> String {
     out
 }
 
-/// A value, and whether it's marked `!important` (a space after the `!` or not, as CSS reads it).
+/// A value, and whether it's marked `!important` (a space after the `!` or not, as CSS reads it),
+/// without the comments round either.
 pub(crate) fn split_priority(value: &str) -> (&str, bool) {
-    let value = value.trim();
+    let value = uncommented(value);
     match value.rsplit_once('!') {
-        Some((value, mark)) if mark.trim().eq_ignore_ascii_case("important") => (value.trim_end(), true),
+        Some((value, mark)) if uncommented(mark).eq_ignore_ascii_case("important") => (uncommented(value), true),
         _ => (value, false),
     }
+}
+
+/// `text` without the spaces and the comments it starts and ends with (`top/**/`). One inside is
+/// left: what looks like one may be an address's (`url(https://x/*/a.png)`).
+fn uncommented(text: &str) -> &str {
+    let mut text = text.trim();
+    while let Some((_, rest)) = text.strip_prefix("/*").and_then(|t| t.split_once("*/")) {
+        text = rest.trim_start();
+    }
+    while let Some((rest, _)) = text.strip_suffix("*/").and_then(|t| t.rsplit_once("/*")) {
+        text = rest.trim_end();
+    }
+    text
 }
 
 /// A declaration block's declarations (`color: red; font-size: 12px !important`).
@@ -668,5 +682,23 @@ mod tests {
         let given = sheet.matching(&[el("a", &[])], &[]);
         assert_eq!((given.len(), given.last().map(|d| d.value.as_str())), (MAX_DECLS, Some("last")));
         assert_eq!(declarations("color: red !important; x"), vec![Decl { prop: "color".into(), value: "red".into(), important: true }]);
+    }
+
+    #[test]
+    fn a_value_is_read_without_the_comments_round_it() {
+        for (value, want) in [
+            ("top/**/", ("top", false)),
+            (" /* a */ /*b*/top /* c */ ", ("top", false)),
+            ("top/* a */! /* b */ important/**/", ("top", true)),
+            ("url(https://x/*/a.png)/* a */", ("url(https://x/*/a.png)", false)),
+            ("top/*/", ("top/*/", false)),
+            ("/*", ("/*", false)),
+            ("*/", ("*/", false)),
+            ("/**/", ("", false)),
+            ("/*!important*/", ("", false)),
+        ] {
+            assert_eq!(split_priority(value), want, "{value}");
+        }
+        assert!(declarations("color:/**/").is_empty());
     }
 }

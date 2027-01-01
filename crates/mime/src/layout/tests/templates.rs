@@ -196,14 +196,15 @@ fn a_vertical_alignment_css_doesnt_know_changes_nothing() {
     let rows = |sheet: &str| {
         let html = format!(
             r#"{sheet}<table width="600"><tr valign="top"><td valign="bottom" class="c" style="vertical-align:center">a</td>
-            <td style="vertical-align:center">b</td><td style="vertical-align:MIDDLE">c</td></tr></table>"#
+            <td style="vertical-align:center">b</td><td style="vertical-align:MIDDLE">c</td>
+            <td class="c" valign="bottom" style="vertical-align:/* as the next */middle/**/">d</td></tr></table>"#
         );
         let b = html_layout(&inline_css(&html));
         let [Block::Table(t)] = b.as_slice() else { panic!("{b:?}") };
         t.rows[0].iter().map(|c| c.valign).collect::<Vec<_>>()
     };
     for sheet in ["", "<style>.c{color:red}</style>", "<style>td{vertical-align:center!important}</style>"] {
-        assert_eq!(rows(sheet), [VAlign::Bottom, VAlign::Top, VAlign::Middle], "{sheet}");
+        assert_eq!(rows(sheet), [VAlign::Bottom, VAlign::Top, VAlign::Middle, VAlign::Middle], "{sheet}");
     }
 }
 
