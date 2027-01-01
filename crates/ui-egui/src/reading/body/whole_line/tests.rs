@@ -316,6 +316,23 @@ fn justified_newsletter_text_fills_wrapped_rows_but_not_the_last() {
     assert!(edges(last).1 < 190.0);
 }
 
+/// Every row of a long paragraph but its last is filled: each 2,000 letters one in the middle
+/// wasn't.
+#[test]
+fn a_long_paragraph_is_filled_to_its_last_row() {
+    let words = "several words of it ".repeat(300);
+    let (texts, _, _) = drawn(
+        &format!(r#"<table width="300" cellpadding="0" cellspacing="0"><tr><td><p style="text-align:justify">{words}</p></td></tr></table>"#),
+        380.0,
+    );
+    let rows: Vec<_> = texts.iter().filter(|(_, g)| g.text().contains("several")).flat_map(|(_, g)| g.rows.iter()).collect();
+    let (_, wrapped) = rows.split_last().expect("rows");
+    assert!(wrapped.len() > 50);
+    for (n, row) in wrapped.iter().enumerate() {
+        assert!((edges(row).1 - 300.0).abs() < ROUNDED, "row {n} of {}: {:?}", rows.len(), edges(row));
+    }
+}
+
 /// In a centred box, justified words still start at its left.
 #[test]
 fn a_justified_line_in_a_centred_box_starts_at_its_start() {

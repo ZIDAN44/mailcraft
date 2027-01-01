@@ -379,9 +379,17 @@ pub(crate) fn slow_sheets(html: &str) -> bool {
     matches!(deep::without_slow_sheets(html), std::borrow::Cow::Owned(_))
 }
 
+/// How many columns a paragraph may have before it's cut into lines: some sixteen pages. (One line
+/// of 1 MB took 70 ms to draw on every frame.)
+const PARAGRAPH_MAX: usize = 50_000;
+/// And in a message with a table in its text.
+const TABLES_WIDE: usize = 2_000;
+
 fn rich_of(html: &str, hidden: bool, faces: &[String]) -> RichText {
-    // Wide enough that paragraphs stay one line each (the UI wraps them to the pane).
-    or_flat(html, 2000, |html, width| rich_as_written(html, width, hidden, faces)).unwrap_or_default()
+    // Wide enough that paragraphs stay one line each (the UI wraps them to the pane). A table's
+    // lines are as wide as they may be, so a message with one in it has less.
+    let wide = if html.as_bytes().windows(6).any(|w| w.eq_ignore_ascii_case(b"<table")) { TABLES_WIDE } else { PARAGRAPH_MAX };
+    or_flat(html, TABLES_WIDE, |html, _| rich_as_written(html, wide, hidden, faces)).unwrap_or_default()
 }
 
 fn rich_as_written(html: &str, width: usize, hidden: bool, faces: &[String]) -> Option<RichText> {

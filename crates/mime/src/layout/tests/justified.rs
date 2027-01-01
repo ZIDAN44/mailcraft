@@ -113,9 +113,25 @@ fn a_justified_letter_keeps_its_lines() {
 fn long_letters_are_justified_too() {
     let many = shown(&format!("<p {J}>A paragraph.</p>").repeat(3000));
     assert_eq!((many.len(), many.iter().filter(|l| *l == "=A paragraph.").count()), (5999, 3000));
-    let long = shown(&format!("<p {J}>{}</p><p>After</p>", "word ".repeat(2000)));
+    let long = shown(&format!("<p {J}>{}</p><p>After</p>", "word ".repeat(30_000)));
     assert!(long.len() > 4 && long.iter().filter(|l| l.contains("word")).all(|l| l.starts_with("=word")), "{}", long.len());
     assert_eq!(long.last().map(String::as_str), Some("After"));
+}
+
+/// A paragraph of some pages is one line, justified or not, in a table's cell too: it was cut each
+/// 2,000 letters, and the words after the cut started a new line.
+#[test]
+fn a_long_paragraph_is_one_line() {
+    let words = "word ".repeat(4000);
+    let words = words.trim_end();
+    for (style, mark) in [(J, "="), ("", "")] {
+        let p = format!("<p {style}>{words}</p>");
+        assert!(shown(&p) == [format!("{mark}{words}")], "flowing {style}");
+        let cell = format!("<table width=\"300\"><tr><td>{p}</td></tr></table>");
+        assert!(shown(&cell) == [format!("{mark}{words}")], "in a cell {style}");
+    }
+    let letters = "春の道".repeat(2000);
+    assert!(shown(&format!("<p>{letters}</p>")) == [letters.as_str()], "with no spaces");
 }
 
 /// The marks are MailCraft's: one a message writes is left out.
