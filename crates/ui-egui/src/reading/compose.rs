@@ -323,7 +323,10 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
                         );
                         st.tokens = t;
                     } else {
-                        compose_body(s, st, ui, c, &mut ed, &mut quote_eds, focus_body, acts);
+                        // (Room for the scroll bar, which was over the ends of lines at the right.)
+                        egui::Frame::new().inner_margin(Margin { right: 8, ..Margin::ZERO }).show(ui, |ui| {
+                            compose_body(s, st, ui, c, &mut ed, &mut quote_eds, focus_body, acts);
+                        });
                     }
                 });
                 // The reader has the scroll bar, moves the message by touch or marks text: it goes

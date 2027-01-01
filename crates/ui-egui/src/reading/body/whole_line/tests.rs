@@ -344,6 +344,52 @@ fn a_justified_line_in_a_centred_box_starts_at_its_start() {
     assert!(at("Title") > at("Short.") + 80.0, "{} {}", at("Title"), at("Short."));
 }
 
+/// A paragraph lined up in the middle or at the right that wrapped was at the left, and one with a
+/// picture among its words: each row is where the paragraph is lined up.
+#[test]
+fn each_row_of_a_centred_paragraph_is_centred() {
+    let words = "Several words, <b>some of them</b> bold, which need space to run over several lines here";
+    let hebrew = "שלום לכולם, הפגישה השבועית תתקיים ביום חמישי בשעה עשר בחדר הישיבות בקומה השנייה של הבניין החדש";
+    let picture = r#"<img src="https://p.example/a.png" width="40" height="30">"#;
+    for text in [
+        words.to_string(),
+        format!("{words} {picture} and after it"),
+        format!("{picture} {words}"),
+        hebrew.to_string(),
+        format!("{hebrew} {picture}"),
+    ] {
+        for (align, at) in [("center", 0.5), ("right", 1.0)] {
+            let html = format!(r#"<table width="196" cellpadding="0" cellspacing="0"><tr><td align="{align}"><p>{text}</p></td></tr></table>"#);
+            let (texts, boxes, _) = drawn(&html, 380.0);
+            let (pos, galley) = texts.iter().max_by_key(|(_, g)| g.text().len()).expect("one run");
+            assert!(galley.rows.len() > 2, "{html}");
+            for row in &galley.rows {
+                // (A picture's place is a wide space.)
+                let seen = row.glyphs.iter().filter(|g| !g.chr.is_whitespace() || g.advance_width > 20.0);
+                let (l, r) = seen.fold((f32::MAX, f32::MIN), |(l, r), g| (l.min(row.pos.x + g.pos.x), r.max(row.pos.x + g.max_x())));
+                let (before, room) = (pos.x + l, 196.0 - (r - l));
+                assert!((before - room * at).abs() < ROUNDED, "{before} of {room}: {html}");
+            }
+            for b in boxes.iter().filter(|b| (b.width() - 40.0).abs() < 1.5) {
+                assert!(b.left() > -1.0 && b.right() < 197.5, "{b:?}: {html}");
+            }
+        }
+    }
+}
+
+/// A centred line was as tall as a button, seven pixels more than one at the left.
+#[test]
+fn a_centred_line_is_as_tall_as_one_at_the_left() {
+    let step = |align: &str| {
+        let html = format!(r#"<table width="300" cellpadding="0" cellspacing="0"><tr><td align="{align}">One<br>Two<br>Three</td></tr></table>"#);
+        let (texts, _, _) = drawn(&html, 380.0);
+        let y = |t: &str| texts.iter().find(|(_, g)| g.text() == t).map(|(p, _)| p.y).expect(t);
+        (y("Two") - y("One"), y("Three") - y("Two"))
+    };
+    assert_eq!(step("center"), step("left"));
+    assert_eq!(step("right"), step("left"));
+}
+
 /// A picture among justified words keeps its place and its room, its row as tall as it is.
 #[test]
 fn a_picture_among_justified_words_keeps_its_room() {

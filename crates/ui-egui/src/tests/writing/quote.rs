@@ -238,3 +238,35 @@ fn a_forward_shows_the_web_picture_the_reader_was_shown_centred() {
     let pane = Rect::from_min_max(Pos2::new(620.0, 0.0), Pos2::new(1280.0, 800.0));
     assert!((logo.center().x - pane.center().x).abs() < 40.0, "centred: {logo:?} in {pane:?}");
 }
+
+/// Found looking at a reply: each line of the original beside a box or in a cell was as tall as a
+/// button, and the original longer than the message it came from.
+#[test]
+fn an_original_is_as_tall_as_its_message() {
+    let (mut a, _) = app("original-as-tall");
+    a.session.prefs.reply_window = false;
+    let html = r##"<p align="right">Lisbon</p><p>Dear all,</p><table border="1" cellpadding="4"><tr><td>Day</td><td align="center">What</td></tr><tr><td>Friday</td><td align="center">Films</td></tr></table><div style="background:#fff6e0;padding:10px">Note</div><p>Sofia</p>"##;
+    let store = a.session.store.clone().unwrap();
+    let key = MessageKey { account: "sample".into(), folder: "Archive".into(), validity: 1, uid: 1 };
+    let raw = format!("From: Sofia <sofia@x.example>\r\nSubject: Spring\r\nMIME-Version: 1.0\r\nContent-Type: text/html\r\n\r\n{html}\r\n");
+    store.write_body(&key, raw.as_bytes()).unwrap();
+    archive_of(&mut a, vec![Summary { key: key.clone(), subject: "Spring".into(), date: NOW - 3600, ..Default::default() }]);
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    a.run("list.open", json!({"key": key.to_id()}));
+    let steps = |a: &mut MailApp| -> Vec<f32> {
+        (0..6).for_each(|_| frame(&ctx, a, vec![]));
+        let drawn = drawn_text(&ctx, a, egui::vec2(1280.0, 1000.0));
+        let end = |t: &str| {
+            drawn.iter().rfind(|d| d.text.trim() == t && d.rect.left() > 600.0).map(|d| d.rect.bottom()).unwrap_or_else(|| panic!("{t} is drawn"))
+        };
+        let ends = ["Day", "Friday", "Note", "Sofia"].map(end);
+        assert_eq!(end("What"), ends[0]);
+        ends.windows(2).map(|w| w[1] - w[0]).collect()
+    };
+    let read = steps(&mut a);
+    a.run("mail.reply", json!({}));
+    let quoted = steps(&mut a);
+    // (An empty line is a little taller where it can be written in.)
+    assert!(read.iter().zip(&quoted).all(|(r, q)| (r - q).abs() < 5.0), "{read:?} {quoted:?}");
+}

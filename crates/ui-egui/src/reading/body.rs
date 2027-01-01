@@ -338,11 +338,11 @@ impl Body<'_> {
                 true => None,
             };
             if let Some(boxes) = boxes {
-                self.whole_line(st, ui, line, boxes, width, page);
+                self.whole_line(st, ui, line, boxes, (width, align), page);
                 continue;
             }
-            // Centred or right-aligned: pictures in the middle (or at the end), and a line that
-            // fits moved over (a wrapped line keeps to the left).
+            // Centred or right-aligned: pictures in the middle (or at the end), a line that fits
+            // moved over, and one that wraps, or has a picture among its words, laid out whole.
             if align != Align::Min {
                 if line.iter().all(|sp| sp.image.is_some() || sp.text.trim().is_empty()) {
                     ui.allocate_ui_with_layout(vec2(width, 0.0), egui::Layout::top_down(align), |ui| {
@@ -356,13 +356,18 @@ impl Body<'_> {
                 let line_w = line_width(ui, line);
                 if line.iter().all(|sp| sp.image.is_none()) && line_w < width {
                     let space = if align == Align::Center { (width - line_w) / 2.0 } else { width - line_w };
-                    ui.horizontal(|ui| {
+                    // (As tall as its words: `horizontal` makes it as tall as a button.)
+                    ui.allocate_ui_with_layout(vec2(width, 0.0), egui::Layout::left_to_right(Align::BOTTOM), |ui| {
                         ui.spacing_mut().item_spacing.x = 0.0;
                         ui.add_space(space.max(0.0));
                         for sp in line {
                             self.span(st, ui, sp, width, page);
                         }
                     });
+                    continue;
+                }
+                if let Some(boxes) = self.boxed(st, ui, line, width) {
+                    self.whole_line(st, ui, line, boxes, (width, align), page);
                     continue;
                 }
             }

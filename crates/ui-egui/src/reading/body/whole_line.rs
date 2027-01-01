@@ -1,5 +1,6 @@
 //! A line laid out whole, all its text in one run: one with right-to-left words, which egui puts
-//! in order, and one that's justified (#607), whose rows are filled by widening their spaces.
+//! in order, one that's justified (#607), whose rows are filled by widening their spaces, and one
+//! that's centred or at the right and wraps, each of whose rows is.
 //! (egui's own `justify` parts the letters as well: a long address alone on its row was spread
 //! across it, where a browser leaves it.)
 
@@ -237,6 +238,37 @@ fn with_its_pictures(mut galley: Arc<Galley>, pictures: &[usize]) -> Arc<Galley>
     galley
 }
 
+/// `galley`, `width` wide, with each row's words and `pictures` (bytes of its text) in the middle
+/// of it or at its right, as `align` says: the spaces it ends with don't count.
+fn lined_up(mut galley: Arc<Galley>, pictures: &[usize], width: f32, align: Align) -> Arc<Galley> {
+    let mut moved: Vec<f32> = Vec::with_capacity(galley.rows.len());
+    let scale = galley.pixels_per_point.max(0.1);
+    let mut chars = galley.text().char_indices();
+    for row in &galley.rows {
+        let (mut left, mut right) = (f32::MAX, f32::MIN);
+        for (g, (byte, c)) in row.glyphs.iter().zip(chars.by_ref().take(row.glyphs.len())) {
+            if !c.is_whitespace() || pictures.binary_search(&byte).is_ok() {
+                (left, right) = (left.min(g.pos.x), right.max(g.max_x()));
+            }
+        }
+        if row.ends_with_newline {
+            chars.next();
+        }
+        let room = (width - (right - left)).max(0.0);
+        let to = if align == Align::Center { room / 2.0 } else { room };
+        // (To a whole pixel, for its letters to stay sharp.)
+        moved.push(if left <= right { ((to - left) * scale).round() / scale } else { row.pos.x });
+    }
+    let g = Arc::make_mut(&mut galley);
+    for (row, x) in g.rows.iter_mut().zip(moved) {
+        row.pos.x = x;
+    }
+    // (As wide as its place, or right-to-left words would be put at the right of it.)
+    g.rect.max.x = g.rect.max.x.max(g.rect.min.x + width);
+    g.mesh_bounds = g.mesh_bounds.union(g.rect);
+    galley
+}
+
 /// Where the letters at `bytes` of `galley`'s text (in order) start: how far across it, and the
 /// bottom of their row.
 fn places(galley: &Galley, bytes: &[usize]) -> Vec<egui::Pos2> {
@@ -282,8 +314,17 @@ impl Body<'_> {
         Some(out)
     }
 
-    /// `line` laid out whole, `width` wide, its pictures in `boxes` ([`Body::boxed`]).
-    pub(super) fn whole_line(&mut self, st: &mut UiState, ui: &mut Ui, line: &[mime::Span], boxes: Vec<Boxed>, width: f32, page: [u8; 3]) {
+    /// `line` laid out whole, its pictures in `boxes` ([`Body::boxed`]), in a place so wide that
+    /// lines up its words so.
+    pub(super) fn whole_line(
+        &mut self,
+        st: &mut UiState,
+        ui: &mut Ui,
+        line: &[mime::Span],
+        boxes: Vec<Boxed>,
+        (width, align): (f32, Align),
+        page: [u8; 3],
+    ) {
         let t = st.tokens;
         let rtl = line.iter().any(|sp| crate::bidi::has_rtl(&sp.text));
         let mut job = LayoutJob::default();
@@ -327,13 +368,15 @@ impl Body<'_> {
         }
         let mut arranged = whole(&mut st.filled, ui, &job, &of, width);
         let mut places_of = Vec::new();
-        if !of.pictures.is_empty() {
+        // (Right-to-left words are at the right by themselves, and a justified row is filled.)
+        let moved = !of.justified && (align == Align::Center || (align == Align::Max && !rtl));
+        if moved || !of.pictures.is_empty() {
             let g = arranged.unwrap_or_else(|| {
                 let mut flowing = job.clone();
                 flowing.wrap.max_width = width;
                 ui.fonts_mut(|f| f.layout_job(flowing))
             });
-            let g = with_its_pictures(g, &of.pictures);
+            let g = if moved { lined_up(g, &of.pictures, width, align) } else { with_its_pictures(g, &of.pictures) };
             places_of = places(&g, &of.pictures);
             arranged = Some(g);
         }

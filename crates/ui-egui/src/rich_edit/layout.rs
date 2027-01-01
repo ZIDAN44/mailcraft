@@ -243,7 +243,7 @@ pub(super) fn indent_empty_rows(g: Arc<Galley>, st: &Styles, plain: bool) -> Arc
     Arc::new(out)
 }
 
-/// Lay the text out; centred and right-aligned paragraphs that fit on one line are moved over.
+/// Lay the text out, centred and right-aligned paragraphs moved over.
 /// (Afresh, for the tests: the editor keeps what it laid out with [`layout_kept`].)
 #[cfg(test)]
 pub(super) fn layout(ui: &Ui, text: &str, lay: Lay<'_>) -> Arc<Galley> {
@@ -271,8 +271,8 @@ impl Laid {
     }
 }
 
-/// The text laid out, its centred and right-aligned paragraphs that fit on one line moved over;
-/// given again from `laid` when it's the same.
+/// The text laid out, its centred and right-aligned paragraphs moved over; given again from
+/// `laid` when it's the same.
 pub(super) fn layout_kept(laid: &mut Laid, ui: &Ui, text: &str, lay: Lay<'_>) -> Arc<Galley> {
     let Lay { st, plain, wrap, .. } = lay;
     let first = ui.painter().layout_job(job(text, lay, &[]));
@@ -299,7 +299,7 @@ fn aligned(ui: &Ui, first: Arc<Galley>, text: &str, lay: Lay<'_>) -> Arc<Galley>
     let align_of = |n: usize, a: Align| if a == Align::Left && rtl_of(n) { Align::Right } else { a };
     if plain {
         // Plain text has no alignment of its own: right-to-left paragraphs still start on the right.
-        return rtl_rows_right(first, rtl_of, wrap, 1);
+        return rows_moved(first, |n| rtl_of(n).then_some(Align::Left), wrap, 1);
     }
     if st.paras.iter().enumerate().all(|(n, p)| align_of(n, p.align) == Align::Left) {
         return first;
@@ -327,13 +327,14 @@ fn aligned(ui: &Ui, first: Arc<Galley>, text: &str, lay: Lay<'_>) -> Arc<Galley>
         }
     }
     let shifted = ui.painter().layout_job(job(text, lay, &shift));
-    // A right-to-left paragraph left as it was and wrapped: each of its rows against the right edge.
-    rtl_rows_right(shifted, |n| st.para(n).align == Align::Left && rtl_of(n), wrap, 2)
+    // One that wraps: each of its rows, a right-to-left one left as it was against the right edge.
+    let side = |n: usize| Some(st.para(n).align).filter(|a| *a != Align::Left || rtl_of(n));
+    rows_moved(shifted, side, wrap, 2)
 }
 
-/// The rows of the paragraphs `rtl` names that take at least `min_rows` rows, moved against the
-/// right edge (`wrap`), where right-to-left text starts.
-fn rtl_rows_right(g: Arc<Galley>, rtl: impl Fn(usize) -> bool, wrap: f32, min_rows: usize) -> Arc<Galley> {
+/// The rows of the paragraphs `side` names that take at least `min_rows` rows, moved to the middle
+/// or the right of `wrap`; [`Align::Left`], where right-to-left text starts: against the right.
+fn rows_moved(g: Arc<Galley>, side: impl Fn(usize) -> Option<Align>, wrap: f32, min_rows: usize) -> Arc<Galley> {
     if !wrap.is_finite() {
         return g;
     }
@@ -353,8 +354,21 @@ fn rtl_rows_right(g: Arc<Galley>, rtl: impl Fn(usize) -> bool, wrap: f32, min_ro
         .rows
         .iter()
         .enumerate()
-        .filter(|(i, _)| para_of.get(*i).is_some_and(|&n| rtl(n) && counts.get(n).is_some_and(|&c| c >= min_rows)))
-        .map(|(i, r)| (i, (wrap - r.rect().width()).max(0.0)))
+        .filter_map(|(i, r)| {
+            let n = *para_of.get(i)?;
+            let side = side(n).filter(|_| counts.get(n).is_some_and(|&c| c >= min_rows))?;
+            if side == Align::Left {
+                return Some((i, (wrap - r.rect().width()).max(0.0)));
+            }
+            // The space a row wrapped at doesn't count (a picture's letter is none); a list's or
+            // an indent's room before its first row stays.
+            let last = para_of.get(i + 1) != Some(&n);
+            let seen = r.glyphs.iter().filter(|g| last || !g.chr.is_whitespace());
+            let (left, right) = seen.fold((f32::MAX, 0.0f32), |(l, e), g| (l.min(g.pos.x), e.max(g.max_x())));
+            let left = if r.rtl_paragraph && left < right { left } else { 0.0 };
+            let room = (wrap - (right - left)).max(0.0);
+            Some((i, if side == Align::Center { room / 2.0 } else { room } - left))
+        })
         .collect();
     if moves.is_empty() {
         return g;
@@ -365,5 +379,11 @@ fn rtl_rows_right(g: Arc<Galley>, rtl: impl Fn(usize) -> bool, wrap: f32, min_ro
             r.pos.x = x;
         }
     }
+    // (As wide as its place: the text box cuts off what's drawn past it.)
+    out.rect.max.x = out.rect.max.x.max(out.rect.min.x + wrap);
+    out.mesh_bounds = out.mesh_bounds.union(out.rect);
     Arc::new(out)
 }
+
+#[cfg(test)]
+mod tests;

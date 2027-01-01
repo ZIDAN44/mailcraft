@@ -588,6 +588,12 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
         (true, TEMPLATE_ID) => tl!("Write the template's text, or paste it…"),
         (true, _) => tl!("Write your message…"),
     };
+    // A part of an original is as tall as its text: egui makes a text box as tall as a button,
+    // and one line of a quoted message took more room than in the message.
+    let least = ui.spacing().interact_size.y;
+    if ed.min_height.is_some() && ed.in_table.is_none() {
+        ui.spacing_mut().interact_size.y = 0.0;
+    }
     let out = egui::TextEdit::multiline(&mut text)
         .id(id)
         .frame(egui::Frame::NONE)
@@ -603,6 +609,7 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
         .desired_rows(if ed.min_height.is_some() || c.quote.is_some() { 1 } else { 4 })
         .layouter(&mut layouter)
         .show(ui);
+    ui.spacing_mut().interact_size.y = least;
     ed.origin = Some(out.galley_pos);
     ed.drawn = ui.ctx().cumulative_pass_nr();
     let (reveal, steady) = (std::mem::take(&mut ed.reveal), std::mem::take(&mut ed.steady));
