@@ -1,4 +1,4 @@
-use super::super::{Align, List, to_html, to_html_within};
+use super::super::{Align, DEFAULT_SIZE, List, Style, to_html, to_html_within};
 use super::*;
 
 fn bullets() -> (String, Styles) {
@@ -135,13 +135,16 @@ proptest::proptest! {
                 proptest::prop_assert!(a.rule || a.align == b.align);
                 proptest::prop_assert_eq!(a.quote, b.quote);
             }
-            proptest::prop_assert_eq!(to_html(t, &unquoted(s)), to_html(text, &unquoted(styles)));
+            proptest::prop_assert_eq!(to_html(t, &looks(t, s)), to_html(text, &looks(text, styles)));
         }
     }
 }
 
-fn unquoted(s: &Styles) -> Styles {
+/// How `text` looks, its lines' quoting aside (compared on its own) and MailCraft's own size as
+/// none, which it is.
+fn looks(text: &str, s: &Styles) -> Styles {
     let mut s = s.clone();
+    s.restyle(text, 0..text.chars().count(), |st| Style { size: st.size.filter(|z| *z != DEFAULT_SIZE), ..st.clone() });
     s.set_quoted(false);
     s.paras.iter_mut().filter(|p| p.rule).for_each(|p| p.align = Align::Left);
     s
