@@ -14,6 +14,7 @@
 //! out (found in review: a megabyte table with it anywhere took twice as long to read).
 
 use std::borrow::Cow;
+use std::collections::HashSet;
 
 use super::*;
 use crate::html::OutlookCopy;
@@ -53,6 +54,133 @@ pub(crate) fn ready(raw: &str, copy: &OutlookCopy) -> Ready {
     read(raw, None, hide).unwrap_or_else(|| marked(as_it_came(raw), raw, None, false, hide))
 }
 
+/// A message's HTML without what it hides from its reader ([`seen`]).
+pub(crate) struct Seen {
+    /// What its text is read from, as [`Ready::text`].
+    pub(crate) text: String,
+    /// The words left out of it.
+    pub(crate) hidden: usize,
+    /// All that could hide something was read: not in a message too big for its style sheets to
+    /// be.
+    pub(crate) sure: bool,
+}
+
+/// What can hide text: a style sheet or an element's `style`, whatever they say (they can be
+/// written so that no property's name is in them: `&#100;isplay:none`), an attribute, or a
+/// picture's size; and what's shown only once the reader opens it, or where it can't be played.
+/// With none of it, all is seen.
+const HIDERS: &[&str] = &[
+    "style",
+    "hidden",
+    "<img",
+    "<details",
+    "<dialog",
+    "<select",
+    "<datalist",
+    "<video",
+    "<audio",
+    "<canvas",
+    "<object",
+    "<iframe",
+    "<noembed",
+    "<noframes",
+    "popover",
+    "<rp",
+    "<meter",
+    "<progress",
+    "<svg",
+    "<math",
+    "<link",
+    "<template",
+];
+
+/// Whether `lower`, a message's HTML in lower case, has a title among its text, where browsers
+/// show none and the text has it.
+fn title_in_text(lower: &str) -> bool {
+    lower.rfind("<title").is_some_and(|t| lower.find("</head").or_else(|| lower.find("<body")).is_none_or(|b| b < t))
+}
+
+/// The message as [`ready`] reads its text, without the text it hides from its reader (issue
+/// #255), whatever hides it: a style sheet's rule as an element's own style.
+pub(crate) fn seen(raw: &str, copy: &OutlookCopy) -> Seen {
+    let otherwise = matches!(copy.html, Cow::Owned(_));
+    if otherwise && let Some(s) = read_seen(&copy.html, Some(copy), true) {
+        return s;
+    }
+    let hide = !otherwise;
+    read_seen(raw, None, hide).unwrap_or_else(|| {
+        let left = crate::html::hidden::without_hidden(&as_it_came(raw), hide);
+        Seen { text: left.html, hidden: left.words, sure: false }
+    })
+}
+
+/// [`seen`] for `html`, as [`read`] reads it.
+fn read_seen(html: &str, outlook: Option<&OutlookCopy>, hide: bool) -> Option<Seen> {
+    let copy = outlook.is_some();
+    // What's hidden from Outlook is left out: silently in a message that gives Outlook a copy of
+    // its own, where it's the copy for the others, and as anything hidden in another.
+    let (outlooks, nests, own) = outlook.map_or((false, false, false), |c| (c.tables, c.nests, c.own));
+    let lower = html.to_ascii_lowercase();
+    let styles = sets_styles(&lower);
+    let titled = title_in_text(&lower);
+    let undrawn = drawn::has_undrawn(&lower);
+    if !(outlooks || nests || titled || undrawn || HIDERS.iter().any(|h| lower.contains(h))) {
+        return Some(Seen { text: as_it_came(html), hidden: 0, sure: true });
+    }
+    let long = |s: &str| s.len() > crate::WRITTEN_MAX && s.chars().count() > crate::WRITTEN_MAX;
+    if long(html) {
+        return None;
+    }
+    let done = std::panic::catch_unwind(|| {
+        let tree = parse_as(html, copy)?;
+        if copy && tables_nested(&tree.root) > MAX_COPY_TABLES {
+            return None;
+        }
+        let mut root = tree.root;
+        let mut names = HashSet::new();
+        let mut sheet = None;
+        if styles || titled {
+            root = settled::settled(root);
+        }
+        let mut sheets = Vec::new();
+        let others = settled::sheets(&root, &mut sheets, false, 0);
+        if styles {
+            let sheet = sheet.insert(crate::css::Sheet::parse_all(&sheets, crate::html::hidden::could_hide));
+            each_name(&root, &mut names, 0);
+            apply_css(&mut root, sheet, &mut Family::default(), 0);
+        }
+        let crossed = !tree.tidy && settled::crossed_hides(&root, sheet.as_ref(), false, false, 0);
+        if undrawn {
+            drawn::drawn(&mut root, 0);
+        }
+        let mut out = String::with_capacity(html.len() + html.len() / 4);
+        write_as(&Kid::El(root), &mut out, How { leave_hidden: hide && own, styles: true, ..How::text(outlooks) });
+        if long(&out) {
+            return None;
+        }
+        let left = crate::html::hidden::without_hidden(&out, hide && !own);
+        // (Outlook's copy has elements of its own among the others.)
+        let unsure = crossed || others || left.unsure || sheet.is_some_and(|s| s.unsure(&names, tree.tidy && !copy, left.words > 0));
+        Some(Seen { text: left.html, hidden: left.words, sure: !unsure })
+    });
+    done.ok().flatten()
+}
+
+/// The tags, `.class`es and `#id`s of the elements under `n`, in lower case.
+fn each_name(n: &Node, names: &mut HashSet<String>, depth: usize) {
+    if depth > MAX_OPEN + 2 {
+        return;
+    }
+    names.insert(n.tag.to_ascii_lowercase());
+    names.extend(n.attr("id").map(|id| format!("#{}", id.to_ascii_lowercase())));
+    names.extend(n.attr("class").unwrap_or("").split_whitespace().map(|c| format!(".{}", c.to_ascii_lowercase())));
+    for k in &n.kids {
+        if let Kid::El(kid) = k {
+            each_name(kid, names, depth + 1);
+        }
+    }
+}
+
 /// `html` to show as it came, read without its tree: without the marks a size is given with,
 /// which only [`sized_html`] writes (written by a sender, one set the size of the text after it).
 fn as_it_came(html: &str) -> String {
@@ -66,7 +194,8 @@ fn read(html: &str, outlook: Option<&OutlookCopy>, hide: bool) -> Option<Ready> 
     let (outlooks, nests) = outlook.map_or((false, false), |c| (c.tables, c.nests));
     let lower = html.to_ascii_lowercase();
     let styles = sets_styles(&lower);
-    if !(styles || outlooks || nests) {
+    let undrawn = drawn::has_undrawn(&lower);
+    if !(styles || outlooks || nests || undrawn) {
         return Some(marked(as_it_came(html), html, None, copy, hide));
     }
     // What's written from it is read up to a multiple of the cap on what's read; past it, it's
@@ -87,19 +216,21 @@ fn read(html: &str, outlook: Option<&OutlookCopy>, hide: bool) -> Option<Ready> 
         let mut root = tree.root;
         let mut sheet_hides = false;
         if styles {
+            without_others_sheets(&mut root, false, 0);
             let mut text = String::new();
             style_text(&root, &mut text, 0);
             sheet_hides = hide && text.to_ascii_lowercase().contains("mso-hide");
-            let sheet = crate::css::Sheet::parse(&text);
-            apply_css(&mut root, &sheet, &mut Vec::new(), 0);
+            let sheet = crate::css::Sheet::parse(&text).hiding_by(crate::html::hidden::could_hide);
+            apply_css(&mut root, &sheet, &mut Family::default(), 0);
         }
+        let undrawn = undrawn && drawn::drawn(&mut root, 0);
         let mut root = Kid::El(root);
         // The text written from the tree when Outlook's copy lays the message out with tables
         // (read as blocks), or the style sheet hides something from Outlook (only the tree knows
         // what): before titles are made headings (the text converter would mark them), and
         // without the styles, which the text converter doesn't read (found in review: written
         // into every element, they made a long newsletter's text longer than is read).
-        let text = (outlooks || sheet_hides).then(|| {
+        let text = (outlooks || sheet_hides || undrawn).then(|| {
             let mut out = String::with_capacity(html.len());
             write_as(&root, &mut out, How::text(outlooks));
             out
@@ -107,7 +238,7 @@ fn read(html: &str, outlook: Option<&OutlookCopy>, hide: bool) -> Option<Ready> 
         // Written from the tree when its styles are, or it reads otherwise than as it came; as it
         // came else, not written out a second time (found in review: every copy was, and a
         // newsletter of 4 MB took longer to read).
-        let styled = if styles || tree.reshaped {
+        let styled = if styles || tree.reshaped || undrawn {
             if let Kid::El(n) = &mut root
                 && styles
             {

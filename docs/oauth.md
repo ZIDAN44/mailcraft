@@ -19,10 +19,18 @@ program from taking over the sign-in.
 
 - MailCraft reads these variables when it starts. If they are set when you build it, the build
   keeps them.
+- The names are read exactly as written here (`MAILCRAFT_MS_CLIENT_ID`, say, is not one), and a
+  variable set in one terminal is only there for what that terminal starts.
+- The client IDs are not in this repository: the releases' are kept with the project. A build of
+  your own needs an app you register yourself, as below; it's free and takes a few minutes for
+  Microsoft. Microsoft's needs no secret.
+- To check a build, start it and choose **Add account**: with an ID, **Sign in with Microsoft** is
+  there.
 - `release.yml` passes the repository secrets with these names to the build.
 - `release-artcraft.yml` (the ArtCraft suite's shared release, unused) would need a step added
   to pass them through.
-- Without them, only passwords work, so an Outlook.com account can't be added.
+- Without them, only passwords work, so an Outlook.com account can't be added, and one a release
+  added asks to sign in again and can't.
 
 ## Register the app with Microsoft
 

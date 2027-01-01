@@ -61,7 +61,7 @@ pub(crate) fn signature_param(v: &Value, name: String) -> Result<Signature, CmdE
         }
         if !text.trim().is_empty() && (!styles.is_plain() || !sig.code.is_empty()) {
             // Without its pictures, nor the lines they had to themselves (a card's photo).
-            sig.text = text.replace(mailcraft_mime::rich::PICTURE, "").trim_start_matches(['\n', '\r']).chars().take(SIGNATURE_TEXT_MAX).collect();
+            sig.text = mailcraft_mime::rich::words_alone(&text, &styles).trim_start_matches(['\n', '\r']).chars().take(SIGNATURE_TEXT_MAX).collect();
         }
     }
     Ok(sig)

@@ -1989,6 +1989,7 @@ count	occurrences	forekomster
 	Nothing here matches the search.	Intet her passer til søgningen.
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	Filer og links kommer fra mailen på denne computer: {n} af disse meddelelser er ikke hentet.
 	Only the newest of the mail with them is shown.	Kun den nyeste mail med vedkommende vises.
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	Mailen i {folders} kunne ikke læses lige nu. Åbn dette igen om et øjeblik.
 	In their signature	I vedkommendes signatur
 	Add to their contact…	Føj til vedkommendes kontakt…
 	Open the newest	Åbn den nyeste
@@ -2062,7 +2063,6 @@ count	occurrences	forekomster
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	Alt i vinduet, større eller mindre. Ctrl og + eller − ændrer den også, og Ctrl+0 nulstiller den.
 	Text size: {percent}%	Tekststørrelse: {percent} %
 	{percent}%	{percent} %
-	A table, as it will be sent. Backspace after it takes it out.	En tabel, som den bliver sendt. Backspace efter den fjerner den.
 	Attach messages	Vedhæft meddelelser
 	Attach 1 message	Vedhæft 1 meddelelse
 	Attach {n} messages	Vedhæft {n} meddelelser
@@ -3186,3 +3186,21 @@ count	occurrences	forekomster
 	1 overdue	Forfaldne: 1
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Regler importeret: {n} (1 slået fra, da dens konto ikke er på denne computer)
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Kategorier importeret. Nye: {n}, ændret: {changed}, udeladt: 1 (dens nøgleord tilhører en anden kategori her)
+	Unread in the folders inside it: {n}	Ulæste i mapperne i den: {n}
+	All Deleted Items	Alt slettet
+	All Junk Email	Al uønsket mail
+	Show All Deleted Items in Favorites	Vis Alt slettet i Favoritter
+	Show All Junk Email in Favorites	Vis Al uønsket mail i Favoritter
+	Show lines between messages	Vis linjer mellem meddelelser
+	Table	Tabel
+	Insert table	Indsæt tabel
+	Table of {columns} × {rows}	Tabel på {columns} × {rows}
+	Row {row}, column {column}	Række {row}, kolonne {column}
+	Insert row above	Indsæt række over
+	Insert row below	Indsæt række under
+	Insert column to the left	Indsæt kolonne til venstre
+	Insert column to the right	Indsæt kolonne til højre
+	Delete row	Slet række
+	Delete column	Slet kolonne
+	Delete table	Slet tabel
+	The table can't be made any bigger	Tabellen kan ikke gøres større

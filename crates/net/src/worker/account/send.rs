@@ -2,17 +2,7 @@
 
 use super::*;
 
-/// Said when a sent message's copy has nowhere to go.
-const NO_SENT: &str = "sent, but no copy was saved: the server has no Sent Items folder, and one couldn't be made";
-/// Said, with why, when a sent message's copy couldn't be saved.
-const NOT_SAVED: &str = "sent, but no copy was saved in Sent Items";
-
 impl Worker {
-    /// Say a sent message's copy couldn't be kept in Sent Items, and why.
-    fn sent_copy_not_kept(&self, error: String) {
-        self.sink.emit(Event::SentCopyNotKept { account: self.id(), error });
-    }
-
     /// The account's second connection: sends mail and reads or changes the automatic replies,
     /// whatever the main connection is doing. It connects when there's something to do, and lets
     /// go of an idle connection after a while.
@@ -248,8 +238,15 @@ impl Worker {
         } else {
             match self.save_sent_copy(id, raw, sent_folder) {
                 Ok(f) => f,
-                Err(_) => {
+                // Kept, or said. A connection that's gone doesn't keep it waiting: the main one
+                // puts it there.
+                Err(e) => {
                     self.conn = None;
+                    if e.is_retryable()
+                        && let Some(main) = &self.main
+                    {
+                        let _ = main.send(Job::FlushOutbox { account: self.id() });
+                    }
                     return;
                 }
             }
@@ -477,44 +474,11 @@ impl Worker {
         if self.acc.gmail_files_sent() {
             return;
         }
-        if let Ok(Some(folder)) = self.save_sent_copy(id, raw, sent_folder) {
-            self.sync_filed(&folder);
-        }
-    }
-
-    /// Keep message `id`'s sent copy: in Sent Items on an IMAP server (one made when there's
-    /// none, and the folders listed again), on this computer for POP. Connects when it isn't.
-    /// Where it went; when it went nowhere, or failed to, that's said.
-    fn save_sent_copy(&mut self, id: u64, raw: &[u8], sent_folder: Option<String>) -> Result<Option<String>> {
-        let r = (|| -> Result<Option<(String, bool)>> {
-            if self.conn.is_none() {
-                self.connect()?;
-            }
-            // POP: Sent Items is on this computer.
-            if let Some(Conn::Pop) = self.conn.as_ref() {
-                let folder = sent_folder.unwrap_or_else(|| "Sent Items".into());
-                let flags = mailcraft_model::Flags { seen: true, ..Default::default() };
-                return crate::pop::file_locally(&self.store, &self.acc.id, &folder, raw, flags, now()).map(|_| Some((folder, false)));
-            }
-            let Some(folder) = self.sent_folder(sent_folder)? else { return Ok(None) };
-            self.file_in(&folder, FolderRole::Sent, "\\Seen", raw).map(Some)
-        })();
-        match r {
-            Ok(Some((folder, made))) => {
-                log::info!("{}: message {id}'s sent copy saved in {folder}", self.acc.id);
-                if made {
-                    self.relist();
-                }
-                Ok(Some(folder))
-            }
-            Ok(None) => {
-                self.sent_copy_not_kept(NO_SENT.to_string());
-                Ok(None)
-            }
-            Err(e) => {
-                self.sent_copy_not_kept(format!("{NOT_SAVED}: {e}"));
-                Err(e)
-            }
+        match self.save_sent_copy(id, raw, sent_folder) {
+            Ok(Some(folder)) => self.sync_filed(&folder),
+            // Connected again, and the copy put there then.
+            Err(e) if e.is_fatal() => self.failed(e),
+            Ok(None) | Err(_) => {}
         }
     }
 }

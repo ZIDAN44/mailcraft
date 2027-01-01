@@ -48,8 +48,7 @@ impl Worker {
     /// the first.
     pub(in crate::worker) fn put_once(&mut self, folder: &str, raw: &[u8], flags: &Flags, date: Option<i64>, most: usize) -> Result<There> {
         let id = mailcraft_mime::written_message_id(raw);
-        // Nothing to tell it by, or nothing a server's search could be handed.
-        let told = !id.is_empty() && id.len() < 900 && id.is_ascii() && !id.contains(|c: char| c.is_control());
+        let told = tells(&id);
         let conn = self.conn.as_mut().ok_or_else(|| NetError::Closed("not connected".into()))?;
         if !told {
             return conn.put(&self.jstate, &self.store, &self.acc.id, folder, raw, flags, date).map(|()| There::default());
@@ -92,6 +91,32 @@ impl Worker {
             }
         };
         Ok(There { lost: None, made: made.map(|it| Made { message_id: id, it }) })
+    }
+
+    /// Whether the folder has message `raw` already, by its Message-ID.
+    pub(super) fn is_there(&mut self, folder: &str, raw: &[u8]) -> Result<bool> {
+        let id = mailcraft_mime::written_message_id(raw);
+        let conn = self.conn.as_mut().ok_or_else(|| NetError::Closed("not connected".into()))?;
+        if !tells(&id) {
+            return Ok(false);
+        }
+        there_already(conn, &self.jstate, folder, (&id, 1))
+    }
+
+    /// The copy of `raw` just put in the folder over IMAP is taken out again when one of its
+    /// Message-ID was there before it. What goes wrong in it leaves two, which loses nothing.
+    pub(super) fn first_stays(&mut self, folder: &str, flags: &str, raw: &[u8]) {
+        let id = mailcraft_mime::written_message_id(raw);
+        let Some(Conn::Imap(c)) = self.conn.as_mut().filter(|_| tells(&id)) else { return };
+        let looked = after_another(c, folder, &id).and_then(|mine| {
+            let Some(mine) = mine else { return Ok(()) };
+            take_out(c, mine)?;
+            c.select(folder, true)?;
+            if of_id(c, &id)?.is_empty() { c.append(folder, flags, raw).map(|_| ()) } else { Ok(()) }
+        });
+        if let Err(e) = looked {
+            log::info!("{}: another copy of a message in {folder} wasn't looked for: {e}", self.acc.id);
+        }
     }
 
     /// Of copies just put in the folder, those another computer put an earlier one of are taken
@@ -164,6 +189,12 @@ impl Worker {
         log::info!("{}: another computer's copy of a rule's wasn't looked for: {e}", self.acc.id);
         Some(e).filter(NetError::is_fatal)
     }
+}
+
+/// Whether a message can be told by its Message-ID `id`: there is one, and a server's search can be
+/// handed it.
+fn tells(id: &str) -> bool {
+    !id.is_empty() && id.len() < 900 && id.is_ascii() && !id.contains(|c: char| c.is_control())
 }
 
 /// Whether the folder has `most` messages of this Message-ID already. A server that won't look

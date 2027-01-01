@@ -285,6 +285,7 @@ impl App {
         // Every way of quitting comes here, and nothing after it is needed: the window's state is
         // saved, the log written and the data files keep what they committed.
         if ends_before_teardown(cfg!(target_os = "macos"), self.lost.as_ref().is_some_and(graphics::LostWatch::lost)) {
+            desktop::agents::last_answers_out();
             std::process::exit(0);
         }
     }
@@ -429,6 +430,7 @@ fn main() -> eframe::Result {
     let was_open = OPENED.load(std::sync::atomic::Ordering::Relaxed);
     let failed = match ran {
         Ok(Ok(())) => {
+            desktop::agents::last_answers_out();
             log::logger().flush();
             return Ok(());
         }

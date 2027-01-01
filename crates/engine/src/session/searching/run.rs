@@ -24,7 +24,7 @@ use mailcraft_store::search::Field;
 use super::finish::Finish;
 use super::folded::TextOf;
 use super::found::{Fresh, RunKey, folder_hashes};
-use super::look_up::Terms;
+use super::look_up::{Terms, asked};
 use super::matching::{Answers, Candidate, Index, Recorder, Verdict, Verifying, classify, from_source};
 use super::merge::Shown;
 use super::work::SearchWork;
@@ -166,6 +166,20 @@ pub(crate) struct SearchRun {
     pub(super) work: SearchWork,
 }
 
+/// Whether `query` asks whether there are files, which the index says too.
+pub(super) fn asks_files(query: &Query) -> bool {
+    use mailcraft_model::search::Term;
+    fn files(t: &Term) -> bool {
+        match t {
+            Term::HasAttachment(_) => true,
+            Term::AnyOf(any) => any.iter().any(files),
+            Term::All(all) => all.iter().any(|c| files(&c.term)),
+            _ => false,
+        }
+    }
+    query.clauses.iter().any(|c| files(&c.term))
+}
+
 impl SearchRun {
     pub(crate) fn new(q: &str, scope: SearchScope, query: Query, folders: Vec<(String, String)>, wait: bool) -> SearchRun {
         use mailcraft_model::search::Term;
@@ -177,33 +191,13 @@ impl SearchRun {
                 _ => false,
             }
         }
-        fn files(t: &Term) -> bool {
-            match t {
-                Term::HasAttachment(_) => true,
-                Term::AnyOf(any) => any.iter().any(files),
-                Term::All(all) => all.iter().any(|c| files(&c.term)),
-                _ => false,
-            }
-        }
-        let mut words: Vec<(Field, String)> = Vec::new();
-        for (tf, w, _) in query.text_words() {
-            if w.is_empty() {
-                continue;
-            }
-            let address = w.contains(['@', '.']);
-            for f in [Some(Field::from(tf)), address.then_some(Field::Address)].into_iter().flatten() {
-                if !words.iter().any(|(g, x)| *g == f && *x == w) {
-                    words.push((f, w.clone()));
-                }
-            }
-        }
-        let phrases = query.text_phrases().into_iter().map(|(tf, words)| (Field::from(tf), words)).collect();
+        let (words, phrases) = asked(&query);
         SearchRun {
             q: q.to_string(),
             scope,
             phrases,
             needs_text: query.needs_text(),
-            asks_files: query.clauses.iter().any(|c| files(&c.term)),
+            asks_files: asks_files(&query),
             summary_words: query.clauses.iter().any(|c| summary_words(&c.term)),
             awaiting: None,
             asks_awaiting: false,

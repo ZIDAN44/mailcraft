@@ -86,9 +86,20 @@ pub(super) fn selection_rects(g: &Galley, sel: Range<usize>) -> Vec<Rect> {
 /// The text box as one of several of a message's, for the arrows that go from one to the next
 /// (`reading/quote/across.rs`): as it was drawn last.
 impl Editor {
-    /// Where its text was drawn.
-    pub(crate) fn shown(&self) -> Option<Rect> {
+    /// Where its text is, when it was drawn just now: one scrolled out of view isn't where it was
+    /// drawn last (an arrow went to a row far off).
+    pub(crate) fn shown(&self, ctx: &egui::Context) -> Option<Rect> {
+        if self.drawn.saturating_add(1) < ctx.cumulative_pass_nr() {
+            return None;
+        }
         Some(self.laid.out()?.rect.translate(self.origin?.to_vec2()))
+    }
+
+    /// Where its cursor (its selection's end) is drawn: at a line that goes on, on its next row.
+    #[cfg(test)]
+    pub(crate) fn caret_rect(&self) -> Option<Rect> {
+        let at = CCursor { index: self.sel.end.into(), prefer_next_row: true };
+        Some(self.laid.out()?.pos_from_cursor(at).translate(self.origin?.to_vec2()))
     }
 
     /// Where the cursor before character `at` is drawn, when it's on the last row (going `down`)
@@ -98,6 +109,11 @@ impl Editor {
         let r = g.pos_from_cursor(CCursor::new(at));
         let edge = if down { g.rows.last()?.max_y() <= r.max.y + 1.0 } else { g.rows.first()?.min_y() >= r.min.y - 1.0 };
         edge.then_some(r.center() + self.origin?.to_vec2())
+    }
+
+    /// Whether the cursor before `a` and before `b` are on one row.
+    pub(crate) fn same_row(&self, a: usize, b: usize) -> bool {
+        self.laid.out().is_some_and(|g| (g.pos_from_cursor(CCursor::new(a)).min.y - g.pos_from_cursor(CCursor::new(b)).min.y).abs() < 1.0)
     }
 
     /// The character the cursor comes to at `x` across: on the first row coming `down` to it, on
@@ -112,5 +128,24 @@ impl Editor {
     /// Whether people are suggested for an @mention, which the arrows choose among.
     pub(crate) fn suggesting(&self) -> bool {
         mention::open(self)
+    }
+}
+
+/// Whether a key that moves the cursor was pressed.
+pub(super) fn moved_by_key(ui: &Ui) -> bool {
+    use egui::Key::*;
+    let moves = |k: &egui::Key| matches!(k, ArrowUp | ArrowDown | ArrowLeft | ArrowRight | Home | End | PageUp | PageDown);
+    ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Key { key, pressed: true, .. } if moves(key))))
+}
+
+/// How far down (or up, below 0) `at` is out of `view`, with `room` left beside it, as egui does
+/// beside what it scrolls to.
+pub(super) fn out_of_view(view: egui::Rangef, at: Rect, room: f32) -> f32 {
+    if at.top() < view.min && at.bottom() < view.max {
+        -(view.min - at.top() + room).min(view.max - at.bottom() - room)
+    } else if at.bottom() > view.max && at.top() > view.min {
+        (at.bottom() - view.max + room).min(at.top() - view.min - room)
+    } else {
+        0.0
     }
 }

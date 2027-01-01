@@ -18,6 +18,7 @@ mod replies;
 mod sending;
 mod signatures;
 mod tables;
+pub use tables::CopiedText;
 mod templates;
 mod undo_send;
 pub use autosave::{AutoSave, SAVE_DRAFTS_MAX};
@@ -27,7 +28,7 @@ pub use groups::RecipientGroups;
 pub use outbox::OutboxGoing;
 #[cfg(test)]
 pub(crate) use outbox::ROWS_READ;
-pub use quote::Quote;
+pub use quote::{Quote, same as same_text};
 pub use reactions::Reactions;
 pub(crate) use replies::ReplyHead;
 pub use sending::SendBlock;
@@ -78,6 +79,10 @@ pub struct Compose {
     pub signature_code: String,
     #[serde(default)]
     pub signature_tag: String,
+    /// Kept by a MailCraft that marks the signature in its text ([`Compose::find_signature`]): one
+    /// with no mark has none there, whatever reads like it.
+    #[serde(default)]
+    pub marked: bool,
     /// Tables pasted into it (issue #268), in the order they stand in its text
     /// ([`Compose::table_places`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -435,7 +440,10 @@ impl Session {
     }
 
     /// Start writing `c`: the message being written, if any, is set aside in a window of its
-    /// own ([`Session::composes`]), never lost; one that's empty (nothing typed) goes. An AI
+    /// own ([`Session::composes`]), never lost; one that's empty (nothing typed) goes, unless it
+    /// has a window of its own and so does `c`: New mail pressed twice opens two, as in Outlook,
+    /// to write several side by side (issue #621: the second took the first's place; the browser
+    /// has no windows, and keeps to one). An AI
     /// agent's never takes the user's place: theirs stays where it's written, empty or not, and
     /// the agent's opens in a window of its own (found in the twenty-seventh review: the Send the
     /// user pressed, or a dialog of theirs left open, sent the agent's).
@@ -448,7 +456,7 @@ impl Session {
         if let Some(mut old) = self.compose.take() {
             if agents && !self.agents_own(&old) {
                 self.composes.push(old);
-            } else if self.written(&old) || old.sending {
+            } else if self.written(&old) || old.sending || (old.window && c.window && cfg!(not(target_arch = "wasm32"))) {
                 old.window = true;
                 self.composes.push(old);
             }
@@ -589,6 +597,7 @@ impl Session {
             (Some(k), Some(_)) if kept => format!("reply {}", k.to_id()),
             _ => String::new(),
         };
+        let state = if kept { c.draft_state(html.is_some()) } else { String::new() };
         Ok(mime::Draft {
             reply_to: parse("Replies to", if c.reply_to.trim().is_empty() { replies.unwrap_or_default() } else { &c.reply_to })?,
             to: parse("To", &c.to)?,
@@ -606,6 +615,7 @@ impl Session {
             read_receipt: c.read_receipt,
             seven_bit: false,
             keep_bcc: kept,
+            state,
             source,
             follows_recipients: kept && self.to_nobody_yet(c),
         })

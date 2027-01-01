@@ -1,0 +1,6 @@
+# Seeds for failure cases proptest has generated in the past. It is automatically
+# read and these particular cases re-run before any novel cases are generated.
+#
+# It is recommended to check this file in to source control so that everyone who
+# runs the test benefits from these saved cases.
+cc 3f3b56ca4f1879f3c1c9df21834571c051aa9c6a1d70f78ddce2fec212d4f7d3 # two characters that look the same, one with MailCraft's own size set

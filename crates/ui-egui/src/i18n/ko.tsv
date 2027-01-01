@@ -1998,6 +1998,7 @@ count	occurrences	회
 	Nothing here matches the search.	검색과 일치하는 항목이 없습니다.
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	첨부 파일과 링크는 이 컴퓨터에 있는 메일에서 가져옵니다: 이 중 {n}개 메시지는 다운로드되지 않았습니다.
 	Only the newest of the mail with them is shown.	이 사람과의 최신 메일만 표시됩니다.
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	지금은 {folders}의 메일을 읽을 수 없습니다. 잠시 후 다시 여세요.
 	In their signature	서명에 있는 정보
 	Add to their contact…	연락처에 추가…
 	Open the newest	최신 항목 열기
@@ -2071,7 +2072,6 @@ count	occurrences	회
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	창 안의 모든 것을 크게 또는 작게 합니다. Ctrl과 + 또는 −로도 바뀌고, Ctrl+0으로 되돌립니다.
 	Text size: {percent}%	텍스트 크기: {percent}%
 	{percent}%	{percent}%
-	A table, as it will be sent. Backspace after it takes it out.	보내질 모습 그대로의 표입니다. 바로 뒤에서 Backspace를 누르면 없어집니다.
 	Attach messages	메시지 첨부
 	Attach 1 message	메시지 1개 첨부
 	Attach {n} messages	메시지 {n}개 첨부
@@ -3190,3 +3190,21 @@ count	occurrences	회
 	1 overdue	기한 지남 1개
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	규칙 {n}개를 가져왔습니다. 계정이 이 컴퓨터에 없어 1개는 꺼져 있습니다
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	범주를 가져왔습니다: 새 범주 {n}개, 변경 {changed}개, 제외 1개 (키워드가 여기서 다른 범주의 것입니다)
+	Unread in the folders inside it: {n}	안에 있는 폴더의 읽지 않음: {n}개
+	All Deleted Items	모든 지운 편지함
+	All Junk Email	모든 정크 메일
+	Show All Deleted Items in Favorites	즐겨찾기에 모든 지운 편지함 표시
+	Show All Junk Email in Favorites	즐겨찾기에 모든 정크 메일 표시
+	Show lines between messages	메시지 사이에 선 표시
+	Table	표
+	Insert table	표 삽입
+	Table of {columns} × {rows}	{columns} × {rows} 표
+	Row {row}, column {column}	{row}행 {column}열
+	Insert row above	위에 행 삽입
+	Insert row below	아래에 행 삽입
+	Insert column to the left	왼쪽에 열 삽입
+	Insert column to the right	오른쪽에 열 삽입
+	Delete row	행 삭제
+	Delete column	열 삭제
+	Delete table	표 삭제
+	The table can't be made any bigger	표를 더 이상 크게 만들 수 없습니다

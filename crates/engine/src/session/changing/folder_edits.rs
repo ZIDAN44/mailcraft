@@ -257,10 +257,14 @@ impl Session {
         Ok(serde_json::json!({ "counts": if all { "all" } else { "unread" } }))
     }
 
-    /// Show All Inboxes or All Sent in Favorites, or take it off, which Undo puts back (`on: None`
-    /// toggles); anything but All Sent is All Inboxes.
+    /// Show every account's folder of a role together in Favorites (All Inboxes, All Sent…), or
+    /// take it off, which Undo puts back (`on: None` toggles).
     pub fn set_all_favorite(&mut self, which: Favorite, on: Option<bool>) -> CmdResult {
-        let shown = if which == Favorite::AllSent { &mut self.prefs.all_sent } else { &mut self.prefs.all_inboxes };
+        let shown = match &which {
+            Favorite::All(role) => self.prefs.all_of_mut(*role),
+            Favorite::Folder { .. } => None,
+        };
+        let Some(shown) = shown else { return Err(CmdError::Params("Favorites has no such row".into())) };
         let was = *shown;
         *shown = on.unwrap_or(!was);
         let on = *shown;
@@ -276,8 +280,11 @@ impl Session {
     /// What was taken off Favorites put back.
     fn favorite_back(&mut self, what: Favorite) -> CmdResult {
         match what {
-            Favorite::AllInboxes => self.prefs.all_inboxes = true,
-            Favorite::AllSent => self.prefs.all_sent = true,
+            Favorite::All(role) => {
+                if let Some(shown) = self.prefs.all_of_mut(role) {
+                    *shown = true;
+                }
+            }
             Favorite::Folder { folder, at } => {
                 if self.folder(&folder.account, &folder.folder).is_none() {
                     return Err(CmdError::Failed("the folder isn't there any more, so it can't be put back in Favorites".into()));

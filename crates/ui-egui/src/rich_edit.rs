@@ -22,12 +22,15 @@ use crate::{Action, Dialog};
 
 mod carets;
 pub(crate) mod cited;
+pub(crate) mod copied;
 mod layout;
 mod links;
 mod mention;
 mod ops;
 mod pictures;
 pub(crate) mod spelling;
+mod table_menu;
+pub(crate) use table_menu::TableAsk;
 mod spoken;
 mod toolbar;
 mod tracked;
@@ -44,7 +47,7 @@ pub(crate) use mention::{put as mention, query as mention_at};
 pub(crate) use ops::{Op, apply};
 #[cfg(test)]
 pub(crate) use pictures::FIT_WIDTH;
-pub(crate) use pictures::{fitted_width, own_line, own_size, web_loaded};
+pub(crate) use pictures::{fitted_width, own_line, own_size, room as picture_room, web_loaded};
 pub use toolbar::Counts;
 #[cfg(test)]
 pub(crate) use toolbar::{count_words, date_choices};
@@ -53,9 +56,9 @@ use tracked::Tracked;
 use undo::{History, Snap};
 
 /// Pixels per point.
-const PX: f32 = 4.0 / 3.0;
+pub(crate) const PX: f32 = 4.0 / 3.0;
 /// One indent step (and the room for a bullet or number).
-const INDENT: f32 = 28.0;
+pub(crate) const INDENT: f32 = 28.0;
 
 /// Outlook's standard colours, and its highlighter's.
 pub(crate) const COLORS: [[u8; 3]; 12] = [
@@ -111,6 +114,16 @@ pub(crate) struct Editor {
     pub(crate) refocus: Option<Range<usize>>,
     /// Scroll to the cursor once it's drawn (the keyboard brought here from another text box).
     pub(crate) reveal: bool,
+    /// Say how far out of view the cursor is (`away`, down), for who scrolls the message: what's
+    /// above it is taking another room.
+    pub(crate) steady: bool,
+    /// What's in view of the message it's in, up and down: a cell of a table is drawn cut to its
+    /// table, which may itself be out of view. (`None`: what it's drawn in.)
+    pub(crate) view: Option<egui::Rangef>,
+    /// Whether it's in a table scrolled sideways: egui's scrolling to the cursor stops there, so
+    /// it's scrolled up and down to it here.
+    pub(crate) sideways: bool,
+    pub(crate) away: f32,
     /// Undo (`false`) or Redo (`true`) asked from the ribbon or the right-click menu, done by who
     /// draws the editor: in a message, its last change may be in another of its text boxes.
     pub(crate) asked: Option<bool>,
@@ -118,6 +131,8 @@ pub(crate) struct Editor {
     pub(crate) can_step: [bool; 2],
     /// Where the text was drawn last.
     origin: Option<egui::Pos2>,
+    /// The pass it was drawn in last.
+    drawn: u64,
     /// For a block of a reply's original: where one's own paragraphs in it are drawn (what's
     /// around the blocks draws the line beside the rest, [`cited::line`]).
     pub own_lines: Option<Vec<egui::Rangef>>,
@@ -130,6 +145,14 @@ pub(crate) struct Editor {
     /// Tables pasted stay tables (issue #268): in a message's own text, not a signature's nor a
     /// block of a reply's original, which keep their text.
     pub(crate) tables: bool,
+    /// For a cell of a table in the message: the cell named for a screen reader, and what its
+    /// right-click menu asked for ([`table_menu`]).
+    pub(crate) in_table: Option<String>,
+    pub(crate) table_asked: Option<TableAsk>,
+    /// A table just put in from the ribbon, to write in.
+    pub(crate) table_made: Option<usize>,
+    /// The table's cell the last change was made in.
+    last_cell: Option<(usize, usize)>,
     /// Where each card's room was in the text, this frame.
     pub(crate) card_rects: Vec<(CardFor, Rect)>,
     /// The colour text is written in when none is picked, where it isn't the window's (a light
@@ -161,13 +184,22 @@ impl Editor {
             placed: Vec::new(),
             refocus: None,
             reveal: false,
+            steady: false,
+            view: None,
+            sideways: false,
+            away: 0.0,
             asked: None,
             can_step: [false; 2],
             origin: None,
+            drawn: 0,
             own_lines: None,
             min_height: None,
             cards: Vec::new(),
             tables: false,
+            in_table: None,
+            table_asked: None,
+            table_made: None,
+            last_cell: None,
             card_rects: Vec::new(),
             page_ink: None,
             laid: Laid::default(),
@@ -295,8 +327,10 @@ fn replace(ed: &mut Editor, c: &mut Compose, range: Range<usize>, text: &str, st
     let (a, b) = (byte(range.start), byte(range.end.max(range.start)));
     c.body.replace_range(a..b, text);
     let n = text.chars().count();
+    c.styles.replaces_signature(&range);
     c.styles.edit_at(&old, &c.body, &style, Some(range.start + n));
-    ed.sel = range.start + n..range.start + n;
+    let at = c.part_tables(range.start + n);
+    ed.sel = at..at;
 }
 
 /// Undo the last change in `ed`'s box (or do it again); where the cursor is after.
@@ -308,6 +342,10 @@ pub(crate) fn step(ed: &mut Editor, c: &mut Compose, ctx: &egui::Context, redo: 
     ed.last_change = f64::NEG_INFINITY;
     c.body = s.text;
     c.styles = s.styles;
+    // Its tables as they were with that text.
+    if c.tables != *s.tables {
+        c.tables = s.tables.to_vec();
+    }
     // The original quoted under the text comes back (or goes again) with the step that took it
     // away; otherwise it stays as it is, with what was changed in it since.
     if s.quote.is_some() != c.quote.is_some() {
@@ -421,18 +459,14 @@ fn keys(ui: &mut Ui, ed: &mut Editor, c: &mut Compose, acts: &mut Vec<Action>) {
 /// it (a logo copied from Word or Outlook, issue #11: they were left out). `false` when there is
 /// none, or it holds no text (a picture alone is pasted as a picture).
 fn paste_formatted(ui: &mut Ui, ed: &mut Editor, c: &mut Compose, id: egui::Id) -> bool {
-    let Some(html) = crate::clipboard_html() else { return false };
+    let Some(html) = crate::clipboard_html() else {
+        let Some(copied) = copied::pasted(ui, ed, c) else { return false };
+        put_in(ui, ed, c, id, |c, sel| c.paste_copied(sel, &copied));
+        return true;
+    };
     // Tables (cells copied in Excel, a table on a web page) stay tables (issue #268).
     if let Some(parts) = mailcraft_engine::mime::pasted_tables(&html).filter(|_| ed.tables) {
-        ui.input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Paste(_))));
-        c.styles.fit(&c.body);
-        ed.remember(c, ed.sel.start);
-        let n = c.body.chars().count();
-        let end = c.paste_parts(ed.sel.start.min(n)..ed.sel.end.min(n), parts);
-        set_selection(ui.ctx(), id, end..end);
-        ed.sel = end..end;
-        ed.typing = None;
-        ui.ctx().request_repaint();
+        put_in(ui, ed, c, id, |c, sel| c.paste_parts(sel, parts));
         return true;
     }
     let (add, mut add_styles, found) = mailcraft_engine::mime::signature_html(&html);
@@ -440,18 +474,26 @@ fn paste_formatted(ui: &mut Ui, ed: &mut Editor, c: &mut Compose, id: egui::Id) 
         return false;
     }
     pictures::take_pasted(c, &add, &mut add_styles, found);
+    put_in(ui, ed, c, id, |c, sel| {
+        rich::splice(&mut c.body, &mut c.styles, sel.clone(), &add, &add_styles);
+        c.part_tables(sel.start + add.chars().count())
+    });
+    true
+}
+
+/// What's pasted, put in place of the selection by `f` (where the cursor is then), an undo step:
+/// the text box doesn't take it as well.
+fn put_in(ui: &mut Ui, ed: &mut Editor, c: &mut Compose, id: egui::Id, f: impl FnOnce(&mut Compose, Range<usize>) -> usize) {
     ui.input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Paste(_))));
     c.styles.fit(&c.body);
     ed.remember(c, ed.sel.start);
+    c.settle_signature();
     let n = c.body.chars().count();
-    let sel = ed.sel.start.min(n)..ed.sel.end.min(n);
-    rich::splice(&mut c.body, &mut c.styles, sel.clone(), &add, &add_styles);
-    let end = sel.start + add.chars().count();
+    let end = f(c, ed.sel.start.min(n)..ed.sel.end.min(n));
     set_selection(ui.ctx(), id, end..end);
     ed.sel = end..end;
     ed.typing = None;
     ui.ctx().request_repaint();
-    true
 }
 
 /// The message text: the text box, then bullets and numbers, rules and pictures drawn over it.
@@ -490,6 +532,7 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
     if ui.memory(|m| m.has_focus(id)) {
         mention::keys(ui, ed, c);
         keys(ui, ed, c, acts);
+        copied::keys(ui, ed, c);
         // Not when it's to be the text alone (Ctrl+Shift+V, issue #464): the text box types it.
         if !c.plain && !crate::app::pasted_plain(ui.ctx()) && ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Paste(_)))) {
             paste_formatted(ui, ed, c, id);
@@ -561,9 +604,26 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
         .layouter(&mut layouter)
         .show(ui);
     ed.origin = Some(out.galley_pos);
-    if std::mem::take(&mut ed.reveal) {
-        let at = out.galley.pos_from_cursor(CCursor::new(ed.sel.end));
-        ui.scroll_to_rect(at.translate(out.galley_pos.to_vec2()).expand2(vec2(0.0, 8.0)), None);
+    ed.drawn = ui.ctx().cumulative_pass_nr();
+    let (reveal, steady) = (std::mem::take(&mut ed.reveal), std::mem::take(&mut ed.steady));
+    ed.away = 0.0;
+    // Moved by a key, or written at (a cell of the message's own table is followed then).
+    let moved = out.cursor_range.filter(|_| {
+        let changed = ed.in_table.is_none() && out.response.changed();
+        ed.sideways && !steady && out.response.has_focus() && (changed || carets::moved_by_key(ui))
+    });
+    if reveal || steady || moved.is_some() {
+        let caret = moved.map_or(CCursor::new(ed.sel.end), |r| r.primary);
+        let at = out.galley.pos_from_cursor(caret).translate(out.galley_pos.to_vec2()).expand2(vec2(0.0, 8.0));
+        let down = carets::out_of_view(ed.view.unwrap_or(ui.clip_rect().y_range()), at, ui.spacing().item_spacing.y);
+        if steady {
+            ed.away = down;
+        } else if down != 0.0 {
+            // By itself: a table too wide for the message is scrolled sideways, and egui's scrolling
+            // to a place stops at the first area it comes to, so a cell further down never was.
+            ui.scroll_with_delta(vec2(0.0, -down));
+        }
+        ui.scroll_to_rect(Rect::from_x_y_ranges(at.x_range(), ui.clip_rect().y_range()), None);
     }
     // A double-click selects the word under the pointer alone (egui's took the word before a
     // one-letter one too).
@@ -607,13 +667,13 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
             ui.ctx().request_repaint();
         }
     }
-    // Where each one's room is: its last line's row, the width of the text.
+    // Where each one's room is: its last letter's row, the width of the text.
     let n = c.body.chars().count();
     ed.card_rects = cards
         .iter()
         .filter(|card| card.range.end <= n)
         .map(|card| {
-            let row = out.galley.pos_from_cursor(CCursor::new(card.last_line(&c.body)));
+            let row = out.galley.pos_from_cursor(CCursor::new(card.last()));
             let top = out.galley_pos.y + row.min.y + 2.0;
             (card.what, Rect::from_min_size(egui::pos2(out.galley_pos.x, top), vec2(out.response.rect.width(), card.size.y)))
         })
@@ -623,12 +683,30 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
         let typing = ed.typing.take().unwrap_or_else(|| typing_style(&before, &c.styles, ed.sel.start));
         let now = ui.input(|i| i.time);
         let breaks = c.body.matches('\n').count() != before.matches('\n').count();
-        let step = now - ed.last_change > 1.0 || breaks || ed.undo.is_empty();
-        let styles = step.then(|| c.styles.clone());
+        let step = now - ed.last_change > 1.0 || breaks || ed.undo.is_empty() || ed.last_cell.is_some();
+        let was = step.then(|| (c.styles.clone(), Arc::new(c.tables.clone())));
         ed.last_change = now;
+        ed.last_cell = None;
+        // (Not when the cursor left the selection first, in the same frame: nothing was replaced.)
+        if !carets::moved_by_key(ui) && !ui.input(|i| i.pointer.any_pressed()) {
+            c.styles.replaces_signature(&ed.sel);
+        }
         c.styles.edit_at(&before, &c.body, &typing, cursor.as_ref().map(|r| r.end));
-        if let Some(styles) = styles {
-            ed.remember_snap(Snap { text: before, styles, quote: c.quote.clone(), cursor: ed.sel.start, made: 0 });
+        // What's typed beside a table, or the drawn signature, goes on a line of its own.
+        if let Some(r) = cursor.as_mut().filter(|r| r.start == r.end) {
+            let n = c.body.len();
+            let at = c.part_tables(r.start);
+            // The break taken out came back: nothing changed, the next line's look neither.
+            if let Some((styles, _)) = was.as_ref().filter(|_| c.body.len() != n && c.body == before) {
+                c.styles = styles.clone();
+            }
+            if at != r.start {
+                *r = at..at;
+                set_selection(ui.ctx(), id, at..at);
+            }
+        }
+        if let Some((styles, tables)) = was.filter(|_| c.body != before) {
+            ed.remember_snap(Snap { text: before, styles, quote: c.quote.clone(), tables, cursor: ed.sel.start, made: 0 });
         }
         ui.ctx().request_repaint();
     } else if cursor.as_ref().is_some_and(|r| *r != ed.sel) {
@@ -661,7 +739,7 @@ pub(crate) fn body(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Compose, st
     // Its menu is its own, with more in it than any text box's.
     crate::app::own_menu(&out.response.ctx, out.response.id);
     // Named for a screen reader, which read it as "edit", nothing more.
-    out.response.ctx.accesskit_node_builder(out.response.id, |n| n.set_label(tl!("Message")));
+    out.response.ctx.accesskit_node_builder(out.response.id, |n| n.set_label(ed.in_table.as_deref().unwrap_or(tl!("Message"))));
     text_menu(&out.response, ed, c, acts);
 }
 
@@ -698,13 +776,17 @@ fn text_menu(resp: &egui::Response, ed: &mut Editor, c: &mut Compose, acts: &mut
             spelling::menu_items(ui, ed, c, &offer, acts);
         }
         if item(ui, "Cut", "Ctrl+X", some && !c.sending) {
-            ui.ctx().copy_text(chosen(&c.body));
+            let text = chosen(&c.body);
+            copied::keep(ui.ctx(), c, sel.clone(), text.clone(), "");
+            ui.ctx().copy_text(text);
             let style = typing_style(&c.body, &c.styles, sel.start);
             replace(ed, c, sel.clone(), "", style);
             ed.refocus = Some(ed.sel.clone());
         }
         if item(ui, "Copy", "Ctrl+C", some) {
-            ui.ctx().copy_text(chosen(&c.body));
+            let text = chosen(&c.body);
+            copied::keep(ui.ctx(), c, sel.clone(), text.clone(), "");
+            ui.ctx().copy_text(text);
             ed.refocus = Some(sel.clone());
         }
         if item(ui, "Paste", "Ctrl+V", !c.sending) {
@@ -746,11 +828,21 @@ fn text_menu(resp: &egui::Response, ed: &mut Editor, c: &mut Compose, acts: &mut
                 ed.refocus = Some(sel.clone());
             }
         }
+        if ed.in_table.is_some() && !c.sending {
+            ui.separator();
+            table_menu::cell_items(ui, ed);
+        }
     });
     // Closed without a choice (Escape, a click elsewhere in the window): the text gets the
     // keyboard back, with what was selected.
     let open = shown.is_some();
-    if ed.menu_open && !open && ed.refocus.is_none() && ed.link.is_none() && !resp.ctx.input(|i| i.pointer.any_pressed() && !resp.hovered()) {
+    if ed.menu_open
+        && !open
+        && ed.refocus.is_none()
+        && ed.table_asked.is_none()
+        && ed.link.is_none()
+        && !resp.ctx.input(|i| i.pointer.any_pressed() && !resp.hovered())
+    {
         ed.refocus = Some(sel.clone());
     }
     ed.menu_open = open;

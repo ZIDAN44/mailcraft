@@ -1998,6 +1998,7 @@ count	occurrences	ripetizioni
 	Nothing here matches the search.	Qui niente corrisponde alla ricerca.
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	Allegati e collegamenti provengono dalla posta su questo computer: {n} di questi messaggi non sono scaricati.
 	Only the newest of the mail with them is shown.	Viene mostrata solo la posta più recente con questa persona.
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	Al momento non è stato possibile leggere la posta in {folders}. Riaprire questa finestra tra un attimo.
 	In their signature	Nella sua firma
 	Add to their contact…	Aggiungi al suo contatto…
 	Open the newest	Apri il più recente
@@ -2071,7 +2072,6 @@ count	occurrences	ripetizioni
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	Tutto nella finestra, più grande o più piccolo. Anche Ctrl e + o − la cambiano, e Ctrl+0 la riporta com'era.
 	Text size: {percent}%	Dimensione del testo: {percent}%
 	{percent}%	{percent}%
-	A table, as it will be sent. Backspace after it takes it out.	Una tabella, così come verrà inviata. Backspace subito dopo la toglie.
 	Attach messages	Allega messaggi
 	Attach 1 message	Allega 1 messaggio
 	Attach {n} messages	Allega {n} messaggi
@@ -3190,3 +3190,21 @@ count	occurrences	ripetizioni
 	1 overdue	1 scaduta
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	Regole importate: {n}; 1 disattivata, perché il suo account non è su questo computer
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	Categorie importate. Nuove: {n}, modificate: {changed}, escluse: 1 (la sua parola chiave è di un'altra categoria qui)
+	Unread in the folders inside it: {n}	Da leggere nelle cartelle al suo interno: {n}
+	All Deleted Items	Tutta la posta eliminata
+	All Junk Email	Tutta la posta indesiderata
+	Show All Deleted Items in Favorites	Mostra Tutta la posta eliminata nei Preferiti
+	Show All Junk Email in Favorites	Mostra Tutta la posta indesiderata nei Preferiti
+	Show lines between messages	Mostra linee tra i messaggi
+	Table	Tabella
+	Insert table	Inserisci tabella
+	Table of {columns} × {rows}	Tabella di {columns} × {rows}
+	Row {row}, column {column}	Riga {row}, colonna {column}
+	Insert row above	Inserisci riga sopra
+	Insert row below	Inserisci riga sotto
+	Insert column to the left	Inserisci colonna a sinistra
+	Insert column to the right	Inserisci colonna a destra
+	Delete row	Elimina riga
+	Delete column	Elimina colonna
+	Delete table	Elimina tabella
+	The table can't be made any bigger	La tabella non può essere ingrandita ulteriormente

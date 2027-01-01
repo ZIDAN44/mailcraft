@@ -8,6 +8,7 @@ use std::io::{self, Read, Write};
 
 use libfuzzer_sys::fuzz_target;
 use mailcraft_net::imap::{self, Client};
+use mailcraft_net::stream::Timeouts;
 use mailcraft_net::sync::{self, SyncOptions};
 use mailcraft_store::Store;
 
@@ -35,6 +36,12 @@ impl Write for Server<'_> {
 
     fn flush(&mut self) -> io::Result<()> {
         io::Result::Ok(())
+    }
+}
+
+impl Timeouts for Server<'_> {
+    fn set_read_timeout(&mut self, _: Option<std::time::Duration>) -> io::Result<()> {
+        Ok(())
     }
 }
 

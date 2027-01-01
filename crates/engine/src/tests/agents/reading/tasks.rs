@@ -5,7 +5,9 @@ use super::*;
 /// The tasks an agent is given, by title, in the order given.
 fn listed(s: &mut Session, args: serde_json::Value) -> Vec<String> {
     let tasks = s.agent_read("list_tasks", &args).unwrap();
-    tasks.as_array().unwrap().iter().map(|t| t["title"].as_str().unwrap().to_string()).collect()
+    let (from, given) = (args["offset"].as_u64().unwrap_or(0), tasks["tasks"].as_array().unwrap().len() as u64);
+    assert!(!tasks["nextOffset"].is_null() || tasks["total"] == from + given, "{tasks}");
+    tasks["tasks"].as_array().unwrap().iter().map(|t| t["title"].as_str().unwrap().to_string()).collect()
 }
 
 /// Found reviewing #595: with the Tasks window on Completed, an agent was told there are no tasks

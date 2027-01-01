@@ -23,6 +23,7 @@ mod publish;
 mod run;
 mod work;
 
+pub(crate) use agents::{AgentFound, newest_first, query_awaits};
 pub use person::{PersonActivity, PersonFile, PersonLink, PersonMeeting, PersonPeer, PersonThread};
 pub use run::{SearchProgress, SearchStats};
 pub use work::SearchWork;
@@ -162,6 +163,8 @@ pub(crate) struct SearchState {
     letting_go_answers: Vec<matching::Answers>,
     /// The folder's list on view when the search started, shown again when it's cleared.
     pub(crate) kept: Option<kept::KeptList>,
+    /// The last search for an AI agent, for its next page.
+    pub(crate) agents: Option<agents::KeptSearch>,
     /// Bumped whenever cached mail changes: a kept list older than that is built again.
     pub(crate) changes: u64,
     /// A test's: the next step stops part-way, as a bug would.
@@ -180,6 +183,7 @@ pub(crate) struct SearchState {
 
 /// Working out which of the user's messages wait for a reply ([`Session::awaiting_replies`]),
 /// a message at a time.
+#[derive(Clone)]
 pub(crate) struct AwaitingScan {
     mine: HashSet<String>,
     /// Each selectable folder still to read, and whether it's a Sent folder.

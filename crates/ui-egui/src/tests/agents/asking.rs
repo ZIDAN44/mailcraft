@@ -12,6 +12,8 @@ struct Window {
     time: f64,
     builder: Option<egui::ViewportBuilder>,
     texts: Vec<Drawn>,
+    /// What's filled: a scroll bar's handle among them.
+    filled: Vec<egui::Rect>,
     size: egui::Vec2,
     events: Vec<Event>,
     close: bool,
@@ -41,6 +43,8 @@ fn window() -> Rc<RefCell<Window>> {
         out.textures_delta.clear();
         let mut w = held.borrow_mut();
         w.texts = texts_in(&out.shapes);
+        w.filled =
+            out.shapes.iter().filter_map(|c| if let egui::Shape::Rect(r) = &c.shape { (r.fill.a() > 0).then_some(r.rect) } else { None }).collect();
         for c in out.viewport_output.into_values().flat_map(|v| v.commands) {
             if let egui::ViewportCommand::InnerSize(size) = c {
                 w.size = size;
@@ -172,4 +176,75 @@ fn another_ask_leaves_the_buttons_where_they_are() {
     assert_eq!(at(&own, "Allow"), Some(before));
     let more = at(&own, "1 more waiting").expect("said");
     assert!(more.top() >= before.bottom() && more.bottom() < own.borrow().size.y, "in sight under them: {more:?}");
+}
+
+/// A long question's words ran right up to its scroll bar: the bar has room of its own beside
+/// them, in Details too.
+#[test]
+fn a_long_questions_words_keep_clear_of_its_scroll_bar() {
+    let own = window();
+    let mut a = asking("agents-long-question");
+    let ctx = egui::Context::default();
+    ctx.set_embed_viewports(false);
+    let guests = (0..120).map(|n| format!("guest{n}@example.org")).collect::<Vec<_>>().join(", ");
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({"to": guests, "subject": "Plans", "body": "Hi"}));
+    let AgentAnswer::Asking(_) = a.agent_request("engine.execute", &json!({"command": "compose.send"})) else { panic!("asked") };
+    // (Over half a second: the bar eases in.)
+    for i in 0..30 {
+        own.borrow_mut().time = 10.0 + f64::from(i) / 60.0;
+        minimized(&ctx, &mut a);
+    }
+    let w = own.borrow();
+    let text = w.texts.iter().filter(|d| d.text.contains("guest1@")).max_by(|a, b| a.ink.right().total_cmp(&b.ink.right())).expect("its words");
+    // The handle: narrow, tall and right of the middle.
+    let bar = w.filled.iter().find(|r| (1.0..12.0).contains(&r.width()) && r.height() > 20.0 && r.left() > w.size.x / 2.0).expect("a scroll bar");
+    assert!(bar.left() - text.ink.right() >= 4.0, "{:?} against {bar:?}", text.ink);
+    assert!(w.size.x - bar.right() <= 24.0, "at the window's edge: {bar:?} in {:?}", w.size);
+}
+
+/// Found in the review of #255: the calls an agent had sent before it closed put up a question
+/// each for a moment, with no one there for the answer. One that runs unasked still runs (a
+/// script's calls, piped in).
+#[test]
+fn a_question_for_an_agent_that_has_closed_never_comes_up() {
+    let (mut a, _) = app("agents-unattended");
+    a.run("options.agents", json!({"on": true}));
+    a.run("options.agentsRun", json!({"on": true}));
+    let runs = |a: &mut MailApp| a.agent_request("engine.execute", &json!({"command": "view.calendar", "params": {}, "unattended": true}));
+    let answer = runs(&mut a);
+    assert!(matches!(&answer, AgentAnswer::Now(Err(e)) if e.contains("nothing ran")), "{answer:?}");
+    assert!(!a.agents_waiting());
+    a.run("options.agentsAlways", json!({"allow": "view.calendar"}));
+    assert!(matches!(runs(&mut a), AgentAnswer::Now(Ok(_))));
+    assert_eq!(a.session.module, mailcraft_engine::Module::Calendar);
+}
+
+/// A command is said to begin just before it runs, never as it's asked about, and one taken back
+/// by then isn't run: allowed or needing no question. One that's asked about isn't begun yet, so
+/// it can still be taken back.
+#[test]
+fn a_command_taken_back_as_its_allowed_isnt_run() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let (mut a, _) = app("agents-begins");
+    a.run("options.agents", json!({"on": true}));
+    a.run("options.agentsRun", json!({"on": true}));
+    let begun = std::sync::Arc::new(AtomicUsize::new(0));
+    let ask = |a: &mut MailApp, wanted: bool| {
+        let n = begun.clone();
+        let begins = crate::AgentBegins::new(move || n.fetch_add(1, Ordering::AcqRel) < usize::MAX && wanted);
+        a.agent_request_until("engine.execute", &json!({"command": "view.calendar"}), begins)
+    };
+    let AgentAnswer::Asking(ticket) = ask(&mut a, false) else { panic!("asked") };
+    assert_eq!(begun.load(Ordering::Acquire), 0, "asked about, not begun");
+    a.agent_decide(ticket, true, true);
+    let decided = a.agent_decisions();
+    assert!(matches!(decided.as_slice(), [(t, Err(e))] if *t == ticket && e.contains("nothing ran")), "{decided:?}");
+    assert_eq!((begun.load(Ordering::Acquire), a.session.module), (1, mailcraft_engine::Module::Mail));
+    assert!(a.session.prefs.agents_always.is_empty(), "nor always allowed by it");
+    a.run("options.agentsAlways", json!({"allow": "view.calendar"}));
+    assert!(matches!(ask(&mut a, false), AgentAnswer::Now(Err(_))));
+    assert_eq!(a.session.module, mailcraft_engine::Module::Mail);
+    assert!(matches!(ask(&mut a, true), AgentAnswer::Now(Ok(_))));
+    assert_eq!(a.session.module, mailcraft_engine::Module::Calendar);
 }
