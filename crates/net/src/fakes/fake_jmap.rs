@@ -53,6 +53,10 @@ pub struct Data {
     pub listeners: Vec<std::sync::mpsc::Sender<String>>,
     /// The next so many `Mailbox/get` calls fail (a server that didn't answer).
     pub fail_mailbox_get: u32,
+    /// The account's optional limit on the objects in an `Email/set` call.
+    pub max_set: Option<usize>,
+    /// Emails gone that `Email/query` lists still, as a search index that's behind does.
+    pub still_listed: Vec<String>,
     /// The newest mailbox goes after each of the next so many `Mailbox/query` calls.
     pub fewer_mailboxes: u32,
     /// The first mailbox gives its place to a new one after each of the next so many.

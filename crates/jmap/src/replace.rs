@@ -41,12 +41,12 @@ pub async fn set_subject<H: Http>(c: &Client<H>, st: &mut State, store: &Store, 
         return Err(Error::No("this server keeps one copy of a message, so its subject can't change".into()));
     }
     if was.is_some()
-        && let Err(e) = c.set_emails(Map::new(), vec![id]).await
+        && let Err(e) = c.destroy_email(id).await
     {
         // Refused: the copy goes again, so there's still one of it. No answer: it's tried again,
         // and finds its copy put.
         if matches!(e, Error::No(_) | Error::Bad(_)) {
-            let _ = c.set_emails(Map::new(), vec![made]).await;
+            let _ = c.destroy_email(made).await;
         }
         return Err(e);
     }

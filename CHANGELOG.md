@@ -174,6 +174,7 @@ on GitHub.
 - A message's style sheet for printing, or for a phone's screen (`<style media>`), no longer changes how the message looks in the window; only such rules inside a sheet (`@media`) were left out.
 - A message whose style sheet has rules for a table's own rows and cells (`>`) is laid out as its sender meant: the rules were left out, or taken for the tables inside too, and columns, colours and spaces were lost (#578).
 - A JMAP account (Fastmail, Stalwart) with more folders than its server gives at once syncs: its folders are read some at a time, where the account said the request was too large and showed none (#580).
+- **Mark all as read**, **Empty folder** and changes to selected messages on JMAP accounts respect the server's limit on how many messages can be changed at once.
 - A message opened in its own window has its title bar in MailCraft's light or dark from the start, on computers where it stayed black on a light MailCraft until you left the window and came back (#561).
 - Undo and Redo in a reply take back the last change wherever it was made, in your text or the original, and have buttons on the toolbar and in the right-click menu (#573, #574)
 - The arrow keys go from the text of a reply into the original and back, and deleting the lines above the original leaves no gap (#571)

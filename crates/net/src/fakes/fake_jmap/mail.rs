@@ -82,7 +82,8 @@ impl Data {
         found.sort_by(|a, b| b.received.cmp(&a.received));
         let limit = args["limit"].as_u64().unwrap_or(1000) as usize;
         let position = args["position"].as_u64().unwrap_or(0) as usize;
-        let ids: Vec<&str> = found.iter().skip(position).take(limit).map(|e| e.id.as_str()).collect();
+        let gone = self.still_listed.iter().map(String::as_str);
+        let ids: Vec<&str> = found.iter().map(|e| e.id.as_str()).chain(gone).skip(position).take(limit).collect();
         let mut answer = json!({"accountId": ACCOUNT, "queryState": "q", "ids": ids, "position": position});
         if args["calculateTotal"] == Value::Bool(true) {
             answer["total"] = json!(found.len());
@@ -104,6 +105,13 @@ impl Data {
 
     /// `Email/set`: keywords and mailboxes patched on or off, emails destroyed.
     pub(super) fn email_set(&mut self, name: &str, args: &Value) -> (String, Value) {
+        if let Some(max_set) = self.max_set {
+            let updated = args["update"].as_object().map_or(0, Map::len);
+            let destroyed = args["destroy"].as_array().map_or(0, Vec::len);
+            if updated + destroyed > max_set {
+                return ("error".into(), json!({"type": "requestTooLarge"}));
+            }
+        }
         let mut not_updated = Map::new();
         for (id, patch) in args.get("update").and_then(Value::as_object).cloned().unwrap_or_default() {
             let Some(e) = self.emails.iter_mut().find(|e| e.id == id) else {
@@ -120,16 +128,19 @@ impl Data {
                 }
             }
         }
-        let (refused, destroy): (Vec<String>, Vec<String>) = args
-            .get("destroy")
-            .and_then(Value::as_array)
-            .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect::<Vec<String>>())
-            .unwrap_or_default()
-            .into_iter()
-            .partition(|id| self.keep.contains(id));
+        let mut destroy = Vec::new();
+        let mut not_destroyed = Map::new();
+        for id in args["destroy"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+            if self.keep.iter().any(|kept| kept == id) {
+                not_destroyed.insert(id.into(), json!({"type": "forbidden"}));
+            } else if self.email(id).is_none() {
+                not_destroyed.insert(id.into(), json!({"type": "notFound"}));
+            } else {
+                destroy.push(id);
+            }
+        }
         let both = !destroy.is_empty() && std::mem::take(&mut self.both_go);
-        self.emails.retain(|e| !destroy.contains(&e.id) && !both);
-        let not_destroyed: Map<String, Value> = refused.into_iter().map(|id| (id, json!({"type": "forbidden"}))).collect();
+        self.emails.retain(|e| !destroy.contains(&e.id.as_str()) && !both);
         (name.into(), json!({"accountId": ACCOUNT, "notUpdated": not_updated, "destroyed": destroy, "notDestroyed": not_destroyed}))
     }
 

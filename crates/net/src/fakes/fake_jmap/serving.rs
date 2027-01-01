@@ -74,7 +74,7 @@ impl Data {
     /// A request signed in: (status, body, content type).
     fn answer(&mut self, path: &str, body: &[u8]) -> (u16, Vec<u8>, &'static str) {
         if path == "/.well-known/jmap" {
-            let session = json!({
+            let mut session = json!({
                 "capabilities": {"urn:ietf:params:jmap:core": {"maxObjectsInGet": MAX_GET}, "urn:ietf:params:jmap:mail": {}, "urn:ietf:params:jmap:submission": {}, "urn:ietf:params:jmap:quota": {}, "urn:ietf:params:jmap:vacationresponse": {}},
                 "accounts": {ACCOUNT: {"name": USER}},
                 "primaryAccounts": {"urn:ietf:params:jmap:mail": ACCOUNT, "urn:ietf:params:jmap:submission": ACCOUNT},
@@ -85,6 +85,9 @@ impl Data {
                 "eventSourceUrl": "/events/?types={types}&closeafter={closeafter}&ping={ping}",
                 "state": "1",
             });
+            if let Some(max_set) = self.max_set {
+                session["capabilities"]["urn:ietf:params:jmap:core"]["maxObjectsInSet"] = json!(max_set);
+            }
             (200, session.to_string().into_bytes(), "application/json")
         } else if path == "/api/" {
             (200, self.api(body).to_string().into_bytes(), "application/json")
