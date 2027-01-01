@@ -13,7 +13,7 @@ use mailcraft_engine::Compose;
 use mailcraft_engine::mime::TableCells;
 use rich_edit::CardFor;
 
-use super::super::quote::{Cells, QuoteEditors, cell_editor, cell_id, cell_index};
+use super::super::quote::{Cells, QuoteEditors, cell_editor, cell_id, cell_index, written_in};
 use super::*;
 
 mod keys;
@@ -347,6 +347,8 @@ fn table(
         let n = go.cell.min(view.cells.texts().len().saturating_sub(1));
         let long = view.cells.texts().get(n).map_or(0, |(t, _)| t.chars().count());
         let sel = go.sel.map_or(0..long, |s| s.start.min(long)..s.end.min(long));
+        // (One it was going to before, and hadn't come to, no more.)
+        view.eds.values_mut().for_each(|e| e.refocus = None);
         let cell = view.eds.entry((of, n)).or_insert_with(|| cell_editor(of, n));
         (cell.refocus, cell.reveal) = (Some(sel), true);
         view.follow = Some(FROM_NOW);
@@ -381,11 +383,9 @@ fn table(
     if t.dark {
         *child.visuals_mut() = theme::visuals(&page);
     }
-    let keyboard = ui.memory(|m| m.focused());
     let blocks = view.drawn.get(view.stamp, &view.cells, &view.eds, of, c);
     let index = cell_index(blocks);
-    let has_keys = |n: usize| keyboard == Some(rich_edit::text_id(cell_id(of, n))) || view.eds.get(&(of, n)).is_some_and(|e| e.refocus.is_some());
-    let written_in = index.iter().find(|(_, n)| has_keys(**n)).map(|(at, _)| *at);
+    let written_in = written_in(ui.ctx(), of, &index, &view.eds);
     for cell in view.eds.values_mut() {
         cell.can_step = ed.can_step;
         cell.view = Some(ui.clip_rect().y_range());

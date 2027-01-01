@@ -245,6 +245,17 @@ pub(super) fn cell_index(blocks: &[mime::layout::Block]) -> HashMap<usize, usize
     mime::layout::text_blocks(blocks).into_iter().enumerate().map(|(n, (lines, _))| (block_at(lines), n)).collect()
 }
 
+/// The block (of `index`) with the cell of `of` that's written in: the one the cursor is going to,
+/// before the one that still has the keyboard. (Either was taken, by chance: a cell far down a long
+/// table, drawn only as the one written in, was come to some frames later, or not at all.)
+pub(super) fn written_in(ctx: &egui::Context, of: u64, index: &HashMap<usize, usize>, eds: &QuoteEditors) -> Option<usize> {
+    let keys = ctx.memory(|m| m.focused());
+    let going = |n: usize| eds.get(&(of, n)).is_some_and(|ed| ed.refocus.is_some());
+    let there = |n: usize| keys == Some(rich_edit::text_id(cell_id(of, n)));
+    let find = |is: &dyn Fn(usize) -> bool| index.iter().find(|(_, n)| is(**n)).map(|(at, _)| *at);
+    find(&going).or_else(|| find(&there))
+}
+
 /// `c`'s quote, under its text: drawn as the reading pane draws it, each block of its text a
 /// text box.
 pub(super) fn show(s: &Session, st: &mut UiState, ui: &mut Ui, c: &mut Compose, eds: &mut QuoteEditors, acts: &mut Vec<Action>) {
@@ -259,10 +270,8 @@ pub(super) fn show(s: &Session, st: &mut UiState, ui: &mut Ui, c: &mut Compose, 
     }
     let index = cell_index(&q.blocks);
     let texts = q.cell_texts();
-    let keys = ui.memory(|m| m.focused());
-    let has_keys = |n: usize| keys == Some(rich_edit::text_id(cell_id(c.id, n))) || eds.get(&(c.id, n)).is_some_and(|ed| ed.refocus.is_some());
-    let written_in = index.iter().find(|(_, n)| has_keys(**n)).map(|(at, _)| *at);
     let of = c.id;
+    let written_in = written_in(ui.ctx(), of, &index, eds);
     let mut cells = Cells {
         c,
         of,

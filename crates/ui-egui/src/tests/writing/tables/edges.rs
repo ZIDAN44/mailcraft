@@ -132,6 +132,23 @@ fn down_goes_a_row_at_a_time_in_a_long_table() {
     }
 }
 
+/// The cursor sent to a cell far down a long table is there at once: the one it came from was
+/// taken for the one written in as often, and the far one wasn't drawn.
+#[test]
+fn a_far_cell_is_come_to_at_once() {
+    let data: Vec<Vec<String>> = (0..120).map(|r| (0..3).map(|c| format!("r{r}c{c}")).collect()).collect();
+    let rows: Vec<Vec<&str>> = data.iter().map(|r| r.iter().map(String::as_str).collect()).collect();
+    let (mut a, ctx) = written("table-far", &rows.iter().map(Vec::as_slice).collect::<Vec<_>>());
+    for turn in 0..20 {
+        let to = if turn % 2 == 0 { 1 } else { 220 };
+        a.ui.table_go.insert(compose(&a).id, crate::reading::TableGo { table: 0, cell: to, sel: Some(0..0) });
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        assert_eq!(on(&a, &ctx, 360), Some(to), "turn {turn}");
+    }
+}
+
 /// Pictures picked together go into the cell in their order, and the text's cursor stays.
 #[test]
 fn pictures_go_into_a_cell_in_order() {
