@@ -189,6 +189,24 @@ fn css_vertical_alignment_takes_precedence_over_valign() {
     assert_eq!(t.rows[0].iter().map(|c| c.valign).collect::<Vec<_>>(), [VAlign::Bottom, VAlign::Bottom, VAlign::Top]);
 }
 
+/// Found in review: `center` is no value of `vertical-align`, so a browser leaves it out, and the
+/// cell's or its row's `valign` stays.
+#[test]
+fn a_vertical_alignment_css_doesnt_know_changes_nothing() {
+    let rows = |sheet: &str| {
+        let html = format!(
+            r#"{sheet}<table width="600"><tr valign="top"><td valign="bottom" class="c" style="vertical-align:center">a</td>
+            <td style="vertical-align:center">b</td><td style="vertical-align:MIDDLE">c</td></tr></table>"#
+        );
+        let b = html_layout(&inline_css(&html));
+        let [Block::Table(t)] = b.as_slice() else { panic!("{b:?}") };
+        t.rows[0].iter().map(|c| c.valign).collect::<Vec<_>>()
+    };
+    for sheet in ["", "<style>.c{color:red}</style>", "<style>td{vertical-align:center!important}</style>"] {
+        assert_eq!(rows(sheet), [VAlign::Bottom, VAlign::Top, VAlign::Middle], "{sheet}");
+    }
+}
+
 #[test]
 fn css_vertical_alignment_requires_a_complete_priority() {
     let b = html_layout(
