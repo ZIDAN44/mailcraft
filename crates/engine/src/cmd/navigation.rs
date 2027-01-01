@@ -548,7 +548,9 @@ fn person_activity(s: &mut Session, v: &Value) -> CmdResult {
         return Err(CmdError::Params(format!("not an address: {email}")));
     }
     let limit = p::u64(v, "limit").map_or(20, |n| usize::try_from(n).unwrap_or(usize::MAX)).clamp(1, 1_000);
-    let a = s.person_activity(email).refined(p::str(v, "query").unwrap_or(""));
+    let query = p::str(v, "query").unwrap_or("");
+    let q = s.person_query(query);
+    let a = s.person_activity(email).refined(query, &q);
     let threads: Vec<Value> = a
         .threads
         .iter()
@@ -569,12 +571,14 @@ fn person_activity(s: &mut Session, v: &Value) -> CmdResult {
         .map(|m| json!({"account": m.account, "uid": m.uid, "summary": m.summary, "start": m.start, "end": m.end, "theirs": m.theirs}))
         .collect();
     let people: Vec<Value> = a.people.iter().take(limit).map(|x| json!({"name": x.name, "email": x.email, "count": x.count})).collect();
+    let not_searched: Vec<Value> = a.unread.iter().chain(&a.late).map(|(account, folder)| json!({"account": account, "folder": folder})).collect();
     Ok(json!({
         "email": a.email, "name": a.name, "addresses": a.addresses, "contact": a.contact.as_ref().map(|(acc, uid)| json!({"account": acc, "uid": uid})),
         "messages": a.message_count(), "threads": threads, "threadCount": a.threads.len(),
         "files": files, "fileCount": a.files.len(), "links": links, "linkCount": a.links.len(),
         "meetings": meetings, "meetingCount": a.meetings.len(), "people": people, "peopleCount": a.people.len(),
         "found": {"phones": a.found.phones, "websites": a.found.websites}, "notDownloaded": a.not_downloaded, "cutShort": a.cut_short,
+        "notSearched": not_searched,
     }))
 }
 

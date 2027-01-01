@@ -4,11 +4,17 @@
 use crate::*;
 
 impl MailApp {
-    pub(super) fn insert_signature(&mut self, name: Option<String>) {
-        let mut p = json!({"at": self.picture_at()});
+    pub(crate) fn insert_signature(&mut self, name: Option<String>) {
+        // Picked with the cursor in a table: after it, not in the middle of it.
+        let table = self.table_cell().and_then(|(i, ..)| self.session.compose.as_ref()?.table_places().into_iter().find(|(k, _)| *k == i));
+        let at = table.map_or_else(|| self.picture_at(), |(_, r)| r.end);
+        let mut p = json!({"at": at});
         if let Some(name) = name {
             p["name"] = json!(name);
         }
+        // One put in is a step to undo (one in place of another isn't: its pictures went).
+        let editor = self.ui.editor.as_ref();
+        let was = self.session.compose.as_ref().filter(|c| c.signature_at().is_none()).zip(editor).map(|(c, ed)| ed.now(c));
         let r = self.session.run("compose.insertSignature", &p);
         match r {
             Ok(v) => {
@@ -16,6 +22,9 @@ impl MailApp {
                 let end = v.get("end").and_then(serde_json::Value::as_u64).and_then(|e| usize::try_from(e).ok()).unwrap_or(0);
                 if let Some(ed) = self.ui.editor.as_mut() {
                     ed.refocus = Some(end..end);
+                    if let Some(was) = was {
+                        ed.remember_now(was);
+                    }
                 }
             }
             Err(e) => self.session.notice(e.to_string(), true),
@@ -76,9 +85,23 @@ impl MailApp {
                 params["at"] = json!(at);
                 params["quoteCell"] = json!(n);
             }
+            None if self.table_cell().is_some() => {
+                if let Some((i, n, at)) = self.table_cell() {
+                    params["at"] = json!(at);
+                    params["tableCell"] = json!([i, n]);
+                }
+            }
             None => params["at"] = json!(self.picture_at()),
         }
         params
+    }
+
+    /// The cell of a table in the message with the cursor (the table, its block of text), and
+    /// where in it the cursor is.
+    fn table_cell(&self) -> Option<(usize, usize, usize)> {
+        let c = self.session.compose.as_ref()?;
+        let (i, n) = self.ui.table_focus.get(&c.id).copied()?;
+        Some((i, n, crate::reading::table_cursor(&self.ui, c.id, i, n)))
     }
 
     /// The block of the quoted original with the cursor, and where in it the cursor is.
@@ -194,13 +217,21 @@ impl MailApp {
             // In place: the cursor goes after it.
             Ok(v) => {
                 let cell = self.quote_cell().and_then(|(n, _)| self.session.compose.as_ref().map(|c| (c.id, n)));
-                let ed = match cell {
-                    Some(k) => self.ui.quote_editors.get_mut(&k),
-                    None => self.ui.editor.as_mut(),
+                let table = self.table_cell().and_then(|(i, n, _)| self.session.compose.as_ref().map(|c| (c.id, i, n)));
+                let ed = match (cell, table) {
+                    (Some(k), _) => self.ui.quote_editors.get_mut(&k),
+                    (None, Some((id, i, n))) => crate::reading::table_cell_editor(&mut self.ui, id, i, n),
+                    (None, None) => self.ui.editor.as_mut(),
                 };
                 if let Some(e) = ed {
                     let end = v.get("end").and_then(serde_json::Value::as_u64).and_then(|e| usize::try_from(e).ok()).unwrap_or(e.sel.start + 1);
                     e.sel = end..end;
+                    // (In the box too: what was typed next went before it.)
+                    e.refocus = Some(end..end);
+                    // (A cell's box is a new one, its table laid out again with the picture.)
+                    if let (None, Some((id, table, cell))) = (cell, table) {
+                        self.ui.table_go.insert(id, crate::reading::TableGo { table, cell, sel: Some(end..end) });
+                    }
                 }
             }
             Err(e) => self.session.notice(e.to_string(), true),

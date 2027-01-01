@@ -1,9 +1,12 @@
 use super::*;
 
+mod all_of_it;
+mod as_written;
 mod autosave;
 mod earlier;
 mod offline;
 mod sealed;
+mod signed;
 
 /// The draft in Drafts with `subject`.
 fn draft_key(s: &mut Session, subject: &str) -> mailcraft_model::MessageKey {

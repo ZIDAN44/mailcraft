@@ -37,7 +37,7 @@ pub struct LangInfo {
     catalog: OnceLock<Catalog>,
 }
 
-pub static LANGUAGES: [LangInfo; 22] = [
+pub static LANGUAGES: [LangInfo; 23] = [
     LangInfo { code: "en", name: "English", source: "", cjk: false, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "es", name: "Español", source: include_str!("i18n/es.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "fr", name: "Français", source: include_str!("i18n/fr.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
@@ -50,6 +50,7 @@ pub static LANGUAGES: [LangInfo; 22] = [
     LangInfo { code: "pt-br", name: "Português (Brasil)", source: include_str!("i18n/pt-br.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "it", name: "Italiano", source: include_str!("i18n/it.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "tr", name: "Türkçe", source: include_str!("i18n/tr.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
+    LangInfo { code: "cs", name: "Čeština", source: include_str!("i18n/cs.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "sk", name: "Slovenčina", source: include_str!("i18n/sk.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "pl", name: "Polski", source: include_str!("i18n/pl.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
     LangInfo { code: "ro", name: "Română", source: include_str!("i18n/ro.tsv"), cjk: false, rtl: false, catalog: OnceLock::new() },
@@ -344,7 +345,7 @@ pub fn number(n: u64) -> String {
     let sep = match current().code() {
         "da" | "de" | "es" | "hr" | "it" | "nl" | "pt-br" | "ro" | "tr" => ".",
         "fr" => "\u{202f}",
-        "hu" | "pl" | "ru" | "sk" | "sv" => "\u{a0}",
+        "cs" | "hu" | "pl" | "ru" | "sk" | "sv" => "\u{a0}",
         _ => ",",
     };
     let digits = n.to_string();

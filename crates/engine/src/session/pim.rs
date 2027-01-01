@@ -26,6 +26,7 @@ pub use free_time::FREE_LENGTHS;
 #[cfg(test)]
 pub(crate) use free_time::{NONE_YET, NOT_COME, UNKNOWN_FREE};
 mod groups;
+pub(crate) use free_busy::TimesUnknown;
 pub use free_busy::{FreeBusyKept, FreeBusyState, GuestTimes};
 pub mod invite;
 mod local;
@@ -378,7 +379,7 @@ impl Session {
 
     // ----- people -----
 
-    /// Everyone in the address books matching a search, by name.
+    /// Everyone in the address books matching a search (their notes too), by name.
     pub fn people(&self, query: &str) -> Vec<Person<'_>> {
         let q = mailcraft_model::vcard::CardSearch::new(query);
         // An agent's: the accounts it sees alone (found in review: a contact list exported to its
@@ -388,7 +389,7 @@ impl Session {
             .iter()
             .filter(|(a, _)| self.reaches(a))
             .flat_map(|(a, p)| {
-                p.cards.iter().enumerate().filter(|(_, c)| c.card.matches_search(&q)).map(|(at, c)| Person {
+                p.cards.iter().enumerate().filter(|(_, c)| c.card.matches_with_notes(&q)).map(|(at, c)| Person {
                     account: a,
                     book: &c.book,
                     card: &c.card,
@@ -417,12 +418,17 @@ impl Session {
     /// [`Session::people`] lists them). The reading pane asks it of each name above a message
     /// on every frame: searching the address book for each took milliseconds.
     pub fn contact_by_address(&self, email: &str) -> Option<&Card> {
+        self.contact_in(email, &|_| true)
+    }
+
+    /// [`Session::contact_by_address`] in the address books of the accounts `keep` says alone.
+    pub(crate) fn contact_in(&self, email: &str, keep: &dyn Fn(&str) -> bool) -> Option<&Card> {
         let email = email.trim();
         if email.is_empty() {
             return None;
         }
         let has = |c: &&Card| c.emails.iter().any(|e| e.value.eq_ignore_ascii_case(email));
-        let mut found = self.pim.values().flat_map(|p| p.cards.iter().map(|c| &c.card)).filter(has);
+        let mut found = self.pim.iter().filter(|(a, _)| keep(a)).flat_map(|(_, p)| p.cards.iter().map(|c| &c.card)).filter(has);
         let first = found.next()?;
         Some(found.fold(first, |best, c| if c.display().to_lowercase() < best.display().to_lowercase() { c } else { best }))
     }
@@ -611,9 +617,10 @@ impl Session {
             .ok_or_else(|| CmdError::Params(format!("no note `{uid}`")))
     }
 
-    /// Notes go to the server only where it keeps them (Exchange's Notes folder).
+    /// Notes go to the server only where it keeps them: the Notes folder of an Exchange mailbox,
+    /// Microsoft 365's and Outlook.com's too (issue #600).
     fn notes_sync(&self, account: &str) -> bool {
-        self.account(account).is_some_and(|a| !a.is_local() && a.config.ews.is_some())
+        self.account(account).is_some_and(|a| !a.is_local() && (a.config.ews.is_some() || a.config.graph.is_some()))
     }
 
     /// A new note; returns its uid.

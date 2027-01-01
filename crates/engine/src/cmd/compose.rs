@@ -73,6 +73,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let c = s.compose.as_mut().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
             let n = c.body.chars().count();
             let at = p::u64(v, "at").map_or(n, |a| usize::try_from(a).unwrap_or(n).min(n));
+            let at = c.clear_of_tables(at);
             let parts = mailcraft_mime::pasted_tables(html).unwrap_or_else(|| {
                 let (text, styles) = mailcraft_mime::rich::from_rich(&mailcraft_mime::html_to_rich(html));
                 vec![mailcraft_mime::Pasted::Text(text, styles)]
@@ -85,8 +86,25 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         // Into the user's own message, which then goes with it: asked (found in the
         // twenty-fifth review: unasked).
         .asks(),
+        // An empty table to write in (Outlook's Insert › Table, issue #603).
+        CommandSpec::new("compose.insertTable", "Insert table", "Message › Insert", |s, v| {
+            let size = |key: &str, most: usize| -> Result<usize, CmdError> {
+                let n = p::u64(v, key).and_then(|n| usize::try_from(n).ok()).filter(|n| (1..=most).contains(n));
+                n.ok_or_else(|| CmdError::Params(format!("`{key}` is a number from 1 to {most}")))
+            };
+            let (rows, columns) = (size("rows", mailcraft_mime::ROWS_MAX)?, size("columns", mailcraft_mime::COLUMNS_MAX)?);
+            let c = s.composing_mut()?;
+            let n = c.body.chars().count();
+            let at = p::u64(v, "at").map_or(n, |a| usize::try_from(a).unwrap_or(n).min(n));
+            let table = c.insert_table(at..at, rows, columns);
+            let table = table.ok_or_else(|| CmdError::Failed("this message takes no table: it's plain text, or holds as many as it can".into()))?;
+            Ok(json!({ "table": table }))
+        })
+        .params(r#"{"rows": number, "columns": number, "at"?: number (the character it goes in at; default the end)} (an empty table, answers {"table": which of the message's tables it is})"#)
+        .when(has_compose)
+        .agents_free_when(own_message, OWN),
         CommandSpec::new("compose.insertPicture", "Insert picture", "Message › Insert", insert_picture)
-            .params(r#"{"path": string} | {"name": string, "handed": number (a file handed over: Session::hand)} | {"name": string, "data": [bytes]}, "insert"?: bool (default true), "at"?: number (character; default the end), "width"?: number (CSS pixels it's shown and sent at; default its own width), "line"?: bool (on a line of its own), "quoteCell"?: number (into that block of text of the quoted original, `at` counted in it)"#)
+            .params(r#"{"path": string} | {"name": string, "handed": number (a file handed over: Session::hand)} | {"name": string, "data": [bytes]}, "insert"?: bool (default true), "at"?: number (character; default the end), "width"?: number (CSS pixels it's shown and sent at; default its own width), "line"?: bool (on a line of its own), "quoteCell"?: number (into that block of text of the quoted original, `at` counted in it), "tableCell"?: [number, number] (into that block of text of that table, the same)"#)
             .when(has_compose)
             // A file from disk; or any into the user's own message (found in the twenty-fifth
             // review: one handed over or given as data went in unasked).
@@ -257,8 +275,7 @@ pub(super) fn compose_update(s: &mut Session, v: &Value) -> CmdResult {
     if let Some(x) = p::str(v, "body") {
         if p::bool(v, "marks").unwrap_or(false) {
             let (text, styles) = mailcraft_mime::rich::from_markup(&cap(x));
-            c.body = text;
-            c.styles = styles;
+            c.set_styled(text, styles);
         } else {
             c.set_text(cap(x));
         }
@@ -458,7 +475,7 @@ pub(super) fn insert_picture(s: &mut Session, v: &Value) -> CmdResult {
     }
     let place = |c: &mut crate::session::Compose| {
         let n = c.body.chars().count();
-        let mut at = p::u64(v, "at").and_then(|a| usize::try_from(a).ok()).unwrap_or(n).min(n);
+        let mut at = c.clear_of_tables(p::u64(v, "at").and_then(|a| usize::try_from(a).ok()).unwrap_or(n).min(n));
         // On a line of its own: a line break before it and after it, where there's text there.
         if p::bool(v, "line").unwrap_or(false) {
             if at > 0 && c.body.chars().nth(at - 1) != Some('\n') {
@@ -475,7 +492,19 @@ pub(super) fn insert_picture(s: &mut Session, v: &Value) -> CmdResult {
     // Into a block of text of the original under a reply, where its cursor is.
     let at = match p::u64(v, "quoteCell").and_then(|n| usize::try_from(n).ok()) {
         Some(n) => c.in_quote_cell(n, place).ok_or_else(|| CmdError::Params(format!("the quote has no block of text {n}")))?,
-        None => place(c),
+        // Into a table's cell, where its cursor is (issue #603).
+        None => match v.get("tableCell").and_then(Value::as_array).map(Vec::as_slice) {
+            Some([i, n]) => {
+                let (i, n) = (i.as_u64().and_then(|i| usize::try_from(i).ok()), n.as_u64().and_then(|n| usize::try_from(n).ok()));
+                let placed = i.zip(n).and_then(|(i, n)| c.in_table_cell(i, n, place));
+                placed.ok_or_else(|| CmdError::Params("the message has no such table cell".into()))?
+            }
+            _ => {
+                c.settle_signature();
+                let at = place(c);
+                c.part_tables(at + 1) - 1
+            }
+        },
     };
     Ok(json!({"cid": cid, "end": at + 1}))
 }
@@ -507,18 +536,27 @@ pub(super) fn resize_picture(s: &mut Session, v: &Value) -> CmdResult {
     use mailcraft_mime::rich::{PICTURE, Style};
     let cid = p::req_str(v, "cid")?;
     let width = picture_width(v);
+    // Where it stands: how many places in the text (or in a table's cell) it was resized in.
+    let resize = |c: &mut crate::session::Compose| {
+        c.styles.fit(&c.body);
+        let here = |i: &usize| c.styles.style(*i).picture.as_deref() == Some(cid);
+        let at: Vec<usize> = c.body.chars().enumerate().filter(|(_, ch)| *ch == PICTURE).map(|(i, _)| i).filter(here).collect();
+        for i in &at {
+            c.styles.restyle(&c.body, *i..i + 1, |s| Style { picture_width: width, ..s.clone() });
+        }
+        at.len()
+    };
     let c = s.composing_mut()?;
-    c.styles.fit(&c.body);
-    let at: Vec<usize> =
-        c.body.chars().enumerate().filter(|(i, ch)| *ch == PICTURE && c.styles.style(*i).picture.as_deref() == Some(cid)).map(|(i, _)| i).collect();
-    if at.is_empty() {
+    let mut found = resize(c);
+    let named = format!("cid:{cid}");
+    for i in (0..c.tables.len()).filter(|_| found == 0).collect::<Vec<_>>() {
+        if c.tables.get(i).is_some_and(|t| t.code.contains(&named)) {
+            found += c.in_each_table_cell(i, resize).unwrap_or(0);
+        }
+    }
+    if found == 0 {
         return Err(CmdError::Params(format!("no picture {cid} in the message")));
     }
-    let mut styles = std::mem::take(&mut c.styles);
-    for i in at {
-        styles.restyle(&c.body, i..i + 1, |s| Style { picture_width: width, ..s.clone() });
-    }
-    c.styles = styles;
     Ok(json!({"cid": cid, "width": width}))
 }
 

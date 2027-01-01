@@ -29,7 +29,7 @@ pub(super) fn shared_section(
         if tree.hidden(f) {
             continue;
         }
-        folder_row(s, t, ui, acts, f, f.depth(), false, tree.collapse(f));
+        folder_row(s, t, ui, acts, f, f.depth(), false, tree.fold(f));
     }
     ui.add_space(6.0);
 }

@@ -5,7 +5,7 @@
 //! what can't be read refuses the move.
 
 use mailcraft_model::pim::{PIM_DOC, Pim};
-use mailcraft_store::{OutboxItem, Store, StoreError};
+use mailcraft_store::{OutboxItem, SentCopy, Store, StoreError};
 use serde_json::Value;
 
 use super::*;
@@ -33,6 +33,8 @@ const PENDING_MAX: u64 = 256 << 20;
 pub(super) struct Along {
     /// Waiting in its Outbox (issue #403).
     outbox: Vec<(OutboxItem, Vec<u8>)>,
+    /// Sent, their copies not in Sent Items yet.
+    sent: Vec<(SentCopy, Vec<u8>)>,
     drafts: Drafts,
     /// Its events, contacts, tasks, notes and subscribed calendars kept on this computer alone.
     pim: Pim,
@@ -220,7 +222,9 @@ impl Session {
         }
         let mut pim = self.pim.get(id).cloned().unwrap_or_default();
         pim.leave_server();
-        let Some(store) = &self.store else { return Ok(Along { outbox: Vec::new(), drafts: Drafts::default(), pim, subjects: Vec::new() }) };
+        let Some(store) = &self.store else {
+            return Ok(Along { outbox: Vec::new(), sent: Vec::new(), drafts: Drafts::default(), pim, subjects: Vec::new() });
+        };
         // Its certificates and keys are in memory, as they were read: read now as they're kept.
         for doc in [SMIME_DOC, PGP_DOC] {
             store.load_account_doc_bytes(id, doc).map_err(|e| unread("The certificates and keys", &e))?;
@@ -231,7 +235,16 @@ impl Session {
         let mut outbox = store.outbox_whole(id).map_err(|e| unread("The messages waiting in the Outbox", &e))?;
         // Graph files the copy sent, in its own Sent Items.
         outbox.iter_mut().for_each(|(item, _)| item.sent_folder = None);
-        Ok(Along { outbox, drafts: Drafts::of(store, id).map_err(|e| unread("The drafts kept on this computer", &e))?, pim, subjects })
+        // The server's Sent Items may have another name there.
+        let sent = store
+            .sent_copies(id)
+            .into_iter()
+            .map(|c| {
+                let raw = store.sent_copy_raw(id, c.id).ok_or_else(|| unread("A sent message's copy", &"its file can't be read"))?;
+                Ok((SentCopy { folder: None, ..c }, raw))
+            })
+            .collect::<Result<Vec<_>, CmdError>>()?;
+        Ok(Along { outbox, sent, drafts: Drafts::of(store, id).map_err(|e| unread("The drafts kept on this computer", &e))?, pim, subjects })
     }
 
     /// [`Session::taken_along`]'s for account `id`, started again.
@@ -244,6 +257,11 @@ impl Session {
             && let Err(e) = store.save_account_doc(id, EDITED, &along.subjects)
         {
             log::warn!("{EDITED}: {e}");
+        }
+        for (copy, raw) in &along.sent {
+            if let Err(e) = store.sent_copy_add(id, copy, raw) {
+                self.notice(format!("a sent message's copy couldn't be kept: {e}"), true);
+            }
         }
         if let Some((lost, e)) = along.drafts.keep(&store, id) {
             let drafts = if lost == 1 { "draft" } else { "drafts" };

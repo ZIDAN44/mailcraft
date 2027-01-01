@@ -263,6 +263,8 @@ impl Worker {
             self.flush_outbox();
             log::info!("{}: synced {} folders in {:.1} s", self.acc.id, self.folders.len(), began.elapsed().as_secs_f32());
             self.status(SyncStatus::Online { at: now() });
+            // After the mail: one that ends the connection each time holds up nothing else.
+            self.file_sent_copies();
         }
         // Not while they're being read already: this is a Send / Receive between two of their steps.
         if self.conn.is_some() && !calendars_read && !self.in_pim {

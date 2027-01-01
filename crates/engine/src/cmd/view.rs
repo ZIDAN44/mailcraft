@@ -41,6 +41,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         toggle!("view.categoryNames", "Show category names in the list", "View › Layout", category_names).agents_free(LOOKS),
         toggle!("view.categoryTint", "Tint messages in their category's colour", "View › Layout", category_tint).agents_free(LOOKS),
         toggle!("view.stripedList", "Shade every other message", "View › Layout", striped_list).agents_free(LOOKS),
+        toggle!("view.messageLines", "Show lines between messages", "View › Layout", message_lines).agents_free(LOOKS),
         CommandSpec::new("view.listColumns", "Columns", "View › Arrangement", list_columns).setting("list_columns").params(
             r#"{"column"?: "select" (the checkboxes, hidden at first)|"importance"|"attachment"|"from"|"subject"|"received"|"size"|"categories"|"flag", "shown"?: bool (with "column"; From and Subject can't both be hidden), "width"?: number (points, with "column") | null (its own width), "resetWidths"?: true (every column its own width), "order"?: [column, …] (these first, in this order, then the rest as they stand), "resetOrder"?: true (their own order)} (the single-line list's)"#,
         ),
@@ -420,15 +421,25 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(r#"{"on"?: bool}"#)
         .setting("show_favorites"),
         CommandSpec::new("view.allInboxes", "Show All Inboxes in Favorites", "Folder pane › Favorites", |s, v| {
-            s.set_all_favorite(crate::session::Favorite::AllInboxes, p::bool(v, "on"))
+            s.set_all_favorite(crate::session::Favorite::All(FolderRole::Inbox), p::bool(v, "on"))
         }).agents_free(LOOKS)
         .params(r#"{"on"?: bool}"#)
         .setting("all_inboxes"),
         CommandSpec::new("view.allSent", "Show All Sent in Favorites", "Folder pane › Favorites", |s, v| {
-            s.set_all_favorite(crate::session::Favorite::AllSent, p::bool(v, "on"))
+            s.set_all_favorite(crate::session::Favorite::All(FolderRole::Sent), p::bool(v, "on"))
         }).agents_free(LOOKS)
         .params(r#"{"on"?: bool}"#)
         .setting("all_sent"),
+        CommandSpec::new("view.allDeleted", "Show All Deleted Items in Favorites", "Folder pane › Favorites", |s, v| {
+            s.set_all_favorite(crate::session::Favorite::All(FolderRole::Trash), p::bool(v, "on"))
+        }).agents_free(LOOKS)
+        .params(r#"{"on"?: bool}"#)
+        .setting("all_deleted"),
+        CommandSpec::new("view.allJunk", "Show All Junk Email in Favorites", "Folder pane › Favorites", |s, v| {
+            s.set_all_favorite(crate::session::Favorite::All(FolderRole::Junk), p::bool(v, "on"))
+        }).agents_free(LOOKS)
+        .params(r#"{"on"?: bool}"#)
+        .setting("all_junk"),
         toggle!("view.markReadOnOpen", "Mark as read when opened", "File › Options › Mail", mark_read_on_open),
         CommandSpec::new("calendar.show", "Show or hide a calendar", "Calendar › Calendars", |s, v| {
             let account = p::req_str(v, "account")?.to_string();

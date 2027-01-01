@@ -2,9 +2,16 @@
 
 use super::*;
 
+/// Bytes of the message's `<style>` blocks its pieces of text read in all, each piece all of
+/// them: past it, they're read without (what the sheets say is in the elements' own styles by
+/// then, [`super::inline_css`]). A thousand cells and 40 KB of rules took ten seconds.
+const CSS_READ_MAX: usize = 8 << 20;
+
 pub(super) struct Ctx {
     /// The message's `<style>` blocks, given to each piece of text (for colours and hidden parts).
     pub(super) css: String,
+    /// How much of them the pieces have read so far ([`CSS_READ_MAX`]).
+    pub(super) css_read: std::cell::Cell<usize>,
     pub(super) cells: usize,
     /// Links drawn as buttons so far ([`MAX_BUTTONS`]).
     pub(super) buttons: usize,
@@ -153,7 +160,7 @@ fn colored_only<R>(ctx: &mut Ctx, n: &Node, f: impl FnOnce(&mut Ctx) -> R) -> R 
 
 /// Whether a cell holds its place in its row: one with something in it or behind it, a line
 /// along it, or one that says how wide or tall it is (a spacer). An empty cell that says none of
-/// these is left out; one that does was too, and what came after it in the row moved into its
+/// these is left out ([`super::row_spans::without_idle`]); one that does was too, and what came after it in the row moved into its
 /// place (a progress bar's first step stood at its column's edge, its line gone from before it;
 /// a signature's line between its logo and its details, discussion #275).
 fn held(c: &Cell) -> bool {
@@ -196,13 +203,17 @@ fn parted(n: &Node, pending: &str) -> bool {
 }
 
 pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
+    // More cells than are laid out: none of it is used ([`super::html_layout_within`]).
+    if ctx.cells > MAX_SHEET_CELLS {
+        return Vec::new();
+    }
     mailcraft_model::work::steps(kids.len());
     // Boxes side by side (`inline-block`, floated) straight in a cell or the body, with no box
     // around them: columns as they are in any box (issue #47: a newsletter's three
     // `inline-block` notes under its products stacked one under another).
     let boxes = kids.iter().filter(|k| matches!(k, Kid::El(n) if !n.hidden())).count();
     if boxes >= 2 && depth < MAX_DEPTH {
-        let around = Node { tag: "div".into(), attrs: Vec::new(), kids: kids.iter().map(copy).collect(), styles: Default::default() };
+        let around = Node { tag: "div".into(), attrs: Vec::new(), kids: kids.iter().map(copy).collect(), ..Default::default() };
         if around.columns().is_some() {
             return blocks(&[Kid::El(around)], ctx, depth);
         }
@@ -212,11 +223,14 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
     let flush = |pending: &mut String, out: &mut Vec<Block>, ctx: &Ctx| {
         if pending.chars().any(|c| !c.is_whitespace()) || pending.contains("<img") {
             // With the sizes the text was marked with as it was written ([`super::ready`]).
-            let rich = |html: &str| crate::html::html_to_rich_within(html, crate::HTML_MAX, false, &ctx.faces.borrow());
+            let rich = |html: &str| crate::html::piece_to_rich(html, &ctx.faces.borrow());
             let marked = crate::html::link_color::mark_links(pending);
+            let read = ctx.css_read.get().saturating_add(ctx.css.len());
+            ctx.css_read.set(read);
+            let css = if crate::css::past(read, CSS_READ_MAX) { "" } else { ctx.css.as_str() };
             let rich = match &ctx.color {
-                Some(c) => rich(&format!("{}<div style=\"color:{c}\">{marked}</div>", ctx.css)),
-                None => rich(&format!("{}{marked}", ctx.css)),
+                Some(c) => rich(&format!("{css}<div style=\"color:{c}\">{marked}</div>")),
+                None => rich(&format!("{css}{marked}")),
             };
             if !rich.is_empty() {
                 out.push(Block::Text(rich));
@@ -290,12 +304,11 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                             row.into_iter()
                                 .map(|c| {
                                     ctx.cells += 1;
+                                    if ctx.cells > MAX_SHEET_CELLS {
+                                        return Cell::default();
+                                    }
                                     let around = ctx.around_cell(n, c, alone);
-                                    let mut content = if ctx.cells > MAX_CELLS {
-                                        Vec::new()
-                                    } else {
-                                        colored(ctx, c, |ctx| ctx.within(around, |ctx| blocks(&c.kids, ctx, depth + 1)))
-                                    };
+                                    let mut content = colored(ctx, c, |ctx| ctx.within(around, |ctx| blocks(&c.kids, ctx, depth + 1)));
                                     // A heading cell's words: bold unless it says otherwise.
                                     if c.tag == "th" && c.style("font-weight").is_none_or(|w| w != "normal" && w != "400") {
                                         each_span(&mut content, &mut |s| s.bold = true);
@@ -319,16 +332,17 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                         beside: [0, 0],
                                     }
                                 })
-                                .filter(|c| spanning || held(c))
                                 .collect::<Vec<Cell>>()
                         })
-                        .filter(|r| spanning || !r.is_empty())
                         .collect()
                 });
+                if !spanning {
+                    super::row_spans::without_idle(&mut rows, held);
+                }
                 if !rows.iter().flatten().any(held) {
                     continue;
                 }
-                // Laid out as cells are, and counted with them ([`MAX_CELLS`]).
+                // Laid out as cells are, and counted with them ([`MAX_SHEET_CELLS`]).
                 ctx.cells += super::row_spans::without_empty(&mut rows);
                 // The widths its `<col>`s give its columns: the first row's cells', where they set
                 // none (a width in one row is its column's). Google Sheets' (sent from Gmail) sets
@@ -460,7 +474,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                 .map(|(i, c)| {
                                     ctx.cells += 1;
                                     // Buttons side by side: each its box, its words still a link.
-                                    if c.button() && ctx.buttons < MAX_BUTTONS && ctx.cells <= MAX_CELLS {
+                                    if c.button() && ctx.buttons < MAX_BUTTONS && ctx.cells <= MAX_SHEET_CELLS {
                                         return Cell {
                                             width: c.width(),
                                             valign: c.valign().unwrap_or_default(),
@@ -475,7 +489,7 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                         colored(ctx, c, |ctx| ctx.within(Around::default(), |ctx| blocks(&c.kids, ctx, depth + 1)))
                                     };
                                     Cell {
-                                        blocks: if ctx.cells > MAX_CELLS { Vec::new() } else { content },
+                                        blocks: if ctx.cells > MAX_SHEET_CELLS { Vec::new() } else { content },
                                         width: c.width(),
                                         borders: c.lines(),
                                         background: c.background(),

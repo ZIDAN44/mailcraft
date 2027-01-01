@@ -141,6 +141,21 @@ const WORDS: &[&str] = &[
     "prílohe",
     "prílohu",
     "prikladám",
+    // Czech ("přiložit" is also to put something on or to)
+    "příloha",
+    "přílohy",
+    "příloze",
+    "přílohu",
+    "přílohou",
+    "přílohách",
+    "přílohami",
+    "přikládám",
+    "přikládáme",
+    "přiložený soubor",
+    "přiložené soubory",
+    "přiložený dokument",
+    "přiloženém souboru",
+    "přiloženém dokumentu",
     // Croatian
     "privitak",
     "privitka",
@@ -276,6 +291,8 @@ mod tests {
         assert_eq!(says_attached("Račun je u privitku."), Some("privitku"));
         assert_eq!(says_attached("U prilogu šaljem račun."), Some("U prilogu"));
         assert_eq!(says_attached("Vidi privitke."), Some("privitke"));
+        assert_eq!(says_attached("Fakturu najdete v příloze."), Some("příloze"));
+        assert_eq!(says_attached("Přikládám podepsanou smlouvu."), Some("Přikládám"));
         assert_eq!(says_attached("请查收附件"), Some("附件"));
         assert_eq!(says_attached("ملف مرفق"), Some("مرفق"));
         assert_eq!(says_attached("Te adjunto el informe."), Some("Te adjunto"));

@@ -1,6 +1,6 @@
 //! Which agent it is (issue #255): the name a client gives itself in `initialize`
-//! (`clientInfo`), which `craft-mcp-server` reads and doesn't hand on. Noted here from the lines
-//! as the server reads them; nothing it's given changes.
+//! (`clientInfo`), and which of its requests the server is at, which `craft-mcp-server` reads and
+//! doesn't hand on. Noted here from the lines as the server reads them; nothing it's given changes.
 
 use std::cell::RefCell;
 use std::io::{BufRead, Read};
@@ -8,26 +8,29 @@ use std::rc::Rc;
 
 use serde_json::Value;
 
+use super::ahead::Client;
+
 /// The client's name, once it gave one.
 pub(super) type AgentName = Rc<RefCell<String>>;
 
-/// The longest line looked at: `initialize` is a short one.
-const LINE_MAX: usize = 64 << 10;
+/// The longest line looked at: as long as the server takes.
+const LINE_MAX: usize = super::INFO.max_line;
 
-/// What the client sends, its name noted on the way.
-pub(super) struct Hears<R> {
-    from: R,
-    name: AgentName,
+/// Lines put together from the pieces they come in.
+pub(super) struct Lines {
     /// The line so far; `None` past [`LINE_MAX`], until its end.
     line: Option<Vec<u8>>,
 }
 
-impl<R> Hears<R> {
-    pub(super) fn new(from: R, name: AgentName) -> Hears<R> {
-        Hears { from, name, line: Some(Vec::new()) }
+impl Default for Lines {
+    fn default() -> Lines {
+        Lines { line: Some(Vec::new()) }
     }
+}
 
-    fn heard(&mut self, bytes: &[u8]) {
+impl Lines {
+    /// `bytes` came next: each line they end is handed to `each` (one too long, as nothing).
+    pub(super) fn heard(&mut self, bytes: &[u8], mut each: impl FnMut(&[u8])) {
         for part in bytes.split_inclusive(|b| *b == b'\n') {
             if let Some(line) = &mut self.line {
                 line.extend_from_slice(part.get(..LINE_MAX.saturating_sub(line.len()).saturating_add(1).min(part.len())).unwrap_or_default());
@@ -36,18 +39,38 @@ impl<R> Hears<R> {
                 }
             }
             if part.ends_with(b"\n") {
-                let line = self.line.replace(Vec::new()).unwrap_or_default();
-                if let Some(name) = given(&line) {
-                    *self.name.borrow_mut() = name;
-                }
+                each(&self.line.replace(Vec::new()).unwrap_or_default());
             }
         }
     }
 }
 
-/// The name `line` gives, when it's `initialize`: its title for people, else its name.
-fn given(line: &[u8]) -> Option<String> {
-    let said: Value = serde_json::from_slice(line).ok()?;
+/// What the client sends, its name and its requests' ids noted on the way.
+pub(super) struct Hears<R> {
+    from: R,
+    name: AgentName,
+    client: Client,
+    lines: Lines,
+}
+
+impl<R> Hears<R> {
+    pub(super) fn new(from: R, name: AgentName, client: Client) -> Hears<R> {
+        Hears { from, name, client, lines: Lines::default() }
+    }
+
+    fn heard(&mut self, bytes: &[u8]) {
+        self.lines.heard(bytes, |line| {
+            let said: Value = serde_json::from_slice(line).unwrap_or_default();
+            self.client.at(&said);
+            if let Some(name) = given(&said) {
+                *self.name.borrow_mut() = name;
+            }
+        });
+    }
+}
+
+/// The name a message gives, when it's `initialize`: its title for people, else its name.
+fn given(said: &Value) -> Option<String> {
     if said.get("method").and_then(Value::as_str) != Some("initialize") {
         return None;
     }
@@ -83,7 +106,7 @@ mod tests {
 
     fn heard(sent: &str, buffer: usize) -> String {
         let name = AgentName::default();
-        let mut from = Hears::new(std::io::BufReader::with_capacity(buffer, sent.as_bytes()), name.clone());
+        let mut from = Hears::new(std::io::BufReader::with_capacity(buffer, sent.as_bytes()), name.clone(), Client::default());
         let mut line = Vec::new();
         let mut whole = Vec::new();
         while from.read_until(b'\n', &mut line).unwrap() > 0 {

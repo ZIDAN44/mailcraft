@@ -526,6 +526,7 @@ mod links;
 mod notices;
 mod outside_body;
 mod row_spans;
+mod sheets;
 mod templates;
 
 /// A rule for a box's own cells (`.one > div > div > table > …`) leaves the cells nested deeper

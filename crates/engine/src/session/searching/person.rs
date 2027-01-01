@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use mailcraft_model::FolderRole;
 use mailcraft_model::pim::signature::{FoundDetails, signature_details};
+use mailcraft_model::pim::vcard::Card;
 use mailcraft_model::search::{Doc, IndexDoc, Query, SummaryText, Tri};
 use mailcraft_model::summary::{MessageKey, SharedSummary};
 
@@ -23,10 +24,14 @@ const FILES_MAX: usize = 1_000;
 const LINKS_MAX: usize = 1_000;
 const MEETINGS_MAX: usize = 500;
 const PEOPLE_MAX: usize = 200;
+/// The most files and links counted for an agent.
+const COUNTED_MAX: usize = 100_000;
 /// The newest messages of theirs looked at for a signature.
 const SIGNATURES_LOOKED: usize = 10;
 /// The most characters of each message's text kept for the search within it.
 const TEXT_KEPT: usize = 32_000;
+/// The most bytes of their texts together: no more messages are read past it.
+const TEXTS_KEPT: usize = 64 << 20;
 
 /// A conversation with them: its messages, the newest first.
 #[derive(Clone, Debug)]
@@ -98,8 +103,14 @@ pub struct PersonActivity {
     pub found: FoundDetails,
     /// Messages whose bodies aren't on this computer, among those read for files and links.
     pub not_downloaded: usize,
+    /// Messages, the oldest, whose bodies weren't read: files and links in them aren't known.
+    pub not_read: usize,
     /// More messages than are gathered: the oldest left out.
     pub cut_short: bool,
+    /// The folders (account, path) whose mail couldn't be read.
+    pub unread: Vec<(String, String)>,
+    /// Those there was no time for.
+    pub late: Vec<(String, String)>,
     /// The text of the messages read and their files' names, for the search within them.
     pub texts: Arc<HashMap<MessageKey, IndexDoc>>,
 }
@@ -113,13 +124,13 @@ impl PersonActivity {
     /// What a search narrows it to (issue #178: refined within the results): the mail by the
     /// search's own terms (`subject:`, `from:`, `received:`, words), a word its summary doesn't
     /// settle looked for in its text where that was read; the files by `attachment:` when it's
-    /// asked; the rest by words in their names, addresses or titles.
-    pub fn refined(&self, query: &str) -> PersonActivity {
+    /// asked; the rest by words in their names, addresses or titles. `q` is the query as the
+    /// user's ([`Session::person_query`]).
+    pub fn refined(&self, query: &str, q: &Query) -> PersonActivity {
         let query = query.trim();
         if query.is_empty() {
             return self.clone();
         }
-        let q = Query::parse(query);
         let words: Vec<String> =
             mailcraft_model::search::fold_all(query).split(' ').filter(|w| !w.is_empty() && !w.contains(':')).map(str::to_string).collect();
         let has = |text: &str| {
@@ -164,45 +175,53 @@ fn is_named(q: &Query, name: &str, m: &SharedSummary) -> bool {
 }
 
 impl Session {
+    /// A search within everything with someone, read as the search box reads it: a category by
+    /// its name, dates where the user is (a category was never found, and a day was UTC's).
+    pub fn person_query(&self, query: &str) -> Query {
+        self.query_of(query)
+    }
+
     /// Everything exchanged with the person at `email` (issue #178): the mail between the user
     /// and them in every account (sent or received, in any folder but Junk and Deleted Items,
     /// once each), by conversation, the newest first; the files and links of the newest of it
     /// that are on this computer; the meetings they organise or are asked to; the others on
     /// that mail; and what their signature gives.
     pub fn person_activity(&mut self, email: &str) -> PersonActivity {
-        self.person_activity_in(email, &|_| true)
+        self.person_had(email).run(&|| true)
     }
 
-    /// [`Session::person_activity`] from the accounts `keep` says alone: their mail and meetings,
-    /// the rest as if there were no others (AI agents', with accounts kept from them).
-    pub(crate) fn person_activity_in(&mut self, email: &str, keep: &dyn Fn(&str) -> bool) -> PersonActivity {
-        let email = email.trim().to_lowercase();
-        let mut out = PersonActivity { email: email.clone(), ..Default::default() };
-        if !email.contains('@') {
-            return out;
+    /// [`Session::person_activity`]'s work, every folder's list had already.
+    pub(crate) fn person_had(&mut self, email: &str) -> PersonWork {
+        let mut work = self.person_beginning(email, &|_| true, false);
+        // Each folder's list as the cache gives it, kept there for the next person looked at, and
+        // their mail alone taken of it right away: the cache may let go of it for the next one.
+        // Never read past the cache: one whose read marks are being written, or whose data file
+        // is being compacted, isn't there, and reading it here would hold the window until it is.
+        // Those there already are taken first: the cache may let go of one to read another, and
+        // such a one couldn't be read again.
+        let mut folders: Vec<(usize, (String, String))> = self.person_folders(&|_| true).into_iter().enumerate().collect();
+        folders.sort_by_key(|(_, at)| !self.cache.contains_key(at));
+        let (mut read, mut unread) = (Vec::new(), Vec::new());
+        for (n, (account, folder)) in folders {
+            let list = &self.folder_state(&account, &folder).messages;
+            let theirs = list.iter().filter(|m| is_with(&work.out.addresses, m)).cloned().collect();
+            if self.cache.contains_key(&(account.clone(), folder.clone())) {
+                read.push((n, FolderAside::of(account, folder, theirs)));
+            } else {
+                unread.push((n, (account, folder)));
+            }
         }
-        // Their contact: their name and their other addresses.
-        let contact = self.contact_by_address(&email).cloned();
-        let mut theirs: Vec<String> =
-            contact.iter().flat_map(|c| c.emails.iter().map(|e| e.value.trim().to_lowercase())).filter(|e| e.contains('@')).collect();
-        if !theirs.contains(&email) {
-            theirs.insert(0, email.clone());
-        }
-        out.contact = contact
-            .as_ref()
-            .and_then(|c| self.pim.iter().find(|(_, p)| p.cards.iter().any(|x| x.card.uid == c.uid)).map(|(a, _)| (a.clone(), c.uid.clone())));
-        let theirs_set: HashSet<&str> = theirs.iter().map(String::as_str).collect();
-        let mine: HashSet<String> = self
-            .accounts
-            .iter()
-            .flat_map(|a| a.config.addresses().chain([a.config.username.as_str()]))
-            .map(|e| e.trim().to_lowercase())
-            .filter(|e| e.contains('@'))
-            .collect();
-        let is_them = |e: &str| theirs_set.contains(e.trim().to_lowercase().as_str());
+        // In their own order again.
+        read.sort_by_key(|(n, _)| *n);
+        unread.sort_by_key(|(n, _)| *n);
+        work.folders = read.into_iter().map(|(_, f)| f).collect();
+        work.out.unread = unread.into_iter().map(|(_, at)| at).collect();
+        work
+    }
 
-        // Their mail: Inbox and Sent first, so a message in several folders (Gmail's labels) is
-        // kept where it's met in them.
+    /// The folders their mail is looked for in: Inbox and Sent first, so a message in several
+    /// folders (Gmail's labels) is kept where it's met in them.
+    fn person_folders(&self, keep: &dyn Fn(&str) -> bool) -> Vec<(String, String)> {
         let mut folders: Vec<(String, String, u8)> = self
             .accounts
             .iter()
@@ -219,18 +238,134 @@ impl Session {
             })
             .collect();
         folders.sort_by_key(|f| f.2);
+        folders.into_iter().map(|(a, f, _)| (a, f)).collect()
+    }
+
+    /// [`Session::person_activity`] from the accounts `keep` says alone: their mail and meetings,
+    /// the rest as if there were no others (AI agents', with accounts kept from them). What it
+    /// takes of the session, the mail still to be read: every message's body there's time for,
+    /// not the newest alone, without what each hides from its reader. A folder's list waits for
+    /// its read marks being written: for a thread of its own, never the window's.
+    pub(crate) fn person_work(&self, email: &str, keep: &dyn Fn(&str) -> bool) -> PersonWork {
+        let folders = self.folders_aside(self.person_folders(keep));
+        PersonWork { folders, ..self.person_beginning(email, keep, true) }
+    }
+
+    /// What gathering their mail starts from, no folder given yet.
+    fn person_beginning(&self, email: &str, keep: &dyn Fn(&str) -> bool, for_agent: bool) -> PersonWork {
+        let email = email.trim().to_lowercase();
+        let mut out = PersonActivity { email: email.clone(), ..Default::default() };
+        if !email.contains('@') {
+            return PersonWork { out, contact: None, mine: HashSet::new(), folders: Vec::new(), store: None, for_agent };
+        }
+        // Their contact: their name and their other addresses.
+        let contact = self.contact_in(&email, keep).cloned();
+        let mut theirs: Vec<String> =
+            contact.iter().flat_map(|c| c.emails.iter().map(|e| e.value.trim().to_lowercase())).filter(|e| e.contains('@')).collect();
+        if !theirs.contains(&email) {
+            theirs.insert(0, email);
+        }
+        out.contact = contact.as_ref().and_then(|c| {
+            self.pim.iter().find(|(a, p)| keep(a) && p.cards.iter().any(|x| x.card.uid == c.uid)).map(|(a, _)| (a.clone(), c.uid.clone()))
+        });
+        let mine: HashSet<String> = self
+            .accounts
+            .iter()
+            .flat_map(|a| a.config.addresses().chain([a.config.username.as_str()]))
+            .map(|e| e.trim().to_lowercase())
+            .filter(|e| e.contains('@'))
+            .collect();
+        out.addresses = theirs;
+        self.person_meetings(&mut out, keep);
+        if !for_agent {
+            out.meetings.truncate(MEETINGS_MAX);
+        }
+        PersonWork { out, contact, mine, folders: Vec::new(), store: self.store.clone(), for_agent }
+    }
+
+    /// Meetings they organise or are asked to, in every account `keep` says, once each.
+    fn person_meetings(&self, out: &mut PersonActivity, keep: &dyn Fn(&str) -> bool) {
+        let mut uids: HashSet<String> = HashSet::new();
+        for (account, p) in self.pim.iter().filter(|(a, _)| keep(a)) {
+            for e in &p.events {
+                let ev = &e.event;
+                let organises = ev.organizer.as_ref().is_some_and(|o| is_one_of(&out.addresses, &o.email));
+                if !organises && !ev.attendees.iter().any(|a| is_one_of(&out.addresses, &a.email)) {
+                    continue;
+                }
+                if ev.recurrence_id.is_none() && uids.insert(ev.uid.clone()) {
+                    out.meetings.push(PersonMeeting {
+                        account: account.clone(),
+                        uid: ev.uid.clone(),
+                        summary: ev.summary.clone(),
+                        start: ev.start,
+                        end: ev.end,
+                        all_day: ev.all_day,
+                        theirs: organises,
+                    });
+                }
+            }
+        }
+        out.meetings.sort_by_key(|m| std::cmp::Reverse(m.start));
+    }
+}
+
+/// Whether `email` is among `addresses` (lower-case).
+fn is_one_of(addresses: &[String], email: &str) -> bool {
+    let email = email.trim().to_lowercase();
+    addresses.contains(&email)
+}
+
+/// Whether a message is from or to one of `addresses` (lower-case).
+fn is_with(addresses: &[String], m: &SharedSummary) -> bool {
+    is_one_of(addresses, &m.from.email) || m.to.iter().chain(&m.cc).any(|r| is_one_of(addresses, &r.email))
+}
+
+/// Gathering what was exchanged with a person: the mail to read, on any thread, and what the
+/// session gave ([`Session::person_work`]).
+pub(crate) struct PersonWork {
+    /// Their addresses, their contact and the meetings, had already.
+    out: PersonActivity,
+    contact: Option<Card>,
+    /// The user's own addresses, lower-case.
+    mine: HashSet<String>,
+    folders: Vec<FolderAside>,
+    store: Option<Store>,
+    for_agent: bool,
+}
+
+impl PersonWork {
+    /// Whether a folder's list is still to be read.
+    #[cfg(test)]
+    pub(crate) fn reads_lists(&self) -> bool {
+        self.folders.iter().any(FolderAside::to_read)
+    }
+
+    /// Read it: every folder's list, then the newest messages' bodies for as long as `go_on` says.
+    pub(crate) fn run(self, go_on: &dyn Fn() -> bool) -> PersonActivity {
+        let PersonWork { mut out, contact, mine, folders, store, for_agent } = self;
+        if out.addresses.is_empty() {
+            return out;
+        }
+        let theirs: HashSet<String> = out.addresses.iter().cloned().collect();
+        let is_them = |e: &str| theirs.contains(e.trim().to_lowercase().as_str());
+
+        // Their mail.
         let mut seen_ids: HashSet<String> = HashSet::new();
         let mut mail: Vec<SharedSummary> = Vec::new();
-        for (account, folder, _) in folders {
-            let list: Vec<SharedSummary> = self
-                .folder_state(&account, &folder)
-                .messages
-                .iter()
-                .filter(|m| is_them(&m.from.email) || m.to.iter().chain(&m.cc).any(|r| is_them(&r.email)))
-                .cloned()
-                .collect();
+        for mut folder in folders {
+            if folder.to_read() && !go_on() {
+                out.late.push((folder.account, folder.folder));
+                continue;
+            }
+            let Some(list) = folder.list(store.as_ref()) else {
+                out.unread.push((folder.account.clone(), folder.folder.clone()));
+                continue;
+            };
             for m in list {
-                if m.message_id.is_empty() || seen_ids.insert(m.message_id.clone()) {
+                if (is_them(&m.from.email) || m.to.iter().chain(&m.cc).any(|r| is_them(&r.email)))
+                    && (m.message_id.is_empty() || seen_ids.insert(m.message_id.clone()))
+                {
                     mail.push(m);
                 }
             }
@@ -247,9 +382,8 @@ impl Session {
                 .flat_map(|m| std::iter::once(&m.from).chain(&m.to).chain(&m.cc))
                 .find(|a| is_them(&a.email) && !a.name.trim().is_empty())
                 .map(|a| a.name.trim().to_string())
-                .unwrap_or_else(|| email.clone())
+                .unwrap_or_else(|| out.email.clone())
         });
-        out.addresses = theirs.clone();
 
         // By conversation, the newest first.
         for t in mailcraft_model::thread::threads(&mail) {
@@ -279,27 +413,41 @@ impl Session {
         out.people.sort_by(|a, b| {
             b.count.cmp(&a.count).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())).then_with(|| a.email.cmp(&b.email))
         });
-        out.people.truncate(PEOPLE_MAX);
+        if !for_agent {
+            out.people.truncate(PEOPLE_MAX);
+        }
 
         // The files and links of the newest messages on this computer, their text, and their
         // signature.
         let mut texts: HashMap<MessageKey, IndexDoc> = HashMap::new();
         let mut links: HashSet<String> = HashSet::new();
-        let mut signatures = 0;
-        for m in mail.iter().take(BODIES_MAX) {
-            let Some(raw) = self.store.as_ref().and_then(|s| s.read_body(&m.key)) else {
+        let (mut signatures, mut kept) = (0, 0usize);
+        // An agent's list is cut as it's answered, saying how many more there are.
+        let (files_max, links_max) = if for_agent { (COUNTED_MAX, COUNTED_MAX) } else { (FILES_MAX, LINKS_MAX) };
+        for (n, m) in mail.iter().enumerate() {
+            if (n >= BODIES_MAX && !for_agent) || kept >= TEXTS_KEPT || !go_on() {
+                out.not_read = mail.len().saturating_sub(n);
+                break;
+            }
+            let Some(raw) = store.as_ref().and_then(|s| s.read_body(&m.key)) else {
                 out.not_downloaded += 1;
                 continue;
             };
-            let Some(parsed) = mailcraft_mime::parse(&raw) else { continue };
+            // An agent's without what a message hides from its reader.
+            let read = if for_agent {
+                mailcraft_mime::parse_seen(&raw).map(|(p, seen)| mailcraft_mime::Parsed { text: seen.text, ..p })
+            } else {
+                mailcraft_mime::parse(&raw)
+            };
+            let Some(parsed) = read else { continue };
             let from_them = is_them(&m.from.email);
             for a in parsed.attachments.iter().filter(|a| !a.inline) {
-                if out.files.len() < FILES_MAX {
+                if out.files.len() < files_max {
                     out.files.push(PersonFile { name: a.name.clone(), size: a.size, key: m.key.clone(), index: a.index, date: m.when(), from_them });
                 }
             }
             for url in mailcraft_model::pim::ical::links_in(&parsed.text) {
-                if out.links.len() < LINKS_MAX && links.insert(url.to_lowercase()) {
+                if out.links.len() < links_max && links.insert(url.to_lowercase()) {
                     out.links.push(PersonLink { url, key: m.key.clone(), date: m.when() });
                 }
             }
@@ -311,6 +459,7 @@ impl Session {
                 Some((i, _)) => parsed.text.get(..i).unwrap_or_default().to_string(),
                 None => parsed.text.clone(),
             };
+            kept = kept.saturating_add(text.len());
             // Its files by the names they're listed by, and those the search box knows: a forwarded
             // message's files too. Not a picture the text shows.
             let mut names = mailcraft_mime::index_doc(&raw).names;
@@ -333,31 +482,6 @@ impl Session {
                 .collect();
             out.found.websites.retain(|w| !urls.iter().any(|u| u.contains(&w.to_lowercase()) || w.to_lowercase().contains(u.as_str())));
         }
-
-        // Meetings they organise or are asked to, in every account, once each.
-        let mut uids: HashSet<String> = HashSet::new();
-        for (account, p) in self.pim.iter().filter(|(a, _)| keep(a)) {
-            for e in &p.events {
-                let ev = &e.event;
-                let organises = ev.organizer.as_ref().is_some_and(|o| is_them(&o.email));
-                if !organises && !ev.attendees.iter().any(|a| is_them(&a.email)) {
-                    continue;
-                }
-                if ev.recurrence_id.is_none() && uids.insert(ev.uid.clone()) {
-                    out.meetings.push(PersonMeeting {
-                        account: account.clone(),
-                        uid: ev.uid.clone(),
-                        summary: ev.summary.clone(),
-                        start: ev.start,
-                        end: ev.end,
-                        all_day: ev.all_day,
-                        theirs: organises,
-                    });
-                }
-            }
-        }
-        out.meetings.sort_by_key(|m| std::cmp::Reverse(m.start));
-        out.meetings.truncate(MEETINGS_MAX);
         out
     }
 }

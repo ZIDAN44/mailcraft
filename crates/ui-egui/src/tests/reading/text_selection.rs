@@ -5,6 +5,7 @@
 use super::*;
 
 mod scroll_keys;
+mod sheets;
 
 /// Formatted mail of every kind of block: paragraphs, bold words, a quote, a table's cells side
 /// by side, a right-to-left line and a link.

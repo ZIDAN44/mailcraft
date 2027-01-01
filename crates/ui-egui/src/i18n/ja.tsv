@@ -1995,6 +1995,7 @@ count	occurrences	回
 	Nothing here matches the search.	検索に一致するものはありません。
 	Files and links come from the mail on this computer: {n} of these messages aren't downloaded.	添付ファイルとリンクはこのコンピューター上のメールから取得しています: このうち {n} 件のメッセージはダウンロードされていません。
 	Only the newest of the mail with them is shown.	この人との最新のメールだけが表示されています。
+	The mail in {folders} couldn't be read just now. Open this again in a moment.	{folders} のメールは現在読み取れませんでした。しばらくしてからもう一度開いてください。
 	In their signature	署名にある情報
 	Add to their contact…	連絡先に追加…
 	Open the newest	最新を開く
@@ -2068,7 +2069,6 @@ count	occurrences	回
 	Everything in the window, larger or smaller. Ctrl and + or − change it too, and Ctrl+0 puts it back.	ウィンドウ内のすべてを大きく、または小さくします。Ctrl と + または − でも変わり、Ctrl+0 で元に戻ります。
 	Text size: {percent}%	文字のサイズ: {percent}%
 	{percent}%	{percent}%
-	A table, as it will be sent. Backspace after it takes it out.	送信されるとおりの表です。直後で Backspace を押すと削除されます。
 	Attach messages	メッセージを添付
 	Attach 1 message	1 件のメッセージを添付
 	Attach {n} messages	{n} 件のメッセージを添付
@@ -3187,3 +3187,21 @@ count	occurrences	回
 	1 overdue	期限切れ 1 件
 	Rules imported: {n} (1 turned off, as its account isn't on this computer)	{n} 件のルールをインポートしました。1 件はアカウントがこのコンピューターにないためオフです
 	Categories imported: {n} new, {changed} changed, 1 left out (its keyword is another category's here)	分類をインポートしました: 新規 {n}、変更 {changed}、除外 1 (キーワードがここで別の分類のものです)
+	Unread in the folders inside it: {n}	中のフォルダーの未読: {n} 件
+	All Deleted Items	すべての削除済みアイテム
+	All Junk Email	すべての迷惑メール
+	Show All Deleted Items in Favorites	すべての削除済みアイテムをお気に入りに表示
+	Show All Junk Email in Favorites	すべての迷惑メールをお気に入りに表示
+	Show lines between messages	メッセージの間に線を表示
+	Table	表
+	Insert table	表の挿入
+	Table of {columns} × {rows}	{columns} × {rows} の表
+	Row {row}, column {column}	{row} 行 {column} 列
+	Insert row above	上に行を挿入
+	Insert row below	下に行を挿入
+	Insert column to the left	左に列を挿入
+	Insert column to the right	右に列を挿入
+	Delete row	行を削除
+	Delete column	列を削除
+	Delete table	表を削除
+	The table can't be made any bigger	表をこれ以上大きくすることはできません

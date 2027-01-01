@@ -248,6 +248,17 @@ pub(super) struct Body<'a> {
 pub(super) trait CellEdit {
     /// `page`: the colour it's on (its cell's), for its colours to read.
     fn edit(&mut self, ui: &mut Ui, lines: &mime::RichText, page: [u8; 3], acts: &mut Vec<Action>) -> bool;
+    /// Where the block with the keyboard is ([`super::quote::block_at`]): a sheet lays its row out
+    /// wherever the view is.
+    fn written_in(&self) -> Option<usize>;
+    /// Whether it's a table of the message's own that's drawn, and those inside it: its cells stay
+    /// side by side, whatever they hold.
+    fn own_table(&self) -> bool;
+    /// What's drawn from here on is in a table scrolled sideways, or no longer is; how it was.
+    fn sideways(&mut self, on: bool) -> bool;
+    /// Rows of a sheet of its own are being measured again; they take `grew` more from the
+    /// next frame on.
+    fn settling(&mut self, grew: super::long_text::Grew);
 }
 
 /// Narrower than this, a table's columns go one under the other.
@@ -502,7 +513,12 @@ impl Body<'_> {
                     };
                     // One in another table is scrolled sideways only when it's a table of values
                     // ([`table::sideways`]).
-                    let too_wide = table::sideways(table, measures.whole, inside, !(depth == 0 && outer));
+                    let own = self.cells.as_deref().is_some_and(CellEdit::own_table);
+                    let too_wide = if own {
+                        measures.whole.map(|f| f.min).filter(|least| *least > inside + 0.5)
+                    } else {
+                        table::sideways(table, measures.whole, inside, !(depth == 0 && outer))
+                    };
                     let tw = too_wide.unwrap_or(tw);
                     // In a centred or right-aligned cell (`<td align="center">`), a table is
                     // too, as browsers do.
@@ -517,7 +533,9 @@ impl Body<'_> {
                     let tbg = theme::box_color(table.background, page, &st.tokens);
                     let page = tbg.unwrap_or(page);
                     let behind = table.background_image.as_deref().and_then(|src| self.background(st, ui.ctx(), src));
-                    let mut draw = |ui: &mut Ui| {
+                    let mut draw = |ui: &mut Ui, sideways: bool| {
+                        // (One that fits inside one that doesn't is scrolled with it.)
+                        let was = self.cells.as_deref_mut().filter(|_| sideways).map(|cells| cells.sideways(true));
                         ui.horizontal_top(|ui| {
                             ui.add_space(indent);
                             ui.allocate_ui_with_layout(vec2(tw, 0.0), egui::Layout::top_down(Align::Min), |ui| {
@@ -540,7 +558,7 @@ impl Body<'_> {
                                         page,
                                         room,
                                         depth,
-                                        values: table::values_in_grid(table),
+                                        values: own || table::values_in_grid(table),
                                         stacked: false,
                                     };
                                     self.rows(st, ui, &table.rows, rows);
@@ -553,16 +571,19 @@ impl Body<'_> {
                                 }
                             });
                         });
+                        if let (Some(was), Some(cells)) = (was, self.cells.as_deref_mut()) {
+                            cells.sideways(was);
+                        }
                     };
                     if too_wide.is_some() {
                         let id = ui.next_auto_id().with("wide-table");
                         // Its bar under it, not over its last row (a floating one hid its numbers).
                         ui.scope(|ui| {
                             crate::theme::solid_scroll_bars(ui);
-                            egui::ScrollArea::horizontal().id_salt(id).show(ui, |ui| draw(ui));
+                            egui::ScrollArea::horizontal().id_salt(id).show(ui, |ui| draw(ui, true));
                         });
                     } else {
-                        draw(ui);
+                        draw(ui, false);
                     }
                     if outer {
                         self.held = None;
@@ -711,11 +732,11 @@ pub(super) fn rtl_copy_menu(r: &egui::Response, line: Option<&str>, whole: &str)
         if let Some(line) = line
             && ui.button(tl!("Copy")).clicked()
         {
-            ui.ctx().copy_text(line.trim().to_string());
+            ui.ctx().copy_text(mailcraft_engine::mime::rich::spaces_typed(line.trim()));
             ui.close();
         }
         if ui.button(tl!("Copy the whole message")).clicked() {
-            ui.ctx().copy_text(whole.trim().to_string());
+            ui.ctx().copy_text(mailcraft_engine::mime::rich::spaces_typed(whole.trim()));
             ui.close();
         }
     });

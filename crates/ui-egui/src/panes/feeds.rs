@@ -140,12 +140,6 @@ fn group_item(ui: &mut Ui, s: &Session, f: &Folder, acts: &mut Vec<Action>) {
     }
 }
 
-/// The unread items of the feeds in group `f`: its row has them while they're out of sight.
-pub(crate) fn unread_in(s: &Session, f: &Folder) -> u32 {
-    let inside = |x: &&Folder| x.path != f.path && mailcraft_engine::model::is_within(&x.path, &f.path, f.delimiter);
-    s.account(&f.account).map_or(0, |a| a.folders.iter().filter(inside).fold(0, |n, x| n.saturating_add(x.unread)))
-}
-
 /// What a feed that waits for the user has them do, as its menu and its page offer it.
 fn wanted(s: &Session, feed: &FeedSubscription) -> Option<(&'static str, Action)> {
     let label = match feed.waits {

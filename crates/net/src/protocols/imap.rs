@@ -15,6 +15,7 @@ use mailcraft_model::{Folder, FolderRole, ServerConfig};
 use crate::stream::{self, IO_TIMEOUT, Stream, Timeouts};
 use crate::{NetError, Result};
 
+mod append;
 mod conn;
 mod folders;
 mod idle;
@@ -262,11 +263,17 @@ impl<S: Read + Write> Client<S> {
     /// any command's answer may carry `EXISTS` for mail that just arrived).
     fn cmd(&mut self, parts: &[Part<'_>]) -> Result<Vec<Response<'static>>> {
         let rs = self.conn.run(parts)?;
-        for r in &rs {
+        self.note(&rs);
+        Ok(rs)
+    }
+
+    /// What a command's answer says besides: other folders changed, and the selected one's size.
+    fn note(&mut self, rs: &[Response<'static>]) {
+        for r in rs {
             self.note_notified(r);
         }
         if self.selected.is_some() {
-            for r in &rs {
+            for r in rs {
                 match r {
                     Response::MailboxData(MailboxDatum::Exists(n)) => {
                         self.news |= *n > self.exists;
@@ -283,7 +290,6 @@ impl<S: Read + Write> Client<S> {
                 }
             }
         }
-        Ok(rs)
     }
 
     /// A folder the server says changed (an untagged `STATUS` once NOTIFY is on), noted.

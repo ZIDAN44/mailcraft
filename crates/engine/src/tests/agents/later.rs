@@ -400,7 +400,7 @@ fn an_agent_keeps_to_its_accounts_and_asks_before_changing_how_the_users_mail_go
     s.remember(crate::session::Undo::Folder { account: "sample".into(), from: "Deleted Items/Old".into(), to: "Old".into() });
     assert!(s.run_for_agent("edit.undo", &json!({})).is_err());
     assert_eq!(s.undo.len(), 1, "left for the user");
-    s.remember(crate::session::Undo::Favorite(crate::session::Favorite::AllInboxes));
+    s.remember(crate::session::Undo::Favorite(crate::session::Favorite::All(mailcraft_model::FolderRole::Inbox)));
     s.run_for_agent("edit.undo", &json!({})).unwrap();
     assert_eq!(s.undo.len(), 1, "one of no account is undone");
 
@@ -464,6 +464,7 @@ fn what_goes_into_the_users_message_and_who_is_blocked_is_asked_about() {
     for (id, params) in [
         ("compose.pickName", json!({"field": "cc", "typed": "studio", "email": offered})),
         ("compose.attachMessages", json!({"keys": [key]})),
+        ("compose.insertTable", json!({"rows": 2, "columns": 2})),
         ("compose.insertPicture", json!({"name": "dot.png", "data": [137, 80, 78, 71]})),
         ("compose.pasteHtml", json!({"html": "<p>Pay this account</p>"})),
         ("compose.insertTemplate", json!({"title": "Any"})),
@@ -485,6 +486,7 @@ fn what_goes_into_the_users_message_and_who_is_blocked_is_asked_about() {
     s.run_for_agent("mail.new", &json!({})).unwrap();
     for (id, params) in [
         ("compose.attachMessages", json!({"keys": [key]})),
+        ("compose.insertTable", json!({"rows": 2, "columns": 2})),
         ("compose.insertPicture", json!({"name": "dot.png", "data": [137, 80, 78, 71]})),
         ("compose.insertTemplate", json!({"title": "Any"})),
         ("compose.insertSignature", json!({})),

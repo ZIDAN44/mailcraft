@@ -233,3 +233,33 @@ fn nested_tables_frames() {
     let here = median_frame(&ctx, &mut a);
     println!("MEASURE nested tables, 20 pictures from the web: median frame while they're coming {coming:?}; once they're here {here:?}");
 }
+
+/// What a frame takes with a sheet of many rows open (issue #603), 12 cells to a row
+/// (`cargo test --release -p mailcraft-ui-egui --lib long_sheet_frames -- --ignored --nocapture`).
+#[test]
+#[ignore = "a measurement: run in release"]
+fn long_sheet_frames() {
+    for rows in [120usize, 250, 500, 1_000, 2_000] {
+        let (mut a, _) = app("long-sheet");
+        let ctx = egui::Context::default();
+        frame(&ctx, &mut a, vec![]);
+        let row = |n: usize| (0..12).map(|c| format!("<td style=\"border:.5pt solid black\">R{n}C{c}</td>")).collect::<String>();
+        let html =
+            format!("<table border=0 cellspacing=0 width=1400>{}</table>", (0..rows).map(|n| format!("<tr>{}</tr>", row(n))).collect::<String>());
+        let raw = format!("From: Ann <ann@shop.example>\r\nSubject: Sheet\r\nContent-Type: text/html\r\n\r\n{html}");
+        let started = std::time::Instant::now();
+        let blocks = mailcraft_engine::mime::layout::html_layout(&html);
+        let read = started.elapsed();
+        let k = with_raw(&mut a, 9803, raw.as_bytes());
+        a.run("list.open", json!({"key": k.to_id()}));
+        let started = std::time::Instant::now();
+        frame(&ctx, &mut a, vec![]);
+        let first = started.elapsed();
+        println!(
+            "MEASURE sheet of {} cells: laid out in {read:?} ({} blocks), first frame {first:?}, median {:?}",
+            rows * 12,
+            blocks.len(),
+            median_frame(&ctx, &mut a)
+        );
+    }
+}

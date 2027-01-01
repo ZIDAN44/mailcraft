@@ -19,7 +19,8 @@ mod quote;
 mod scripts;
 mod signature;
 mod tags;
-pub(crate) use body::{html_bodies, shown_text};
+pub use body::SeenText;
+pub(crate) use body::{html_bodies, seen_text, shown_text};
 pub(crate) use entities::{Refs, decode_refs, escaped};
 pub use entities::{decode_xml_refs, xml_ref_char};
 pub(crate) use footers::footers_last;
@@ -29,6 +30,7 @@ use mailcraft_model::work;
 pub use outlook::as_outlook_reads;
 pub(crate) use outlook::{HIDDEN_RULE, OUTLOOK_MARK, OUTLOOK_TABLE, OutlookCopy, marked_hidden, mso_hidden, outlook_copy};
 use page::no_page_background;
+pub use plain::{draft_text, written_by};
 pub(crate) use plain::{html_whole, joined_lines, plain_body, readable_headers};
 pub use quote::*;
 use scripts::scripts_split;
@@ -217,6 +219,11 @@ fn data_pictures(html: &str) -> (String, Vec<InlinePicture>) {
 /// text, at the widths it gives them; any other picture is left out.
 pub fn signature_html(html: &str) -> (String, rich::Styles, Vec<InlinePicture>) {
     let (html, pictures) = data_pictures(&html.replace(SIGNATURE_MARK, ""));
+    if let Some((text, styles)) = own_signature(&html, &pictures) {
+        let used = rich::pictures(&text, &styles);
+        let pictures = pictures.into_iter().filter(|p| used.contains(&p.cid)).collect();
+        return (text, styles, pictures);
+    }
     let (marked, fonts) = fonts::mark(&word_paragraphs(&cells_in_turn(&html)));
     let mut lines = html_to_rich(&marked);
     // The pictures in the order they're in the text, with their widths.
@@ -255,6 +262,24 @@ pub fn signature_html(html: &str) -> (String, rich::Styles, Vec<InlinePicture>) 
     }
     let pictures = pictures.into_iter().filter(|p| used.contains(&p.cid)).collect();
     (out, styles, pictures)
+}
+
+/// A signature as MailCraft's editor wrote it (`pictures`, those written into it), with its lists,
+/// indents, sides and spaces, without the empty lines around it; `None` for any other HTML.
+fn own_signature(html: &str, pictures: &[InlinePicture]) -> Option<(String, rich::Styles)> {
+    let (text, mut styles) = rich::read_back(html)?;
+    if text.trim().is_empty() || rich::pictures(&text, &styles).iter().any(|cid| !pictures.iter().any(|p| p.cid == *cid)) {
+        return None;
+    }
+    // (MailCraft's own size is none, as it's read from any HTML.)
+    for s in &mut styles.palette {
+        s.size = s.size.filter(|z| *z != rich::DEFAULT_SIZE);
+    }
+    let lines: Vec<(&str, bool)> = text.split('\n').enumerate().map(|(n, l)| (l, l.trim().is_empty() && !styles.para(n).rule)).collect();
+    let first = lines.iter().take_while(|(_, blank)| *blank).map(|(l, _)| l.chars().count() + 1).sum();
+    let last: usize = lines.iter().rev().take_while(|(_, blank)| *blank).map(|(l, _)| l.chars().count() + 1).sum();
+    let end = text.chars().count().saturating_sub(last);
+    Some(rich::slice(&text, &styles, first..end))
 }
 
 /// `html` with each picture of `pictures` it shows by `cid:` written into it (`data:…;base64`),
@@ -340,14 +365,37 @@ pub fn written_rich(html: &str) -> RichText {
 /// when `hidden` ([`marked_hidden`]); `faces`, the typefaces its marks are of ([`typeface_mark`]).
 pub(crate) fn html_to_rich_within(html: &str, max: usize, hidden: bool, faces: &[String]) -> RichText {
     let html = flat_if_too_deep(crate::capped(html, max));
-    let html = html.as_ref();
+    rich_of(&deep::without_slow_sheets(&html), hidden, faces)
+}
+
+/// [`html_to_rich_within`] for a piece of a message that's quick to read ([`too_deep`],
+/// [`slow_sheets`]): it isn't looked through for that again, once for each piece.
+pub(crate) fn piece_to_rich(html: &str, faces: &[String]) -> RichText {
+    rich_of(crate::capped(html, HTML_MAX), false, faces)
+}
+
+/// Whether the text converter would be at a message's style sheets for longer than any mail's.
+pub(crate) fn slow_sheets(html: &str) -> bool {
+    matches!(deep::without_slow_sheets(html), std::borrow::Cow::Owned(_))
+}
+
+fn rich_of(html: &str, hidden: bool, faces: &[String]) -> RichText {
     // Wide enough that paragraphs stay one line each (the UI wraps them to the pane).
+    or_flat(html, 2000, |html, width| rich_as_written(html, width, hidden, faces)).unwrap_or_default()
+}
+
+fn rich_as_written(html: &str, width: usize, hidden: bool, faces: &[String]) -> Option<RichText> {
     let marked = close_css_rules(&mark_pictures(&mark_scripts(&mark_headings(&no_page_background(&footers_last(html))))));
     // The message's own CSS is read for colours and hidden parts (`display: none`), nothing else.
     // The rule is MailCraft's own and is read; were it not, links would have their text's colour.
-    let rich = || html2text::config::rich().add_agent_css(link_color::RULE).unwrap_or_else(|_| html2text::config::rich()).use_doc_css();
-    let result = std::panic::catch_unwind(|| with_hidden(rich, hidden).lines_from_read(marked.as_bytes(), 2000));
-    let Ok(Ok(lines)) = result else { return Vec::new() };
+    let result = std::panic::catch_unwind(|| {
+        let all = std::rc::Rc::default();
+        let plain = || html2text::config::with_decorator(lines::said::Marks::new(&all));
+        let rich = || plain().add_agent_css(link_color::RULE).unwrap_or_else(|_| plain()).use_doc_css();
+        let lines = with_hidden(rich, hidden).lines_from_read(lines::styles::styles_used(&marked).as_bytes(), width).ok()?;
+        Some((lines, all.take()))
+    });
+    let (lines, said) = result.ok()??;
     let mut out: RichText = Vec::new();
     let mut blank = 0;
     let mut size = 0u16;
@@ -355,7 +403,7 @@ pub(crate) fn html_to_rich_within(html: &str, max: usize, hidden: bool, faces: &
     // The heading the line before is a line of (0: none).
     let mut heading = 0u8;
     for line in lines.into_iter().take(RICH_MAX_LINES) {
-        let mut spans = line_spans(&line);
+        let mut spans = line_spans(&line, &said);
         if !heading_gap(&mut spans, heading) {
             heading_of(&mut spans);
             heading = spans.iter().map(|s| s.heading).max().unwrap_or(0);
@@ -381,7 +429,7 @@ pub(crate) fn html_to_rich_within(html: &str, max: usize, hidden: bool, faces: &
         out.pop();
     }
     size_pictures(&mut out, picture_sizes(html));
-    out
+    Some(out)
 }
 
 /// Marks where a heading starts, so a paragraph that just begins with `#` isn't taken for one.
@@ -560,11 +608,10 @@ pub(crate) fn html_to_words(html: &str) -> String {
     let html = flat_if_too_deep(html);
     let html = footers_last(&html);
     let html = plain_scripts(&html);
-    let result = std::panic::catch_unwind(|| html2text::config::plain_no_decorate().no_table_borders().string_from_read(html.as_bytes(), 400));
-    match result {
-        Ok(Ok(s)) => tidy_text(&s),
-        _ => String::new(),
-    }
+    let read = |html: &str, width| {
+        std::panic::catch_unwind(|| html2text::config::plain_no_decorate().no_table_borders().string_from_read(html.as_bytes(), width)).ok()?.ok()
+    };
+    or_flat(&html, 400, read).map(|s| tidy_text(&s)).unwrap_or_default()
 }
 
 /// HTML → readable text. Never panics; returns an empty string when conversion fails.
@@ -580,12 +627,18 @@ pub(crate) fn html_to_text_within(html: &str, max: usize, hidden: bool) -> Strin
     let html = plain_scripts(&html);
     // Without table borders: mail lays itself out with tables, which came out boxed in `─` and
     // `│` rules (issue #41).
-    let result =
-        std::panic::catch_unwind(|| with_hidden(|| html2text::config::plain().no_table_borders(), hidden).string_from_read(html.as_bytes(), 400));
-    match result {
-        Ok(Ok(s)) => tidy_text(&s),
-        _ => String::new(),
-    }
+    let plain = || html2text::config::plain().no_table_borders();
+    let read = |html: &str, width| std::panic::catch_unwind(|| with_hidden(plain, hidden).string_from_read(html.as_bytes(), width)).ok()?.ok();
+    or_flat(&html, 400, read).map(|s| tidy_text(&s)).unwrap_or_default()
+}
+
+/// What `read` makes of `html` in lines of `width` letters, or of its words and links flat when it
+/// can't: the text converter gives up where nothing is left of its lines (two hundred quotes or
+/// lists one in another, a table of two hundred columns), and all the message says was lost with
+/// it.
+fn or_flat<T>(html: &str, width: usize, read: impl Fn(&str, usize) -> Option<T>) -> Option<T> {
+    let written = if deep::leaves_room(html, width) { read(html, width) } else { None };
+    written.or_else(|| read(&deep::flattened(html), width))
 }
 
 /// `html`, or its words and links flat when it nests deeper than any mail does

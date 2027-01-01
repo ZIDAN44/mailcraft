@@ -53,6 +53,7 @@ pub(super) fn reading(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Actio
                 "view.categoryTint",
             ),
             (tl!("Shade every other message"), None, s.prefs.striped_list, "view.stripedList"),
+            (tl!("Show lines between messages"), None, s.prefs.message_lines, "view.messageLines"),
         ];
         for (label, about, on, cmd) in switches {
             switch_row(s, ui, t, false, Switch { label, about, on, cmd }, acts);
