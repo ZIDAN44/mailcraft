@@ -11,7 +11,7 @@ impl Span {
     /// Whether `other` is formatted as this is: everything but the text the same (each field
     /// named, so that one added is compared too).
     pub(super) fn same_format(&self, other: &Span) -> bool {
-        let Span { text: _, bold, italic, strike, code, link, image, heading, color, background, image_size, size, font, rise } = self;
+        let Span { text: _, bold, italic, strike, code, link, image, heading, color, background, image_size, size, font, rise, justify } = self;
         *bold == other.bold
             && *italic == other.italic
             && *strike == other.strike
@@ -25,7 +25,30 @@ impl Span {
             && *size == other.size
             && *font == other.font
             && *rise == other.rise
+            && *justify == other.justify
     }
+}
+
+/// Whether a line of `spans` has justified text ([`marks::JUSTIFY`]), the marks taken out of it.
+/// `on`: what's justified goes on from the line before (a long paragraph is several lines).
+pub(super) fn justified(spans: &mut [Span], on: &mut bool) -> bool {
+    let mark = |c: char| matches!(c, marks::JUSTIFY | marks::JUSTIFY_END);
+    let mut any = false;
+    for sp in spans {
+        if !sp.text.contains(mark) {
+            any |= *on && !sp.text.trim().is_empty();
+            continue;
+        }
+        sp.text.retain(|c| {
+            match c {
+                marks::JUSTIFY => *on = true,
+                marks::JUSTIFY_END => *on = false,
+                c => any |= *on && !c.is_whitespace(),
+            }
+            !mark(c)
+        });
+    }
+    any
 }
 
 /// A line of the text converter's as spans, one for each run of text formatted alike, the
@@ -162,6 +185,7 @@ mod tests {
             Span { image_size: Some(ImageSize { height: Some(4), ..Default::default() }), ..base.clone() },
             Span { size: Some(12), ..base.clone() },
             Span { rise: Rise::Sup, ..base.clone() },
+            Span { justify: true, ..base.clone() },
         ];
         for a in &spans {
             for b in &spans {

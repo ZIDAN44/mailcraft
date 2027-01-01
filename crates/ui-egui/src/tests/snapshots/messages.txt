@@ -74,6 +74,14 @@
    8 e8eaed on 25282c  4815
   65 e8eaed on 25282c  1 250,00
 
+## justified-newsletter, light
+   0 1f2328 on ffffff  The first spring workshops begin next Thursday. We will bring notebooks, maps and a short guide for each of the walks.
+   0 1f2328 on ffffff  Meet us at the south gate.
+
+## justified-newsletter, dark
+   0 e8eaed on 25282c  The first spring workshops begin next Thursday. We will bring notebooks, maps and a short guide for each of the walks.
+   0 e8eaed on 25282c  Meet us at the south gate.
+
 ## newsletter, light
  304 222222 on eef6ff  Winter show
   78 1f2328 on eef6ff  Opening

@@ -2,6 +2,7 @@
 //! highlight, underlined and struck-through text) wrapped to the page's width, each run in its
 //! own font and size on a shared baseline.
 
+use super::unspaced::{parted, pieces};
 use super::{Faces, Placed, bidi, cut_word};
 
 /// A run of text in one format.
@@ -27,6 +28,8 @@ pub struct Run {
     pub picture: Option<(usize, f32, f32)>,
     /// The typeface it's printed in, when it's one of [`crate::Fonts::typefaces`] (issue #323).
     pub font: Option<String>,
+    /// Its line is justified: wrapped, each row but the last fills the width.
+    pub justify: bool,
 }
 
 /// The size of text that sets none, and the room a line of it takes.
@@ -94,20 +97,87 @@ pub(super) fn fit(faces: &Faces<'_>, line: &[Run]) -> (f32, f32) {
     (min, max)
 }
 
+/// `row` with each letter of what's written with no spaces a piece of its own, for a justified
+/// row's room to go between them; and, of each piece, whether it was one with the piece before.
+fn letter_by_letter(faces: &Faces<'_>, row: Vec<Placed>) -> Vec<(Placed, bool)> {
+    let mut out = Vec::with_capacity(row.len());
+    for p in row {
+        let mut from = 0;
+        let mut x = p.x;
+        let cuts = p.text.char_indices().zip(p.text.chars().skip(1)).filter(|((_, a), b)| parted(*a, *b)).map(|((i, a), _)| i + a.len_utf8());
+        for to in cuts.chain([p.text.len()]) {
+            let text = p.text.get(from..to).unwrap_or_default().to_string();
+            // All of it, or its last piece: to where it ended.
+            let width = if to == p.text.len() { p.x + p.width - x } else { faces.get(p.font).text_width(&text, p.size) };
+            out.push((Placed { text, x, width, ..p.clone() }, from > 0));
+            x += width;
+            from = to;
+        }
+    }
+    out
+}
+
+/// The room a wrapped `row` of a justified line leaves of `width`, shared between its words, and
+/// between the letters of what's written with no spaces.
+fn spread(faces: &Faces<'_>, row: Vec<Placed>, width: f32) -> Vec<Placed> {
+    let used = row.iter().map(|p| p.x + p.width).fold(0.0f32, f32::max);
+    if used >= width {
+        return row;
+    }
+    let mut row = letter_by_letter(faces, row);
+    // What runs on through the room (a link's underline, a highlight) goes on to the next piece.
+    let runs_on = |a: &Placed, (b, one): &(Placed, bool)| {
+        (*one || b.text.starts_with(' ')) && (a.underline, a.strike, a.background, &a.link) == (b.underline, b.strike, b.background, &b.link)
+    };
+    let meet = |a: &Placed, b: &Placed| a.text.chars().next_back().zip(b.text.chars().next()).is_some_and(|(a, b)| parted(a, b));
+    // Each piece after the first: whether there's room before it, and whether it runs on through it.
+    let before: Vec<(bool, bool)> = row
+        .iter()
+        .zip(row.iter().skip(1))
+        .map(|((a, _), b)| (b.1 || b.0.text.starts_with(' ') || b.0.x - (a.x + a.width) > 0.01 || meet(a, &b.0), runs_on(a, b)))
+        .collect();
+    let gaps = before.iter().filter(|(apart, _)| *apart).count();
+    let each = (width - used) / gaps.max(1) as f32;
+    let mut over = 0.0f32;
+    for (i, (p, _)) in row.iter_mut().enumerate() {
+        if i.checked_sub(1).and_then(|b| before.get(b)).is_some_and(|(apart, _)| *apart) {
+            over += each;
+        }
+        p.x += over;
+        if before.get(i).is_some_and(|(apart, on)| *apart && *on) {
+            p.width += each;
+        }
+    }
+    row.into_iter().map(|(p, _)| p).collect()
+}
+
+/// How a paragraph reads.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Reads {
+    /// From the right (Hebrew, Arabic): it starts at the right.
+    pub(super) rtl: bool,
+    /// Justified: from its start, wherever its box puts other words.
+    pub(super) justified: bool,
+}
+
 /// Lay `lines` out `width` wide: `put` is given each line of the page in turn, its pieces placed
 /// from the left edge at 0 in the order they're read on paper, the room it takes down the page,
-/// and whether its paragraph reads from the right (Hebrew, Arabic: it starts at the right); it
-/// says whether there was room.
-pub(super) fn lay(faces: &Faces<'_>, lines: &[Vec<Run>], width: f32, mut put: impl FnMut(f32, Vec<Placed>, bool) -> bool) -> bool {
+/// and how its paragraph reads; it says whether there was room.
+pub(super) fn lay(faces: &Faces<'_>, lines: &[Vec<Run>], width: f32, mut put: impl FnMut(f32, Vec<Placed>, Reads) -> bool) -> bool {
     let measure = |run: &Run, text: &str| measured(faces, run, text);
     // A line is as tall as its biggest text, or its tallest picture.
     let lead_of = |row: &[Placed]| row.iter().map(|p| p.picture.map_or(p.size * LEAD / SIZE, |(_, h)| h + OVER_PICTURE)).fold(LEAD, f32::max);
     for line in lines {
         let rtl = bidi::rtl(&line.iter().map(|r| r.text.as_str()).collect::<String>());
-        // A line of the page, its pieces in the order they're read.
-        let mut put = |lead: f32, mut row: Vec<Placed>| {
+        let justified = line.iter().any(|r| r.justify);
+        // A line of the page, its pieces in the order they're read; `wrapped`: the paragraph goes
+        // on under it.
+        let mut put = |lead: f32, mut row: Vec<Placed>, wrapped: bool| {
             bidi::row(faces, &mut row, rtl);
-            put(lead, row, rtl)
+            if justified && wrapped {
+                row = spread(faces, row, width);
+            }
+            put(lead, row, Reads { rtl, justified })
         };
         let mut row: Vec<Placed> = Vec::new();
         let mut x = 0.0f32;
@@ -122,7 +192,7 @@ pub(super) fn lay(faces: &Faces<'_>, lines: &[Vec<Run>], width: f32, mut put: im
                 let gap = if space && x > 0.0 { measure(run, " ") } else { 0.0 };
                 if x > 0.0 && x + gap + w > width {
                     let lead = lead_of(&row);
-                    if !put(lead, std::mem::take(&mut row)) {
+                    if !put(lead, std::mem::take(&mut row), true) {
                         return false;
                     }
                     x = 0.0;
@@ -142,42 +212,50 @@ pub(super) fn lay(faces: &Faces<'_>, lines: &[Vec<Run>], width: f32, mut put: im
                 if word.is_empty() {
                     continue;
                 }
-                let gap = if space && x > 0.0 { measure(run, " ") } else { 0.0 };
-                let w = measure(run, word);
-                if x > 0.0 && x + gap + w > width {
-                    let lead = lead_of(&row);
-                    if !put(lead, std::mem::take(&mut row)) {
-                        return false;
+                for (k, word) in pieces(word).enumerate() {
+                    let gap = if space && x > 0.0 { measure(run, " ") } else { 0.0 };
+                    let w = measure(run, word);
+                    if x > 0.0 && x + gap + w > width {
+                        let lead = lead_of(&row);
+                        if !put(lead, std::mem::take(&mut row), true) {
+                            return false;
+                        }
+                        x = 0.0;
                     }
-                    x = 0.0;
-                }
-                if w > width {
-                    // A word wider than the page is cut by characters.
-                    let face = faces.get(font);
-                    let advance = |c: char| face.width(c);
-                    let cut = cut_word(word, size_of(run), width, advance, |done, dw| {
-                        put(lead_of(&row).max(size_of(run) * LEAD / SIZE), vec![piece(run, font, done, 0.0, dw)])
-                    });
-                    let Some((part, pw)) = cut else { return false };
-                    row.push(piece(run, font, part, 0.0, pw));
-                    x = pw;
-                } else if space && x > 0.0 && i == 0 {
-                    // The space before a run's first word isn't the run's: a link's underline
-                    // starts under its first letter.
-                    row.push(piece(run, font, word.to_string(), x + gap, w));
-                    x += gap + w;
-                } else if space && x > 0.0 {
-                    row.push(piece(run, font, format!(" {word}"), x, gap + w));
-                    x += gap + w;
-                } else {
-                    row.push(piece(run, font, word.to_string(), x, w));
-                    x += w;
+                    if w > width {
+                        // A word wider than the page is cut by characters.
+                        let face = faces.get(font);
+                        let advance = |c: char| face.width(c);
+                        let cut = cut_word(word, size_of(run), width, advance, |done, dw| {
+                            put(lead_of(&row).max(size_of(run) * LEAD / SIZE), vec![piece(run, font, done, 0.0, dw)], true)
+                        });
+                        let Some((part, pw)) = cut else { return false };
+                        row.push(piece(run, font, part, 0.0, pw));
+                        x = pw;
+                    } else if space && x > 0.0 && i == 0 {
+                        // The space before a run's first word isn't the run's: a link's underline
+                        // starts under its first letter.
+                        row.push(piece(run, font, word.to_string(), x + gap, w));
+                        x += gap + w;
+                    } else if space && x > 0.0 {
+                        row.push(piece(run, font, format!(" {word}"), x, gap + w));
+                        x += gap + w;
+                    } else if let Some(last) = row.last_mut().filter(|_| k > 0 && x > 0.0) {
+                        // What's written with no spaces: on with the piece it goes on from.
+                        last.text.push_str(word);
+                        last.width += w;
+                        x += w;
+                    } else {
+                        row.push(piece(run, font, word.to_string(), x, w));
+                        x += w;
+                    }
+                    space = false;
                 }
                 space = false;
             }
         }
         let lead = lead_of(&row);
-        if !put(lead, row) {
+        if !put(lead, row, false) {
             return false;
         }
     }
@@ -246,6 +324,84 @@ mod tests {
         }));
         assert!(leads.len() > 5, "{leads:?}");
         assert!(leads.iter().all(|l| (*l - 36.0 * LEAD / SIZE).abs() < 0.01), "{leads:?}");
+    }
+
+    /// A justified line (#607): each row that wraps as wide as the page, the room shared between
+    /// its words alone, and its last as it was; a link's underline goes on under the spaces.
+    #[test]
+    fn justified_rows_fill_the_width() {
+        let text = |justify: bool| {
+            let run = |t: &str| Run { justify, ..run(t) };
+            vec![
+                run("Several words in "),
+                Run { bold: true, size: Some(14.0), ..run("a bigger bold") },
+                run(" style and then "),
+                Run { underline: true, link: Some("https://l.example/".into()), ..run("a link of several words of its own") },
+                run(" need space to run over a few lines."),
+            ]
+        };
+        for width in [90.0f32, 120.0, 200.0, 311.0] {
+            let (plain, full) = (rows(&[text(false)], width), rows(&[text(true)], width));
+            let said = |r: &[Vec<Placed>]| r.iter().map(|r| r.iter().map(|p| p.text.clone()).collect::<Vec<_>>()).collect::<Vec<_>>();
+            assert_eq!(said(&plain), said(&full), "the same words on each row");
+            let used = |r: &[Placed]| r.iter().map(|p| p.x + p.width).fold(0.0f32, f32::max);
+            let (last, wrapped) = full.split_last().unwrap();
+            assert!(wrapped.iter().filter(|r| r.len() > 1).all(|r| (used(r) - width).abs() < 0.1), "{width}");
+            assert!((used(last) - used(plain.last().unwrap())).abs() < 0.01);
+            for row in &full {
+                assert!(row.windows(2).all(|w| w[1].x >= w[0].x + w[0].width - 0.01), "no words on each other");
+                let links: Vec<_> = row.iter().filter(|p| p.underline).collect();
+                assert!(links.windows(2).all(|w| (w[1].x - w[0].x - w[0].width).abs() < 0.01), "its underline goes on");
+            }
+        }
+        // Hebrew: from the right edge to the left one, its last row at the right.
+        let hebrew = Run {
+            justify: true, ..run("שלום לכולם הפגישה השבועית תתקיים ביום חמישי בשעה עשר בחדר הישיבות")
+        };
+        let full = rows(&[vec![hebrew]], 150.0);
+        assert!(
+            full.len() > 1 && full.iter().take(full.len() - 1).all(|r| (r.iter().map(|p| p.x + p.width).fold(0.0f32, f32::max) - 150.0).abs() < 0.1)
+        );
+    }
+
+    /// Found in review: Japanese, with no spaces, was one word, so a row ended wherever its
+    /// format changed, and none was filled.
+    #[test]
+    fn japanese_is_filled_between_its_letters() {
+        let text = |justify: bool| {
+            let run = |t: &str| Run { justify, ..run(t) };
+            vec![
+                run("春の講習会は"),
+                Run { bold: true, underline: true, ..run("来週の木曜日から") },
+                run("始まります。手帳と地図を用意してお待ちしています。"),
+            ]
+        };
+        let said = |r: &[Vec<Placed>]| r.iter().map(|r| r.iter().map(|p| p.text.as_str()).collect::<String>()).collect::<Vec<_>>();
+        for width in [60.0f32, 101.0, 150.0] {
+            let (plain, full) = (rows(&[text(false)], width), rows(&[text(true)], width));
+            assert_eq!(said(&plain), said(&full));
+            assert!(said(&full).iter().all(|r| !r.starts_with(['。', '、'])), "{:?}", said(&full));
+            let end = |r: &[Placed]| r.last().map_or(0.0, |p| p.x + p.width);
+            let (last, wrapped) = full.split_last().unwrap();
+            assert!(
+                !wrapped.is_empty() && wrapped.iter().all(|r| (end(r) - width).abs() < 0.1),
+                "{width} {:?}",
+                full.iter().map(|r| (end(r), r.len())).collect::<Vec<_>>()
+            );
+            assert!((end(last) - end(plain.last().unwrap())).abs() < 0.01);
+            // Nearly full as they come: no row ends where the format changes.
+            assert!(
+                plain.iter().take(plain.len() - 1).all(|r| end(r) > width - 23.0),
+                "{width} {:?}",
+                plain.iter().map(|r| (end(r), r.iter().map(|p| p.text.as_str()).collect::<String>())).collect::<Vec<_>>()
+            );
+            assert!(
+                full.iter()
+                    .flat_map(|r| r.windows(2))
+                    .filter(|w| w[0].underline && w[1].underline)
+                    .all(|w| (w[1].x - w[0].x - w[0].width).abs() < 0.01)
+            );
+        }
     }
 
     #[test]

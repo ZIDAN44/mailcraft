@@ -28,6 +28,9 @@ pub(crate) const FONT_INDEX: u32 = 0xE100;
 /// plane of private characters of its own ([`super::size_mark`]).
 pub(crate) const SIZES: u32 = 0xF_0000;
 pub(crate) const SIZE_END: char = '\u{F_0100}';
+/// Where justified text starts and ends ([`super::lines::justified`], #607), beside the sizes.
+pub(crate) const JUSTIFY: char = '\u{F_0101}';
+pub(crate) const JUSTIFY_END: char = '\u{F_0102}';
 /// Where text in a typeface starts (the first plus the typeface's place among those the message
 /// names, at most [`TYPEFACES_MAX`]) and ends, in a plane of private characters of its own
 /// ([`super::typeface_mark`], issue #323).
@@ -35,10 +38,10 @@ pub(crate) const TYPEFACES: u32 = 0x10_0000;
 pub(crate) const TYPEFACES_MAX: usize = 64;
 pub(crate) const TYPEFACE_END: char = '\u{10_FFFD}';
 
-/// Whether `c` is a mark of a size or a typeface, or one's end: what only MailCraft writes, as it
+/// Whether `c` is a mark of a size, a typeface or justified text, or one's end: what only MailCraft writes, as it
 /// reads a message ([`crate::layout::sized_html`]).
 pub(crate) fn is_size(c: char) -> bool {
-    (SIZES..=u32::from(SIZE_END)).contains(&u32::from(c)) || u32::from(c) >= TYPEFACES
+    (SIZES..=u32::from(JUSTIFY_END)).contains(&u32::from(c)) || u32::from(c) >= TYPEFACES
 }
 
 /// The place of the typeface a mark stands for, among those the message names.
@@ -51,9 +54,48 @@ pub(crate) fn without(s: &str, is: impl Fn(char) -> bool) -> Cow<'_, str> {
     if s.contains(&is) { Cow::Owned(s.chars().filter(|c| !is(*c)).collect()) } else { Cow::Borrowed(s) }
 }
 
+/// `html` without the character references (`&#xF0101;`) that would be read as a size's mark or
+/// another that only MailCraft writes ([`is_size`]): a space of no width in each one's place, for
+/// what's on either side of it not to make another.
+pub(crate) fn without_written(html: &str) -> Cow<'_, str> {
+    let mut out = String::new();
+    let mut kept = 0;
+    for (at, _) in html.match_indices("&#") {
+        let Some(number) = html.get(at + 2..) else { continue };
+        let (digits, radix) = match number.strip_prefix(['x', 'X']) {
+            Some(hex) => (hex, 16),
+            None => (number, 10),
+        };
+        let len = digits.bytes().take_while(|b| char::from(*b).is_digit(radix)).count();
+        let of = digits.get(..len).and_then(|d| u32::from_str_radix(d, radix).ok()).and_then(char::from_u32);
+        if !of.is_some_and(is_size) {
+            continue;
+        }
+        let end = html.len() - digits.len() + len;
+        let end = end + usize::from(digits.get(len..).is_some_and(|rest| rest.starts_with(';')));
+        out.push_str(html.get(kept..at).unwrap_or_default());
+        out.push('\u{200B}');
+        kept = end;
+    }
+    if kept == 0 { Cow::Borrowed(html) } else { Cow::Owned(out + html.get(kept..).unwrap_or_default()) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_mark_written_as_a_reference_is_left_out() {
+        for (html, left) in [
+            ("a&#xF0101;b", "a\u{200B}b"),
+            ("&#983297;&#XF000C b&#x10FFFD;", "\u{200B}\u{200B} b\u{200B}"),
+            ("&#&#xF0101;xF0101;", "&#\u{200B}xF0101;"),
+            ("&#233;&#xE9;&#;&#x;&#xF0101F0101F0101;&#", "&#233;&#xE9;&#;&#x;&#xF0101F0101F0101;&#"),
+            ("&#x1F600;é&#00983297;", "&#x1F600;é\u{200B}"),
+        ] {
+            assert_eq!(without_written(html), left, "{html}");
+        }
+    }
 
     /// No two marks are one character (a signature's picture and the start of raised text were
     /// both U+E002), nor in another's range.
@@ -67,6 +109,7 @@ mod tests {
             assert!(index > u32::try_from(super::super::fonts::MAX_MARKS).unwrap_or(0), "{a:?} is a typeface's index");
         }
         assert!(is_size(SIZE_END) && is_size(char::from_u32(SIZES).unwrap()));
+        assert!(is_size(JUSTIFY) && is_size(JUSTIFY_END) && SIZE_END < JUSTIFY && JUSTIFY < JUSTIFY_END);
         assert!(is_size(TYPEFACE_END) && is_size(char::from_u32(TYPEFACES + 7).unwrap()));
         assert_eq!(typeface_index(char::from_u32(TYPEFACES + 7).unwrap()), Some(7));
         assert_eq!((typeface_index(TYPEFACE_END), typeface_index('G'), typeface_index(SIZE_END)), (None, None, None));

@@ -101,7 +101,7 @@ pub(in crate::reading) fn plain(st: &mut UiState, ui: &mut Ui, p: &PlainText<'_>
     }
     job.append(shown.get(done..).unwrap_or_default(), 0.0, egui::TextFormat::simple(font, t.text));
     let run = if p.rtl {
-        let r = text_selection::rtl_run(st, ui, job);
+        let r = text_selection::paragraph_run(st, ui, job, true);
         rtl_copy_menu(&r, None, p.text);
         r
     } else {
@@ -110,6 +110,50 @@ pub(in crate::reading) fn plain(st: &mut UiState, ui: &mut Ui, p: &PlainText<'_>
     for (r, w) in text_selection::links(st, ui, &run, &ranges, t.accent).into_iter().zip(here) {
         if let Some(r) = r {
             opens(r, &w.url, p.clean, acts);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn texts(shape: &egui::Shape, out: &mut Vec<String>) {
+        match shape {
+            egui::Shape::Vec(v) => v.iter().for_each(|s| texts(s, out)),
+            egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
+            _ => {}
+        }
+    }
+
+    /// Found in review: a part of a long text with right-to-left letters elsewhere had the menu of
+    /// one with none, without Copy the whole message.
+    #[test]
+    fn each_part_of_a_right_to_left_text_has_its_menu() {
+        for part in ["An English reply over a long quoted text. ".repeat(40), "שלום לכולם. ".repeat(60)] {
+            let ctx = egui::Context::default();
+            theme::install_fonts(&ctx, &theme::UiFont::default());
+            let mut st = UiState::default();
+            let at = egui::pos2(300.0, 30.0);
+            let button =
+                |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Secondary, pressed, modifiers: Default::default() };
+            let mut said = Vec::new();
+            let mut time = 0.0;
+            for events in [vec![], vec![egui::Event::PointerMoved(at)], vec![button(true)], vec![button(false)], vec![], vec![], vec![]] {
+                time += 0.1;
+                let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(600.0, 900.0));
+                let input = egui::RawInput { time: Some(time), events, screen_rect: Some(screen), ..Default::default() };
+                let mut out = ctx.run_ui(input, |ui| {
+                    text_selection::begin(&mut st, ui, egui::Id::unique("part"), false);
+                    let p = PlainText { text: &part, links: &[], rtl: true, clean: false };
+                    plain(&mut st, ui, &p, 0..part.len(), &mut Vec::new());
+                    text_selection::finish(&mut st, ui, None);
+                });
+                out.textures_delta.clear();
+                said.clear();
+                out.shapes.iter().for_each(|s| texts(&s.shape, &mut said));
+            }
+            assert!(said.iter().any(|t| t == "Copy the whole message"), "{said:?}");
         }
     }
 }

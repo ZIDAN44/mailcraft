@@ -71,7 +71,7 @@ pub(super) fn layout(doc: &Doc, title: &str, faces: &Faces<'_>) -> Laid {
             .any(|para| !paragraph(faces, (&mut pages, top), &mut y, (0, rich::SIZE, rich::LEAD), (MARGIN, width), para))
     } else {
         // A line of formatted pieces, on one baseline: from the right in a paragraph that reads so.
-        let fitted = rich::lay(faces, &doc.rich, width, |lead, row, rtl| {
+        let fitted = rich::lay(faces, &doc.rich, width, |lead, row, rich::Reads { rtl, .. }| {
             if !room_for((&mut pages, top), &mut y, lead) {
                 return false;
             }

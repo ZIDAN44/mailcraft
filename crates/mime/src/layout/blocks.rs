@@ -1,5 +1,6 @@
 //! HTML laid out as blocks: paragraphs, tables and their columns, colours, background pictures.
 
+use super::justified::justified_by;
 use super::*;
 
 /// Bytes of the message's `<style>` blocks its pieces of text read in all, each piece all of
@@ -29,6 +30,8 @@ pub(super) struct Ctx {
     pub(super) italic: bool,
     /// How words here line up, as the boxes around set it (`text-align`).
     pub(super) lines_up: Align,
+    /// Words here are justified, as the boxes around set it (`text-align: justify`, #607).
+    pub(super) justify: bool,
     /// The typefaces of text here, as the boxes around write them (a cell's `font-family`).
     pub(super) face: Option<String>,
     /// The typefaces the text's marks are of, as they came ([`crate::html::typeface_mark`]).
@@ -129,12 +132,15 @@ pub(super) fn colored<R>(ctx: &mut Ctx, n: &Node, f: impl FnOnce(&mut Ctx) -> R)
     let saved_italic = std::mem::replace(&mut ctx.italic, italic);
     let lines_up = n.lines_up(ctx.lines_up);
     let saved_lines_up = std::mem::replace(&mut ctx.lines_up, lines_up);
+    let justify = n.justifies(ctx.justify);
+    let saved_justify = std::mem::replace(&mut ctx.justify, justify);
     let saved_face = n.typefaces().map(|face| ctx.face.replace(face.to_string()));
     let r = colored_only(ctx, n, f);
     ctx.size = saved_size;
     ctx.bold = saved_bold;
     ctx.italic = saved_italic;
     ctx.lines_up = saved_lines_up;
+    ctx.justify = saved_justify;
     if let Some(face) = saved_face {
         ctx.face = face;
     }
@@ -280,7 +286,9 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                 let Some(c) = ctx.wrapped(n) else { continue };
                 flush(&mut pending, &mut out, ctx);
                 ctx.unwrapped += 1;
-                let inner = colored(ctx, n, |ctx| colored(ctx, c, |ctx| blocks(&c.kids, ctx, depth)));
+                let inner = colored(ctx, n, |ctx| {
+                    justified_by(ctx, n.rows_justify(ctx.justify).first().copied(), |ctx| colored(ctx, c, |ctx| blocks(&c.kids, ctx, depth)))
+                });
                 ctx.unwrapped -= 1;
                 out.extend(inner);
             }
@@ -295,7 +303,8 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                     n.rows()
                         .into_iter()
                         .zip(&left)
-                        .map(|((tr, row), left)| {
+                        .zip(n.rows_justify(ctx.justify))
+                        .map(|(((tr, row), left), justify)| {
                             // A row's colour (`<tr bgcolor>`, a striped row's class) is its cells', as
                             // is where their content sits and how tall it is at least.
                             let row_bg = tr.background();
@@ -308,7 +317,9 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                         return Cell::default();
                                     }
                                     let around = ctx.around_cell(n, c, alone);
-                                    let mut content = colored(ctx, c, |ctx| ctx.within(around, |ctx| blocks(&c.kids, ctx, depth + 1)));
+                                    let mut content = justified_by(ctx, Some(justify), |ctx| {
+                                        colored(ctx, c, |ctx| ctx.within(around, |ctx| blocks(&c.kids, ctx, depth + 1)))
+                                    });
                                     // A heading cell's words: bold unless it says otherwise.
                                     if c.tag == "th" && c.style("font-weight").is_none_or(|w| w != "normal" && w != "400") {
                                         each_span(&mut content, &mut |s| s.bold = true);
@@ -678,14 +689,12 @@ pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
             }
             // A table past what's laid out: read as blocks, one cell after another. A text table
             // here, of box-drawing lines in a monospace font, is no part of a layout.
-            Kid::El(n) if n.tag == "table" || n.has_table(0) => {
-                write_flat(k, &mut pending, ctx.size, ctx.bold, ctx.italic, ctx.face.as_deref(), &ctx.faces)
-            }
+            Kid::El(n) if n.tag == "table" || n.has_table(0) => write_flat(k, &mut pending, ctx),
             k => {
                 if matches!(k, Kid::El(n) if parted(n, &pending)) {
                     pending.push_str("<br>");
                 }
-                write_shown(k, &mut pending, ctx.size, ctx.bold, ctx.italic, ctx.face.as_deref(), &ctx.faces);
+                write_shown(k, &mut pending, ctx);
             }
         }
     }
@@ -762,8 +771,8 @@ fn seen_as_a_box(c: [u8; 3]) -> bool {
 /// form's answers under their questions: flowing, the text drew that table in lines, #419), or a
 /// picture behind it, or boxes over it, or is a set number of pixels wide (a centred 600-pixel
 /// column), or a box of colour has round corners (a button), or centres what it holds (a logo, a
-/// title): a layout worth keeping (otherwise the text flows, the width of the window, from its
-/// start).
+/// title), or has justified words, which a table written in lines can't (#607): a layout worth
+/// keeping (otherwise the text flows, the width of the window, from its start).
 pub(super) fn has_columns(b: &[Block]) -> bool {
     b.iter().any(|b| match b {
         Block::Text(_) => false,
@@ -771,6 +780,7 @@ pub(super) fn has_columns(b: &[Block]) -> bool {
             matches!(t.width, Some(Width::Px(_)))
                 || t.rows.iter().flatten().any(|c| c.align == Align::Center && !c.blocks.is_empty())
                 || t.background_image.is_some()
+                || t.rows.iter().flatten().any(|c| c.blocks.iter().any(|b| matches!(b, Block::Text(l) if l.iter().flatten().any(|s| s.justify))))
                 || t.rows.iter().any(|r| r.len() > 1 && r.iter().any(|c| !c.blocks.is_empty()))
                 || (t.radius.is_some() && t.background.is_some())
                 // A box of colour (a notice's bar): flowing, its colour was behind its words alone.

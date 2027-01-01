@@ -21,7 +21,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use egui::emath::GuiRounding as _;
-use egui::text::{CCursor, CharIndex, Galley, LayoutJob};
+use egui::text::{CCursor, CharIndex, Galley};
 use egui::text_selection::CCursorRange;
 use egui::text_selection::text_cursor_state::{is_word_char, slice_char_range};
 use egui::{Color32, Key, Modifiers, Pos2, Rect, Response, Sense, Stroke, Ui, pos2, vec2};
@@ -594,16 +594,18 @@ pub(crate) fn run(st: &mut UiState, ui: &mut Ui, text: impl Into<egui::WidgetTex
     response
 }
 
-/// A run that may read right to left: wrapped at the width there is, a right-to-left paragraph
-/// against the right edge, where it starts (as [`crate::bidi::add_label`]).
-pub(crate) fn rtl_run(st: &mut UiState, ui: &mut Ui, mut job: LayoutJob) -> Response {
-    job.wrap.max_width = ui.available_width();
-    let r = if crate::bidi::has_rtl(&job.text) && crate::bidi::paragraph_rtl(&job.text) {
-        ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| run(st, ui, job, None)).inner
-    } else {
-        run(st, ui, job, None)
-    };
-    if let Some(last) = st.text_selection.cur.as_mut().and_then(|(_, d)| d.runs.last_mut()).filter(|l| l.response.id == r.id) {
+/// A paragraph that may read right to left: wrapped at the width there is, a right-to-left one
+/// against the right edge, where it starts (as [`crate::bidi::add_label`]); or laid out already.
+/// `own_menu`: its caller gives it a right-click menu, not this.
+pub(crate) fn paragraph_run(st: &mut UiState, ui: &mut Ui, text: impl Into<egui::WidgetText>, own_menu: bool) -> Response {
+    let mut text = text.into();
+    let right = crate::bidi::reads_rtl(text.text());
+    if let egui::WidgetText::LayoutJob(job) = &mut text {
+        std::sync::Arc::make_mut(job).wrap.max_width = ui.available_width();
+    }
+    let r =
+        if right { ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| run(st, ui, text, None)).inner } else { run(st, ui, text, None) };
+    if own_menu && let Some(last) = st.text_selection.cur.as_mut().and_then(|(_, d)| d.runs.last_mut()).filter(|l| l.response.id == r.id) {
         last.own_menu = true;
     }
     r

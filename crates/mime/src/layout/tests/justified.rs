@@ -1,0 +1,118 @@
+//! Justified words (#607): told of the text, wherever it's read.
+
+use super::*;
+
+/// Each line of a message's text as it's shown (its layout's, else flowing), marked `=` when
+/// it's justified.
+fn shown(html: &str) -> Vec<String> {
+    let p = crate::parse(format!("Content-Type: text/html; charset=utf-8\r\n\r\n{html}").as_bytes()).unwrap();
+    let laid: Vec<_> = text_blocks(&p.layout).into_iter().flat_map(|(l, _)| l.clone()).collect();
+    let lines = if p.layout.is_empty() { p.rich } else { laid };
+    lines
+        .iter()
+        .map(|l| {
+            assert!(l.iter().all(|s| s.justify == l[0].justify), "a line is, or isn't: {l:?}");
+            let text: String = l.iter().map(|s| s.text.as_str()).collect();
+            assert!(!text.contains(crate::html::marks::is_size), "no mark is left: {text:?}");
+            format!("{}{text}", if l.first().is_some_and(|s| s.justify) { "=" } else { "" })
+        })
+        .collect()
+}
+
+const J: &str = r#"style="text-align:justify""#;
+
+#[test]
+fn justified_text_is_told_wherever_it_is_written() {
+    for html in [
+        format!("<p {J}>Words</p>"),
+        "<div align=\"justify\"><p>Words</p></div>".into(),
+        format!("<body {J}><p>Words</p></body>"),
+        format!("<table {J} width=\"300\"><tr><td>Words</td></tr></table>"),
+        format!("<table width=\"300\"><tr {J}><td>Words</td></tr></table>"),
+        "<table><tr align=\"justify\"><td>Words</td></tr></table>".into(),
+        format!("<table width=\"300\"><tr><td {J}><div style=\"width:160px\">Words</div></td></tr></table>"),
+        "<style>.copy {text-align:justify}</style><table width=\"240\"><tr><td align=\"left\" class=\"copy\">Words</td></tr></table>".into(),
+        format!("<table align=\"center\" width=\"300\"><tr><td {J}><table align=\"center\"><tr><td>Words</td></tr></table></td></tr></table>"),
+        format!("<table width=\"300\"><tbody {J}><tr><td>Words</td></tr></tbody></table>"),
+        format!("<details {J}>Words</details>"),
+        format!("<p {J}><span style=\"text-align:start\">Words</span></p>"),
+        format!("<p {J}><a align=\"right\" href=\"https://l.example/\">Words</a></p>"),
+        format!("<div {J}><p align=\"right\" style=\"text-align:inherit\">Words</p></div>"),
+        "<p><span style=\"display:block;text-align:justify\">Words</span></p>".into(),
+        format!("<p {J}>Wo<b>r</b><a href=\"https://l.example/\" style=\"font-size:20px\">ds</a></p>"),
+    ] {
+        assert_eq!(shown(&html), ["=Words"], "{html}");
+    }
+}
+
+#[test]
+fn what_says_otherwise_inside_is_not_justified() {
+    for inside in ["<p style=\"text-align:left\">Words</p>", "<p align=\"right\">Words</p>", "<center>Words</center>"] {
+        assert_eq!(shown(&format!("<div {J}>{inside}<p>More</p></div>")).first().map(String::as_str), Some("Words"), "{inside}");
+    }
+    assert_eq!(shown(&format!("<table {J} width=\"300\"><tr><th>Name</th><td>Words</td></tr></table>")), ["Name", "=Words"]);
+    // A group of rows says so for its own, and a part of a line doesn't for it.
+    assert_eq!(shown(&format!("<table {J} width=\"300\"><tbody style=\"text-align:left\"><tr><td>Words</td></tr></tbody></table>")), ["Words"]);
+    assert_eq!(shown("<p><span style=\"text-align:justify\">Words</span></p>"), ["Words"]);
+    for to in ["initial", "-webkit-center", "start"] {
+        assert_eq!(shown(&format!("<div {J}><p style=\"text-align:{to}\">Words</p></div>")), ["Words"], "{to}");
+        assert_eq!(shown(&format!("<p style=\"text-align:justify;text-align:{to}\">Words</p>")), ["Words"], "{to}");
+    }
+    // What CSS doesn't know leaves it as it was; and the last it does counts.
+    assert_eq!(shown(&format!("<div {J}><p style=\"text-align:justfy\">Words</p></div>")), ["=Words"]);
+    assert_eq!(shown("<p style=\"text-align:justify;text-align:left\">Words</p>"), ["Words"]);
+}
+
+/// Found in review: each justified paragraph was made a box of its own, and the empty lines
+/// beside a heading, a list and a quote were lost; a list's items and a quote's text weren't
+/// justified.
+#[test]
+fn a_justified_letter_keeps_its_lines() {
+    let letter = |j: &str| {
+        format!(
+            "<h2>Title</h2><p {j}>First</p><ul><li {j}>one</li><li><p {j}>two</p></li></ul><p {j}>After</p><h3 {j}>Next</h3>\
+             <p {j}>Second<br>line</p><blockquote><p {j}>Old words</p><p {j}>More</p></blockquote><p class=\"MsoNormal\" {j}>&nbsp;</p><p {j}>End</p>"
+        )
+    };
+    let justified = shown(&letter(J));
+    let plain: Vec<String> = shown(&letter(""));
+    assert_eq!(justified.iter().map(|l| l.trim_start_matches('=')).collect::<Vec<_>>(), plain);
+    let not: Vec<_> = justified.iter().filter(|l| !l.starts_with('=') && l.chars().any(char::is_alphanumeric)).collect();
+    assert_eq!(not, ["Title"], "{justified:#?}");
+}
+
+/// A letter longer than a layout is kept for, and a paragraph longer than a line is read as.
+#[test]
+fn long_letters_are_justified_too() {
+    let many = shown(&format!("<p {J}>A paragraph.</p>").repeat(3000));
+    assert_eq!((many.len(), many.iter().filter(|l| *l == "=A paragraph.").count()), (5999, 3000));
+    let long = shown(&format!("<p {J}>{}</p><p>After</p>", "word ".repeat(2000)));
+    assert!(long.len() > 4 && long.iter().filter(|l| l.contains("word")).all(|l| l.starts_with("=word")), "{}", long.len());
+    assert_eq!(long.last().map(String::as_str), Some("After"));
+}
+
+/// The marks are MailCraft's: one a message writes is left out.
+#[test]
+fn a_message_cant_write_the_mark() {
+    for extra in ["", " style=\"font-size:12px\"", " style=\"text-align:left;font-size:12px\""] {
+        assert_eq!(shown(&format!("<p{extra}>\u{F0101}Words</p><p>More</p>")), ["Words", "", "More"], "{extra}");
+    }
+}
+
+/// Found in review: nor one it writes as a character's number.
+#[test]
+fn a_message_cant_write_the_mark_as_a_number() {
+    for mark in ["&#xF0101;", "&#983297;", "&#983297"] {
+        for extra in ["", " style=\"font-size:12px\""] {
+            let html = format!("<p{extra}>Hi {mark} there</p><p>More</p>");
+            assert!(shown(&html).iter().all(|l| !l.starts_with('=')), "{html}");
+            assert!(crate::html::html_to_rich(&html).iter().flatten().all(|s| !s.justify), "{html}");
+        }
+    }
+}
+
+/// A justified paragraph pasted with a table, and one pasted alone: text, as before.
+#[test]
+fn a_justified_paragraph_is_pasted_as_text() {
+    assert_eq!(crate::tables::pasted_tables(&format!("<p {J}>Hello <b>there</b></p>")), None);
+}

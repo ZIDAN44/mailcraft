@@ -420,6 +420,10 @@ pub struct Span {
     /// Raised or lowered, smaller (`<sup>`, `<sub>`).
     #[serde(default, skip_serializing_if = "Rise::is_normal")]
     pub rise: Rise,
+    /// Its line is justified (`text-align: justify`, #607): wrapped, each row but the last is as
+    /// wide as the room there is. The same for every span of a line.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub justify: bool,
 }
 
 /// Text set above or below its line.

@@ -249,6 +249,7 @@ impl Printing<'_> {
                     link: s.link.clone(),
                     picture: None,
                     font: s.font.clone().filter(|_| !s.code),
+                    justify: s.justify,
                 };
                 if let Some(name) = &run.font
                     && self.typefaces.len() < MAX_TYPEFACES

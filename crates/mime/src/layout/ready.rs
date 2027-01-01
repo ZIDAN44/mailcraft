@@ -184,7 +184,8 @@ fn each_name(n: &Node, names: &mut HashSet<String>, depth: usize) {
 /// `html` to show as it came, read without its tree: without the marks a size is given with,
 /// which only [`sized_html`] writes (written by a sender, one set the size of the text after it).
 fn as_it_came(html: &str) -> String {
-    crate::html::marks::without(html, crate::html::marks::is_size).into_owned()
+    use crate::html::marks;
+    marks::without_written(&marks::without(html, marks::is_size)).into_owned()
 }
 
 /// [`ready`] for `html`, Outlook's copy or not (`outlook`), what it hides from Outlook hidden or
@@ -289,11 +290,11 @@ fn marked(styled: String, came: &str, text: Option<String>, copy: bool, hide: bo
     }
 }
 
-/// `html` for the rich text with the size and typeface of its text marked, when it sets any and
+/// `html` for the rich text with the size and typeface of its text, and what's justified, marked, when it sets any and
 /// all of it can be read, and the typefaces its marks are of; `None` to read it as it is.
 pub(crate) fn sized_html(html: &str) -> Option<(String, Vec<String>)> {
     let lower = html.to_ascii_lowercase();
-    if !sets_sizes(&lower) || html.len() > crate::WRITTEN_MAX {
+    if !sets_marks(&lower) || html.len() > crate::WRITTEN_MAX {
         return None;
     }
     std::panic::catch_unwind(|| {
@@ -332,6 +333,9 @@ pub(super) struct How<'a> {
     /// The text here is in italics (`font-style` on a box around it, as `bold`: a total Excel
     /// sets in italics by its cell's class came out upright).
     pub(super) italic: bool,
+    /// The text here is justified (`text-align`, on it or a box around it), marked for the rich
+    /// text ([`crate::html::marks::JUSTIFY`]).
+    pub(super) justify: bool,
     /// The typefaces of the text here, as the box around it writes them (issue #323: the first
     /// marked around it, [`crate::html::typeface_mark`]).
     pub(super) face: Option<&'a str>,
@@ -348,15 +352,26 @@ impl<'a> How<'a> {
     }
 
     /// Without what's hidden from Outlook (a layout's text, as it's shown), the size of its text
-    /// marked (`size`: what's around it), and bold or in italics, or in a typeface (`face`, its
-    /// place in `faces`), where the boxes around it are.
-    pub(super) fn shown(size: u16, bold: bool, italic: bool, face: Option<&'a str>, faces: &'a std::cell::RefCell<Vec<String>>) -> How<'a> {
-        How { leave_hidden: true, styles: true, sizing: true, size, bold, italic, face, faces: Some(faces), ..How::default() }
+    /// marked, and bold, in italics, justified or in a typeface where the boxes around it are
+    /// (`ctx`).
+    pub(super) fn shown(ctx: &'a Ctx) -> How<'a> {
+        How {
+            leave_hidden: true,
+            styles: true,
+            sizing: true,
+            size: ctx.size,
+            bold: ctx.bold,
+            italic: ctx.italic,
+            justify: ctx.justify,
+            face: ctx.face.as_deref(),
+            faces: Some(&ctx.faces),
+            ..How::default()
+        }
     }
 
     /// [`How::shown`], every table in it written as blocks.
-    pub(super) fn flat(size: u16, bold: bool, italic: bool, face: Option<&'a str>, faces: &'a std::cell::RefCell<Vec<String>>) -> How<'a> {
-        How { blocks: true, flat: true, ..How::shown(size, bold, italic, face, faces) }
+    pub(super) fn flat(ctx: &'a Ctx) -> How<'a> {
+        How { blocks: true, flat: true, ..How::shown(ctx) }
     }
 
     /// What a message's text is read from: without what's hidden from Outlook nor the styles,
@@ -382,7 +397,7 @@ pub(super) fn write_as<'a>(k: &'a Kid, out: &mut String, how: How<'a>) {
     });
     match k {
         // Its size around the words: a space outside it stays a space between words.
-        Kid::Text(t) if how.sizing && (how.size > 0 || how.bold || how.italic || how.face.is_some()) && !t.trim().is_empty() => {
+        Kid::Text(t) if how.sizing && (how.size > 0 || how.bold || how.italic || how.justify || how.face.is_some()) && !t.trim().is_empty() => {
             let face = how
                 .face
                 .and_then(crate::html::fonts::family)
@@ -397,6 +412,9 @@ pub(super) fn write_as<'a>(k: &'a Kid, out: &mut String, how: How<'a>) {
             if how.italic {
                 out.push_str("<i>");
             }
+            if how.justify {
+                out.push(crate::html::marks::JUSTIFY);
+            }
             if how.size > 0 {
                 out.push(crate::html::size_mark(how.size));
             }
@@ -409,6 +427,9 @@ pub(super) fn write_as<'a>(k: &'a Kid, out: &mut String, how: How<'a>) {
             }
             if how.size > 0 {
                 out.push(crate::html::SIZE_END);
+            }
+            if how.justify {
+                out.push(crate::html::marks::JUSTIFY_END);
             }
             if how.italic {
                 out.push_str("</i>");
@@ -430,7 +451,14 @@ pub(super) fn write_as<'a>(k: &'a Kid, out: &mut String, how: How<'a>) {
                 return;
             }
             let how = if how.sizing {
-                How { size: n.text_size(how.size), bold: n.bold(how.bold), italic: n.italic(how.italic), face: n.typefaces().or(how.face), ..how }
+                How {
+                    size: n.text_size(how.size),
+                    bold: n.bold(how.bold),
+                    italic: n.italic(how.italic),
+                    justify: n.justifies(how.justify),
+                    face: n.typefaces().or(how.face),
+                    ..how
+                }
             } else {
                 how
             };
