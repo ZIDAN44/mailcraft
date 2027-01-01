@@ -78,6 +78,48 @@ fn a_long_calendar_name_keeps_the_folder_pane_resizable() {
     assert!((folder_pane(&a).width() - resized.width()).abs() <= 1.0, "Mail kept the resized width");
 }
 
+/// As #602, of everything in the side panes named by people or servers: no name, however long,
+/// widens the pane, in any module or direction.
+#[test]
+fn no_long_name_widens_the_side_pane() {
+    use mailcraft_engine::model::pim::{BookInfo, CalendarInfo, DavSync, TaskList};
+    let long = "a-very-long-name-without-any-spaces-in-it-at-all-that-goes-on-and-on";
+    let spaced = "A very long name with its spaces that goes on and on for longer than the pane is wide";
+    for lang in ["en", "de", "he"].into_iter().filter_map(crate::i18n::Lang::from_code) {
+        let (mut a, _) = app(&format!("long-names-{}", lang.code()));
+        a.ui.language = lang.code().into();
+        crate::i18n::set_current(lang);
+        let ctx = egui::Context::default();
+        a.session.prefs.animations = false;
+        a.ui.pane_sizes.folders = Some(230.0);
+        a.run("account.add", json!({"email": format!("{long}@example.org"), "username": "zoe", "password": "pw", "dav": "https://dav.example.org/"}));
+        let id = a.session.accounts.iter().find(|x| x.config.is_calendar_only()).map(|x| x.config.id.clone()).expect("the account");
+        let lists = [long, spaced].map(|n| TaskList {
+            id: format!("https://dav.example.org/{}/", n.len()),
+            name: n.into(),
+            tasks_only: true,
+            ..Default::default()
+        });
+        let sync = DavSync { task_lists: Some(lists.to_vec()), checked: a.session.clock.now, ..Default::default() };
+        a.session.apply(mailcraft_engine::model::Event::DavSynced { account: id.clone(), sync: Box::new(sync) });
+        for (n, name) in [long, spaced].into_iter().enumerate() {
+            a.answer("calendar.subscribe", json!({"url": format!("https://calendar.example/{n}.ics"), "name": name})).unwrap();
+            let pim = a.session.pim.get_mut(&id).unwrap();
+            pim.calendars.push(CalendarInfo { id: format!("https://dav.example.org/c{n}/"), name: name.into(), ..Default::default() });
+            pim.books.push(BookInfo { id: format!("https://dav.example.org/b{n}/"), name: name.into(), ..BookInfo::local() });
+        }
+        for view in ["view.calendar", "view.people", "view.tasks", "view.notes", "view.mail"] {
+            a.run(view, json!({}));
+            for _ in 0..4 {
+                frame(&ctx, &mut a, vec![]);
+            }
+            let pane = a.ui.panes.iter().find(|(p, _)| *p == crate::Pane::Folders).expect("the folder pane").1;
+            assert!((pane.width() - 230.0).abs() <= 1.0, "{} {view}: {pane:?}", lang.code());
+        }
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+}
+
 /// Issue #119: a subscribed calendar couldn't be removed. Remove is on its
 /// right-click menu, but its name, a text that could be selected, took the right-click, and the
 /// row was only as wide as its name and tag: the menu opened from nowhere one would click. It
