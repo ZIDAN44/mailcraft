@@ -293,7 +293,7 @@ fn a_long_table_out_of_view_comes_to_rest() {
     still(&ctx, &mut a, 60);
     assert_eq!(text_top(&ctx, &a), 298.0, "the view at the message's top");
     let out = sized_frame(&ctx, &mut a, SIZE, vec![]);
-    assert!(out.viewport_output.values().all(|v| !v.repaint_delay.is_zero()), "still drawing");
+    assert!(out.viewport_output.values().all(|v| !v.repaint_delay.is_zero()), "still drawing: {:?}", ctx.repaint_causes());
 }
 
 /// After Undo the cursor is in the cell it was in, whatever came or went before it: a row, a
