@@ -99,7 +99,11 @@ pub(super) fn edit_account(ui: &mut Ui, f: &mut EditForm, s: &Session, t: &Token
         online_only(ui, t, &mut f.online_only);
     }
     // Certificates trusted besides the usual authorities: for its own mail servers alone.
-    if f.ews.is_none() && (f.pop.is_some() || !f.jmap) {
+    if f.ews.is_none()
+        && (f.pop.is_some()
+            || !f.jmap
+            || s.account(&f.account).is_some_and(|a| a.config.dav.is_some() || !a.config.trusted_dav_certificates.is_empty()))
+    {
         super::super::trust::trusted_rows(ui, s, t, &f.account, acts);
     }
     if let Some(e) = &f.error {

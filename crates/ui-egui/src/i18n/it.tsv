@@ -1760,6 +1760,9 @@ count	occurrences	ripetizioni
 	Send / Receive on the account looks; Send / Receive for all leaves it out	Invia/Ricevi sull’account lo controlla; Invia/Ricevi per tutti lo esclude
 	There's no folder to put the PDF in for the viewer	Non c’è una cartella in cui mettere il PDF per il visualizzatore
 	Trust this mail server's certificate?	Considerare attendibile il certificato di questo server di posta?
+	Trust this calendar or address book server's certificate?	Considerare attendibile il certificato di questo server di calendari o contatti?
+	No authority this computer trusts vouches for {host}'s calendar or address book certificate. Trust it only if you control this server and have confirmed its SHA-256 fingerprint.	Nessuna autorità attendibile per questo computer garantisce il certificato di calendari o contatti di {host}. Consideralo attendibile solo se controlli questo server e ne hai verificato l'impronta SHA-256.
+	This certificate uses a version this TLS client cannot verify. Trust it only after confirming its fingerprint with the server operator.	Questo certificato usa una versione che questo client TLS non può verificare. Consideralo attendibile solo dopo averne confermato l'impronta con chi gestisce il server.
 	No authority this computer trusts vouches for the certificate {host} shows. A company's or a home mail server may make its own, but someone between you and the server could show one too. Trust it only if whoever runs the server confirms this fingerprint.	Nessuna autorità considerata attendibile da questo computer garantisce il certificato mostrato da {host}. Il server di posta di un'azienda o uno domestico può crearne uno proprio, ma potrebbe mostrarne uno anche qualcuno tra te e il server. Consideralo attendibile solo se chi gestisce il server conferma questa impronta digitale.
 	Issued to	Rilasciato a
 	Issued by	Rilasciato da

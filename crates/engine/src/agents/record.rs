@@ -281,7 +281,7 @@ mod tests {
         let long = "é".repeat(5_000);
         r.note((0, false), Line { at: 1, agent: long.clone(), what: long.clone(), params: long.clone(), outcome: Outcome::Failed(long) }, false);
         let l = &r.sections[0].lines[0];
-        assert_eq!((l.what.chars().count(), l.params.chars().count()), (NAME_KEPT + 1, PARAMS_KEPT + 1));
+        assert_eq!((l.agent.chars().count(), l.what.chars().count(), l.params.chars().count()), (NAME_KEPT + 1, NAME_KEPT + 1, PARAMS_KEPT + 1));
         assert!(matches!(&l.outcome, Outcome::Failed(w) if w.chars().count() == WHY_KEPT + 1));
     }
 }

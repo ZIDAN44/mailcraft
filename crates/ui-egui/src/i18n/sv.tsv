@@ -1756,6 +1756,9 @@ count	occurrences	tillfällen
 	Send / Receive on the account looks; Send / Receive for all leaves it out	Skicka/ta emot på kontot kontrollerar det; Skicka/ta emot för alla hoppar över det
 	There's no folder to put the PDF in for the viewer	Det finns ingen mapp att lägga PDF-filen i för visningsprogrammet
 	Trust this mail server's certificate?	Lita på den här e-postserverns certifikat?
+	Trust this calendar or address book server's certificate?	Lita på den här kalender- eller adressboksserverns certifikat?
+	No authority this computer trusts vouches for {host}'s calendar or address book certificate. Trust it only if you control this server and have confirmed its SHA-256 fingerprint.	Ingen betrodd utfärdare garanterar kalender- eller adressbokscertifikatet från {host}. Lita bara på det om du kontrollerar servern och har bekräftat dess SHA-256-fingeravtryck.
+	This certificate uses a version this TLS client cannot verify. Trust it only after confirming its fingerprint with the server operator.	Certifikatet använder en version som den här TLS-klienten inte kan verifiera. Lita bara på det efter att ha bekräftat fingeravtrycket med serverns administratör.
 	No authority this computer trusts vouches for the certificate {host} shows. A company's or a home mail server may make its own, but someone between you and the server could show one too. Trust it only if whoever runs the server confirms this fingerprint.	Ingen utfärdare som den här datorn litar på går i god för det certifikat som {host} visar. En företagsserver eller en privat e-postserver kan skapa sitt eget certifikat, men någon mellan dig och servern kan också visa upp ett. Lita bara på det om den som driver servern bekräftar det här fingeravtrycket.
 	Issued to	Utfärdat till
 	Issued by	Utfärdat av

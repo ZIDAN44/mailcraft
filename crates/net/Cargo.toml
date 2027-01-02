@@ -30,6 +30,9 @@ iana-time-zone = "0.1"
 mailcraft-jmap = { workspace = true }
 imap-proto = { workspace = true }
 rustls = { workspace = true }
+# Rustls wraps webpki errors; inspect its typed certificate-version error when deciding whether
+# the server's own certificate, rather than an intermediate, is unsupported.
+webpki = { package = "rustls-webpki", version = "0.103.17" }
 webpki-roots = { workspace = true }
 # SHA-256 and randomness for OAuth's PKCE (already rustls's crypto provider).
 ring = "0.17"

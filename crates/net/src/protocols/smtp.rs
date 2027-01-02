@@ -121,7 +121,7 @@ fn open(server: &ServerConfig, recipients: &[String], trust: &Trust<'_>) -> Resu
     let sock = crate::stream::tcp(host, server.port)?;
     // Greeted with this computer's own address on the way to the server (#50).
     let hello = sock.peer_addr().map(hello_for).unwrap_or_else(|_| "[127.0.0.1]".into());
-    let secure = |sock| crate::stream::tls_checked(sock, host, Arc::clone(&trust.verifier), trust.trusted);
+    let secure = |sock| crate::stream::tls_checked(sock, host, Arc::clone(&trust.verifier), trust.trusted, false);
     let stream = match server.security {
         Security::Tls => secure(sock)?,
         Security::StartTls | Security::None => Stream::Plain(sock),

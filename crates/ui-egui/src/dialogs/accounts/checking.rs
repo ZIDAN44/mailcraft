@@ -241,7 +241,7 @@ pub(crate) fn certificate(ui: &mut Ui, s: &Session, t: &Tokens, shown: &Untruste
         if !servers.is_empty() {
             ui.label(RichText::new(tl!("Use your mail service's server?")).strong());
             ui.add_space(4.0);
-            ui.add(egui::Label::new(RichText::new(super::trust::why(shown)).color(t.dim)).wrap());
+            ui.add(egui::Label::new(super::trust::why_job(ui, shown, t)).wrap());
             ui.add_space(8.0);
             let use_them = tf!(
                 "Your mail service gives {servers} for this, which the certificate is made out to. MailCraft can use that instead, checked as usual: nothing needs trusting.",

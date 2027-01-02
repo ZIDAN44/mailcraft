@@ -30,6 +30,9 @@ impl Session {
             | Event::PgpChecked { .. }
             | Event::PgpDecrypted { .. }) => self.apply_smime(e),
             Event::Status { account, status } => self.status_changed(account, status),
+            Event::CertificateRefused { account, certificate } => {
+                self.note_untrusted_certificate(&account, &FailureKind::UntrustedCertificate(certificate));
+            }
             Event::Transfer { account, transfer } => self.transfer_went(&account, transfer),
             Event::Folders { account, folders } => self.folders_listed(account, folders),
             Event::FolderChanged { account, folder } => match self.echo_of(&account, &folder) {

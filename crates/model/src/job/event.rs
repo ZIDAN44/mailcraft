@@ -31,6 +31,11 @@ pub enum Event {
         account: String,
         status: SyncStatus,
     },
+    /// A CalDAV or CardDAV connection showed a certificate that needs the user's decision.
+    CertificateRefused {
+        account: String,
+        certificate: Box<UntrustedCertificate>,
+    },
     /// The folder list (with counts) changed.
     Folders {
         account: String,

@@ -35,7 +35,7 @@ impl Session {
         self.ask_password.retain(|a| a != id);
         self.asked_password.remove(id);
         self.ask_certificate.retain(|(a, _)| a != id);
-        self.asked_certificate.retain(|(a, _)| a != id);
+        self.asked_certificate.retain(|(a, _, _, _)| a != id);
         self.ask_graph.retain(|a| a != id);
         self.asked_graph.remove(id);
         self.provider_servers.retain(|(a, _), _| a != id);

@@ -805,7 +805,7 @@
 	Trust this computer's mail server?	Dem Mailserver auf diesem Computer vertrauen?
 	{host} is on this computer and shows a certificate it made itself, which no authority vouches for. A program that connects a mail service to mail apps does this. Trust it only if you set that program up.	{host} läuft auf diesem Computer und zeigt ein selbst erstelltes Zertifikat, für das keine Zertifizierungsstelle bürgt. So verhält sich ein Programm, das einen Maildienst mit Mailprogrammen verbindet. Vertrauen Sie ihm nur, wenn Sie dieses Programm selbst eingerichtet haben.
 	Certificate fingerprint (SHA-256)	Fingerabdruck des Zertifikats (SHA-256)
-	MailCraft asks again if the server shows another certificate.	MailCraft fragt erneut, wenn der Server ein anderes Zertifikat zeigt.
+	MailCraft asks again if the server shows another certificate.	MailCraft fragt erneut, wenn sich der SHA-256-Fingerabdruck des Serverzertifikats ändert.
 	Trust this certificate	Diesem Zertifikat vertrauen
 	Certificate not trusted yet	Zertifikat noch nicht vertrauenswürdig
 	The mailbox won't open	Das Postfach öffnet sich nicht
@@ -1761,6 +1761,9 @@ count	occurrences	Terminen
 	Send / Receive on the account looks; Send / Receive for all leaves it out	„Senden/Empfangen“ für das Konto ruft ab; „Senden/Empfangen“ für alle lässt es aus
 	There's no folder to put the PDF in for the viewer	Es gibt keinen Ordner, in den das PDF für die Anzeige gelegt werden kann
 	Trust this mail server's certificate?	Dem Zertifikat dieses Mailservers vertrauen?
+	Trust this calendar or address book server's certificate?	Dem Zertifikat dieses Kalender- oder Adressbuchservers vertrauen?
+	No authority this computer trusts vouches for {host}'s calendar or address book certificate. Trust it only if you control this server and have confirmed its SHA-256 fingerprint.	Der Computer vertraut keiner Zertifizierungsstelle, die das Kalender- oder Adressbuchzertifikat des Servers „{host}“ bestätigt hat. Vertrauen Sie diesem Zertifikat nur, wenn Sie den Server selbst verwalten und seinen SHA-256-Fingerabdruck überprüft haben.
+	This certificate uses a version this TLS client cannot verify. Trust it only after confirming its fingerprint with the server operator.	Diese Zertifikatversion kann dieser TLS-Client nicht überprüfen. Vertrauen Sie ihr nur, wenn Sie den Fingerabdruck beim Serverbetreiber bestätigt haben.
 	No authority this computer trusts vouches for the certificate {host} shows. A company's or a home mail server may make its own, but someone between you and the server could show one too. Trust it only if whoever runs the server confirms this fingerprint.	Keine Stelle, der dieser Computer vertraut, bürgt für das Zertifikat, das {host} zeigt. Der Mailserver einer Firma oder ein eigener Server zu Hause kann sich eines selbst ausstellen, aber auch jemand zwischen Ihnen und dem Server könnte eines zeigen. Vertrauen Sie ihm nur, wenn der Betreiber des Servers diesen Fingerabdruck bestätigt.
 	Issued to	Ausgestellt für
 	Issued by	Ausgestellt von

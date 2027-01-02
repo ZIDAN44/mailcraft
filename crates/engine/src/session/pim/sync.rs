@@ -62,7 +62,9 @@ impl Session {
         p.caldav_home = sync.caldav_home.clone().or_else(|| Some(String::new()));
         p.carddav_home = sync.carddav_home.clone().or_else(|| Some(String::new()));
         (p.caldav_found_at, p.carddav_found_at) = (sync.caldav_found_at.clone(), sync.carddav_found_at.clone());
-        if !sync.homes_kept || p.dav_checked.is_none() {
+        if !sync.certificate_refused.is_empty() {
+            p.dav_checked = None;
+        } else if !sync.homes_kept || p.dav_checked.is_none() {
             p.dav_checked = Some(sync.checked);
         }
         if let Some(schedules) = sync.auto_schedule {

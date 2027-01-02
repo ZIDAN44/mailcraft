@@ -219,6 +219,7 @@ fn checked(a: &mut MailApp, k: usize) -> Option<Dialog> {
                 not_before: 1_700_000_000,
                 not_after: 1_900_000_000,
                 other_names: false,
+                ..Default::default()
             };
             failed(CheckedAt::Certificate, &shown.refusal(), Some(Box::new(shown)))
         }
@@ -234,6 +235,7 @@ fn checked(a: &mut MailApp, k: usize) -> Option<Dialog> {
                 not_before: 1_700_000_000,
                 not_after: 1_900_000_000,
                 other_names: true,
+                ..Default::default()
             };
             failed(CheckedAt::Certificate, &shown.refusal(), Some(Box::new(shown)))
         }
@@ -394,6 +396,7 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
                 not_before: 1_700_000_000,
                 not_after: 1_900_000_000,
                 other_names: false,
+                ..Default::default()
             }),
         }),
         Some(Dialog::add_account_with("zoe@hotmail.com", true)),
@@ -531,6 +534,7 @@ fn all(a: &mut MailApp) -> Vec<Option<Dialog>> {
                 not_before: 1_700_000_000,
                 not_after: 1_900_000_000,
                 other_names: true,
+                ..Default::default()
             }),
         }),
         // Two folders' read marks being saved as it opened.

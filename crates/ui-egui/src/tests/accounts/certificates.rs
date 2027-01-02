@@ -22,6 +22,7 @@ fn refused(a: &mut crate::MailApp, ctx: &egui::Context) -> (String, String) {
         not_before: 1_700_000_000,
         not_after: 1_900_000_000,
         other_names: true,
+        ..Default::default()
     };
     let status = SyncStatus::Error { error: shown.refusal(), kind: FailureKind::UntrustedCertificate(Box::new(shown)) };
     a.session.apply(MailEvent::Status { account: id.clone(), status });
@@ -29,6 +30,27 @@ fn refused(a: &mut crate::MailApp, ctx: &egui::Context) -> (String, String) {
     a.announce(ctx);
     assert!(matches!(&a.ui.dialog, Some(Dialog::TrustCertificate { shown, .. }) if shown.other_names), "asked at once");
     (id, print)
+}
+
+#[test]
+fn a_long_account_address_wraps_without_clipping_in_the_trust_dialog() {
+    let (mut a, _) = app("trust-long-address");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let (id, _) = refused(&mut a, &ctx);
+    let mut config = a.session.account(&id).map(|a| a.config.clone()).unwrap();
+    let email_address = format!("{}@example.test", "long.mailbox.segment.".repeat(3));
+    config.email = email_address.clone();
+    a.session.update_account(config, None).unwrap();
+
+    let size = egui::vec2(580.0, 800.0);
+    let mut email = None;
+    for _ in 0..3 {
+        email = drawn_text(&ctx, &mut a, size).into_iter().find(|d| d.text == email_address);
+    }
+    let email = email.expect("the full account address is drawn");
+    assert!(email.rect.height() > crate::sizes::BODY, "{email:?}");
+    assert!(email.ink.left() >= email.clip.left() && email.ink.right() <= email.clip.right(), "{email:?}");
 }
 
 /// What the dialog draws once it has faded in, and its buttons that can be clicked.
@@ -58,6 +80,7 @@ fn the_mail_service_s_server_is_offered_before_trusting() {
     {
         assert!(texts.iter().any(|t| t.contains(said)), "{said}: {texts:?}");
     }
+
     assert!(!buttons.iter().any(|b| b == "Trust this certificate"), "not while looking: {buttons:?}");
 
     let imap = ServerConfig { host: "imap.mailhost.example".into(), port: 993, security: Security::Tls };
@@ -79,6 +102,64 @@ fn the_mail_service_s_server_is_offered_before_trusting() {
     assert_eq!(config.imap, imap);
     assert!(config.trusted_certificates.is_empty());
     assert!(a.ui.dialog.is_none());
+}
+
+#[test]
+fn calendar_trust_dialog_shows_other_names_and_old_certificate_warning() {
+    let (mut a, _) = app("calendar-certificate-dialog");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let (id, _) = refused(&mut a, &ctx);
+
+    let cases = [
+        (
+            UntrustedCertificate {
+                host: "dav.studio.example".into(),
+                fingerprint: "0a1b2c3d".repeat(8),
+                remote: true,
+                subject: "calendar.example.test".into(),
+                issuer: "Example CA".into(),
+                names: vec!["calendar.example.test".into()],
+                not_before: 1_700_000_000,
+                not_after: 1_900_000_000,
+                other_names: true,
+                dav: true,
+                ..Default::default()
+            },
+            "Trust a certificate made out to other names?",
+            None,
+        ),
+        (
+            UntrustedCertificate {
+                host: "dav.studio.example".into(),
+                fingerprint: "0a1b2c3d".repeat(8),
+                remote: true,
+                subject: "dav.studio.example".into(),
+                issuer: "Example CA".into(),
+                names: vec!["dav.studio.example".into()],
+                not_before: 1_700_000_000,
+                not_after: 1_900_000_000,
+                dav: true,
+                unsupported_version: true,
+                ..Default::default()
+            },
+            "Trust this calendar or address book server's certificate?",
+            Some("This certificate uses a version this TLS client cannot verify."),
+        ),
+    ];
+
+    for (shown, title, warning) in cases {
+        a.ui.dialog = Some(Dialog::TrustCertificate { account: id.clone(), shown: Box::new(shown) });
+
+        let (texts, _) = settled(&ctx, &mut a);
+        assert!(texts.iter().any(|text| text.contains(title)), "{title}: {texts:?}");
+        assert!(texts.iter().any(|text| text.contains("dav.studio.example")), "{texts:?}");
+        assert!(!texts.iter().any(|text| text.contains("No authority this computer trusts vouches")), "{texts:?}");
+        assert!(!texts.iter().any(|text| text.contains("Trust a certificate file")), "{texts:?}");
+        if let Some(warning) = warning {
+            assert!(texts.iter().any(|text| text.contains(warning)), "{warning}: {texts:?}");
+        }
+    }
 }
 
 /// Where the mail service gives no server its certificate is for, trusting it is offered, as

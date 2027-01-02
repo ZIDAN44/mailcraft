@@ -1755,6 +1755,9 @@ count	occurrences	ponavljanja
 	Send / Receive on the account looks; Send / Receive for all leaves it out	Slanje / primanje na računu provjerava poštu; Slanje / primanje svih računa izostavlja ga
 	There's no folder to put the PDF in for the viewer	Nema mape u koju bi se spremio PDF za preglednik PDF-a
 	Trust this mail server's certificate?	Vjerovati certifikatu ovog poslužitelja pošte?
+	Trust this calendar or address book server's certificate?	Vjerovati certifikatu ovog poslužitelja kalendara ili adresara?
+	No authority this computer trusts vouches for {host}'s calendar or address book certificate. Trust it only if you control this server and have confirmed its SHA-256 fingerprint.	Nijedno tijelo kojem ovo računalo vjeruje ne jamči za certifikat kalendara ili adresara poslužitelja {host}. Vjerujte mu samo ako upravljate ovim poslužiteljem i potvrdili ste njegov SHA-256 otisak.
+	This certificate uses a version this TLS client cannot verify. Trust it only after confirming its fingerprint with the server operator.	Ovaj certifikat koristi verziju koju ovaj TLS klijent ne može provjeriti. Vjerujte mu tek nakon što potvrdite njegov otisak s administratorom poslužitelja.
 	No authority this computer trusts vouches for the certificate {host} shows. A company's or a home mail server may make its own, but someone between you and the server could show one too. Trust it only if whoever runs the server confirms this fingerprint.	Nijedno tijelo kojem ovo računalo vjeruje nije potvrdilo certifikat koji prikazuje {host}. Tvrtka ili kućni poslužitelj pošte može izraditi vlastiti certifikat, ali to može učiniti i netko između vas i poslužitelja. Vjerujte mu samo ako upravitelj poslužitelja potvrdi ovaj otisak.
 	Issued to	Izdano za
 	Issued by	Izdavatelj

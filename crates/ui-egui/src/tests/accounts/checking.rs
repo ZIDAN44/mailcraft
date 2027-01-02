@@ -138,6 +138,7 @@ fn a_certificate_is_trusted_in_the_window() {
         not_before: 1_700_000_000,
         not_after: 1_900_000_000,
         other_names: false,
+        ..Default::default()
     };
     let refused = Checked::Failed { error: shown.refusal(), at: CheckedAt::Certificate, certificate: Some(Box::new(shown)) };
     answer(&mut a, check, refused, Checked::Ok);
@@ -209,6 +210,7 @@ fn a_certificate_for_other_names_offers_the_mail_service_s_server_first() {
         not_before: 1_700_000_000,
         not_after: 1_900_000_000,
         other_names: true,
+        ..Default::default()
     };
     let refused = Checked::Failed { error: shown.refusal(), at: CheckedAt::Certificate, certificate: Some(Box::new(shown)) };
     answer(&mut a, check, refused, Checked::Ok);

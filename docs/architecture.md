@@ -53,6 +53,8 @@ In the browser (`apps/mailcraft-web`), the same `ui-egui` and engine run over JM
   certificate, in the handshake, for every protocol. SMTP used `lettre` until 0.43: its strict
   reading of replies (#309) couldn't be fixed from outside it, and it checked certificates only
   after its own handshake.
+- CalDAV and CardDAV use the same TLS verifier with account-scoped, host-specific certificate
+  fingerprints. A manually trusted DAV certificate never applies to other HTTPS requests.
 - `keys` is the one crate with `unsafe` code. The crate denies it, and only `windows/cng.rs` and
   `macos/sec.rs` allow it. `mapi` has only its two exported names marked so, and no `unsafe` block.
 - News feeds are read by MailCraft's own small parsers (`mime/src/feed.rs`) over `quick-xml`, not

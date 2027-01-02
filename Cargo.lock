@@ -4156,6 +4156,7 @@ dependencies = [
  "ring",
  "rustls",
  "rustls-native-certs",
+ "rustls-webpki",
  "schannel",
  "secrecy",
  "serde",

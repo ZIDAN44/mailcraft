@@ -1774,6 +1774,9 @@ count	occurrences	повторений
 	Send / Receive on the account looks; Send / Receive for all leaves it out	«Отправить/получить» для учётной записи проверяет её; «Отправить/получить» для всех её пропускает
 	There's no folder to put the PDF in for the viewer	Нет папки, куда положить PDF для просмотра
 	Trust this mail server's certificate?	Доверять сертификату этого почтового сервера?
+	Trust this calendar or address book server's certificate?	Доверять сертификату этого сервера календарей или адресной книги?
+	No authority this computer trusts vouches for {host}'s calendar or address book certificate. Trust it only if you control this server and have confirmed its SHA-256 fingerprint.	Ни один центр, которому доверяет этот компьютер, не подтверждает сертификат календаря или адресной книги {host}. Доверяйте ему, только если управляете этим сервером и проверили отпечаток SHA-256.
+	This certificate uses a version this TLS client cannot verify. Trust it only after confirming its fingerprint with the server operator.	В сертификате используется версия, которую этот TLS-клиент не может проверить. Доверяйте ему, только если администратор сервера подтвердил отпечаток.
 	No authority this computer trusts vouches for the certificate {host} shows. A company's or a home mail server may make its own, but someone between you and the server could show one too. Trust it only if whoever runs the server confirms this fingerprint.	Ни один центр, которому доверяет этот компьютер, не ручается за сертификат, который показывает {host}. Почтовый сервер компании или домашний сервер может выпустить собственный, но и кто-то между вами и сервером может показать такой же. Доверяйте ему, только если тот, кто управляет сервером, подтвердит этот отпечаток.
 	Issued to	Кому выдан
 	Issued by	Кем выдан

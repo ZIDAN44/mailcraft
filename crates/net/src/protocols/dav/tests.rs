@@ -373,6 +373,45 @@ fn the_token_goes_to_its_hosts_alone() {
     assert_eq!(server.data.lock().unwrap().offered, 0, "no request carried the token");
 }
 
+#[test]
+fn a_bearer_token_does_not_use_saved_dav_certificate_pins() {
+    use std::io::{Read, Write};
+
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (chain, key) = crate::stream::trust::test_certs::server_identity();
+    let fingerprint = crate::stream::trust::fingerprint(&chain[0]);
+    let config = rustls::ServerConfig::builder_with_provider(crate::stream::trust::ring_provider())
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(chain, key)
+        .unwrap();
+    let server = std::thread::spawn(move || {
+        let Ok((mut sock, _)) = listener.accept() else { return };
+        let Ok(mut tls) = rustls::ServerConnection::new(std::sync::Arc::new(config)) else { return };
+        while tls.is_handshaking() {
+            if tls.complete_io(&mut sock).is_err() {
+                return;
+            }
+        }
+        let mut request = [0; 1024];
+        let _ = tls.reader().read(&mut request);
+        let _ = tls.writer().write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        while tls.wants_write() {
+            if tls.complete_io(&mut sock).is_err() {
+                return;
+            }
+        }
+    });
+
+    let pin = mailcraft_model::TrustedDavCertificate { host: "127.0.0.1".into(), fingerprint };
+    let dav = Dav::bearer("secret-token", &["127.0.0.1"]).with_trusted_certificates(std::slice::from_ref(&pin));
+    let request = Request::get(&format!("https://127.0.0.1:{port}/"), 1024);
+    assert!(matches!(dav.http_send(&request), Err(NetError::Tls(_))));
+    server.join().unwrap();
+}
+
 /// An event and a contact on the fake server, to see each read.
 fn seed(server: &crate::fakes::fake_dav::Server) {
     use crate::fakes::fake_dav::{BOOK, CAL};

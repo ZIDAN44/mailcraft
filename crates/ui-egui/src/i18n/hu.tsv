@@ -1762,6 +1762,9 @@ count	occurrences	előfordulás
 	Send / Receive on the account looks; Send / Receive for all leaves it out	A fiókon indított Küldés / fogadás ellenőrzi az új leveleket. Az összes fiókra indított Küldés / fogadás ezt a fiókot kihagyja
 	There's no folder to put the PDF in for the viewer	Nincs mappa, ahová a PDF menthető lenne a megjelenítő számára
 	Trust this mail server's certificate?	Megbízol a levelezőkiszolgáló tanúsítványában?
+	Trust this calendar or address book server's certificate?	Megbízol a naptár- vagy címjegyzék-kiszolgáló tanúsítványában?
+	No authority this computer trusts vouches for {host}'s calendar or address book certificate. Trust it only if you control this server and have confirmed its SHA-256 fingerprint.	Ezen a számítógépen egyetlen megbízható hitelesítő sem igazolja {host} naptár- vagy címjegyzék-kiszolgálójának tanúsítványát. Csak akkor bízz benne, ha te kezeled a kiszolgálót, és ellenőrizted az SHA-256-ujjlenyomatát.
+	This certificate uses a version this TLS client cannot verify. Trust it only after confirming its fingerprint with the server operator.	A tanúsítvány olyan verziót használ, amelyet ez a TLS-kliens nem tud ellenőrizni. Csak az ujjlenyomat kiszolgáló-üzemeltetővel való ellenőrzése után bízz benne.
 	No authority this computer trusts vouches for the certificate {host} shows. A company's or a home mail server may make its own, but someone between you and the server could show one too. Trust it only if whoever runs the server confirms this fingerprint.	A(z) {host} által bemutatott tanúsítványt nem igazolja olyan hitelesítésszolgáltató, amelyben ez a számítógép megbízik. Céges vagy otthoni levelezőkiszolgáló használhat saját tanúsítványt, de a kapcsolatot elfogó fél is bemutathat ilyet. Csak akkor bízz meg benne, ha a kiszolgáló üzemeltetője megerősíti az ujjlenyomatot.
 	Issued to	Tulajdonos
 	Issued by	Kibocsátó

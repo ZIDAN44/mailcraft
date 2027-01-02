@@ -70,6 +70,75 @@ fn a_local_server_s_certificate_is_asked_about_once_then_trusted() {
     }
 }
 
+#[test]
+fn a_dav_certificate_is_asked_about_and_kept_for_its_host_only() {
+    let mut s = Session::open(Some(temp("trust-dav-certificate")), mailcraft_model::dates::Clock::new(NOW, 0));
+    let id = s.run("account.add", &json!({"email": "riley@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let mut config = s.account(&id).unwrap().config.clone();
+    config.dav = Some(mailcraft_model::DavSettings {
+        caldav: "https://calendar.home.lan/".into(),
+        carddav: "https://contacts.home.lan/".into(),
+        username: None,
+    });
+    s.update_account(config, None).unwrap();
+    s.take_jobs();
+
+    let print = "ab".repeat(32);
+    let mut certificate = shown("calendar.home.lan", &print);
+    certificate.dav = true;
+    certificate.remote = true;
+    s.apply(Event::CertificateRefused { account: id.clone(), certificate: Box::new(certificate.clone()) });
+    assert_eq!(s.ask_certificate, [(id.clone(), certificate.clone())]);
+
+    let pim = s.pim_mut(&id);
+    pim.caldav_home = Some(String::new());
+    pim.carddav_home = Some(String::new());
+    pim.dav_checked = Some(NOW);
+    s.apply(Event::DavSynced {
+        account: id.clone(),
+        sync: Box::new(mailcraft_model::pim::DavSync { checked: NOW, certificate_refused: vec![certificate.clone()], ..Default::default() }),
+    });
+    assert_eq!(s.pim.get(&id).and_then(|p| p.dav_checked), None, "a certificate refusal isn't a completed lookup");
+
+    let mut mail_certificate = shown("Calendar.Home.Lan.", &print);
+    mail_certificate.dav = false;
+    mail_certificate.remote = true;
+    s.apply(Event::CertificateRefused { account: id.clone(), certificate: Box::new(mail_certificate.clone()) });
+    assert_eq!(s.ask_certificate.len(), 2, "mail and DAV refusals keep distinct prompt identities");
+
+    let pim = s.pim_mut(&id);
+    pim.caldav_home = Some("https://calendar.home.lan/calendar/".into());
+    pim.carddav_home = Some("https://contacts.home.lan/addressbook/".into());
+    pim.caldav_found_at = Some("https://calendar.home.lan/".into());
+    pim.carddav_found_at = Some("https://contacts.home.lan/".into());
+    pim.dav_checked = Some(NOW);
+    s.save_pim(&id);
+    s.run("account.trustCertificate", &json!({"account": id, "fingerprint": print, "dav": true, "host": "Calendar.Home.Lan."})).unwrap();
+    let account = &s.account(&id).unwrap().config;
+    assert!(account.trusted_certificates.is_empty());
+    assert_eq!(
+        account.trusted_dav_certificates,
+        [mailcraft_model::TrustedDavCertificate { host: "calendar.home.lan".into(), fingerprint: print.clone() }]
+    );
+    let pim = s.pim.get(&id).unwrap();
+    assert_eq!(pim.caldav_home, None);
+    assert_eq!(pim.carddav_home.as_deref(), Some("https://contacts.home.lan/addressbook/"));
+    assert_eq!(pim.caldav_found_at, None);
+    assert_eq!(pim.carddav_found_at.as_deref(), Some("https://contacts.home.lan/"));
+    assert_eq!(pim.dav_checked, None);
+    assert!(s.take_jobs().iter().any(|job| matches!(job, Job::Start { account, .. }
+            if account.id == id
+                && account.trusted_dav_certificates == [mailcraft_model::TrustedDavCertificate {
+                    host: "calendar.home.lan".into(),
+                    fingerprint: print.clone()
+                }]
+                && s.pim.get(&id).is_some_and(|p| p.dav_checked.is_none()))));
+
+    s.run("account.forgetCertificate", &json!({"account": id, "fingerprint": print, "dav": true, "host": "calendar.home.lan"})).unwrap();
+    assert!(s.account(&id).unwrap().config.trusted_dav_certificates.is_empty());
+    assert_eq!(s.ask_certificate.len(), 1, "forgetting a DAV pin clears only the DAV prompt");
+}
+
 /// A company's own authority, as its IT hands it out (MailCraft's test one; its key was thrown
 /// away), and a server's certificate made by hand for `home.lan`.
 const AUTHORITY: &str = "-----BEGIN CERTIFICATE-----
@@ -189,7 +258,7 @@ fn a_certificate_for_other_names_finds_the_mail_service_s_servers() {
     let mut s = Session::open(Some(temp("trust-other-names")), mailcraft_model::dates::Clock::new(NOW, 0));
     let id = s.run("account.add", &json!({"email": "riley@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
     let mut config = s.account(&id).unwrap().config.clone();
-    config.imap = ServerConfig { host: "imap.studio.example".into(), port: 143, security: Security::StartTls };
+    config.imap = ServerConfig { host: "imap.studio.example.".into(), port: 143, security: Security::StartTls };
     config.smtp = ServerConfig { host: "smtp.studio.example".into(), port: 587, security: Security::StartTls };
     s.update_account(config, None).unwrap();
     s.take_jobs();

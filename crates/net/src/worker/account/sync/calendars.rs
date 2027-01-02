@@ -41,6 +41,9 @@ impl Worker {
         }
         if let Err(e) = self.dav_pass() {
             log::info!("{}: calendars, contacts and tasks: {e}", self.acc.id);
+            if let NetError::Untrusted(shown) = &e {
+                self.sink.emit(Event::CertificateRefused { account: self.id(), certificate: shown.clone() });
+            }
             if matches!(e, NetError::Auth(_)) {
                 self.notice(format!("calendars, contacts and tasks: {e}"));
             }
@@ -198,7 +201,10 @@ impl Worker {
             None => (self.acc.login_name().to_string(), Auth::held(&self.auth).secret.clone()),
         };
         let host = self.acc.pop.as_ref().map_or(self.acc.imap.host.as_str(), |p| p.host.as_str());
-        Ok(crate::dav::Dav::new(&user, &password).with_digest(self.dav_digest.take()).of_account(&self.acc.email, host))
+        Ok(crate::dav::Dav::new(&user, &password)
+            .with_trusted_certificates(&self.acc.trusted_dav_certificates)
+            .with_digest(self.dav_digest.take())
+            .of_account(&self.acc.email, host))
     }
 
     /// One sync with the CalDAV and CardDAV server: the addresses given by hand (issue #7), or
@@ -219,7 +225,10 @@ impl Worker {
             mails: !self.acc.is_calendar_only(),
             own_sign_in: self.acc.dav.as_ref().is_some_and(|d| d.username.is_some()),
         };
-        let sync = crate::dav::sync(&dav, &at, &pim, now(), system_zone());
+        let account = self.id();
+        let sync = crate::dav::sync_with_certificate_refused(&dav, &at, &pim, now(), system_zone(), |certificate| {
+            self.sink.emit(Event::CertificateRefused { account: account.clone(), certificate: Box::new(certificate.clone()) });
+        });
         self.dav_digest = dav.digest();
         let mut sync = sync?;
         self.stamp(&mut sync, &pim);
